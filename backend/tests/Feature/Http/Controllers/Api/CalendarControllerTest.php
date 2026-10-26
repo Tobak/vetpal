@@ -1,0 +1,86 @@
+<?php
+
+namespace Tests\Feature\Http\Controllers\Api;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\CreatesClinicRecords;
+use Tests\TestCase;
+
+class CalendarControllerTest extends TestCase
+{
+    use CreatesClinicRecords, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedClinic();
+    }
+
+    public function test_returns_the_week_of_any_date(): void
+    {
+        $patient = $this->makePatient();
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-12-30 09:30:00', 'status' => 'scheduled']);
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2027-01-04 09:30:00', 'status' => 'scheduled']);
+
+        $this->api()->getJson('/api/calendar?week=2027-01-01')->assertOk()
+            ->assertJsonPath('monday', '2026-12-28')->assertJsonPath('date', '2027-01-01')
+            ->assertJsonCount(1, 'appointments')
+            ->assertJsonPath('appointments.0.patient', 'Λούνα')
+            ->assertJsonPath('appointments.0.start_time', '2026-12-30 09:30:00');
+    }
+
+    public function test_filters_by_vet(): void
+    {
+        $patient = $this->makePatient();
+        $a = $this->create('veterinarians', ['name' => 'A', 'status' => 'active']);
+        $b = $this->create('veterinarians', ['name' => 'B', 'status' => 'active']);
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-10-20 09:00:00', 'status' => 'scheduled', 'veterinarian_id' => $a->veterinarian_id]);
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-10-21 09:00:00', 'status' => 'scheduled', 'veterinarian_id' => $b->veterinarian_id]);
+
+        $this->api()->getJson('/api/calendar?week=2026-10-21')->assertJsonCount(2, 'appointments');
+        $this->api()->getJson('/api/calendar?week=2026-10-21&vet='.$b->veterinarian_id)->assertJsonCount(1, 'appointments')->assertJsonPath('appointments.0.vet', 'B');
+    }
+
+    public function test_invalid_dates_show_the_current_week(): void
+    {
+        foreach (['garbage', '2026-02-30', ''] as $week) {
+            $this->api()->getJson('/api/calendar?week='.$week)->assertOk()->assertJsonPath('monday', now()->startOfWeek()->format('Y-m-d'));
+        }
+        $this->api()->getJson('/api/calendar?week[]=x')->assertOk();
+    }
+
+    public function test_dragging_moves_a_scheduled_appointment_keeping_its_length(): void
+    {
+        $patient = $this->makePatient();
+        $day = now()->addDays(2)->format('Y-m-d');
+        $a = $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => "$day 10:00:00", 'end_time' => "$day 10:30:00", 'status' => 'scheduled']);
+
+        $this->api()->patchJson("/api/calendar/appointments/$a->appointment_id", ['start_time' => "$day 14:15"])->assertOk()
+            ->assertJsonPath('data.start_time', "$day 14:15:00")->assertJsonPath('data.end_time', "$day 14:45:00")
+            ->assertJsonPath('message', "Appointment moved to $day 14:15.");
+        $this->api()->patchJson("/api/calendar/appointments/$a->appointment_id", ['start_time' => "$day 14:20"])->assertStatus(422);
+        $this->api()->patchJson('/api/calendar/appointments/A999', ['start_time' => "$day 14:15"])->assertNotFound();
+
+        $done = $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => "$day 09:00:00", 'status' => 'cancelled']);
+        $this->api()->patchJson("/api/calendar/appointments/$done->appointment_id", ['start_time' => "$day 11:00"])->assertStatus(409);
+        $this->assertDatabaseHas('appointments', ['appointment_id' => $done->appointment_id, 'start_time' => "$day 09:00:00"]);
+    }
+
+    public function test_resizing_sets_a_new_end(): void
+    {
+        $patient = $this->makePatient();
+        $day = now()->addDays(2)->format('Y-m-d');
+        $a = $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => "$day 10:00:00", 'end_time' => "$day 10:30:00", 'status' => 'scheduled']);
+
+        $this->api()->patchJson("/api/calendar/appointments/$a->appointment_id", ['start_time' => "$day 10:00", 'end_time' => "$day 11:15"])->assertOk()
+            ->assertJsonPath('data.start_time', "$day 10:00:00")->assertJsonPath('data.end_time', "$day 11:15:00");
+        $this->api()->patchJson("/api/calendar/appointments/$a->appointment_id", ['start_time' => "$day 10:00", 'end_time' => "$day 10:00"])->assertStatus(422)
+            ->assertJsonFragment(['«End Time» must be after «start time»']);
+        $this->assertDatabaseHas('appointments', ['appointment_id' => $a->appointment_id, 'end_time' => "$day 11:15:00"]);
+    }
+
+    public function test_moving_needs_a_login(): void
+    {
+        $this->patchJson('/api/calendar/appointments/A001', ['start_time' => '2030-01-01 10:00'])->assertUnauthorized();
+    }
+}

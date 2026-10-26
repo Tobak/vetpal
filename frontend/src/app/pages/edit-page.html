@@ -1,0 +1,193 @@
+@if (m(); as m) {
+  <h1 class="h3">
+    {{ title() }}
+    @if (stored(); as s) {
+      <small>{{ s[m.display] }}</small>
+    }
+  </h1>
+
+  @if (errors().length) {
+    <div class="alert alert-danger">
+      <ul class="mb-0">
+        @for (e of errors(); track $index) {
+          <li>{{ i18n.t(e) }}</li>
+        }
+      </ul>
+    </div>
+  }
+
+  <form class="card card-body mb-3" (submit)="save($event)">
+    <!-- A saved patient's card: the photo beside the fields. -->
+    <div class="form-layout" [class.with-photo]="photoFor()">
+    @if (photoFor(); as patient) {
+      <app-patient-photo [patientId]="patient" />
+    }
+    <div class="row g-3">
+      @for (fd of fields(); track fd.name) {
+        <div [class]="fd.f.type === 'textarea' ? 'col-12' : 'col-md-6'">
+          <label class="form-label" [for]="'f-' + fd.name">
+            {{ meta.fieldLabel(table(), fd.name) }}
+            @if (fd.f.required && fd.name !== m.pk) {
+              <span class="text-danger">*</span>
+            }
+          </label>
+          @if (fd.name === m.pk) {
+            <input class="form-control" type="text" [id]="'f-' + fd.name" readonly
+                   [value]="isNew() ? i18n.t('Auto-generated (%s)', nextId()) : values()[fd.name]">
+          } @else {
+            @switch (fd.f.type) {
+              @case ('textarea') {
+                <textarea class="form-control" rows="3" [id]="'f-' + fd.name" [required]="!!fd.f.required"
+                          [value]="values()[fd.name] ?? ''" (input)="set(fd.name, $any($event.target).value)"></textarea>
+              }
+              @case ('enum') {
+                <select class="form-select" [id]="'f-' + fd.name" [required]="!!fd.f.required"
+                        (change)="set(fd.name, $any($event.target).value || null)">
+                  <option value="">—</option>
+                  <!-- A future appointment: only scheduled / cancelled. -->
+                  @for (code of meta.enumCodes(fd.f, values(), values()[fd.name]); track code) {
+                    <option [value]="code" [selected]="code === values()[fd.name]">{{ meta.enumLabel(fd.f, code) }}</option>
+                  }
+                </select>
+              }
+              @case ('fk') {
+                <app-combobox [inputId]="'f-' + fd.name" [options]="options()[fd.name] ?? []" [required]="!!fd.f.required"
+                              [value]="values()[fd.name] ?? null" (valueChange)="set(fd.name, $event)"
+                              [parentValue]="parentOf(fd.f)" (parentPick)="set(fd.f.depends!, $event)" />
+                @if (fd.f.show_parent && infoFor(fd.name); as info) {
+                  <div class="form-text parent-info">
+                    {{ meta.fieldLabel(fd.f.ref!, fd.f.show_parent) }}:
+                    <a [routerLink]="['/records', info.table, info.id]">{{ info.label }}</a>
+                    @for (c of info.contact; track $index) { · {{ c }} }
+                  </div>
+                }
+              }
+              @case ('date') {
+                <!-- Kept on its side of a related date: sterilized not before birth, born not after sterilization. -->
+                <app-date-picker [inputId]="'f-' + fd.name" [required]="!!fd.f.required"
+                                 [min]="dateLimits(fd.name).min" [max]="dateLimits(fd.name).max"
+                                 [value]="values()[fd.name] ?? null" (valueChange)="set(fd.name, $event)" />
+              }
+              @case ('datetime') {
+                <!-- Date from the app's own calendar (translated), time in a separate box. -->
+                <div class="d-flex gap-2">
+                  <app-date-picker class="flex-grow-1" [inputId]="'f-' + fd.name" [required]="!!fd.f.required"
+                                   [value]="datePart(values()[fd.name])" (valueChange)="setDate(fd.name, $event)" />
+                  <!-- Only valid times: clinic hours in steps; an end only after the start. -->
+                  <select class="form-select datetime-time" [attr.aria-label]="meta.fieldLabel(table(), fd.name) + ' — ' + i18n.t('Time')"
+                          [required]="!!fd.f.required" [disabled]="!datePart(values()[fd.name])"
+                          (change)="setTime(fd.name, $any($event.target).value)">
+                    <option value="" [selected]="!timePart(values()[fd.name])">—</option>
+                    @for (t of timeOptions(fd.name); track t) {
+                      <option [value]="t" [selected]="t === timePart(values()[fd.name])">{{ t }}</option>
+                    }
+                  </select>
+                </div>
+              }
+              @case ('integer') {
+                <input class="form-control" type="number" inputmode="numeric" step="1" [id]="'f-' + fd.name"
+                       [required]="!!fd.f.required" [min]="fd.f.min ?? 0" [max]="fd.f.max ?? null"
+                       [value]="values()[fd.name] ?? ''" (input)="set(fd.name, ($event.target).value)">
+                @if (fd.f.max !== undefined && !fd.f.hint) {
+                  <div class="form-text">
+                    {{ i18n.t('From %s to %s', '' + (fd.f.min ?? 0), '' + fd.f.max) }}
+                    @if (fd.name === 'occurrences') { · {{ i18n.t('Empty: until the end date') }} }
+                  </div>
+                }
+              }
+              @case ('decimal') {
+                <!-- Text, not type="number": a comma (12,5) works whatever the browser's language. -->
+                <input class="form-control" type="text" inputmode="decimal" autocomplete="off" [id]="'f-' + fd.name"
+                       [required]="!!fd.f.required" [pattern]="'[0-9]+([.,][0-9]{1,' + (fd.f.decimals ?? 2) + '})?'"
+                       [value]="values()[fd.name] ?? ''" (input)="setDecimal(fd.name, $any($event.target), fd.f.decimals)">
+              }
+              @case ('vat') {
+                <input class="form-control" type="text" inputmode="numeric" pattern="[0-9]{9}" maxlength="9" autocomplete="off" [id]="'f-' + fd.name"
+                       [required]="!!fd.f.required" [value]="values()[fd.name] ?? ''" (input)="setDigits(fd.name, $any($event.target))">
+                <div class="form-text">{{ i18n.t('9 digits') }}</div>
+              }
+              @case ('phone') {
+                <input class="form-control" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="20" [id]="'f-' + fd.name"
+                       [required]="!!fd.f.required" [value]="values()[fd.name] ?? ''" (input)="setDigits(fd.name, $any($event.target))">
+              }
+              @default {
+                <input class="form-control" [id]="'f-' + fd.name" [required]="!!fd.f.required"
+                       [type]="fd.f.type === 'email' ? 'email' : 'text'"
+                       [value]="values()[fd.name] ?? ''" (input)="set(fd.name, $any($event.target).value)">
+              }
+            }
+            @if (fd.f.hint) {
+              <div class="form-text">{{ i18n.t(fd.f.hint) }}</div>
+            }
+          }
+        </div>
+      }
+    </div>
+    </div>
+    @if (isVisit()) {
+      <app-visit-materials [recordId]="id()" [(rows)]="materials" />
+    }
+    <div class="d-flex gap-2 mt-3">
+      <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? i18n.t('Saving…') : i18n.t('Save') }}</button>
+      <a class="btn btn-outline-secondary" [routerLink]="returnUrl()">{{ i18n.t('Cancel') }}</a>
+      @if (stored(); as s) {
+        <!-- Deletes cascade: the dialog lists what goes with it. Some records can't go (a past appointment). -->
+        @if (meta.canDelete(table(), s)) {
+          <button class="btn btn-outline-danger ms-auto" type="button" [disabled]="saving()" (click)="remove()">{{ i18n.t('Delete') }}</button>
+        } @else {
+          <button class="btn btn-outline-danger ms-auto" type="button" disabled [title]="i18n.t(m.deletable!.message)">{{ i18n.t('Delete') }}</button>
+        }
+      }
+    </div>
+  </form>
+
+  <!-- A duplicate species or breed ("Σκυλί" and "Σκύλος"): merge it into the other one. -->
+  @if (m.lookup && stored() && mergeOptions().length) {
+    <div class="card card-body mb-3">
+      <h2 class="h6">{{ i18n.t('Merge') }}</h2>
+      <p class="muted mb-2">{{ i18n.t(table() === 'species' ? 'A duplicate? Merge it into another species: its patients and breeds move there and this one is deleted.' : 'A duplicate? Merge it into another breed of the same species: its patients move there and this one is deleted.') }}</p>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <label class="visually-hidden" for="merge-into">{{ i18n.t('Merge into') }}</label>
+        <select id="merge-into" class="form-select merge-into" [disabled]="merging()" (change)="mergeInto.set($any($event.target).value)">
+          <option value="" [selected]="!mergeInto()">{{ i18n.t('Merge into') }}…</option>
+          @for (o of mergeOptions(); track o.id) {
+            <option [value]="o.id" [selected]="o.id === mergeInto()">{{ o.label }}</option>
+          }
+        </select>
+        <button type="button" class="btn btn-outline-danger" [disabled]="!mergeInto() || merging()" (click)="merge()">{{ i18n.t('Merge') }}</button>
+      </div>
+    </div>
+  }
+
+  <!-- What a patient takes now (the full list is with the related records below). -->
+  @if (photoFor(); as patient) {
+    <app-current-medications [patientId]="patient" />
+    <!-- What the National Companion Animal Registry asks for, ready to copy (no connection: it allows none). -->
+    <app-pet-gov-summary [patientId]="patient" />
+  }
+
+  <!-- Lab results, imaging, letters: all of a patient's, or one visit's. -->
+  @if (filesFor(); as f) {
+    <div class="toolbar section">
+      <h2 class="h5">{{ i18n.t('Files') }}</h2>
+    </div>
+    <app-attachments [patientId]="f.patient" [recordId]="f.record" />
+  }
+
+  @for (ch of children(); track ch.table) {
+    <div class="toolbar section">
+      <h2 class="h5">{{ meta.tableLabel(ch.table) }} <small class="muted">({{ childTotals()[ch.table] ?? 0 }})</small></h2>
+      @if ((childTotals()[ch.table] ?? 0) > 0) {
+        <a [routerLink]="['/records', ch.table]" [queryParams]="viewAllParams(ch.fk)">
+          {{ (childTotals()[ch.table] ?? 0) > meta.pageSize ? i18n.t('View all %d', childTotals()[ch.table] ?? 0) : i18n.t('Open list') }} →
+        </a>
+      }
+      @if (ch.table === 'clinical_history' && photoFor(); as patient) {
+        <app-weight-chart [patientId]="patient" [patientName]="stored()?.['name'] ?? ''" />
+      }
+      <a class="btn btn-primary btn-sm" [routerLink]="['/records', ch.table, 'new']" [queryParams]="childParams(ch.table, ch.fk)">+ {{ i18n.t('Add') }}</a>
+    </div>
+    <app-record-table [table]="ch.table" [filters]="childFilters()[ch.table]" [sortable]="false" [lazy]="false"
+                      (totalChange)="setChildTotal(ch.table, $event.total)" />
+  }
+}

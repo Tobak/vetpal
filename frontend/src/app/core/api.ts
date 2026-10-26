@@ -1,0 +1,75 @@
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { BACKGROUND } from './loading';
+
+/**
+ * Where the Laravel backend is served. The same path works in production
+ * (Apache: same origin) and in development (ng serve proxies it to
+ * `php artisan serve`, see proxy.conf.json). Being same-origin is what lets
+ * Sanctum's cookie login and CSRF protection work.
+ */
+export const BACKEND = '/vetpal/backend/public';
+
+export type Params = Record<string, string | number | undefined | null>;
+
+/** Thin promise-based wrapper around the backend's JSON API. */
+@Injectable({ providedIn: 'root' })
+export class Api {
+  private http = inject(HttpClient);
+
+  /** With `background`, the request doesn't show the loading screen (prefetching, "load more"). */
+  get<T>(path: string, params: Params = {}, background = false): Promise<T> {
+    return firstValueFrom(this.http.get<T>(`${BACKEND}/api/${path}`, {
+      params: toParams(params),
+      context: new HttpContext().set(BACKGROUND, background),
+    }));
+  }
+
+  post<T>(path: string, body: unknown = {}): Promise<T> {
+    return firstValueFrom(this.http.post<T>(`${BACKEND}/api/${path}`, body));
+  }
+
+  put<T>(path: string, body: unknown): Promise<T> {
+    return firstValueFrom(this.http.put<T>(`${BACKEND}/api/${path}`, body));
+  }
+
+  patch<T>(path: string, body: unknown): Promise<T> {
+    return firstValueFrom(this.http.patch<T>(`${BACKEND}/api/${path}`, body));
+  }
+
+  delete<T>(path: string): Promise<T> {
+    return firstValueFrom(this.http.delete<T>(`${BACKEND}/api/${path}`));
+  }
+
+  /** Sets the XSRF-TOKEN cookie that Angular echoes back on every change request. */
+  csrfCookie(): Promise<unknown> {
+    return firstValueFrom(this.http.get(`${BACKEND}/sanctum/csrf-cookie`));
+  }
+}
+
+function toParams(params: Params): HttpParams {
+  let p = new HttpParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== '') {
+      p = p.set(k, String(v));
+    }
+  }
+  return p;
+}
+
+/** The user-facing message of a failed API call (validation errors first). */
+export function apiErrors(err: unknown): string[] {
+  const e = err as { status?: number; error?: { errors?: unknown; message?: string } };
+  const errors = e?.error?.errors;
+  if (Array.isArray(errors)) {
+    return errors.map(String);
+  }
+  if (errors && typeof errors === 'object') {
+    return Object.values(errors as Record<string, string[]>).flat().map(String); // Laravel field => messages
+  }
+  if (e?.error?.message) {
+    return [e.error.message];
+  }
+  return [e?.status === 0 ? 'Could not reach the server.' : 'A database error occurred. Please try again.'];
+}

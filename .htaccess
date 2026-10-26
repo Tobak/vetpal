@@ -1,0 +1,53 @@
+# VetPal under Apache (XAMPP) at http://localhost/vetpal/
+#
+#   /vetpal/backend/public/...  Laravel API (backend/public has its own .htaccess)
+#   /vetpal/...                 the built Angular app (frontend/dist/vetpal/browser);
+#                               unknown paths get index.html so app links like
+#                               /vetpal/records/patients/P001 work on reload
+#
+# Nothing else is served: not Laravel's .env, code or storage, not the Angular
+# sources or node_modules. Rebuild the app with:  cd frontend && npm run build
+
+Options -Indexes
+DirectoryIndex disabled
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /vetpal/
+
+    # Only Laravel's public folder is reachable inside backend/.
+    RewriteRule ^backend/public(/|$) - [L]
+    RewriteRule ^(backend|frontend)(/|$) - [F,L]
+    RewriteRule (^|/)\. - [F,L]
+
+    # Files of the built Angular app ([END]: no further rewriting of the result).
+    RewriteCond %{DOCUMENT_ROOT}/vetpal/frontend/dist/vetpal/browser/$1 -f
+    RewriteRule ^(.+)$ frontend/dist/vetpal/browser/$1 [END]
+
+    # Any other path is a page of the app.
+    RewriteRule ^ frontend/dist/vetpal/browser/index.html [END]
+</IfModule>
+
+<IfModule mod_headers.c>
+    # Caching (versioned links). The build names files after their content
+    # (styles-7WXT6X36.css): any change gives a new name, so those files can be
+    # cached for a year. index.html — the page every app address serves, which
+    # links to those names — is always rechecked, so a new build shows at once;
+    # so is version.json, which open tabs poll to notice a new build.
+    <FilesMatch "^(index\.html|version\.json)$">
+        Header always set Cache-Control "no-cache"
+    </FilesMatch>
+    <FilesMatch "-[A-Z0-9]{8}\.(js|css|woff2?|ttf|svg|png|jpg|webp)$">
+        Header always set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+    # Not renamed by the build: linked with ?v=N in src/index.html (bump N when they change).
+    <FilesMatch "^(favicon\.(ico|svg)|apple-touch-icon\.png)$">
+        Header always set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+
+    # Scripts, styles and requests only from this site; no framing.
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "same-origin"
+</IfModule>

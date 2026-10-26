@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\RecordException;
+use App\Models\User;
+use App\Repositories\UserRepository;
+use App\Support\Tenant;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/** Session (cookie) login for the Angular app, via Sanctum's SPA authentication. */
+class AuthService
+{
+    public function __construct(private UserRepository $users, private ReferenceDataService $referenceData) {}
+
+    /** Sign in and start a fresh session; null if the credentials are wrong. */
+    public function login(Request $request, string $email, string $password, bool $remember): ?array
+    {
+        if (! Auth::guard('web')->attempt(['email' => $email, 'password' => $password], $remember)) {
+            return null;
+        }
+        if (! $request->user()->active) { // deactivated by an administrator
+            Auth::guard('web')->logout();
+            throw new RecordException([__('This account is deactivated. Contact us to activate it.')], 403);
+        }
+        $request->session()->regenerate(); // new session ID after login (session fixation)
+
+        return $this->publicUser($request->user());
+    }
+
+    /**
+     * A new account with a clinic of its own — empty, but for the standard
+     * species and breeds — signed in straight away. Null if the email is taken.
+     */
+    public function register(Request $request, string $name, string $email, string $password): ?array
+    {
+        $user = DB::transaction(function () use ($name, $email, $password) {
+            if ($this->users->existsByEmail($email)) {
+                return null;
+            }
+            $user = $this->users->create($name, $email, $password);
+            Tenant::act($user->id, fn () => $this->referenceData->seedIfEmpty());
+
+            return $user;
+        });
+        if (! $user) {
+            return null;
+        }
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
+
+        return $this->publicUser($user);
+    }
+
+    public function logout(Request $request): void
+    {
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+    }
+
+    /** What the app may know about a user (never the password hash). */
+    public function publicUser(User $user): array
+    {
+        return ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'locale' => $user->locale,
+            'plan' => $user->plan ?? 'basic', 'is_admin' => (bool) $user->is_admin];
+    }
+
+    /**
+     * Create the first login, with the standard species and breeds, if it
+     * doesn't exist. Returns the password when one was generated (so it can
+     * be shown once), otherwise null.
+     */
+    public function ensureAdmin(string $email, ?string $password): ?string
+    {
+        if ($this->users->existsByEmail($email)) {
+            return null;
+        }
+        $generated = $password ? null : Str::password(16, symbols: false);
+        $user = $this->users->create('Administrator', $email, $password ?: $generated);
+        Tenant::act($user->id, fn () => $this->referenceData->seedIfEmpty());
+
+        return $generated;
+    }
+}

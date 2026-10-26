@@ -1,0 +1,334 @@
+<?php
+
+namespace Tests\Feature\Http\Controllers\Api;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\CreatesClinicRecords;
+use Tests\TestCase;
+
+/** /api/records/{table} over HTTP on the real database. */
+class RecordControllerTest extends TestCase
+{
+    use CreatesClinicRecords, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedClinic();
+        app()->setLocale('en');
+    }
+
+    /* ------------------------------------------------------------- create */
+
+    public function test_create_generates_the_next_id(): void
+    {
+        $patient = $this->makePatient();
+        $this->api()->getJson('/api/records/appointments/next-id')->assertJsonPath('id', 'A001');
+        $this->api()->postJson('/api/records/appointments', [
+            'appointment_id' => 'A999', // ignored: IDs are generated
+            'patient_id' => $patient->patient_id, 'start_time' => '2026-10-21T10:00', 'status' => 'scheduled',
+        ])->assertCreated()->assertJsonPath('data.appointment_id', 'A001')->assertJsonPath('data.start_time', '2026-10-21 10:00:00')
+            ->assertJsonPath('message', 'Record A001 created.');
+        $this->assertDatabaseMissing('appointments', ['appointment_id' => 'A999']);
+    }
+
+    public function test_create_validates_fields(): void
+    {
+        $this->api()->postJson('/api/records/owners', ['email' => 'not-an-email'])->assertStatus(422)
+            ->assertJsonFragment(['The field «Name» is required'])
+            ->assertJsonFragment(["Email: invalid email 'not-an-email'"]);
+    }
+
+    public function test_appointment_end_must_be_after_its_start(): void
+    {
+        $patient = $this->makePatient();
+        $base = ['patient_id' => $patient->patient_id, 'start_time' => '2026-10-21T10:00', 'status' => 'scheduled'];
+        $this->api()->postJson('/api/records/appointments', $base + ['end_time' => '2026-10-21T09:30'])->assertStatus(422)
+            ->assertJsonFragment(['«End Time» must be after «start time»']);
+        $this->api()->postJson('/api/records/appointments', $base + ['end_time' => '2026-10-21T10:00'])->assertStatus(422);
+        $this->api()->postJson('/api/records/appointments', $base + ['end_time' => '2026-10-21T10:30'])->assertCreated();
+        $this->api()->postJson('/api/records/appointments', $base)->assertCreated(); // no end: fine
+    }
+
+    public function test_reminders_take_whole_numbers_and_at_most_50_years(): void
+    {
+        $patient = $this->makePatient();
+        $base = ['patient_id' => $patient->patient_id, 'title' => 'Εμβόλιο', 'start_date' => '2026-11-01'];
+        $this->api()->postJson('/api/records/reminders', $base + ['every_years' => '51'])->assertStatus(422)
+            ->assertJsonFragment(['Every (years): must be between 0 and 50']);
+        $this->api()->postJson('/api/records/reminders', $base + ['every_days' => '1.5'])->assertStatus(422)
+            ->assertJsonFragment(['Every (days): must be a whole number']);
+        $this->api()->postJson('/api/records/reminders', $base + ['every_years' => '50', 'every_months' => '1'])->assertStatus(422)
+            ->assertJsonFragment(['The repeat interval can be at most 50 years']);
+
+        $this->api()->postJson('/api/records/reminders', $base + ['every_months' => '6', 'every_days' => ''])->assertCreated()
+            ->assertJsonPath('data.every_months', 6)->assertJsonPath('data.every_days', 0)->assertJsonPath('data.every_years', 0);
+        $this->assertDatabaseCount('notifications', 101); // every 6 months for 50 years
+
+        $this->api()->postJson('/api/records/reminders', $base + ['every_days' => '14', 'occurrences' => '4'])->assertCreated()
+            ->assertJsonPath('data.occurrences', 4);
+        $this->assertDatabaseCount('notifications', 105);
+        $this->api()->postJson('/api/records/reminders', $base + ['every_days' => '1', 'occurrences' => '0'])->assertStatus(422)
+            ->assertJsonFragment(['Number of times: must be between 1 and 18263']);
+    }
+
+    public function test_phone_numbers_are_stored_as_digits_only(): void
+    {
+        $this->api()->postJson('/api/records/owners', ['name' => 'Νίκος', 'phone' => '+30 (690) 123-45.67'])->assertCreated()
+            ->assertJsonPath('data.phone', '306901234567');
+        $this->api()->postJson('/api/records/owners', ['name' => 'Νίκος', 'phone' => '690abc'])->assertStatus(422)
+            ->assertJsonFragment(["Phone: invalid phone number '690abc' (digits only)"]);
+    }
+
+    public function test_owners_vat_numbers_are_checked_and_unique(): void
+    {
+        $this->api()->postJson('/api/records/owners', ['name' => 'Νίκος', 'vat_number' => 'EL 094 019 245'])->assertCreated()
+            ->assertJsonPath('data.vat_number', '094019245');
+        $this->api()->postJson('/api/records/owners', ['name' => 'Ελένη', 'vat_number' => '094019245'])->assertStatus(422)
+            ->assertJsonFragment(['Duplicate value: VAT number must be unique.']);
+        $this->api()->postJson('/api/records/owners', ['name' => 'Ελένη', 'vat_number' => '123456789'])->assertStatus(422)
+            ->assertJsonFragment(["VAT number: invalid VAT number '123456789' (9 digits)"]);
+        $this->api()->postJson('/api/records/owners', ['name' => 'Ελένη'])->assertCreated(); // optional
+        $this->api()->postJson('/api/records/owners', ['name' => 'Γιώργος'])->assertCreated(); // several owners without one
+    }
+
+    public function test_meta_tells_the_form_which_times_to_offer(): void
+    {
+        $this->api()->getJson('/api/meta')
+            ->assertJsonPath('tables.appointments.fields.start_time.hours', [8, 20])
+            ->assertJsonPath('tables.appointments.fields.start_time.step', 15)
+            ->assertJsonPath('tables.appointments.fields.end_time.after', 'start_time')
+            ->assertJsonPath('tables.reminders.fields.every_years.max', 50)
+            ->assertJsonPath('tables.owners.fields.phone.type', 'phone')
+            ->assertJsonMissingPath('tables.reminders.validator');
+    }
+
+    public function test_breed_must_belong_to_species(): void
+    {
+        $owner = $this->create('owners', ['name' => 'Test']);
+        $this->api()->postJson('/api/records/patients', [
+            'owner_id' => $owner->owner_id, 'name' => 'Rex', 'species_id' => $this->speciesId('Dog'), 'breed_id' => $this->breedId('Cat', 'Persian'),
+        ])->assertStatus(422)->assertJsonFragment(['«Breed» does not belong to the selected «species»']);
+    }
+
+    public function test_option_values_accept_codes_and_labels_in_any_language(): void
+    {
+        $owner = $this->create('owners', ['name' => 'Test']);
+        foreach (['Female', 'female', 'Θηλυκό', 'ΘΗΛΥΚΟ'] as $sex) {
+            $this->api()->postJson('/api/records/patients', ['owner_id' => $owner->owner_id, 'name' => 'Bella', 'species_id' => $this->speciesId('Cat'), 'sex' => $sex])
+                ->assertCreated()->assertJsonPath('data.sex', 'Female');
+        }
+        $this->api()->postJson('/api/records/patients', ['owner_id' => $owner->owner_id, 'name' => 'X', 'species_id' => $this->speciesId('Cat'), 'sex' => 'Dog'])
+            ->assertStatus(422);
+    }
+
+    /* ------------------------------------------------------ list & search */
+
+    public function test_list_search_sort_filter_and_paging(): void
+    {
+        $patient = $this->makePatient();
+        $vet = $this->create('veterinarians', ['name' => 'Δρ. Τεστ', 'status' => 'active']);
+        foreach (range(1, 30) as $i) {
+            $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => sprintf('2026-11-%02d 10:00:00', min($i, 28)),
+                'status' => $i % 3 ? 'scheduled' : 'completed', 'reason' => "Visit $i", 'veterinarian_id' => $vet->veterinarian_id]);
+        }
+        $page = $this->api()->getJson('/api/records/appointments?sort=reason&dir=desc&limit=25')->assertOk();
+        $page->assertJsonPath('total', 30)->assertJsonCount(25, 'data')->assertJsonPath('data.0.reason', 'Visit 9');
+        $page->assertJsonPath('labels.patient_id.'.$patient->patient_id, 'Λούνα');
+        $this->api()->getJson('/api/records/appointments?offset=25&limit=25')->assertJsonCount(5, 'data');
+
+        // Option labels are searchable in both languages; % and _ are literal.
+        $this->api()->getJson('/api/records/appointments?q=ολοκληρω')->assertJsonPath('total', 10);
+        $this->api()->getJson('/api/records/appointments?q=Completed')->assertJsonPath('total', 10);
+        $this->api()->getJson('/api/records/appointments?q=%25')->assertJsonPath('total', 0);
+        $this->api()->getJson('/api/records/appointments?patient_id='.$patient->patient_id)->assertJsonPath('total', 30);
+        $this->api()->getJson('/api/records/patients')->assertJsonPath('counts.appointments.'.$patient->patient_id, 30);
+    }
+
+    public function test_owners_are_found_by_phone_or_vat_number_however_typed(): void
+    {
+        $this->create('owners', ['name' => 'Μαρία', 'phone' => '306900000001', 'vat_number' => '094019245']);
+        $this->create('owners', ['name' => 'Νίκος', 'phone' => '302310555101', 'vat_number' => '090000045']);
+
+        foreach (['306900000001', '690 000 0001', '+30 690-000-0001', '094019245', 'EL 094 019 245', '094.019'] as $q) {
+            $this->api()->getJson('/api/records/owners?q='.urlencode($q))->assertJsonPath('total', 1)->assertJsonPath('data.0.name', 'Μαρία');
+        }
+        $this->api()->getJson('/api/records/owners?q='.urlencode('2310 555'))->assertJsonPath('total', 1)->assertJsonPath('data.0.name', 'Νίκος');
+        $this->api()->getJson('/api/records/owners?q=30')->assertJsonPath('total', 2);
+    }
+
+    public function test_future_appointments_can_only_be_scheduled_or_cancelled(): void
+    {
+        $patient = $this->makePatient();
+        $tomorrow = now()->addDay()->format('Y-m-d\T10:00');
+        $base = ['patient_id' => $patient->patient_id, 'start_time' => $tomorrow];
+        $this->api()->postJson('/api/records/appointments', $base + ['status' => 'completed'])->assertStatus(422)
+            ->assertJsonFragment(['«Status» can only be Scheduled / Cancelled while «start time» is in the future']);
+        $this->api()->postJson('/api/records/appointments', $base + ['status' => 'no_show'])->assertStatus(422);
+        $id = $this->api()->postJson('/api/records/appointments', $base + ['status' => 'cancelled'])->assertCreated()->json('data.appointment_id');
+        $this->api()->putJson("/api/records/appointments/$id", $base + ['status' => 'completed'])->assertStatus(422);
+        $this->api()->putJson("/api/records/appointments/$id", ['start_time' => now()->subDay()->format('Y-m-d\T10:00')] + $base + ['status' => 'completed'])->assertOk();
+        $this->api()->getJson('/api/meta')->assertJsonPath('tables.appointments.fields.status.future.options', ['scheduled', 'cancelled']);
+    }
+
+    public function test_appointments_can_be_deleted_only_while_scheduled_and_upcoming(): void
+    {
+        $patient = $this->makePatient();
+        $make = fn (string $start, string $status) => $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => $start, 'status' => $status])->appointment_id;
+        $upcoming = $make(now()->addHour()->format('Y-m-d H:i:s'), 'scheduled');
+        $started = $make(now()->subMinute()->format('Y-m-d H:i:s'), 'scheduled');
+        $cancelled = $make(now()->addDay()->format('Y-m-d H:i:s'), 'cancelled');
+        $completed = $make(now()->subDay()->format('Y-m-d H:i:s'), 'completed');
+
+        foreach ([$started, $cancelled, $completed] as $id) {
+            $this->api()->deleteJson("/api/records/appointments/$id")->assertStatus(409)
+                ->assertJsonPath('errors.0', "Only scheduled appointments that haven't started yet can be deleted.");
+            $this->assertDatabaseHas('appointments', ['appointment_id' => $id]);
+        }
+        $this->api()->deleteJson("/api/records/appointments/$upcoming")->assertOk();
+        $this->assertDatabaseMissing('appointments', ['appointment_id' => $upcoming]);
+        $this->api()->getJson('/api/meta')->assertJsonPath('tables.appointments.deletable.status', 'scheduled');
+    }
+
+    public function test_clinical_history_list_shows_and_finds_the_patients_owner(): void
+    {
+        $luna = $this->makePatient(); // owner Μαρία Παπαδοπούλου
+        $other = $this->create('owners', ['name' => 'Νίκος Γεωργίου']);
+        $roki = $this->create('patients', ['owner_id' => $other->owner_id, 'name' => 'Ρόκι', 'species_id' => $this->speciesId('Dog')]);
+        $this->create('clinical_history', ['patient_id' => $luna->patient_id, 'visit_date' => '2026-10-01']);
+        $this->create('clinical_history', ['patient_id' => $roki->patient_id, 'visit_date' => '2026-10-02']);
+
+        $this->api()->getJson('/api/records/clinical_history')
+            ->assertJsonPath('labels.patient_id.'.$luna->patient_id, 'Λούνα — Μαρία Παπαδοπούλου')
+            ->assertJsonPath('labels.patient_id.'.$roki->patient_id, 'Ρόκι — Νίκος Γεωργίου');
+        $this->api()->getJson('/api/records/clinical_history?q=Γεωργίου')->assertJsonPath('total', 1)->assertJsonPath('data.0.patient_id', $roki->patient_id);
+        $this->api()->getJson('/api/records/clinical_history?q=παπαδοπουλου')->assertJsonPath('total', 1);
+        // Other lists keep the plain name.
+        $this->create('appointments', ['patient_id' => $luna->patient_id, 'start_time' => '2026-11-02 10:00:00', 'status' => 'scheduled']);
+        $this->api()->getJson('/api/records/appointments')->assertJsonPath('labels.patient_id.'.$luna->patient_id, 'Λούνα');
+    }
+
+    public function test_search_finds_records_by_linked_names(): void
+    {
+        $luna = $this->makePatient(); // owner Μαρία Παπαδοπούλου
+        $other = $this->create('owners', ['name' => 'Νίκος Γεωργίου']);
+        $this->create('patients', ['owner_id' => $other->owner_id, 'name' => 'Ρόκι', 'species_id' => $this->speciesId('Dog')]);
+        $vet = $this->create('veterinarians', ['name' => 'Δρ. Ιωάννα Μελετίου', 'status' => 'active']);
+        $this->create('appointments', ['patient_id' => $luna->patient_id, 'start_time' => '2026-11-02 10:00:00', 'status' => 'scheduled', 'veterinarian_id' => $vet->veterinarian_id]);
+
+        $this->api()->getJson('/api/records/patients?q=Παπαδοπούλου')->assertJsonPath('total', 1)->assertJsonPath('data.0.name', 'Λούνα');
+        $this->api()->getJson('/api/records/patients?q=παπαδοπουλου')->assertJsonPath('total', 1);
+        $this->api()->getJson('/api/records/patients?q=Γεωργίου')->assertJsonPath('total', 1)->assertJsonPath('data.0.name', 'Ρόκι');
+        $this->api()->getJson('/api/records/patients?q=Σκύλος')->assertJsonPath('total', 2);
+        $this->api()->getJson('/api/records/appointments?q=Λούνα')->assertJsonPath('total', 1);
+        $this->api()->getJson('/api/records/appointments?q=Μελετίου')->assertJsonPath('total', 1);
+        $this->api()->getJson('/api/records/patients?q=Κανένας')->assertJsonPath('total', 0);
+    }
+
+    public function test_sorting_follows_the_names_and_labels_shown(): void
+    {
+        $dog = $this->speciesId('Dog');
+        foreach (['Ωραιόπουλος', 'Άλφα', 'Μαρία', 'Βήτα'] as $i => $ownerName) {
+            $owner = $this->create('owners', ['name' => $ownerName]);
+            $this->create('patients', ['owner_id' => $owner->owner_id, 'name' => ['Ζωή', 'Έλλη', 'Άρης', 'Ίρις'][$i], 'species_id' => $dog]);
+        }
+        $names = fn (string $url) => collect($this->api()->getJson($url)->json('data'))->pluck('name')->all();
+        $this->assertSame(['Έλλη', 'Ίρις', 'Άρης', 'Ζωή'], $names('/api/records/patients?sort=owner_id&dir=asc'));
+        $this->assertSame(['Ζωή', 'Άρης', 'Ίρις', 'Έλλη'], $names('/api/records/patients?sort=owner_id&dir=desc'));
+        $this->assertSame(['Άρης', 'Έλλη', 'Ζωή', 'Ίρις'], $names('/api/records/patients?sort=name&dir=asc'));
+
+        $patient = $this->create('patients', ['owner_id' => $owner->owner_id, 'name' => 'X', 'species_id' => $dog]);
+        foreach (['scheduled', 'completed', 'cancelled', 'no_show'] as $status) {
+            $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-11-02 10:00:00', 'status' => $status]);
+        }
+        $statuses = fn (string $locale) => collect($this->api()->getJson('/api/records/appointments?sort=status&dir=asc', ['X-Locale' => $locale])->json('data'))->pluck('status')->all();
+        $this->assertSame(['cancelled', 'no_show', 'completed', 'scheduled'], $statuses('el')); // Ακυρώθηκε, Δεν προσήλθε, Ολοκληρώθηκε, Προγραμματισμένο
+        $this->assertSame(['cancelled', 'completed', 'no_show', 'scheduled'], $statuses('en'));
+    }
+
+    public function test_hostile_query_parameters_are_harmless(): void
+    {
+        $this->makePatient();
+        $this->api()->getJson('/api/records/patients?sort=name`;DROP TABLE patients;--&dir=asc;DROP')->assertOk()->assertJsonPath('options.sort', 'patient_id');
+        $this->api()->getJson('/api/records/patients?q[]=x&sort[]=y&owner_id[]=z')->assertOk()->assertJsonPath('total', 1);
+        $this->api()->getJson("/api/records/patients?q=' OR 1=1 --")->assertOk()->assertJsonPath('total', 0);
+        $this->api()->getJson('/api/records/users')->assertNotFound(); // not a Registry table
+        $this->assertDatabaseCount('patients', 1);
+    }
+
+    /* ------------------------------------------- show, update, delete */
+
+    public function test_show_returns_the_record_with_linked_names(): void
+    {
+        $patient = $this->makePatient();
+        $this->api()->getJson('/api/records/patients/'.$patient->patient_id)->assertOk()
+            ->assertJsonPath('data.name', 'Λούνα')->assertJsonPath('labels.owner_id.'.$patient->owner_id, 'Μαρία Παπαδοπούλου');
+    }
+
+    public function test_update_keeps_the_id_and_validates(): void
+    {
+        $patient = $this->makePatient();
+        $this->api()->putJson('/api/records/patients/'.$patient->patient_id, [
+            'patient_id' => 'P999', 'owner_id' => $patient->owner_id, 'name' => 'Luna II', 'species_id' => $patient->species_id,
+        ])->assertOk()->assertJsonPath('data.patient_id', $patient->patient_id)->assertJsonPath('data.name', 'Luna II');
+        $this->api()->putJson('/api/records/patients/'.$patient->patient_id, ['name' => ''])->assertStatus(422);
+        $this->api()->putJson('/api/records/patients/P404', ['name' => 'x'])->assertNotFound();
+    }
+
+    public function test_deleting_an_owner_deletes_their_pets_and_everything_of_theirs(): void
+    {
+        Storage::fake('local');
+        $patient = $this->makePatient();
+        $vet = $this->create('veterinarians', ['name' => 'Δρ. Α', 'status' => 'active']);
+        $past = $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2020-01-01 10:00:00', 'status' => 'completed', 'veterinarian_id' => $vet->veterinarian_id]);
+        $this->create('clinical_history', ['patient_id' => $patient->patient_id, 'appointment_id' => $past->appointment_id, 'visit_date' => '2020-01-01']);
+        $this->api()->postJson('/api/records/reminders', ['patient_id' => $patient->patient_id, 'title' => 'Εμβόλιο', 'start_date' => '2030-01-01'])->assertCreated();
+        $file = tempnam(sys_get_temp_dir(), 'pdf');
+        file_put_contents($file, "%PDF-1.4\n%%EOF\n");
+        $this->api()->post("/api/patients/$patient->patient_id/attachments", ['file' => new UploadedFile($file, 'lab.pdf', null, null, true), 'kind' => 'lab'], ['Accept' => 'application/json'])->assertCreated();
+        $this->assertCount(1, Storage::disk('local')->allFiles('attachments'));
+
+        $this->api()->getJson("/api/records/owners/$patient->owner_id/delete-preview")->assertOk()
+            ->assertJsonPath('counts', ['patients' => 1, 'appointments' => 1, 'clinical_history' => 1, 'reminders' => 1])
+            ->assertJsonPath('files', 1);
+        $this->api()->deleteJson("/api/records/owners/$patient->owner_id")->assertOk()->assertJsonPath('message', 'Record deleted.');
+
+        foreach (['owners', 'patients', 'appointments', 'clinical_history', 'reminders', 'notifications', 'attachments'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+        $this->assertSame([], Storage::disk('local')->allFiles('attachments'), 'the stored file is removed too');
+        $this->assertDatabaseHas('veterinarians', ['veterinarian_id' => $vet->veterinarian_id]); // only what belongs to the owner
+        $this->api()->deleteJson('/api/records/owners/'.$patient->owner_id)->assertNotFound();
+    }
+
+    public function test_a_history_entry_only_loses_its_link_when_its_appointment_goes(): void
+    {
+        $patient = $this->makePatient();
+        $future = $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => now()->addDay()->format('Y-m-d 10:00:00'), 'status' => 'scheduled']);
+        $entry = $this->create('clinical_history', ['patient_id' => $patient->patient_id, 'appointment_id' => $future->appointment_id, 'visit_date' => '2026-10-01']);
+        $this->api()->getJson("/api/records/appointments/$future->appointment_id/delete-preview")->assertJsonPath('counts', [])->assertJsonPath('files', 0);
+        $this->api()->deleteJson("/api/records/appointments/$future->appointment_id")->assertOk();
+        $this->assertDatabaseHas('clinical_history', ['record_id' => $entry->record_id, 'appointment_id' => null]);
+    }
+
+    /* ------------------------------------------------------------ options */
+
+    public function test_options_tell_namesakes_apart_and_carry_owner_and_parent(): void
+    {
+        $this->create('owners', ['name' => 'Φωτεινή Βλάχου', 'phone' => '111']);
+        $this->create('owners', ['name' => 'Φωτεινή Βλάχου', 'phone' => '222']);
+        $labels = collect($this->api()->getJson('/api/records/owners/options')->json('data'))->pluck('label');
+        $this->assertContains('Φωτεινή Βλάχου (111)', $labels);
+        $this->assertContains('Φωτεινή Βλάχου (222)', $labels);
+
+        $patient = $this->makePatient();
+        $option = collect($this->api()->getJson('/api/records/patients/options')->json('data'))->firstWhere('id', $patient->patient_id);
+        $this->assertSame('Λούνα — Μαρία Παπαδοπούλου', $option['label']);
+        $this->assertSame(['id' => $patient->owner_id, 'table' => 'owners', 'label' => 'Μαρία Παπαδοπούλου', 'contact' => ['306900000001', 'maria@example.com']], $option['info']);
+
+        $breed = collect($this->api()->getJson('/api/records/breeds/options')->json('data'))->firstWhere('id', $this->breedId('Cat', 'Persian'));
+        $this->assertSame($this->speciesId('Cat'), $breed['parent']);
+    }
+}

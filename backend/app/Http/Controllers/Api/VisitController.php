@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Services\VisitService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * POST /visits and PUT /visits/{id} — a clinical history entry with the
+ * materials used in it ({...fields, materials: [...]}), saved together.
+ */
+class VisitController extends Controller
+{
+    public function store(Request $request, VisitService $visits): JsonResponse
+    {
+        $saved = $visits->save(null, $request->except('materials'), $request->input('materials'));
+
+        return response()->json(['message' => __('Record :id created.', ['id' => $saved['id']]), 'data' => $saved['data']], 201);
+    }
+
+    public function update(Request $request, VisitService $visits, string $id): JsonResponse
+    {
+        $saved = $visits->save($id, $request->except('materials'), $request->input('materials'));
+
+        return response()->json(['message' => __('Record updated.'), 'data' => $saved['data']]);
+    }
+}

@@ -1,0 +1,415 @@
+/* VetPal: app styles on top of Bootstrap 5 (angular.json loads bootstrap.min.css first). */
+:root {
+  --bg: #f6f7f9; --fg: #1d2330; --muted: #6b7385; --line: #e2e5eb;
+  --card: #fff; --accent: #2f7d6d; --accent-soft: #e7f0f0; --danger: #c0392b;
+  /* Brand colour for Bootstrap components */
+  --bs-primary: #2f7d6d; --bs-primary-rgb: 47, 125, 109;
+  --bs-link-color: #2f7d6d; --bs-link-color-rgb: 47, 125, 109;
+  --bs-link-hover-color: #24604f; --bs-link-hover-color-rgb: 36, 96, 79;
+  --bs-body-bg: var(--bg);
+}
+.btn-primary {
+  --bs-btn-bg: #2f7d6d; --bs-btn-border-color: #2f7d6d;
+  --bs-btn-hover-bg: #286b5d; --bs-btn-hover-border-color: #265f53;
+  --bs-btn-active-bg: #24604f; --bs-btn-active-border-color: #24604f;
+  --bs-btn-disabled-bg: #2f7d6d; --bs-btn-disabled-border-color: #2f7d6d;
+}
+/* Fields white on the grey page (Bootstrap takes the page colour); read-only and disabled ones stay grey. */
+.form-control, .form-select { background-color: var(--card); }
+.form-control[readonly], .form-control:disabled, .form-select:disabled { background-color: var(--bg); }
+.form-control:focus, .form-select:focus { border-color: #8fc0b5; box-shadow: 0 0 0 .2rem rgba(47, 125, 109, .2); }
+.muted { color: var(--muted); }
+/* Links are bold instead of underlined; link-built blocks (buttons, menus, calendar cards,
+   counters) keep their own weight. */
+a { text-decoration: none; font-weight: 600; }
+.stat, .cal-event { font-weight: 400; }
+h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
+
+/* Header */
+.navbar-brand { color: var(--fg); }
+/* The paw mark (same image as the favicon) before the name. */
+.logo { display: inline-block; vertical-align: -.3em; margin-right: .4rem; }
+.navbar .nav-link { border-radius: 6px; padding-left: .7rem !important; padding-right: .7rem !important; }
+.navbar .nav-link.active { background: var(--bg); color: var(--fg); }
+/* The folded (phone / narrow screen) menu, when open: a light grey panel like the page, edge to edge;
+   white on hover, and the current page white with a teal marker. */
+@media (max-width: 1199.98px) {
+  .navbar-collapse { margin: .5rem -.75rem -.5rem; padding: .5rem .75rem .75rem; background: var(--bg); border-top: 1px solid var(--line); }
+  .navbar .nav-link:hover, .navbar .nav-link:focus-visible { background: #fff; color: var(--fg); }
+  .navbar .nav-link.active { background: #fff; color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+}
+/* One-row menu from 1200px: on narrower desktops (and longer Greek/Spanish labels) tighter links, no user name. */
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+  .navbar .nav-link { padding-left: .4rem !important; padding-right: .4rem !important; }
+  .navbar .nav-user-name { display: none; }
+  .navbar-brand { margin-right: .5rem; }
+}
+.nav-sep { width: 1px; background: var(--line); margin: .35rem .4rem; }
+.lang-switch { position: relative; }
+/* Messages — server replies, errors, warnings: a card in the app's style with a coloured
+   edge and a round ✓ / ! mark (restyles Bootstrap's .alert everywhere). */
+.alert { --kind: var(--accent); position: relative; padding: .7rem 1rem .7rem 2.9rem; border: 1px solid var(--line); border-left: 4px solid var(--kind); border-radius: 10px; background: var(--card); color: var(--fg); box-shadow: 0 2px 8px rgba(29, 35, 48, .07); }
+.alert::before { content: "✓"; position: absolute; left: .85rem; top: .72rem; display: flex; align-items: center; justify-content: center; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: var(--kind); color: #fff; font-size: .75rem; font-weight: 700; line-height: 1; }
+.alert-success { --kind: var(--accent); }
+.alert-danger { --kind: var(--danger); }
+.alert-warning { --kind: #c27c0e; }
+.alert-danger::before, .alert-warning::before { content: "!"; }
+.alert ul { margin-bottom: 0; padding-left: 1.1rem; }
+.alert ul:has(> li:only-child) { padding-left: 0; list-style: none; } /* one message: no bullet */
+.alert-dismissible { padding-right: 2.9rem; }
+.alert-dismissible .btn-close { position: absolute; top: .5rem; right: .5rem; padding: .55rem; }
+/* Confirmation dialog (shared/confirm-dialog.ts): a card over a dimmed page. */
+.dialog-backdrop { position: fixed; inset: 0; z-index: 1080; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(29, 35, 48, .45); }
+.dialog { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .25rem 1rem; width: min(30rem, 100%); padding: 1.4rem 1.5rem 1.2rem; border-radius: 14px; background: var(--card); color: var(--fg); box-shadow: 0 18px 48px rgba(29, 35, 48, .28); }
+.dialog-icon { display: flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.dialog-icon.danger { background: #fdecea; color: var(--danger); }
+.dialog-text h2 { margin: .45rem 0 .35rem; }
+.dialog-message { margin: 0 0 .5rem; color: var(--muted); overflow-wrap: anywhere; }
+.dialog-details { margin: .25rem 0 .25rem; padding: .55rem .8rem; border-radius: 8px; background: #fdf3f2; border: 1px solid #f6d5d1; font-size: .9rem; }
+.dialog-details strong { color: var(--danger); }
+.dialog-details ul { margin: .25rem 0 0; padding-left: 1.1rem; }
+.dialog-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: .5rem; margin-top: .9rem; }
+.update-bar { display: flex; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--accent); color: #fff; font-size: .9rem; }
+/* An administrator is viewing another account ("log in as"): a standing reminder with the way back. */
+.impersonation-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: #8a4b00; color: #fff; font-size: .9rem; position: sticky; top: 0; z-index: 1030; }
+.lang-current { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .4rem; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-size: .8rem; font-weight: 600; cursor: pointer; }
+.lang-current:hover { border-color: var(--muted); }
+.lang-current .caret { font-size: .65rem; color: var(--muted); }
+.lang-switch .dropdown-menu { position: absolute; top: calc(100% + 4px); right: 0; min-width: 10rem; }
+.lang-switch .dropdown-item { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
+.lang-switch .dropdown-item.active { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+.lang-switch svg { width: 24px; height: 16px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); display: block; }
+
+/* Page toolbars */
+.toolbar { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin-bottom: 1rem; }
+.toolbar h1, .toolbar h2 { margin: 0; flex: 1 1 auto; }
+.toolbar .search { flex: 0 1 16rem; }
+.section { margin-top: 2rem; margin-bottom: .5rem; }
+
+/* Data tables fit the page width: text wraps onto new lines inside its
+   column, and long unbroken values (emails, microchips) may break anywhere,
+   so columns can shrink as far as needed. Low-priority columns are hidden on
+   small screens with Bootstrap's d-none d-{bp}-table-cell. */
+.data-table { background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.data-table .table { margin: 0; width: 100%; }
+/* Striped rows: grey, white, grey… (the hover highlight still shows on both). */
+.data-table tbody tr:nth-child(odd) > * { --bs-table-bg: #f1f3f6; }
+.data-table tbody tr:nth-child(even) > * { --bs-table-bg: #fff; }
+.data-table th, .data-table td { white-space: normal; overflow-wrap: anywhere; word-break: normal; hyphens: auto; }
+/* Column titles never wrap or break: each column is at least as wide as its title. */
+.data-table th { font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: #fafbfc; white-space: nowrap; overflow-wrap: normal; hyphens: none; }
+.data-table .tag { display: inline-block; white-space: normal; }
+th.sortable > a { color: inherit; text-decoration: none; }
+th.sorted > a { color: var(--fg); }
+.arrows { display: inline-flex; flex-direction: column; vertical-align: middle; margin-left: .3rem; line-height: .7; font-size: .6rem; overflow-wrap: normal; }
+.arrows a { color: #c3c8d2; text-decoration: none; }
+.arrows a:hover, .arrows a.on { color: var(--accent); }
+.related a { display: inline-block; margin-right: .6rem; text-decoration: none; overflow-wrap: normal; }
+.count { display: inline-block; min-width: 1.4em; padding: 0 .35em; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: .8rem; text-align: center; }
+.data-table .row-actions { white-space: nowrap; overflow-wrap: normal; width: 1%; text-align: right; }
+.row-actions form { display: inline; margin-left: .1rem; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; vertical-align: middle; }
+.icon-btn svg { display: block; }
+.icon-btn:disabled { opacity: .3; cursor: not-allowed; }
+/* A patient's card: photo beside the fields (above them on phones). */
+.form-layout.with-photo { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+@media (max-width: 767.98px) { .form-layout.with-photo { grid-template-columns: minmax(0, 1fr); } }
+.patient-photo { margin: 0; display: flex; flex-direction: column; align-items: center; gap: .5rem; }
+.patient-photo img, .patient-photo-empty { width: 180px; height: 180px; border-radius: 12px; }
+.patient-photo a img { display: block; object-fit: cover; box-shadow: 0 0 0 1px var(--line); }
+.patient-photo-empty { display: flex; align-items: center; justify-content: center; background: var(--bg); border: 1px dashed var(--line); }
+.patient-photo-empty img { width: 64px; height: 64px; opacity: .45; }
+.patient-photo-empty.loading img { opacity: 0; }
+.photo-credit { max-width: 180px; color: var(--muted); font-size: .7rem; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+.photo-credit a { color: inherit; }
+.patient-photo figcaption { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; }
+/* Files: type and date, then a drop zone. */
+.attach-add { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 10rem) minmax(0, 1fr); gap: .5rem; align-items: stretch; }
+@media (max-width: 767.98px) { .attach-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .attach-add .drop-zone { grid-column: 1 / -1; } }
+.drop-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; min-height: 3.2rem; padding: .4rem .8rem; margin: 0; border: 2px dashed var(--line); border-radius: 8px; background: var(--card); text-align: center; cursor: pointer; }
+.drop-zone:hover, .drop-zone.over, .drop-zone:focus-within { border-color: var(--accent); background: var(--accent-soft); }
+.drop-zone.busy { cursor: progress; opacity: .7; }
+/* Import from other software */
+.import-intro { max-width: 52rem; }
+/* Merging a duplicate species / breed */
+.merge-into { width: auto; min-width: 14rem; max-width: 24rem; }
+.import-drop { min-height: 9rem; }
+.import-table { width: auto; max-width: 22rem; }
+.import-name { width: auto; min-width: 14rem; max-width: 20rem; }
+.import-note { margin-bottom: .75rem; color: var(--accent); font-weight: 600; }
+.attach-title { display: inline-flex; align-items: center; gap: .5rem; }
+/* Materials menu (app.html): a dropdown under its item; inline in the folded menu. */
+.nav-dropdown { position: relative; }
+.nav-dropdown > .nav-link { border: 0; background: none; width: 100%; text-align: start; }
+.nav-dropdown .caret { font-size: .65rem; color: var(--muted); }
+.nav-dropdown .dropdown-menu { position: absolute; top: calc(100% + 4px); left: 0; min-width: 14rem; }
+.nav-dropdown .dropdown-item.active { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+@media (max-width: 1199.98px) {
+  .nav-dropdown .dropdown-menu { position: static; margin: 0 0 .25rem .75rem; border: 0; padding: 0; background: none; box-shadow: none; }
+  .nav-dropdown .dropdown-item { border-radius: 6px; padding: .4rem .7rem; }
+  .nav-dropdown .dropdown-item:hover { background: #fff; }
+}
+/* How to page (pages/how-to-page.ts): contents beside the guide on wide screens, above it on small ones. */
+.howto { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+@media (min-width: 992px) {
+  .howto { grid-template-columns: 15rem minmax(0, 1fr); align-items: start; }
+  .howto-toc { position: sticky; top: 5rem; }
+}
+.howto-toc { padding: 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.howto-toc ol { margin: .5rem 0 0; padding-left: 1.3rem; }
+.howto-toc li { padding: .15rem 0; }
+.howto-body { display: flex; flex-direction: column; gap: 1.25rem; }
+.howto-section { scroll-margin-top: 5rem; border-color: var(--line); }
+.howto-section h2 { display: flex; align-items: center; gap: .6rem; margin-bottom: .6rem; }
+.howto-num { display: inline-flex; align-items: center; justify-content: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--accent); color: #fff; font-size: .9rem; }
+.howto-intro { color: var(--muted); }
+.howto-steps { padding-left: 1.3rem; }
+.howto-steps li { margin-bottom: .45rem; }
+.howto-tip { margin: 0 0 .6rem; padding: .55rem .8rem; border-left: 4px solid #c27c0e; border-radius: 6px; background: #fdf6e8; }
+.howto-tip strong { margin-right: .3rem; color: #9a6208; }
+.howto-shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin-top: .5rem; }
+.howto-shot { margin: 0; }
+.howto-shot.wide { grid-column: 1 / -1; }
+.howto-shot-btn { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg); cursor: zoom-in; }
+.howto-shot-btn:hover, .howto-shot-btn:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 .2rem rgba(47, 125, 109, .2); }
+.howto-shot img { display: block; width: 100%; height: auto; }
+.howto-shot figcaption { margin-top: .35rem; color: var(--muted); font-size: .85rem; }
+/* DICOM viewer (pages/dicom-viewer-page.ts): dark, filling the page under the menu. */
+.attach-type.dicom { background: #23324a; color: #fff; }
+.dicom-viewer { display: flex; flex-direction: column; height: calc(100dvh - 7rem); min-height: 22rem; border-radius: 12px; overflow: hidden; background: #111418; color: #e9edf2; }
+.dv-toolbar, .dv-frames { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .5rem .6rem; background: #1b2027; border-bottom: 1px solid #2a313b; }
+.dv-frames { border-top: 1px solid #2a313b; border-bottom: 0; flex-wrap: nowrap; }
+.dv-frames .form-range { flex: 1 1 auto; }
+.dv-btn { --bs-btn-color: #e9edf2; --bs-btn-border-color: #3a4350; --bs-btn-hover-bg: #2c343f; --bs-btn-hover-color: #fff; --bs-btn-hover-border-color: #4a5462;
+  --bs-btn-active-bg: var(--accent); --bs-btn-active-border-color: var(--accent); --bs-btn-active-color: #fff; font-weight: 600; }
+.dv-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.dv-sep { width: 1px; align-self: stretch; background: #2a313b; margin: 0 .2rem; }
+.dv-body { flex: 1 1 auto; display: flex; min-height: 0; }
+.dv-list { flex: 0 0 auto; display: flex; flex-direction: column; gap: .3rem; padding: .5rem; overflow-y: auto; background: #161a20; border-right: 1px solid #2a313b; }
+.dv-thumb { width: 2.6rem; height: 2.6rem; border: 1px solid #3a4350; border-radius: 6px; background: #20262e; color: #c9d1db; font-weight: 600; }
+.dv-thumb.active { border-color: var(--accent); background: var(--accent); color: #fff; }
+.dv-thumb.failed { color: #e08b80; }
+.dv-stage { position: relative; flex: 1 1 auto; min-width: 0; touch-action: none; user-select: none; }
+.dv-stage.tool-window { cursor: ns-resize; }
+.dv-stage.tool-pan { cursor: grab; }
+.dv-stage.tool-measure { cursor: crosshair; }
+.dv-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.dv-info { position: absolute; display: flex; flex-direction: column; gap: .1rem; padding: .5rem .7rem; font-size: .8rem; line-height: 1.35; color: #e9edf2;
+  text-shadow: 0 1px 2px #000; pointer-events: none; }
+.dv-info-tl { top: 0; left: 0; }
+.dv-info-tr { top: 0; right: 0; text-align: right; }
+.dv-info-bl { bottom: 0; left: 0; flex-direction: row; gap: .8rem; }
+.dv-message { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem;
+  padding: 1rem; text-align: center; color: #c9d1db; }
+.dv-message p { max-width: 32rem; margin: 0; }
+@media (max-width: 767.98px) {
+  .dicom-viewer { height: calc(100dvh - 5.5rem); border-radius: 0; margin: -1rem -1rem 0; }
+  .dv-list { flex-direction: row; overflow-x: auto; border-right: 0; }
+  .dv-body { flex-direction: column-reverse; }
+}
+/* A patient's current medications (shared/current-medications.ts): a card under the form. */
+.current-meds { margin-bottom: 1rem; padding: .9rem 1rem; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px; background: var(--card); }
+.current-meds.empty { border-left-color: var(--line); }
+.current-med { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; padding: .35rem 0; }
+.current-med + .current-med { border-top: 1px dashed var(--line); }
+/* A visit's materials (shared/visit-materials.ts), inside its form: material, lot, quantity, remove. */
+.visit-materials { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.material-rows { display: flex; flex-direction: column; gap: .5rem; margin-bottom: .6rem; }
+.material-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; align-items: center; }
+.material-row + .material-row { padding-top: .5rem; border-top: 1px dashed var(--line); }
+.material-head { font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+@media (min-width: 768px) {
+  .material-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 6rem 30px; gap: .5rem; }
+  .material-row + .material-row { padding-top: 0; border-top: 0; }
+}
+/* Controlled-drugs register (pages/register-page.ts): in green, out red; printed without the menu. */
+.qty-in { color: var(--accent); font-weight: 600; }
+.qty-out { color: var(--danger); font-weight: 600; }
+.register-stock { max-width: 30rem; }
+.print-only { display: none; }
+@media print {
+  .navbar, .no-print, .update-bar, .alert { display: none !important; }
+  .print-only { display: block; }
+  .data-table { border: 0; }
+  .data-table .d-none { display: table-cell !important; }
+  a { color: inherit; font-weight: 400; }
+}
+/* Picture viewer (shared/lightbox.ts): the image on a card, its tools on the top right corner. */
+.lightbox-backdrop { z-index: 1090; background: rgba(29, 35, 48, .7); }
+.lightbox { margin: 0; max-width: 100%; padding: .6rem; border-radius: 14px; background: var(--card); box-shadow: 0 18px 48px rgba(29, 35, 48, .35); }
+.lightbox-frame { position: relative; }
+.lightbox-frame img { display: block; max-width: min(90vw, 1200px); max-height: calc(100vh - 7rem); border-radius: 8px; object-fit: contain; background: var(--bg); }
+.lightbox-tools { position: absolute; top: .5rem; right: .5rem; display: flex; gap: .35rem; }
+.lightbox-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .92); color: var(--fg); box-shadow: 0 2px 8px rgba(29, 35, 48, .25); cursor: pointer; font-size: 1.5rem; line-height: 1; }
+.lightbox-btn:hover, .lightbox-btn:focus-visible { background: var(--accent); color: #fff; }
+.lightbox-prev, .lightbox-next { position: absolute; top: 50%; transform: translateY(-50%); }
+.lightbox-prev { left: .5rem; }
+.lightbox-next { right: .5rem; }
+.lightbox figcaption { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem .25rem 0; font-weight: 600; overflow-wrap: anywhere; }
+.attach-thumb { width: 36px; height: 36px; object-fit: cover; border-radius: 4px; box-shadow: 0 0 0 1px var(--line); }
+.attach-type { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 4px; background: #fdecea; color: #c0392b; font-size: .65rem; font-weight: 700; }
+.icon-btn:hover, .icon-btn:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none; }
+.icon-btn.danger:hover, .icon-btn.danger:focus-visible { background: #fdecea; color: var(--danger); }
+.tag { padding: .1rem .5rem; border-radius: 999px; font-size: .8rem; background: #e6e9ee; } /* shows on white and striped rows */
+.tag.completed, .tag.active { background: #e8f6ef; }
+.tag.scheduled { background: #e7f0fd; }
+.tag.cancelled, .tag.no_show, .tag.inactive { background: #fdecea; }
+.lazy { text-align: center; padding: .75rem; }
+.filter { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: .4rem .8rem; display: inline-flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
+.filter .clear { color: var(--muted); text-decoration: none; margin-left: .5rem; }
+.bad { color: var(--danger); font-weight: 600; }
+
+/* Scrollbar mirrored above wide tables/calendar (added by app.js) */
+.top-scroll { overflow-x: auto; overflow-y: hidden; height: 14px; margin-bottom: 2px; }
+.top-scroll > div { height: 1px; }
+
+/* Cards */
+.stat { text-decoration: none; color: var(--fg); }
+.stat:hover { border-color: #b9d7d0; }
+.stat strong { display: block; font-size: 2rem; line-height: 1.1; color: var(--accent); }
+
+/* Searchable dropdown (app.js) */
+.combo { position: relative; }
+.combo-list { position: absolute; z-index: 1050; left: 0; right: 0; top: calc(100% + 2px); margin: 0; padding: .25rem 0; list-style: none; max-height: 260px; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, .08); }
+.combo-list li { padding: .4rem .7rem; cursor: pointer; }
+.combo-list li:hover, .combo-list li.active { background: var(--accent-soft); }
+.combo-list li.selected { font-weight: 600; }
+.combo-list li.empty { color: var(--muted); cursor: default; }
+
+/* Weekly calendar */
+.cal-scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+/* Day columns share the page width equally (no minimum width), and the text
+   in appointment blocks wraps to fit. */
+/* --slot-h is the height of one half-hour row: tall enough for a 30-minute
+   block to show its time, patient and reason. */
+.cal { --slot-h: 48px; display: grid; grid-template-columns: 3.25rem repeat(7, minmax(0, 1fr)); }
+@media (max-width: 767.98px) {
+  .cal { --slot-h: 64px; grid-template-columns: 2.5rem repeat(7, minmax(0, 1fr)); }
+  .cal-dayname { padding: .3rem .2rem; font-size: .7rem; text-align: center; }
+  .cal-dayname strong { display: block; }
+  .cal-hour { padding: 0 .2rem; font-size: .65rem; }
+  .cal-event { padding: .1rem .2rem; font-size: .65rem; }
+  .cal-event time { display: none; }
+  .cal-slot span { display: none !important; }
+}
+.cal-corner, .cal-dayname { position: sticky; top: 0; z-index: 2; background: #fafbfc; border-bottom: 1px solid var(--line); }
+.cal-dayname { padding: .45rem .5rem; font-size: .8rem; color: var(--muted); border-left: 1px solid var(--line); }
+.cal-dayname strong { color: var(--fg); font-weight: 600; }
+.cal-dayname.today { background: var(--accent-soft); }
+.cal-dayname.today strong { color: var(--accent); }
+.cal-hours { display: grid; align-content: start; }
+.cal-hour { height: calc(var(--slot-h) * 2); padding: 0 .4rem; font-size: .7rem; color: var(--muted); text-align: right; }
+.cal-day { position: relative; border-left: 1px solid var(--line); }
+.cal-day.today { background: #f7fbfb; }
+.cal-slot { display: block; width: 100%; height: var(--slot-h); padding: 0; border: 0; border-bottom: 1px dotted var(--line); border-radius: 0; background: none; text-align: left; cursor: pointer; box-sizing: border-box; }
+/* Loading screen: covers the page content under the menu (and blocks clicks
+   there) while a page or its data loads. Shown by app.html after a short
+   delay; the same markup in index.html covers app start-up (whole window). */
+.app-main { position: relative; min-height: calc(100vh - 57px); }
+/* Transparent: the page stays visible; only the indicator shows on top (clicks on the content are blocked). */
+.loading-screen { position: absolute; inset: 0; z-index: 1010; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .5rem; padding-top: min(25vh, 12rem); background: transparent; color: var(--muted); font-size: .85rem; }
+.loading-screen .spin-arrows { box-sizing: content-box; padding: .6rem; border-radius: 50%; background: var(--card); box-shadow: 0 2px 10px rgba(0, 0, 0, .15); }
+.loading-screen > span { padding: .1rem .6rem; border-radius: 999px; background: var(--card); box-shadow: 0 1px 4px rgba(0, 0, 0, .1); }
+.loading-screen > * { position: sticky; top: 40vh; } /* stays in view on a long, scrolled page */
+.loading-screen > span { top: calc(40vh + 4.75rem); } /* below the icon (2.75rem + its circle padding) */
+.loading-screen.boot { background: var(--bg); }
+body > app-root > .loading-screen.boot { position: fixed; } /* before Angular starts: no container yet */
+.spin-arrows { width: 2.75rem; height: 2.75rem; color: var(--accent); animation: spin-arrows 1s linear infinite; }
+@keyframes spin-arrows { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin-arrows { animation-duration: 3s; } }
+.cal-slot:nth-of-type(even) { border-bottom-style: solid; }
+.cal-slot span { display: none; font-size: .7rem; padding-left: .3rem; color: var(--accent); line-height: var(--slot-h); }
+.cal-slot:hover, .cal-slot:focus-visible { background: var(--accent-soft); outline: none; }
+.cal-slot:hover span, .cal-slot:focus-visible span { display: inline; }
+.cal-slot:hover span::before, .cal-slot:focus-visible span::before { content: "+ "; }
+.cal-event { display: block; margin: 2px 0; padding: .2rem .35rem; border-radius: 5px; border-left: 3px solid var(--accent); background: #e7f0fd; color: var(--fg); text-decoration: none; font-size: .75rem; line-height: 1.25; overflow: hidden; }
+.cal-event.placed { position: absolute; margin: 1px 0 0 1px; z-index: 1; }
+.cal-event:hover, .cal-event:focus-visible { z-index: 3; box-shadow: 0 2px 8px rgba(0, 0, 0, .15); }
+/* If a long name or reason still doesn't fit, hovering/focusing a block grows
+   it to show everything (min-height keeps at least its normal size). */
+.cal-event.placed:hover, .cal-event.placed:focus-visible { height: auto !important; }
+.cal-event.short:hover span, .cal-event.short:focus-visible span { display: block; }
+.cal-event time { color: var(--muted); margin-right: .25rem; }
+.cal-event strong { display: block; overflow-wrap: anywhere; }
+.cal-event span { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.cal-event.short span { display: none; }
+.cal-event.status-scheduled { background: #e7f0fd; border-left-color: #3b6fd8; }
+.cal-event.status-completed { background: #e8f6ef; border-left-color: #2f7d6d; }
+.cal-event.status-cancelled, .cal-event.status-no_show { background: #fdecea; border-left-color: #c0392b; }
+.cal-event.status-cancelled strong { text-decoration: line-through; }
+.cal-event.movable { cursor: grab; touch-action: none; user-select: none; -webkit-user-drag: none; }
+.cal-event.dragging { opacity: .35; }
+.cal-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
+.cal-resize:hover, .cal-event:hover .cal-resize { border-bottom: 3px solid currentColor; opacity: .35; }
+.cal-ghost { position: absolute; left: 1px; right: 3px; z-index: 5; display: flex; align-items: flex-start; padding: .15rem .35rem; border: 2px dashed var(--accent); border-radius: 5px; background: rgba(47, 125, 109, .15); color: var(--accent); font-size: .75rem; font-weight: 600; pointer-events: none; }
+.cal-ghost.bad { border-color: #c0392b; background: rgba(192, 57, 43, .12); color: #c0392b; }
+.cal-delete { position: absolute; z-index: 4; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-top: 2px; padding: 0; border: 0; border-radius: 4px; background: rgba(255, 255, 255, .75); color: var(--muted); cursor: pointer; }
+.cal-delete svg { width: 12px; height: 12px; }
+.cal-delete:hover, .cal-delete:focus-visible { background: #fdecea; color: #c0392b; outline: none; }
+.cal-filter .form-select { width: auto; min-width: 12rem; }
+.cal-filter input[type="date"] { width: auto; }
+
+/* Login page */
+.login-box { max-width: 380px; margin: 3rem auto; }
+
+/* The linked record shown under a field (e.g. a patient's owner) */
+
+/* Date picker (shared/date-picker.ts): the app's own mini calendar, in the UI language */
+.datepicker { position: relative; }
+.cal-filter .datepicker, .toolbar .datepicker { width: 11rem; }
+.datepicker > input { cursor: pointer; }
+.datepicker-popup { position: absolute; z-index: 1060; top: calc(100% + 4px); left: 0; width: 17.5rem; padding: .5rem; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
+.datepicker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .25rem; }
+.datepicker-head strong { font-size: .9rem; }
+.datepicker-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.datepicker-grid th { padding: .2rem 0; font-size: .7rem; font-weight: 600; color: var(--muted); text-align: center; text-transform: none; letter-spacing: 0; background: none; }
+.datepicker-grid td { padding: 1px; text-align: center; }
+.datepicker-day { width: 100%; height: 2rem; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--fg); font-size: .85rem; cursor: pointer; }
+.datepicker-day:hover, .datepicker-day.focus { background: var(--accent-soft); }
+.datepicker-day.other { color: #b5bac5; }
+.datepicker-day.today { font-weight: 700; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.datepicker-day.selected, .datepicker-day.selected:hover { background: var(--accent); color: #fff; }
+/* Outside the field's range (a sterilization date before birth): shown, not choosable. */
+.datepicker-day:disabled, .datepicker-day:disabled:hover { background: none; color: #c9cdd5; text-decoration: line-through; cursor: not-allowed; }
+.datepicker-foot { display: flex; justify-content: space-between; margin-top: .25rem; }
+.datetime-time { width: 7.5rem; flex: 0 0 auto; }
+@media (max-width: 575.98px) { .datepicker-popup { width: min(17.5rem, calc(100vw - 2rem)); } }
+/* Month and year views: 4 per row */
+.datepicker-title { padding: .1rem .5rem; font-weight: 600; font-size: .9rem; color: var(--fg); text-decoration: none; }
+.datepicker-title:hover { background: var(--accent-soft); color: var(--accent); }
+.datepicker-cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: .25rem 0; }
+.datepicker-cell { height: 2.6rem; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--fg); font-size: .85rem; cursor: pointer; }
+.datepicker-cell:hover, .datepicker-cell.focus { background: var(--accent-soft); }
+.datepicker-cell.today { font-weight: 700; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.datepicker-cell.selected, .datepicker-cell.selected:hover { background: var(--accent); color: #fff; }
+
+/* Login: show/hide password button at the end of the password box */
+.password-toggle { display: inline-flex; align-items: center; padding: 0 .65rem; border-color: var(--bs-border-color); color: var(--muted); background: var(--card); }
+.password-toggle:hover, .password-toggle:focus-visible { color: var(--accent); background: var(--accent-soft); border-color: var(--bs-border-color); }
+.password-toggle[aria-pressed="true"] { color: var(--accent); }
+
+/* The signed-in user in the header: a link to the profile page. */
+.nav-user { display: inline-flex; align-items: center; gap: .3rem; color: var(--muted); font-weight: 400; }
+.nav-user:hover, .nav-user.active { color: var(--accent); }
+
+/* Profile page (pages/profile-page.ts): one column of settings. */
+.profile { max-width: 560px; }
+.profile-language { max-width: 16rem; }
+
+/* A patient's details for pet.gov.gr (shared/pet-gov-summary.ts): a folded card under current medications. */
+.petgov { padding: .7rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.petgov summary { cursor: pointer; }
+.petgov-lines { display: grid; grid-template-columns: minmax(8rem, max-content) 1fr; gap: .15rem 1rem; align-items: center; }
+.petgov-lines dt { font-weight: 400; color: var(--muted); }
+.petgov-lines dd { margin: 0; display: flex; align-items: center; gap: .35rem; min-width: 0; }
+.petgov-value { overflow-wrap: anywhere; }
+@media (max-width: 575.98px) { .petgov-lines { grid-template-columns: 1fr; } .petgov-lines dd { margin-bottom: .4rem; } }
+
+/* Messages (pages/admin-page.ts, pages/support-page.ts): an unread one stands out; the text keeps its lines. */
+.admin-message.unread { border-left: 4px solid var(--danger); }
+.admin-message-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-sender { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
+.admin-reply { padding: .5rem .75rem; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 6px; white-space: pre-wrap; }
+
+/* The contact form's "are you human?" answer: a short number. */
+.contact-check { max-width: 6rem; }

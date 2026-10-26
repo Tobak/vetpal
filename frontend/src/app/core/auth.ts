@@ -1,0 +1,129 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { Api } from './api';
+import { I18n, Lang } from './i18n';
+import { Meta } from './meta';
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  /** The language chosen for the account (the app opens in it anywhere); null: not chosen yet. */
+  locale: Lang | null;
+  plan: 'trial' | 'basic' | 'clinic' | 'pro';
+  /** Manages the accounts and reads the messages (/admin); has no clinic of its own. */
+  is_admin: boolean;
+  /** Set while an administrator is viewing this account ("log in as"): who they are, so a banner can offer the way back. */
+  impersonator?: { id: number; name: string };
+}
+
+/**
+ * Session login (Sanctum SPA cookies). Each user has a clinic of their own,
+ * so whenever the user changes, what the app cached of the previous one goes.
+ */
+@Injectable({ providedIn: 'root' })
+export class Auth {
+  private api = inject(Api);
+  private meta = inject(Meta);
+  private i18n = inject(I18n);
+  /** undefined: not checked yet; null: signed out. */
+  readonly user = signal<User | null | undefined>(undefined);
+
+  async check(): Promise<boolean> {
+    if (this.user() === undefined) {
+      try {
+        this.useLocaleOf((await this.api.get<{ user: User }>('user')).user);
+      } catch {
+        this.user.set(null);
+      }
+    }
+    return !!this.user();
+  }
+
+  async login(email: string, password: string, remember: boolean): Promise<void> {
+    await this.api.csrfCookie();
+    this.signedIn((await this.api.post<{ user: User }>('login', { email, password, remember })).user);
+  }
+
+  /** A new account with an empty clinic of its own, signed in straight away. */
+  async register(name: string, email: string, password: string, passwordConfirmation: string): Promise<void> {
+    await this.api.csrfCookie();
+    this.signedIn((await this.api.post<{ user: User }>('register', { name, email, password, password_confirmation: passwordConfirmation })).user);
+  }
+
+  /**
+   * Open another account as an administrator ("log in as"), for support. Mints
+   * a one-time token in the admin panel and spends it at once; from then on the
+   * app is that account, with a banner (App shell) offering the way back.
+   */
+  async impersonate(accountId: number): Promise<void> {
+    const { token } = await this.api.post<{ token: string }>(`admin/accounts/${accountId}/impersonate`, {});
+    this.signedIn((await this.api.post<{ user: User }>('impersonate/start', { token })).user);
+  }
+
+  /** Return from an impersonated account to the administrator's own. */
+  async stopImpersonating(): Promise<void> {
+    this.signedIn((await this.api.post<{ user: User }>('impersonate/stop', {})).user);
+  }
+
+  async logout(): Promise<void> {
+    try {
+      await this.api.post('logout');
+    } finally {
+      this.meta.forgetAll();
+      this.user.set(null);
+    }
+  }
+
+  /** Name and email; a new email needs the current password. */
+  async updateDetails(name: string, email: string, currentPassword: string): Promise<string> {
+    const r = await this.api.put<{ user: User; message: string }>('user/details', { name, email, current_password: currentPassword || null });
+    this.user.set(r.user);
+    return r.message;
+  }
+
+  /** A new password; the server signs out every other device. */
+  async changePassword(currentPassword: string, password: string, confirmation: string): Promise<string> {
+    return (await this.api.put<{ message: string }>('user/password',
+      { current_password: currentPassword, password, password_confirmation: confirmation })).message;
+  }
+
+  /** Keep the language with the account (chosen with the flag or on the profile page). */
+  async saveLocale(locale: Lang): Promise<void> {
+    if (this.user() && this.user()!.locale !== locale) {
+      this.user.set((await this.api.put<{ user: User }>('user/locale', { locale })).user);
+    }
+  }
+
+  private signedIn(user: User): void {
+    this.meta.forgetAll();
+    this.useLocaleOf(user);
+  }
+
+  /** The account's language, if it has one, wins over this browser's. */
+  private useLocaleOf(user: User): void {
+    if (user.locale) {
+      this.i18n.lang.set(user.locale);
+    }
+    this.user.set(user);
+  }
+}
+
+/** The administration pages: administrators only (the server checks too). */
+export const adminGuard: CanActivateFn = async () => {
+  const auth = inject(Auth);
+  return (await auth.check()) && auth.user()!.is_admin ? true : inject(Router).createUrlTree(['/']);
+};
+
+/** The clinic's start page: an administrator, who has no clinic, goes to the administration pages instead. */
+export const clinicGuard: CanActivateFn = async () => {
+  const auth = inject(Auth);
+  return (await auth.check()) && auth.user()!.is_admin ? inject(Router).createUrlTree(['/admin']) : true;
+};
+
+/** Pages behind login: otherwise go to the login page, then come back. */
+export const authGuard: CanActivateFn = async (_route, state) => {
+  const auth = inject(Auth);
+  const router = inject(Router);
+  return (await auth.check()) ? true : router.createUrlTree(['/login'], { queryParams: { return: state.url } });
+};

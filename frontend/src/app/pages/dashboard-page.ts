@@ -1,0 +1,229 @@
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Api } from '../core/api';
+import { I18n } from '../core/i18n';
+import { Meta } from '../core/meta';
+import { DatePicker } from '../shared/date-picker';
+
+interface Dashboard {
+  date: string;
+  counts: Partial<Record<string, number>>;
+  upcoming: { id: string; start_time: string; patient: string | null; reason: string | null; vet: string | null }[];
+  /** Reminders' notifications due from the date to a week later. */
+  notifications: {
+    /** number of total: its place in the reminder's series (2/3). */
+    id: number; due_date: string; days_left: number; number: number; total: number; reminder_id: string; title: string; notes: string | null;
+    patient_id: string; patient: string; owner: string; owner_phone: string | null;
+  }[];
+  /** Materials at or below their minimum, and batches with stock left expiring within 60 days (days_left < 0: expired). */
+  stock: {
+    low: { product_id: string; name: string; category: string; unit: string | null; stock: number; min_stock: number }[];
+    expiring: { batch_id: string; lot_number: string; expiry_date: string; quantity: number; product_id: string; name: string; unit: string | null; days_left: number }[];
+  };
+}
+
+/**
+ * / and /?date=YYYY-MM-DD — record counts and the next scheduled appointments
+ * from the chosen date (today if none or invalid; the backend decides), and
+ * the reminders' notifications: each shows from a week before its date until
+ * that day, so an earlier date shows what was due then. Between them, the
+ * materials at or below their minimum stock and the batches expiring soon.
+ */
+@Component({
+  selector: 'app-dashboard-page',
+  imports: [RouterLink, DatePicker],
+  template: `
+    <h1 class="h3">{{ i18n.t('Dashboard') }}</h1>
+    @if (data(); as d) {
+      <div class="row g-3 mb-4">
+        @for (t of tables; track t) {
+          <div class="col-6 col-md-4 col-lg-3 col-xl">
+            <a class="card card-body stat h-100" [routerLink]="['/records', t]">
+              <strong>{{ d.counts[t] ?? 0 }}</strong>
+              <span>{{ meta.tableLabel(t) }}</span>
+            </a>
+          </div>
+        }
+      </div>
+      <div class="toolbar section">
+        <h2 class="h5">{{ i18n.t('Notifications') }} <small class="muted">({{ i18n.t('%d days', notificationDays) }})</small></h2>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <!-- The day both lists start from; today by default. -->
+          <app-date-picker [small]="true" [required]="true" [value]="d.date" [ariaLabel]="i18n.t('From date')"
+                           (valueChange)="setDate($event ?? '')" />
+          @if (d.date !== today) {
+            <a class="btn btn-outline-secondary btn-sm" routerLink="/">{{ i18n.t('Today') }}</a>
+          }
+        </div>
+      </div>
+      <div class="data-table table-responsive">
+        <table class="table table-sm table-hover align-middle">
+          <thead>
+            <tr>
+              <th>{{ i18n.t('Date') }}</th>
+              <th>{{ i18n.t('Reminder') }}</th>
+              <th>{{ i18n.t('Patient') }}</th>
+              <th class="d-none d-md-table-cell">{{ i18n.t('Owner') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (n of d.notifications; track n.id) {
+              <tr>
+                <td>
+                  {{ n.due_date }}
+                  <span class="badge" [class]="n.days_left === 0 ? 'text-bg-danger' : n.days_left <= 2 ? 'text-bg-warning' : 'text-bg-secondary'">
+                    {{ n.days_left === 0 ? i18n.t('today') : n.days_left === 1 ? i18n.t('tomorrow') : i18n.t('in %d days', n.days_left) }}
+                  </span>
+                </td>
+                <td>
+                  <a [routerLink]="['/records/reminders', n.reminder_id]" [queryParams]="returnParams()">{{ n.title }}</a>
+                  <span class="badge text-bg-light border ms-1" [title]="i18n.t('%d of %d', n.number, n.total)">{{ n.number }}/{{ n.total }}</span>
+                  @if (n.notes) { <div class="form-text">{{ n.notes }}</div> }
+                </td>
+                <td><a [routerLink]="['/records/patients', n.patient_id]">{{ n.patient }}</a></td>
+                <td class="d-none d-md-table-cell">{{ n.owner }}@if (n.owner_phone) { · {{ n.owner_phone }} }</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4" class="muted">{{ i18n.t('Nothing due in the next 7 days.') }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Materials: what to order, and lots to use first or throw away. -->
+      <div class="row g-3">
+        <div class="col-lg-5">
+          <div class="toolbar section">
+            <h2 class="h5">{{ i18n.t('Low stock') }} <small class="muted">({{ d.stock.low.length }})</small></h2>
+            <a routerLink="/records/products">{{ i18n.t('Materials') }} →</a>
+          </div>
+          <div class="data-table table-responsive">
+            <table class="table table-sm table-hover align-middle">
+              <thead>
+                <tr>
+                  <th>{{ i18n.t('Material') }}</th>
+                  <th>{{ i18n.t('In stock') }}</th>
+                  <th class="text-end">{{ i18n.t('Minimum') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of d.stock.low; track p.product_id) {
+                  <tr>
+                    <td><a [routerLink]="['/records/products', p.product_id]" [queryParams]="returnParams()">{{ p.name }}</a></td>
+                    <td class="text-nowrap">
+                      <span class="badge" [class]="p.stock === 0 ? 'text-bg-danger' : 'text-bg-warning'">{{ p.stock }}</span>
+                      @if (p.unit) { <span class="muted small"> {{ p.unit }}</span> }
+                    </td>
+                    <td class="text-end">{{ p.min_stock }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="3" class="muted">{{ i18n.t('Every material is above its minimum.') }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="col-lg-7">
+          <div class="toolbar section">
+            <h2 class="h5">{{ i18n.t('Expiring batches') }} <small class="muted">({{ i18n.t('%d days', expiryDays) }})</small></h2>
+            <a routerLink="/records/stock_batches" [queryParams]="{ sort: 'expiry_date' }">{{ i18n.t('Batches') }} →</a>
+          </div>
+          <div class="data-table table-responsive">
+            <table class="table table-sm table-hover align-middle">
+              <thead>
+                <tr>
+                  <th>{{ i18n.t('Expiry date') }}</th>
+                  <th>{{ i18n.t('Material') }}</th>
+                  <th>{{ i18n.t('Lot') }}</th>
+                  <th class="text-end">{{ i18n.t('Left') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (b of d.stock.expiring; track b.batch_id) {
+                  <tr>
+                    <td class="text-nowrap">
+                      {{ b.expiry_date }}
+                      <span class="badge" [class]="b.days_left < 0 ? 'text-bg-danger' : b.days_left <= 30 ? 'text-bg-warning' : 'text-bg-secondary'">
+                        {{ b.days_left < 0 ? i18n.t('expired') : b.days_left === 0 ? i18n.t('today') : i18n.t('in %d days', b.days_left) }}
+                      </span>
+                    </td>
+                    <td><a [routerLink]="['/records/products', b.product_id]" [queryParams]="returnParams()">{{ b.name }}</a></td>
+                    <td><a [routerLink]="['/records/stock_batches', b.batch_id]" [queryParams]="returnParams()">{{ b.lot_number }}</a></td>
+                    <td class="text-end text-nowrap">{{ b.quantity }}@if (b.unit) { <span class="muted small"> {{ b.unit }}</span> }</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4" class="muted">{{ i18n.t('Nothing expires in the next %d days.', expiryDays) }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="toolbar section">
+        <h2 class="h5">{{ i18n.t('Upcoming appointments') }}</h2>
+        <a [routerLink]="['/calendar']" [queryParams]="{ week: d.date }">{{ i18n.t('Open calendar') }} →</a>
+      </div>
+      <div class="data-table table-responsive">
+        <table class="table table-sm table-hover align-middle">
+          <thead>
+            <tr>
+              <th>{{ i18n.t('When') }}</th>
+              <th>{{ i18n.t('Patient') }}</th>
+              <th class="d-none d-md-table-cell">{{ i18n.t('Reason') }}</th>
+              <th class="d-none d-sm-table-cell">{{ i18n.t('Vet') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of d.upcoming; track a.id) {
+              <tr>
+                <td><a [routerLink]="['/records/appointments', a.id]" [queryParams]="returnParams()">{{ a.start_time }}</a></td>
+                <td>{{ a.patient }}</td>
+                <td class="d-none d-md-table-cell">{{ a.reason }}</td>
+                <td class="d-none d-sm-table-cell">{{ a.vet }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4" class="muted">{{ i18n.t('Nothing scheduled.') }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  `,
+})
+export class DashboardPage {
+  protected i18n = inject(I18n);
+  protected meta = inject(Meta);
+  private api = inject(Api);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private query = toSignal(this.route.queryParamMap, { requireSync: true });
+
+  protected data = signal<Dashboard | null>(null);
+  protected tables = [...this.meta.names(false), ...this.meta.names(true)];
+  protected readonly today = ymd(new Date());
+  /** How far ahead notifications show (the backend's NotificationService::SHOW_DAYS_BEFORE). */
+  protected readonly notificationDays = 7;
+  /** How far ahead expiring batches show (the backend's StockService::EXPIRY_DAYS). */
+  protected readonly expiryDays = 60;
+  private date = computed(() => this.query().get('date') ?? '');
+  /** Editing an appointment or reminder returns to this dashboard date. */
+  protected returnParams = computed(() => ({ return: this.date() ? `/?date=${this.date()}` : '/' }));
+
+  constructor() {
+    effect(() => {
+      const date = this.date();
+      untracked(() => this.api.get<Dashboard>('dashboard', { date }).then(d => this.data.set(d)));
+    });
+  }
+
+  protected setDate(date: string): void {
+    if (!date) return; // cleared or half-typed
+    this.router.navigate([], { relativeTo: this.route, queryParams: { date: date === this.today ? null : date } });
+  }
+}
+
+function ymd(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}

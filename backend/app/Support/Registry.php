@@ -1,0 +1,380 @@
+<?php
+
+namespace App\Support;
+
+use App\Services\MedicationService;
+use App\Services\NotificationService;
+use App\Services\StockService;
+use Illuminate\Support\Facades\Lang;
+use LogicException;
+
+/**
+ * Metadata for every clinic table. It drives the generic API (validation,
+ * search, sort, filters) and is sent to the Angular app, which
+ * builds its lists and forms from it. Tables are in dependency order
+ * (parents first), which is also the order the legacy copy uses.
+ *
+ * Table keys: pk (ID column), prefix (new IDs are prefix + number: O001),
+ * display (column naming a record), detail (tells namesakes apart),
+ * contact (shown where the record is referenced), lookup (reference list),
+ * option_with (a linked record whose name follows in dropdowns: a patient's owner),
+ * deletable (only records with this status and a 'future' time still ahead can be
+ * deleted; 'message' explains it), menu (false: not in the main menu), group (the menu group: 'stock' for materials),
+ * moves_stock (saving or deleting one changes stock: the stored row is passed on
+ * to App\Listeners\AdjustStock).
+ *
+ * Field keys:
+ *   type        text | textarea | email | date | datetime | enum | fk
+ *   required    must have a value
+ *   ref         fk: the referenced table
+ *   options     enum: code => English label (translated in the UI)
+ *   label       column title, if not derived from the column name
+ *   alias       input key holding a name to look up instead of the ID (species "Dog")
+ *   depends     fk: must belong to the record chosen in this other field (breed → species)
+ *   show        smallest screen size the list column is shown on (md | lg | xl)
+ *   show_parent fk: show this column of the chosen record under the field (a patient's owner)
+ *   label_with_parent  fk: in lists, the linked record's 'option_with' name follows its own
+ *               ("Λούνα — Μαρία Παπαδοπούλου"), and the search box finds it by that name too
+ *   hours, step datetime: the times the form offers ([from, to] hours, minutes between choices)
+ *   after       datetime: must be later than this other field (an appointment's end after its start)
+ *   min, max, default   integer, decimal: allowed range, and the value when left empty
+ *   decimals    decimal: digits after the point (stored and shown with exactly that many)
+ *   hint        a note shown under the form field (English; translated in the UI)
+ *   list        false: in the form only, not a column of the list (details the list has no room for)
+ *   not_before  date: can't be earlier than this other date field (sterilized after birth). Checked
+ *               both ways: the error names the date just changed, and the form's calendars keep
+ *               each date on its side of the other.
+ *   list_shows  enum: what its list column shows per choice instead of the choice's label — another
+ *               field of the row (its value, or the label when that is empty) or a fixed text
+ *               ("sterilized": the sterilization date for Yes, "–" for No)
+ *   only_if     [field => value or [values]]: only while that other field has (one of) those values
+ *               (shown in the form, kept when saved); otherwise it is emptied (a sterilization date
+ *               once "sterilized" is No)
+ *   past        date: can't be in the future (a sterilization date, a date of death)
+ *   future      enum: ['when' => a datetime field, 'options' => codes] — the only
+ *               options allowed while that time is still ahead
+ *
+ * Field types also include integer (whole numbers), decimal (a number such as
+ * a weight, "12,5" or "12.5" → 12.50), phone (digits only) and vat (a Greek
+ * VAT number, ΑΦΜ: 9 digits with a valid check digit).
+ * A table's 'validator' is a class with rowErrors(array $data): string[] for
+ * rules across fields (a reminder's interval of at most 50 years).
+ *   on_delete   fk: 'set null' when deleting the linked record only clears the link; otherwise
+ *               deleting it deletes this record too (ON DELETE CASCADE, see the migrations)
+ */
+final class Registry
+{
+    /** Longest record ID (VARCHAR(30) columns), for primary keys and the links to them. */
+    public const ID_LENGTH = 30;
+
+    public const TABLES = [
+        'owners' => [
+            'label' => 'Owners', 'singular' => 'Owner',
+            'pk' => 'owner_id', 'prefix' => 'O', 'display' => 'name',
+            'detail' => 'phone',              // tells namesakes apart in dropdowns
+            'contact' => ['phone', 'email'],  // shown where an owner is referenced
+            'fields' => [
+                'owner_id' => ['type' => 'text', 'required' => true],
+                'name' => ['type' => 'text', 'required' => true],
+                'email' => ['type' => 'email', 'show' => 'md'],
+                'phone' => ['type' => 'phone', 'show' => 'lg'],
+                // What pet.gov.gr also asks for: a landline beside the mobile, the municipality and postal code.
+                'landline' => ['type' => 'phone', 'label' => 'Landline', 'list' => false],
+                'vat_number' => ['type' => 'vat', 'label' => 'VAT number', 'show' => 'md'],
+                'address' => ['type' => 'text', 'show' => 'xl', 'hint' => 'Street and number'],
+                'municipality' => ['type' => 'text', 'label' => 'Municipality', 'list' => false],
+                'postal_code' => ['type' => 'text', 'label' => 'Postal code', 'list' => false],
+            ],
+        ],
+        'species' => [
+            'label' => 'Species', 'singular' => 'Species',
+            'pk' => 'species_id', 'prefix' => 'S', 'display' => 'name', 'lookup' => true,
+            'fields' => [
+                'species_id' => ['type' => 'text', 'required' => true],
+                'name' => ['type' => 'text', 'required' => true],
+                'name_en' => ['type' => 'text', 'label' => 'Name (English)', 'show' => 'md'],
+            ],
+        ],
+        'breeds' => [
+            'label' => 'Breeds', 'singular' => 'Breed',
+            'pk' => 'breed_id', 'prefix' => 'B', 'display' => 'name', 'lookup' => true,
+            'fields' => [
+                'breed_id' => ['type' => 'text', 'required' => true],
+                'species_id' => ['type' => 'fk', 'ref' => 'species', 'required' => true, 'label' => 'Species', 'alias' => 'species'],
+                'name' => ['type' => 'text', 'required' => true],
+                'name_en' => ['type' => 'text', 'label' => 'Name (English)', 'show' => 'md'],
+            ],
+        ],
+        'patients' => [
+            'label' => 'Patients', 'singular' => 'Patient',
+            'pk' => 'patient_id', 'prefix' => 'P', 'display' => 'name', 'detail' => 'date_of_birth',
+            'option_with' => 'owner_id', // dropdowns: "Λούνα — Μαρία Παπαδοπούλου"
+            'fields' => [
+                'patient_id' => ['type' => 'text', 'required' => true],
+                'owner_id' => ['type' => 'fk', 'ref' => 'owners', 'required' => true, 'show' => 'md'],
+                'name' => ['type' => 'text', 'required' => true],
+                'species_id' => ['type' => 'fk', 'ref' => 'species', 'required' => true, 'label' => 'Species', 'alias' => 'species'],
+                'breed_id' => ['type' => 'fk', 'ref' => 'breeds', 'label' => 'Breed', 'alias' => 'breed', 'depends' => 'species_id', 'show' => 'lg'],
+                // Everything below sterilized is what the National Companion Animal Registry (pet.gov.gr) records.
+                'breed_note' => ['type' => 'text', 'label' => 'Breed details', 'list' => false, 'hint' => 'For a mixed breed: likely breeds or a description'],
+                'sex' => ['type' => 'enum', 'options' => ['Male' => 'Male', 'Female' => 'Female', 'Unknown' => 'Unknown'], 'show' => 'lg'],
+                // Spayed / neutered; empty: not recorded.
+                'sterilized' => ['type' => 'enum', 'options' => ['yes' => 'Yes', 'no' => 'No'], 'label' => 'Sterilized', 'show' => 'xl',
+                    'list_shows' => ['yes' => ['field' => 'sterilized_on'], 'no' => ['text' => '–']]],
+                // What pet.gov.gr also asks for: the sterilization date, the colour, the pet passport.
+                'sterilized_on' => ['type' => 'date', 'label' => 'Sterilization date', 'list' => false, 'only_if' => ['sterilized' => 'yes'],
+                    'not_before' => 'date_of_birth', 'past' => true],
+                // Not sterilized: the registry wants the sample sent to ΕΦΑΓΥΖΣ instead.
+                'sample_sent_on' => ['type' => 'date', 'label' => 'Sample sent on', 'list' => false, 'only_if' => ['sterilized' => 'no'],
+                    'not_before' => 'date_of_birth', 'past' => true, 'hint' => 'ΕΦΑΓΥΖΣ sample, for an animal not sterilized'],
+                'sample_code' => ['type' => 'text', 'label' => 'Sample code', 'list' => false, 'only_if' => ['sterilized' => 'no']],
+                'date_of_birth' => ['type' => 'date', 'show' => 'xl', 'past' => true],
+                'color' => ['type' => 'text', 'label' => 'Colour', 'show' => 'xl'],
+                'microchip' => ['type' => 'text', 'show' => 'xl'],
+                'passport_number' => ['type' => 'text', 'label' => 'Passport number', 'list' => false],
+                'mother_microchip' => ['type' => 'text', 'label' => 'Mother\'s microchip', 'list' => false],
+                'rabies_vaccinated_on' => ['type' => 'date', 'label' => 'Last rabies vaccination', 'list' => false,
+                    'not_before' => 'date_of_birth', 'past' => true],
+                // A carrier of a serious disease; empty: none.
+                'serious_disease' => ['type' => 'enum', 'options' => ['rabies' => 'Rabies', 'leishmaniasis' => 'Leishmaniasis', 'other' => 'Other disease'],
+                    'label' => 'Serious disease', 'list' => false, 'hint' => 'Empty: not a carrier'],
+                'serious_disease_other' => ['type' => 'text', 'label' => 'Which disease', 'list' => false, 'only_if' => ['serious_disease' => 'other']],
+                'disease_tested_on' => ['type' => 'date', 'label' => 'Last test', 'list' => false,
+                    'only_if' => ['serious_disease' => ['rabies', 'leishmaniasis', 'other']], 'not_before' => 'date_of_birth', 'past' => true],
+                'antibody_titer' => ['type' => 'text', 'label' => 'Antibody titre', 'list' => false, 'only_if' => ['serious_disease' => 'leishmaniasis']],
+                'hereditary_conditions' => ['type' => 'text', 'label' => 'Hereditary conditions', 'list' => false,
+                    'hint' => 'That make breeding dangerous; empty: none'],
+                'mutilated' => ['type' => 'enum', 'options' => ['yes' => 'Yes', 'no' => 'No'], 'label' => 'Mutilated', 'list' => false],
+                'special_features' => ['type' => 'textarea', 'label' => 'Special features', 'list' => false,
+                    'hint' => 'Hereditary or acquired features that identify the animal'],
+                'special_role' => ['type' => 'enum', 'options' => ['breeding' => 'Breeding animal', 'assistance' => 'Assistance animal',
+                    'working' => 'Working dog', 'therapy' => 'Therapy animal'], 'label' => 'Special status', 'list' => false],
+                'breeding_approval' => ['type' => 'text', 'label' => 'Breeding approval number', 'list' => false, 'only_if' => ['special_role' => 'breeding']],
+                'died_on' => ['type' => 'date', 'label' => 'Date of death', 'list' => false, 'not_before' => 'date_of_birth', 'past' => true],
+            ],
+        ],
+        'veterinarians' => [
+            'label' => 'Vets', 'singular' => 'Vet',
+            'pk' => 'veterinarian_id', 'prefix' => 'V', 'display' => 'name',
+            'fields' => [
+                'veterinarian_id' => ['type' => 'text', 'required' => true],
+                'name' => ['type' => 'text', 'required' => true],
+                'specialty' => ['type' => 'text', 'show' => 'md'],
+                'email' => ['type' => 'email', 'show' => 'lg'],
+                'phone' => ['type' => 'phone', 'show' => 'lg'],
+                'license_number' => ['type' => 'text', 'show' => 'xl'],
+                'status' => ['type' => 'enum', 'options' => ['active' => 'Active', 'inactive' => 'Inactive'], 'required' => true, 'show' => 'md'],
+            ],
+        ],
+        'appointments' => [
+            'label' => 'Appointments', 'singular' => 'Appointment',
+            'pk' => 'appointment_id', 'prefix' => 'A', 'display' => 'start_time',
+            // Past, completed, cancelled and no-show appointments are the clinic's record: kept.
+            'deletable' => ['status' => 'scheduled', 'future' => 'start_time', 'message' => 'Only scheduled appointments that haven\'t started yet can be deleted.'],
+            'fields' => [
+                'appointment_id' => ['type' => 'text', 'required' => true, 'show' => 'md'],
+                'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'show_parent' => 'owner_id'],
+                // Times offered in the form: clinic hours 08:00–20:00 in 15-minute steps.
+                'start_time' => ['type' => 'datetime', 'required' => true, 'hours' => [8, 20], 'step' => 15],
+                'end_time' => ['type' => 'datetime', 'show' => 'xl', 'hours' => [8, 20], 'step' => 15, 'after' => 'start_time'],
+                // Before it starts an appointment can't be completed or a no-show.
+                'status' => ['type' => 'enum', 'options' => ['scheduled' => 'Scheduled', 'completed' => 'Completed', 'cancelled' => 'Cancelled', 'no_show' => 'No-show'], 'required' => true,
+                    'future' => ['when' => 'start_time', 'options' => ['scheduled', 'cancelled']]],
+                'reason' => ['type' => 'text', 'show' => 'lg'],
+                'veterinarian_id' => ['type' => 'fk', 'ref' => 'veterinarians', 'label' => 'Vet', 'show' => 'md'],
+            ],
+        ],
+        'clinical_history' => [
+            'label' => 'Clinical History', 'singular' => 'Clinical History',
+            'menu' => false, // reached from its patient (and the dashboard), not the main menu
+            'pk' => 'record_id', 'prefix' => 'H', 'display' => 'visit_date',
+            'fields' => [
+                'record_id' => ['type' => 'text', 'required' => true, 'show' => 'md'],
+                'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'label_with_parent' => true],
+                'appointment_id' => ['type' => 'fk', 'ref' => 'appointments', 'show' => 'xl', 'on_delete' => 'set null'],
+                'visit_date' => ['type' => 'date', 'required' => true],
+                'weight_kg' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => 9999.99, 'label' => 'Weight (kg)', 'show' => 'lg'],
+                'complaint' => ['type' => 'text', 'show' => 'md'],
+                'diagnosis' => ['type' => 'text', 'show' => 'lg'],
+                'treatment' => ['type' => 'textarea', 'show' => 'xl'],
+                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+            ],
+        ],
+        // Recurring reminders: saving one (re)generates its dated rows in the
+        // `notifications` table (App\Listeners\RegenerateNotifications).
+        'reminders' => [
+            'label' => 'Reminders', 'singular' => 'Reminder',
+            'pk' => 'reminder_id', 'prefix' => 'R', 'display' => 'title',
+            'validator' => NotificationService::class, // repeat interval and end date (at most 50 years)
+            'fields' => [
+                'reminder_id' => ['type' => 'text', 'required' => true, 'show' => 'md'],
+                'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'show_parent' => 'owner_id'],
+                'title' => ['type' => 'text', 'required' => true],
+                'start_date' => ['type' => 'date', 'required' => true, 'label' => 'First date'],
+                'every_days' => ['type' => 'integer', 'min' => 0, 'max' => NotificationService::MAX_DAYS, 'default' => 0, 'label' => 'Every (days)', 'show' => 'md'],
+                'every_months' => ['type' => 'integer', 'min' => 0, 'max' => NotificationService::MAX_MONTHS, 'default' => 0, 'label' => 'Every (months)', 'show' => 'md'],
+                'every_years' => ['type' => 'integer', 'min' => 0, 'max' => NotificationService::MAX_YEARS, 'default' => 0, 'label' => 'Every (years)', 'show' => 'md'],
+                // Empty: until the end date (at most 50 years); otherwise stops after this many, whichever comes first.
+                'occurrences' => ['type' => 'integer', 'min' => 1, 'max' => NotificationService::MAX_OCCURRENCES, 'label' => 'Number of times', 'show' => 'lg'],
+                'until_date' => ['type' => 'date', 'label' => 'Until', 'show' => 'lg'],
+                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+            ],
+        ],
+        // What a patient takes at home; the ones without an end date (or ending
+        // today or later) show on the patient's card as current.
+        'medications' => [
+            'label' => 'Medications', 'singular' => 'Medication',
+            'menu' => false, // added and listed on its patient (and visit)
+            'pk' => 'medication_id', 'prefix' => 'T', 'display' => 'drug',
+            'validator' => MedicationService::class, // it can't end before it starts
+            'fields' => [
+                'medication_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
+                'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'label_with_parent' => true],
+                'drug' => ['type' => 'text', 'required' => true, 'label' => 'Medicine'],
+                'dose' => ['type' => 'text', 'show' => 'md', 'hint' => 'e.g. 0.5 ml, ½ tablet'],
+                'frequency' => ['type' => 'text', 'show' => 'md', 'hint' => 'e.g. twice a day, every 8 hours'],
+                'route' => ['type' => 'enum', 'show' => 'lg', 'options' => [
+                    'oral' => 'By mouth', 'injection' => 'Injection', 'topical' => 'On the skin',
+                    'eye' => 'In the eye', 'ear' => 'In the ear', 'other' => 'Other']],
+                'start_date' => ['type' => 'date', 'required' => true, 'label' => 'Start'],
+                'end_date' => ['type' => 'date', 'label' => 'Until', 'hint' => 'Empty: ongoing.'],
+                // The visit that started it (only that patient's visits); deleting the visit keeps it.
+                'record_id' => ['type' => 'fk', 'ref' => 'clinical_history', 'label' => 'Visit', 'depends' => 'patient_id', 'on_delete' => 'set null', 'show' => 'xl'],
+                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+            ],
+        ],
+        // Materials management (menu group 'stock'). Saving a batch or a use moves
+        // the product's stock (App\Listeners\AdjustStock → StockService).
+        'products' => [
+            'label' => 'Materials', 'singular' => 'Material', 'group' => 'stock',
+            'pk' => 'product_id', 'prefix' => 'M', 'display' => 'name', 'detail' => 'unit',
+            'fields' => [
+                'product_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
+                'name' => ['type' => 'text', 'required' => true],
+                'category' => ['type' => 'enum', 'required' => true, 'show' => 'md', 'options' => [
+                    'vaccine' => 'Vaccine', 'medicine' => 'Medicine', 'controlled' => 'Controlled drug',
+                    'consumable' => 'Consumable', 'food' => 'Food', 'other' => 'Other']],
+                'unit' => ['type' => 'text', 'show' => 'lg'],
+                'stock' => ['type' => 'integer', 'min' => 0, 'max' => StockService::MAX_QUANTITY, 'default' => 0, 'label' => 'In stock',
+                    'hint' => 'Correct it after a count; new batches and uses in visits change it by themselves.'],
+                'min_stock' => ['type' => 'integer', 'min' => 0, 'max' => StockService::MAX_QUANTITY, 'default' => 0, 'label' => 'Minimum stock', 'show' => 'md',
+                    'hint' => 'The dashboard warns when the stock falls to this (0: never).'],
+                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+            ],
+        ],
+        'stock_batches' => [
+            'label' => 'Batches', 'singular' => 'Batch', 'group' => 'stock', 'moves_stock' => true,
+            'pk' => 'batch_id', 'prefix' => 'L', 'display' => 'lot_number', 'detail' => 'expiry_date',
+            'fields' => [
+                'batch_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
+                'product_id' => ['type' => 'fk', 'ref' => 'products', 'required' => true, 'label' => 'Material'],
+                'lot_number' => ['type' => 'text', 'required' => true, 'label' => 'Lot number'],
+                'expiry_date' => ['type' => 'date', 'label' => 'Expiry date'],
+                'received_date' => ['type' => 'date', 'label' => 'Received', 'show' => 'lg'],
+                'received_quantity' => ['type' => 'integer', 'required' => true, 'min' => 1, 'max' => StockService::MAX_QUANTITY, 'label' => 'Quantity received', 'show' => 'lg'],
+                'quantity' => ['type' => 'integer', 'min' => 0, 'max' => StockService::MAX_QUANTITY, 'label' => 'Left',
+                    'hint' => 'Empty: all of the quantity received.'],
+                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+            ],
+        ],
+        'stock_usage' => [
+            'label' => 'Materials used', 'singular' => 'Material used', 'group' => 'stock', 'moves_stock' => true,
+            'menu' => false, // edited in its visit's form
+            'pk' => 'usage_id', 'prefix' => 'U', 'display' => 'usage_id',
+            'validator' => StockService::class, // a lot can't be used after its expiry date
+            'fields' => [
+                'usage_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
+                'record_id' => ['type' => 'fk', 'ref' => 'clinical_history', 'required' => true, 'label' => 'Visit', 'show_parent' => 'patient_id'],
+                'product_id' => ['type' => 'fk', 'ref' => 'products', 'required' => true, 'label' => 'Material'],
+                'batch_id' => ['type' => 'fk', 'ref' => 'stock_batches', 'label' => 'Lot', 'depends' => 'product_id', 'on_delete' => 'set null',
+                    'hint' => 'The lot number goes on the visit (for the pet passport and recalls).'],
+                'quantity' => ['type' => 'integer', 'required' => true, 'min' => 1, 'max' => StockService::MAX_QUANTITY, 'default' => 1],
+                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+            ],
+        ],
+    ];
+
+    /**
+     * TABLES, typed as a whole (rather than as each table's literal values),
+     * for code that looks at fields any table may or may not have.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function tables(): array
+    {
+        return self::TABLES;
+    }
+
+    /** Metadata for one table; null if unknown. */
+    public static function get(string $table): ?array
+    {
+        return self::TABLES[$table] ?? null;
+    }
+
+    /** Tables that reference $table: [childTable => fkColumn]. */
+    public static function children(string $table): array
+    {
+        $out = [];
+        foreach (self::TABLES as $t => $m) {
+            foreach ($m['fields'] as $col => $f) {
+                if ($f['type'] === 'fk' && $f['ref'] === $table) {
+                    $out[$t] = $col;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** Column title in the current locale, e.g. 'patient_id' → 'Patient' / 'Ασθενής'. */
+    public static function fieldLabel(string $table, string $col): string
+    {
+        $f = self::TABLES[$table]['fields'][$col] ?? [];
+        $name = ($f['type'] ?? '') === 'fk' ? preg_replace('/_id$/', '', $col) : $col;
+
+        return __($f['label'] ?? ucwords(str_replace('_', ' ', $name)));
+    }
+
+    public static function tableLabel(string $table): string
+    {
+        $label = self::TABLES[$table]['label'];
+
+        return Lang::has("table:$label") ? __("table:$label") : __($label);
+    }
+
+    public static function singular(string $table): string
+    {
+        return __(self::TABLES[$table]['singular']);
+    }
+
+    /** The label of an option code in the current locale. */
+    public static function enumLabel(array $field, string $code): string
+    {
+        return isset($field['options'][$code]) ? __($field['options'][$code]) : $code;
+    }
+
+    /**
+     * Table and column names are the only SQL built from strings rather than
+     * bound parameters, and all come from TABLES. Refuse to run if any is not
+     * a plain identifier, so no edit here can turn into SQL injection.
+     */
+    public static function checkIdentifiers(): void
+    {
+        $names = [];
+        foreach (self::tables() as $table => $m) {
+            array_push($names, $table, $m['pk'], $m['display'], ...array_keys($m['fields']), ...($m['contact'] ?? []),
+                ...array_filter([$m['option_with'] ?? null]));
+            if (isset($m['detail'])) {
+                $names[] = $m['detail'];
+            }
+            foreach ($m['fields'] as $f) {
+                array_push($names, ...array_filter([$f['ref'] ?? null, $f['depends'] ?? null, $f['show_parent'] ?? null]));
+            }
+        }
+        foreach ($names as $n) {
+            if (! preg_match('/^[a-z][a-z0-9_]{0,63}$/', $n)) {
+                throw new LogicException("Unsafe SQL identifier in Registry: $n");
+            }
+        }
+    }
+}

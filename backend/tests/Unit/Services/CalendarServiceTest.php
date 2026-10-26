@@ -1,0 +1,129 @@
+<?php
+
+namespace Tests\Unit\Services;
+
+use App\Exceptions\RecordException;
+use App\Models\Appointment;
+use App\Models\Patient;
+use App\Models\Veterinarian;
+use App\Repositories\AppointmentRepository;
+use App\Services\CalendarService;
+use App\Services\RecordService;
+use DateTimeInterface;
+use Illuminate\Support\Collection;
+use Mockery;
+use Tests\TestCase;
+
+class CalendarServiceTest extends TestCase
+{
+    /** A service whose RecordService holds appointment A1 as given. */
+    private function serviceWith(array $stored, ?array $expectUpdate = null): CalendarService
+    {
+        $records = Mockery::mock(RecordService::class);
+        $records->shouldReceive('show')->with('appointments', 'A1')->andReturn(['data' => $stored + ['appointment_id' => 'A1', 'patient_id' => 'P001']]);
+        if ($expectUpdate) {
+            $records->shouldReceive('update')->once()
+                ->withArgs(fn ($t, $id, $data) => $t === 'appointments' && $id === 'A1' && array_intersect_key($data, $expectUpdate) === $expectUpdate)
+                ->andReturn($expectUpdate);
+        } else {
+            $records->shouldNotReceive('update');
+        }
+
+        return new CalendarService(Mockery::mock(AppointmentRepository::class), $records);
+    }
+
+    public function test_move_keeps_the_length_and_saves_through_record_service(): void
+    {
+        $this->travelTo('2026-10-22 12:00:00');
+        $stored = ['status' => 'scheduled', 'start_time' => '2026-10-23 10:00:00', 'end_time' => '2026-10-23 10:45:00'];
+        $this->serviceWith($stored, ['start_time' => '2026-10-24 15:15:00', 'end_time' => '2026-10-24 16:00:00'])->move('A1', '2026-10-24 15:15');
+        $this->serviceWith(['end_time' => null] + $stored, ['start_time' => '2026-10-23 08:00:00', 'end_time' => null])->move('A1', '2026-10-23T08:00');
+    }
+
+    public function test_resize_sets_the_end_even_while_the_appointment_is_under_way(): void
+    {
+        $this->travelTo('2026-10-22 12:00:00');
+        $stored = ['status' => 'scheduled', 'start_time' => '2026-10-23 10:00:00', 'end_time' => '2026-10-23 10:30:00'];
+        $this->serviceWith($stored, ['start_time' => '2026-10-23 10:00:00', 'end_time' => '2026-10-23 11:15:00'])->move('A1', '2026-10-23 10:00', '2026-10-23 11:15');
+        $this->serviceWith(['end_time' => null] + $stored, ['end_time' => '2026-10-23 10:15:00'])->move('A1', '2026-10-23 10:00', '2026-10-23T10:15');
+        // Started at 11:30 today: its start stays, so lengthening it is fine.
+        $now = ['status' => 'scheduled', 'start_time' => '2026-10-22 11:30:00', 'end_time' => '2026-10-22 12:00:00'];
+        $this->serviceWith($now, ['end_time' => '2026-10-22 12:45:00'])->move('A1', '2026-10-22 11:30', '2026-10-22 12:45');
+
+        foreach (['2026-10-23 10:20', '2026-10-23 20:15', '2026-10-24 09:00'] as $end) {
+            try {
+                $this->serviceWith($stored)->move('A1', '2026-10-23 10:00', $end);
+                $this->fail("end $end should be refused");
+            } catch (RecordException $e) {
+                $this->assertSame(['Appointments can only be moved to 08:00–20:00, every 15 minutes.'], $e->errors, $end);
+            }
+        }
+    }
+
+    public function test_move_refuses_other_statuses_off_step_times_after_hours_and_the_past(): void
+    {
+        $this->travelTo('2026-10-22 12:00:00');
+        $stored = ['status' => 'scheduled', 'start_time' => '2026-10-23 10:00:00', 'end_time' => '2026-10-23 11:00:00'];
+        $cases = [
+            [['status' => 'completed'] + $stored, '2026-10-24 10:00', 409, 'Only scheduled appointments can be moved.'],
+            [$stored, '2026-10-24 10:10', 422, 'Appointments can only be moved to 08:00–20:00, every 15 minutes.'],
+            [$stored, '2026-10-24 07:45', 422, 'Appointments can only be moved to 08:00–20:00, every 15 minutes.'],
+            [$stored, '2026-10-24 19:15', 422, 'Appointments can only be moved to 08:00–20:00, every 15 minutes.'], // would end 20:15
+            [$stored, '2026-10-22 11:45', 422, "An appointment can't be moved to the past."],
+            [$stored, 'tomorrow', 422, "Start Time: invalid date/time 'tomorrow'"],
+        ];
+        foreach ($cases as [$row, $start, $status, $message]) {
+            try {
+                $this->serviceWith($row)->move('A1', $start);
+                $this->fail("$start should be refused");
+            } catch (RecordException $e) {
+                $this->assertSame([$status, [$message]], [$e->status, $e->errors], $start);
+            }
+        }
+        $this->serviceWith($stored, ['start_time' => '2026-10-24 19:00:00'])->move('A1', '2026-10-24 19:00'); // ends 20:00: fine
+    }
+
+    private function serviceExpecting(string $from, string $to, ?string $vet, array $appointments = []): CalendarService
+    {
+        $repo = Mockery::mock(AppointmentRepository::class);
+        $repo->shouldReceive('between')->once()
+            ->withArgs(fn (DateTimeInterface $f, DateTimeInterface $t, $v) => $f->format('Y-m-d') === $from && $t->format('Y-m-d') === $to && $v === $vet)
+            ->andReturn(new Collection($appointments));
+
+        return new CalendarService($repo, Mockery::mock(RecordService::class));
+    }
+
+    public function test_any_date_maps_to_its_monday_to_sunday_week(): void
+    {
+        foreach (['2026-10-19' => '2026-10-19', '2026-10-21' => '2026-10-19', '2026-10-25' => '2026-10-19', '2027-01-01' => '2026-12-28', '2024-02-29' => '2024-02-26'] as $date => $monday) {
+            $next = date('Y-m-d', strtotime("$monday +7 days"));
+            $week = $this->serviceExpecting($monday, $next, null)->week($date, null);
+            $this->assertSame([$monday, $date], [$week['monday'], $week['date']], $date);
+        }
+    }
+
+    public function test_invalid_dates_use_the_current_week_and_empty_vet_means_all(): void
+    {
+        $monday = now()->startOfWeek()->format('Y-m-d');
+        foreach (['', 'garbage', '2026-02-30', '2026-13-01'] as $date) {
+            $this->assertSame($monday, $this->serviceExpecting($monday, now()->startOfWeek()->addDays(7)->format('Y-m-d'), null)->week($date, '')['monday']);
+        }
+        $this->serviceExpecting('2026-10-19', '2026-10-26', 'V001')->week('2026-10-21', 'V001');
+    }
+
+    public function test_appointments_are_flattened_with_patient_and_vet_names(): void
+    {
+        $a = new Appointment(['appointment_id' => 'A001', 'start_time' => '2026-10-20 09:00:00', 'end_time' => null, 'status' => 'completed', 'reason' => 'Εμβόλιο']);
+        $a->setRelation('patient', new Patient(['name' => 'Λούνα']));
+        $a->setRelation('veterinarian', new Veterinarian(['name' => 'Δρ. Κ']));
+        $b = new Appointment(['appointment_id' => 'A002', 'start_time' => '2026-10-21 10:00:00', 'end_time' => '2026-10-21 10:30:00', 'status' => 'scheduled', 'reason' => null]);
+        $b->setRelation('patient', new Patient(['name' => 'Μίλο']));
+        $b->setRelation('veterinarian', null);
+
+        $week = $this->serviceExpecting('2026-10-19', '2026-10-26', null, [$a, $b])->week('2026-10-21', null);
+        $this->assertSame([
+            ['id' => 'A001', 'start_time' => '2026-10-20 09:00:00', 'end_time' => null, 'status' => 'completed', 'reason' => 'Εμβόλιο', 'patient' => 'Λούνα', 'vet' => 'Δρ. Κ'],
+            ['id' => 'A002', 'start_time' => '2026-10-21 10:00:00', 'end_time' => '2026-10-21 10:30:00', 'status' => 'scheduled', 'reason' => null, 'patient' => 'Μίλο', 'vet' => null],
+        ], $week['appointments']);
+    }
+}

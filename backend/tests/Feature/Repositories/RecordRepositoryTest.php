@@ -1,0 +1,137 @@
+<?php
+
+namespace Tests\Feature\Repositories;
+
+use App\Repositories\RecordRepository;
+use App\Support\Tenant;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\CreatesClinicRecords;
+use Tests\TestCase;
+
+class RecordRepositoryTest extends TestCase
+{
+    use CreatesClinicRecords, RefreshDatabase;
+
+    private RecordRepository $repo;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedClinic();
+        $this->repo = new RecordRepository;
+    }
+
+    public function test_ids_are_sequential_per_prefix_and_ignore_foreign_ones(): void
+    {
+        $this->assertSame('O001', $this->repo->insertWithNewId('owners', ['name' => 'A']));
+        $this->assertSame('O002', $this->repo->insertWithNewId('owners', ['name' => 'B']));
+        DB::table('owners')->insert(['user_id' => $this->user->id, 'owner_id' => 'X999', 'name' => 'Imported with another ID']);
+        DB::table('owners')->insert(['user_id' => $this->user->id, 'owner_id' => 'O010', 'name' => 'Imported']);
+        $this->assertSame('O011', $this->repo->nextId('owners'));
+
+        // Another user's codes don't count: each clinic numbers from O001.
+        $other = $this->otherClinic()->id;
+        $this->assertSame('O001', Tenant::act($other, fn () => $this->repo->insertWithNewId('owners', ['name' => 'Theirs'])));
+        $this->assertSame('O011', $this->repo->nextId('owners'));
+    }
+
+    public function test_insert_with_new_id_rethrows_other_unique_violations(): void
+    {
+        $this->makePatient(['microchip' => 'GR1']);
+        $this->expectException(UniqueConstraintViolationException::class);
+        $this->makePatient(['microchip' => 'GR1']);
+    }
+
+    public function test_paginate_filters_searches_sorts_and_pages(): void
+    {
+        $patient = $this->makePatient();
+        foreach (['Γάτα', 'Άλφα', 'Βήτα'] as $name) {
+            $this->create('patients', ['owner_id' => $patient->owner_id, 'name' => $name, 'species_id' => $this->speciesId('Cat')]);
+        }
+        $page = $this->repo->paginate('patients', ['owner_id' => $patient->owner_id], null, ['column' => 'name', 'dir' => 'asc'], 1, 2);
+        $this->assertSame(4, $page['total']);
+        $this->assertSame(['Βήτα', 'Γάτα'], array_column($page['rows'], 'name'));
+
+        $search = ['pattern' => '%λφ%', 'like' => ['name'], 'in' => [], 'linked' => []];
+        $this->assertSame(['Άλφα'], array_column($this->repo->paginate('patients', [], $search, ['column' => 'name', 'dir' => 'asc'], 0, 10)['rows'], 'name'));
+    }
+
+    public function test_update_delete_upsert_and_insert_if_missing(): void
+    {
+        $id = $this->repo->insertWithNewId('owners', ['name' => 'A']);
+        $this->assertSame(1, $this->repo->update('owners', $id, ['name' => 'B']));
+        $this->assertSame(0, $this->repo->update('owners', $id, ['name' => 'B'])); // nothing changed
+        $this->assertSame('B', $this->repo->value('owners', $id, 'name'));
+
+        $this->assertSame('unchanged', $this->repo->upsert('owners', ['owner_id' => $id, 'name' => 'B']));
+        $this->assertSame('updated', $this->repo->upsert('owners', ['owner_id' => $id, 'name' => 'C']));
+        $this->assertSame('inserted', $this->repo->upsert('owners', ['owner_id' => 'O050', 'name' => 'D']));
+
+        $this->assertTrue($this->repo->insertIfMissing('owners', ['owner_id' => 'O060', 'name' => 'E']));
+        $this->assertFalse($this->repo->insertIfMissing('owners', ['owner_id' => 'O060', 'name' => 'other']));
+        $this->assertSame('E', $this->repo->value('owners', 'O060', 'name'));
+
+        $this->assertSame(1, $this->repo->delete('owners', 'O060'));
+        $this->assertSame(0, $this->repo->delete('owners', 'O060'));
+        $this->assertNull($this->repo->find('owners', 'O060'));
+    }
+
+    public function test_upsert_many_and_transaction(): void
+    {
+        $this->repo->upsertMany('owners', [['owner_id' => 'O001', 'name' => 'A'], ['owner_id' => 'O002', 'name' => 'B']]);
+        $this->repo->upsertMany('owners', [['owner_id' => 'O001', 'name' => 'A2']]);
+        $this->assertSame(['A2', 'B'], DB::table('owners')->orderBy('owner_id')->pluck('name')->all());
+
+        try {
+            $this->repo->transaction(function () {
+                $this->repo->insertWithNewId('owners', ['name' => 'rolled back']);
+                throw new \RuntimeException('boom');
+            });
+        } catch (\RuntimeException) {
+        }
+        $this->assertSame(2, $this->repo->count('owners'));
+    }
+
+    public function test_labels_columns_counts_and_parents(): void
+    {
+        $patient = $this->makePatient();
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-10-20 09:00:00', 'status' => 'scheduled']);
+
+        $rows = $this->repo->labelRows('patients');
+        $this->assertSame($patient->patient_id, $rows[0]->id);
+        $this->assertSame('Λούνα', $rows[0]->label);
+
+        $this->create('owners', ['name' => 'Μαρία Παπαδοπούλου', 'phone' => '306900000002']); // a namesake, not asked for
+        $some = $this->repo->labelRowsFor('owners', [$patient->owner_id]);
+        $this->assertSame([[$patient->owner_id, 'Μαρία Παπαδοπούλου', '306900000001', 2]],
+            array_map(fn ($r) => [$r->id, $r->label, $r->detail, (int) $r->namesakes], $some));
+
+        $this->assertSame($patient->owner_id, $this->repo->columnsById('patients', ['owner_id'])[$patient->patient_id]['owner_id']);
+        $this->assertSame([$patient->patient_id => 1], $this->repo->countsBy('appointments', 'patient_id', [$patient->patient_id, 'P999']));
+
+        $parent = $this->repo->withParent('patients', 'owner_id', ['phone'])[0];
+        $this->assertSame([$patient->patient_id, $patient->owner_id, 'Μαρία Παπαδοπούλου', '306900000001'],
+            [$parent->row_id, $parent->parent_id, $parent->parent_label, $parent->phone]);
+    }
+
+    public function test_find_id_by_name_matches_greek_or_english_ignoring_case_and_accents(): void
+    {
+        $dog = $this->speciesId('Dog');
+        $this->assertSame($dog, $this->repo->findIdByName('species', 'Dog'));
+        $this->assertSame($dog, $this->repo->findIdByName('species', 'σκυλος'));
+        $this->assertSame($this->breedId('Dog', 'Mixed'), $this->repo->findIdByName('breeds', 'Mixed', ['species_id' => $dog]));
+        $this->assertSame($this->breedId('Cat', 'Mixed'), $this->repo->findIdByName('breeds', 'Mixed', ['species_id' => $this->speciesId('Cat')]));
+        $this->assertNull($this->repo->findIdByName('species', 'Unicorn'));
+    }
+
+    public function test_first_id_can_prefer_active_records(): void
+    {
+        $this->assertNull($this->repo->firstId('veterinarians', true));
+        $this->create('veterinarians', ['name' => 'Inactive', 'status' => 'inactive']);
+        $active = $this->create('veterinarians', ['name' => 'Active', 'status' => 'active']);
+        $this->assertSame($active->veterinarian_id, $this->repo->firstId('veterinarians', true));
+        $this->assertSame('V001', $this->repo->firstId('veterinarians', false));
+    }
+}

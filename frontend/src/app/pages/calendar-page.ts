@@ -1,0 +1,523 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Api, apiErrors } from '../core/api';
+import { Dialog } from '../core/dialog';
+import { Flash } from '../core/flash';
+import { I18n } from '../core/i18n';
+import { Loading } from '../core/loading';
+import { Meta, Option } from '../core/meta';
+import { DatePicker } from '../shared/date-picker';
+import { TopScroll } from '../shared/directives';
+import { Icon } from '../shared/icons';
+
+interface Appointment {
+  id: string;
+  start_time: string;
+  end_time: string | null;
+  status: string;
+  reason: string | null;
+  patient: string | null;
+  vet: string | null;
+}
+
+interface Week {
+  monday: string;
+  appointments: Appointment[];
+}
+
+interface Placed extends Appointment {
+  start: number; // minutes after midnight
+  end: number;
+  top: number; // % of the day column
+  height: number;
+  left: number; // % of the day width
+  width: number;
+  short: boolean;
+  time: string;
+  tooltip: string;
+  deletable: boolean; // upcoming and scheduled (Meta.canDelete)
+  movable: boolean; // scheduled: can be dragged to another time
+  href: string; // the appointment's page, relative to <base href>
+}
+
+/** A drag in progress: the appointment and where it would land. */
+interface Drag {
+  id: string;
+  date: string;
+  start: number; // minutes after midnight
+  duration: number;
+  ok: boolean; // within clinic hours and still ahead
+  mode: 'move' | 'resize';
+}
+
+const SLOT_MINUTES = 30;
+const DEFAULT_HOURS = [8, 20];
+const DEFAULT_DURATION = 30;
+const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * /calendar?week=YYYY-MM-DD&vet=V001 — the week (Monday–Sunday) containing
+ * any date, in half-hour slots. Clicking an empty slot opens a new
+ * appointment at that time; overlapping appointments share the width.
+ *
+ * Kept fast on purpose: OnPush change detection, everything the template
+ * shows is computed once per week/language (no function calls creating new
+ * objects in bindings), the 168 empty slots are plain buttons handled by one
+ * click listener per day instead of router links, and weeks are cached with
+ * the previous/next week fetched in the background.
+ */
+@Component({
+  selector: 'app-calendar-page',
+  imports: [RouterLink, TopScroll, DatePicker, Icon],
+  templateUrl: './calendar-page.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CalendarPage {
+  protected i18n = inject(I18n);
+  private meta = inject(Meta);
+  private api = inject(Api);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private flash = inject(Flash);
+  private dialog = inject(Dialog);
+  private query = toSignal(this.route.queryParamMap, { requireSync: true });
+
+  protected vet = computed(() => this.query().get('vet') ?? '');
+  protected picked = computed(() => this.query().get('week') ?? '');
+  protected vets = signal<Option[]>([]);
+  protected readonly today = ymd(new Date());
+  /** Weeks already fetched, by "monday|vet" — and in-flight requests, so nothing is fetched twice. */
+  private cache = new Map<string, Promise<Week>>();
+  /** Weeks whose data has arrived, so they can be shown synchronously. */
+  private received = new Map<string, Week>();
+
+  /**
+   * The week shown is known before any data arrives (Monday of the picked
+   * date, computed exactly as the backend does), so the grid, days and title
+   * render at once and the appointments simply appear in it — no layout jump.
+   */
+  protected monday = computed(() => mondayOf(this.picked() || this.today));
+  private key = computed(() => cacheKey(this.monday(), this.vet()));
+  /** The last week received, with the key it was requested for. */
+  private loaded = signal<{ key: string; week: Week } | null>(null);
+  /** True once this week's appointments are here (also when there are none). */
+  protected ready = computed(() => this.loaded()?.key === this.key());
+  private appointments = computed(() => (this.ready() ? this.loaded()!.week.appointments : []));
+  protected noAppointments = computed(() => this.ready() && !this.appointments().length);
+  private loading = inject(Loading);
+
+  /** Visible hours: 08–20, widened to fit every appointment of the week. */
+  private hours = computed(() => {
+    let [first, last] = DEFAULT_HOURS;
+    for (const a of this.appointments()) {
+      const [s, e] = span(a);
+      first = Math.min(first, Math.floor(s / 60));
+      last = Math.max(last, Math.ceil(e / 60));
+    }
+    return { first, last };
+  });
+
+  protected hourLabels = computed(() => {
+    const { first, last } = this.hours();
+    return Array.from({ length: last - first }, (_, i) => hhmm((first + i) * 60));
+  });
+
+  /** The whole grid, computed once per week and language: days with their slots and tooltips. */
+  protected grid = computed(() => {
+    const { first, last } = this.hours();
+    const times: string[] = [];
+    for (let min = first * 60; min < last * 60; min += SLOT_MINUTES) times.push(hhmm(min));
+    const newLabel = this.i18n.t('New appointment');
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = addDays(parseYmd(this.monday()), i);
+      const name = this.i18n.t(DAY_NAMES[i]);
+      const dayMonth = this.dayMonth(d);
+      return {
+        date: ymd(d),
+        name,
+        dayMonth,
+        slots: times.map(time => ({ time, title: `${newLabel} · ${name} ${dayMonth} ${time}` })),
+      };
+    });
+  });
+
+  /** Appointment blocks per day, positioned as % of the day column. */
+  protected placed = computed(() => {
+    const { first, last } = this.hours();
+    const total = (last - first) * 60;
+    const byDay: Partial<Record<string, Placed[]>> = {};
+    for (const a of this.appointments()) {
+      const [start, end] = span(a);
+      const time = a.start_time.slice(11, 16);
+      (byDay[a.start_time.slice(0, 10)] ??= []).push({
+        ...a, start, end, time, top: 0, height: 0, left: 0, width: 100, short: end - start < 20,
+        deletable: this.meta.canDelete('appointments', { ...a }),
+        movable: a.status === 'scheduled',
+        href: this.router.serializeUrl(this.router.createUrlTree(['/records/appointments', a.id], { queryParams: this.returnParams() })).slice(1),
+        tooltip: `${time} ${a.patient ?? ''} — ${a.reason ?? ''} (${this.statusLabel(a.status)}${a.vet ? ', ' + a.vet : ''})`,
+      });
+    }
+    for (const events of Object.values(byDay) as Placed[][]) {
+      events.sort((a, b) => a.start - b.start || b.end - a.end);
+      // Clusters of overlapping appointments; each gets the first free lane.
+      let cluster: Placed[] = [];
+      let clusterEnd = -1;
+      const layout = () => {
+        const lanes: number[] = [];
+        const laneOf = new Map<Placed, number>();
+        for (const ev of cluster) {
+          let lane = 0;
+          while (lanes[lane] > ev.start) lane++;
+          lanes[lane] = ev.end;
+          laneOf.set(ev, lane);
+        }
+        for (const ev of cluster) {
+          ev.top = ((ev.start - first * 60) / total) * 100;
+          ev.height = ((ev.end - ev.start) / total) * 100;
+          ev.width = 100 / lanes.length;
+          ev.left = laneOf.get(ev)! * ev.width;
+        }
+        cluster = [];
+      };
+      for (const ev of events) {
+        if (cluster.length && ev.start >= clusterEnd) layout();
+        cluster.push(ev);
+        clusterEnd = Math.max(clusterEnd, ev.end);
+      }
+      if (cluster.length) layout();
+    }
+    return byDay;
+  });
+
+  protected title = computed(() => {
+    const mon = parseYmd(this.monday());
+    const sun = addDays(mon, 6);
+    const from = mon.getFullYear() !== sun.getFullYear() ? `${this.dayMonth(mon)} ${mon.getFullYear()}`
+      : mon.getMonth() !== sun.getMonth() ? this.dayMonth(mon) : String(mon.getDate());
+    return `${from} – ${this.dayMonth(sun)} ${sun.getFullYear()}`;
+  });
+
+  /** Link targets, as stable objects (recomputed only when the week or vet changes). */
+  protected nav = computed(() => {
+    const vet = this.vet() || null;
+    const shift = (days: number) => ymd(addDays(parseYmd(this.monday()), days));
+    return { prev: { week: shift(-7), vet }, today: { week: null, vet }, next: { week: shift(7), vet } };
+  });
+  /** Where an appointment form returns to: this week, this vet. */
+  protected returnParams = computed(() => ({ return: this.calendarUrl(this.monday(), this.vet()) }));
+  protected newButtonParams = computed(() => this.newParams(this.monday() >= this.today ? this.monday() : this.today, '09:00'));
+
+  /** The date shown in the picker: the picked date if it is in this week, else Monday. */
+  protected pickerValue = computed(() => {
+    const p = this.picked();
+    const mon = this.monday();
+    return p && p >= mon && p < ymd(addDays(parseYmd(mon), 7)) ? p : mon;
+  });
+
+  constructor() {
+    this.meta.optionsFor('veterinarians').then(v => this.vets.set(v));
+    effect(() => {
+      const [monday, vet, key] = [this.monday(), this.vet(), this.key()];
+      untracked(() => this.load(monday, vet, key));
+    });
+  }
+
+  private async load(monday: string, vet: string, key: string): Promise<void> {
+    const ready = this.received.get(key);
+    if (ready) {
+      // Already fetched (e.g. prefetched neighbour): show it at once, no loading screen.
+      this.loaded.set({ key, week: ready });
+      this.prefetchAround(monday, vet);
+      return;
+    }
+    // The loading screen covers the wait for the week being shown, even when
+    // a background prefetch of it is already under way.
+    this.loading.start();
+    try {
+      const week = await this.fetch(key, monday, vet);
+      if (key !== this.key()) return; // navigated on meanwhile
+      this.loaded.set({ key, week });
+      this.prefetchAround(monday, vet);
+    } catch {
+      // keep the empty grid; the next navigation retries
+    } finally {
+      this.loading.stop();
+    }
+  }
+
+  /** Make ‹ and › instant: fetch the neighbouring weeks in the background. */
+  private prefetchAround(monday: string, vet: string): void {
+    for (const days of [-7, 7]) {
+      const other = ymd(addDays(parseYmd(monday), days));
+      this.fetch(cacheKey(other, vet), other, vet).catch(() => undefined);
+    }
+  }
+
+  /** All calendar requests are background ones; load() decides when the loading screen shows. */
+  private fetch(key: string, date: string, vet: string): Promise<Week> {
+    let p = this.cache.get(key);
+    if (!p) {
+      p = this.api.get<Week>('calendar', { week: date, vet }, true);
+      p.then(week => this.received.set(key, week), () => undefined);
+      p.catch(() => this.cache.delete(key)); // let a failed week be retried
+      this.cache.set(key, p);
+    }
+    return p;
+  }
+
+  protected go(params: { week?: string | null; vet?: string | null }): void {
+    if (params.week === '') return; // half-typed date
+    this.router.navigate([], { relativeTo: this.route, queryParams: params, queryParamsHandling: 'merge' });
+  }
+
+  /* --------------------------------------------- drag to another time */
+
+  protected drag = signal<Drag | null>(null);
+  private pointer: { a: Placed; x: number; y: number; started: boolean; grab: number; mode: 'move' | 'resize' } | null = null;
+  private dragged = false; // swallow the click that ends a drag
+
+  /** Clinic hours and steps for moved appointments (Registry: start_time 'hours', 'step'). */
+  private clinic = computed(() => {
+    const f = this.meta.table('appointments')?.fields['start_time'];
+    return { open: (f?.hours?.[0] ?? 8) * 60, close: (f?.hours?.[1] ?? 20) * 60, step: f?.step ?? 15 };
+  });
+
+  /** The dragged appointment's landing place, in the grid's percentages. */
+  protected ghost = computed(() => {
+    const g = this.drag();
+    if (!g) return null;
+    const { first, last } = this.hours();
+    const total = (last - first) * 60;
+    return {
+      ...g,
+      top: ((g.start - first * 60) / total) * 100,
+      height: (g.duration / total) * 100,
+      label: `${hhmm(g.start)}–${hhmm(g.start + g.duration)}`,
+    };
+  });
+
+  protected dragStart(event: PointerEvent, a: Placed): void {
+    if (!a.movable || event.button !== 0) return;
+    this.pointer = { a, x: event.clientX, y: event.clientY, started: false, grab: 0, mode: 'move' };
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+
+  /** The card's bottom edge: drag to change the end time (the start stays). */
+  protected resizeStart(event: PointerEvent, a: Placed): void {
+    if (!a.movable || event.button !== 0) return;
+    event.stopPropagation(); // not a move
+    this.pointer = { a, x: event.clientX, y: event.clientY, started: false, grab: 0, mode: 'resize' };
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+
+  protected dragMove(event: PointerEvent): void {
+    const p = this.pointer;
+    if (!p) return;
+    if (!p.started) {
+      if (Math.hypot(event.clientX - p.x, event.clientY - p.y) < (p.mode === 'resize' ? 3 : 6)) return; // a click, not a drag yet
+      p.started = true;
+      const day = this.dayAt(p.x, p.y);
+      p.grab = day ? this.minuteAt(day, p.y) - p.a.start : 0; // keep the card where it was grabbed
+    }
+    event.preventDefault();
+    const { open, close, step } = this.clinic();
+    if (p.mode === 'resize') {
+      // Same day, same start: the end follows the pointer, at least one step long, until closing.
+      const date = p.a.start_time.slice(0, 10);
+      const own = document.querySelector<HTMLElement>(`.cal-day[data-date="${date}"]`);
+      if (!own) return;
+      const end = Math.min(Math.max(Math.round(this.minuteAt(own, event.clientY) / step) * step, p.a.start + step), close);
+      this.drag.set({ id: p.a.id, date, start: p.a.start, duration: end - p.a.start, ok: true, mode: 'resize' });
+      return;
+    }
+    const day = this.dayAt(event.clientX, event.clientY);
+    if (!day) return;
+    const duration = p.a.end - p.a.start;
+    const raw = this.minuteAt(day, event.clientY) - p.grab;
+    const start = Math.min(Math.max(Math.round(raw / step) * step, open), Math.max(open, close - duration));
+    const date = day.dataset['date']!;
+    this.drag.set({ id: p.a.id, date, start, duration, ok: `${date} ${hhmm(start)}:00` > localNow() && start + duration <= close, mode: 'move' });
+  }
+
+  protected dragEnd(event: PointerEvent): void {
+    const p = this.pointer;
+    const g = this.drag();
+    this.pointer = null;
+    this.drag.set(null);
+    if (!p?.started) return;
+    this.dragged = true;
+    setTimeout(() => (this.dragged = false));
+    if (!g?.ok) return;
+    const changed = g.mode === 'resize' ? g.duration !== p.a.end - p.a.start : g.date !== p.a.start_time.slice(0, 10) || g.start !== p.a.start;
+    if (changed) this.move(p.a, g);
+  }
+
+  protected dragCancel(): void {
+    this.pointer = null;
+    this.drag.set(null);
+  }
+
+  /** Open the appointment, unless the click ends a drag; modified clicks keep the browser's behaviour (new tab). */
+  protected open(event: MouseEvent, a: Placed): void {
+    if (this.dragged) {
+      event.preventDefault();
+      return;
+    }
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    this.router.navigateByUrl('/' + a.href);
+  }
+
+  private dayAt(x: number, y: number): HTMLElement | null {
+    return (document.elementsFromPoint(x, y).find(el => el.classList.contains('cal-day')) as HTMLElement | undefined) ?? null;
+  }
+
+  private minuteAt(day: HTMLElement, y: number): number {
+    const { first, last } = this.hours();
+    const rect = day.getBoundingClientRect();
+    return first * 60 + ((y - rect.top) / rect.height) * (last - first) * 60;
+  }
+
+  /** Save a move or resize; the card changes at once and goes back if the server refuses. */
+  private async move(a: Placed, g: Drag): Promise<void> {
+    const start = `${g.date} ${hhmm(g.start)}:00`;
+    const end = g.mode === 'resize' ? `${g.date} ${hhmm(g.start + g.duration)}:00` : undefined;
+    const shift = (x: Appointment): Appointment => (x.id !== a.id ? x : {
+      ...x,
+      start_time: start,
+      end_time: end ?? (x.end_time ? `${g.date} ${hhmm(g.start + (minutes(x.end_time) - minutes(x.start_time)))}:00` : null),
+    });
+    const before = this.loaded();
+    if (!before) return;
+    this.loaded.set({ key: before.key, week: { ...before.week, appointments: before.week.appointments.map(shift) } });
+    try {
+      const r = await this.api.patch<{ message: string; data: Appointment }>(`calendar/appointments/${encodeURIComponent(a.id)}`,
+        end ? { start_time: start, end_time: end } : { start_time: start });
+      this.flash.next(r.message);
+      // Other cached weeks and vet filters may show it too: refetch those when visited.
+      for (const key of [...this.cache.keys()]) {
+        if (key !== before.key) {
+          this.cache.delete(key);
+          this.received.delete(key);
+        }
+      }
+      const shown = this.loaded()!;
+      this.received.set(shown.key, shown.week);
+      this.cache.set(shown.key, Promise.resolve(shown.week));
+      this.meta.invalidate('appointments');
+    } catch (e) {
+      if (this.loaded()?.key === before.key) this.loaded.set(before);
+      this.flash.next(apiErrors(e)[0], 'danger');
+    }
+  }
+
+  /** Delete an appointment from its card, after confirming; the week updates in place. */
+  protected async remove(a: Placed): Promise<void> {
+    const ok = await this.dialog.confirm({
+      title: this.i18n.t('Delete appointment: %s, %s?', a.patient ?? a.id, `${a.start_time.slice(0, 10)} ${a.time}`),
+      message: a.reason ?? undefined,
+      confirm: this.i18n.t('Delete'),
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const r = await this.api.delete<{ message: string }>(`records/appointments/${encodeURIComponent(a.id)}`);
+      this.flash.next(r.message);
+    } catch (e) {
+      this.flash.next(apiErrors(e)[0], 'danger');
+      return;
+    }
+    this.meta.invalidate('appointments');
+    // Drop it from every cached week (with or without a vet filter) and the one on screen.
+    for (const [key, week] of this.received) {
+      const kept = { ...week, appointments: week.appointments.filter(x => x.id !== a.id) };
+      this.received.set(key, kept);
+      this.cache.set(key, Promise.resolve(kept));
+    }
+    const shown = this.loaded();
+    if (shown) {
+      this.loaded.set({ key: shown.key, week: { ...shown.week, appointments: shown.week.appointments.filter(x => x.id !== a.id) } });
+    }
+  }
+
+  /** One listener per day column: a click on an empty slot opens a new appointment at that time. */
+  protected onDayClick(event: MouseEvent, date: string): void {
+    const slot = (event.target as HTMLElement).closest<HTMLElement>('.cal-slot');
+    if (slot?.dataset['time']) {
+      this.router.navigate(['/records/appointments/new'], { queryParams: this.newParams(date, slot.dataset['time']) });
+    }
+  }
+
+  private newParams(date: string, time: string): Record<string, string> {
+    const [h, m] = time.split(':').map(Number);
+    const endMin = h * 60 + m + DEFAULT_DURATION;
+    const params: Record<string, string> = { start_time: `${date}T${time}`, status: 'scheduled', return: this.calendarUrl(date, this.vet()) };
+    if (endMin < 24 * 60) params['end_time'] = `${date}T${hhmm(endMin)}`;
+    if (this.vet()) params['veterinarian_id'] = this.vet();
+    return params;
+  }
+
+  private calendarUrl(week: string, vet: string): string {
+    return this.router.serializeUrl(this.router.createUrlTree(['/calendar'], { queryParams: { week: week || null, vet: vet || null } }));
+  }
+
+  private statusLabel(code: string): string {
+    const f = this.meta.table('appointments')?.fields['status'];
+    return f ? this.meta.enumLabel(f, code) : code;
+  }
+
+  private dayMonth(d: Date): string {
+    return `${d.getDate()} ${this.i18n.t(MONTHS[d.getMonth()])}`;
+  }
+}
+
+/** [start, end] in minutes after midnight; a missing or next-day end lasts the default duration. */
+function span(a: Appointment): [number, number] {
+  const start = minutes(a.start_time);
+  const end = a.end_time && a.end_time.slice(0, 10) === a.start_time.slice(0, 10)
+    ? Math.max(minutes(a.end_time), start + 15)
+    : Math.min(start + DEFAULT_DURATION, 24 * 60);
+  return [start, end];
+}
+
+/** Now as local "Y-m-d H:i:s", comparable with the appointments' times. */
+function localNow(): string {
+  const d = new Date();
+  return `${ymd(d)} ${hhmm(d.getHours() * 60 + d.getMinutes())}:${String(d.getSeconds()).padStart(2, '0')}`;
+}
+
+function minutes(dt: string): number {
+  return Number(dt.slice(11, 13)) * 60 + Number(dt.slice(14, 16));
+}
+
+function hhmm(min: number): string {
+  return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+}
+
+/** Monday of the week containing a Y-m-d date (today's week if the date is invalid, like the backend). */
+function mondayOf(date: string): string {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(date) ? parseYmd(date) : new Date();
+  const valid = !isNaN(d.getTime()) && ymd(d) === date ? d : new Date();
+  return ymd(addDays(valid, -((valid.getDay() + 6) % 7)));
+}
+
+function cacheKey(monday: string, vet: string): string {
+  return `${monday}|${vet}`;
+}
+
+function parseYmd(s: string): Date {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function ymd(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function addDays(d: Date, n: number): Date {
+  const out = new Date(d);
+  out.setDate(out.getDate() + n);
+  return out;
+}

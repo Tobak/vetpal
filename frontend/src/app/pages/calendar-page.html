@@ -1,0 +1,82 @@
+<div class="toolbar">
+  <h1 class="h3">{{ i18n.t('Calendar') }} <small>{{ title() }}</small></h1>
+  <nav class="btn-group" [attr.aria-label]="i18n.t('Week')">
+    <a class="btn btn-outline-secondary btn-sm" [routerLink]="[]" [queryParams]="nav().prev"
+       [title]="i18n.t('Previous week')" [attr.aria-label]="i18n.t('Previous week')">‹</a>
+    <a class="btn btn-outline-secondary btn-sm" [routerLink]="[]" [queryParams]="nav().today">{{ i18n.t('Today') }}</a>
+    <a class="btn btn-outline-secondary btn-sm" [routerLink]="[]" [queryParams]="nav().next"
+       [title]="i18n.t('Next week')" [attr.aria-label]="i18n.t('Next week')">›</a>
+  </nav>
+  <div class="cal-filter d-flex flex-wrap gap-2">
+    <!-- Any date: the backend shows the week (Monday–Sunday) that contains it. -->
+    <app-date-picker [small]="true" [required]="true" [value]="pickerValue()" [ariaLabel]="i18n.t('Go to date')"
+                     (valueChange)="go({ week: $event })" />
+    <select class="form-select form-select-sm" [attr.aria-label]="i18n.t('Vet')" (change)="go({ vet: $any($event.target).value || null })">
+      <option value="">{{ i18n.t('All vets') }}</option>
+      @for (v of vets(); track v.id) {
+        <option [value]="v.id" [selected]="v.id === vet()">{{ v.label }}</option>
+      }
+    </select>
+  </div>
+  <a class="btn btn-primary btn-sm" routerLink="/records/appointments/new" [queryParams]="newButtonParams()">+ {{ i18n.t('New appointment') }}</a>
+</div>
+<p class="muted small">{{ i18n.t('Click an empty slot to add an appointment.') }} {{ i18n.t('Drag a scheduled appointment to move it, or its bottom edge to change its length.') }}</p>
+
+<!-- No grid (day headings, lines) until this week's appointments have arrived. -->
+@if (ready()) {
+<div class="cal-scroll" appTopScroll>
+  <div class="cal">
+    <div class="cal-corner"></div>
+    @for (d of grid(); track d.date) {
+      <div class="cal-dayname" [class.today]="d.date === today">
+        <span>{{ d.name }}</span> <strong>{{ d.dayMonth }}</strong>
+      </div>
+    }
+
+    <div class="cal-hours" aria-hidden="true">
+      @for (h of hourLabels(); track h) {
+        <div class="cal-hour">{{ h }}</div>
+      }
+    </div>
+    @for (d of grid(); track d.date) {
+      <div class="cal-day" [class.today]="d.date === today" [attr.data-date]="d.date" (click)="onDayClick($event, d.date)">
+        @for (s of d.slots; track s.time) {
+          <button type="button" class="cal-slot" [attr.data-time]="s.time" [title]="s.title"><span>{{ s.time }}</span></button>
+        }
+        @for (a of placed()[d.date] ?? []; track a.id) {
+          <!-- A link (opens the appointment; ctrl/middle-click: new tab) that scheduled appointments can also be dragged by. -->
+          <a class="cal-event placed status-{{ a.status }}" [class.short]="a.short" [class.movable]="a.movable"
+             [class.dragging]="ghost()?.id === a.id"
+             [style.top.%]="a.top" [style.height.%]="a.height" [style.min-height.%]="a.height"
+             [style.left.%]="a.left" [style.width]="'calc(' + a.width + '% - 3px)'"
+             [attr.href]="a.href" [title]="a.tooltip" (click)="open($event, a)"
+             (pointerdown)="dragStart($event, a)" (pointermove)="dragMove($event)" (pointerup)="dragEnd($event)" (pointercancel)="dragCancel()">
+            <time>{{ a.time }}</time>
+            <strong>{{ a.patient }}</strong>
+            <span>{{ a.reason }}</span>
+            <!-- Bottom edge: drag to change the end (its pointer events bubble to the card's handlers). -->
+            @if (a.movable) {
+              <i class="cal-resize" [title]="i18n.t('Drag to change the end time')" (pointerdown)="resizeStart($event, a)"></i>
+            }
+          </a>
+          <!-- On the card's top-right corner (a button can't be inside the link); only upcoming scheduled ones. -->
+          @if (a.deletable && ghost()?.id !== a.id) {
+            <button type="button" class="cal-delete" [style.top.%]="a.top" [style.left]="'calc(' + (a.left + a.width) + '% - 21px)'"
+                    [title]="i18n.t('Delete')" [attr.aria-label]="i18n.t('Delete') + ': ' + a.tooltip"
+                    (click)="remove(a)"><app-icon name="delete" /></button>
+          }
+        }
+        <!-- Where a dragged appointment would land: its new time, red where it can't go. -->
+        @if (ghost(); as g) {
+          @if (g.date === d.date) {
+            <div class="cal-ghost" [class.bad]="!g.ok" [style.top.%]="g.top" [style.height.%]="g.height" aria-hidden="true">{{ g.label }}</div>
+          }
+        }
+      </div>
+    }
+  </div>
+</div>
+}
+@if (noAppointments()) {
+  <p class="muted mt-2">{{ i18n.t('No appointments this week.') }}</p>
+}

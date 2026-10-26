@@ -1,0 +1,122 @@
+<nav class="navbar navbar-expand-xl bg-body border-bottom sticky-top">
+  <div class="container-fluid">
+    <a class="navbar-brand fw-bold" routerLink="/"><img class="logo" src="favicon.svg?v=2" alt="" width="28" height="28">VetPal</a>
+    <!-- Language: the current one's flag; opens the list (one button whatever the number of languages). -->
+    <div class="lang-switch dropdown order-xl-last ms-auto me-2 me-xl-0">
+      <button type="button" class="lang-current" aria-haspopup="true" [attr.aria-expanded]="langOpen()"
+              [attr.aria-label]="i18n.t('Language') + ': ' + currentLang().name" [title]="i18n.t('Language')"
+              (click)="$event.stopPropagation(); stockOpen.set(false); langOpen.set(!langOpen())">
+        <app-flag [lang]="currentLang().code" /><span>{{ currentLang().code.toUpperCase() }}</span><span class="caret" aria-hidden="true">▾</span>
+      </button>
+      @if (langOpen()) {
+        <ul class="dropdown-menu dropdown-menu-end show" [attr.aria-label]="i18n.t('Language')">
+          @for (l of langs; track l.code) {
+            <li>
+              <a href="#" class="dropdown-item" [class.active]="i18n.lang() === l.code" [attr.hreflang]="l.code" [attr.lang]="l.code"
+                 [attr.aria-current]="i18n.lang() === l.code ? 'true' : null" (click)="$event.preventDefault(); chooseLang(l.code)">
+                <app-flag [lang]="l.code" /><span>{{ l.name }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+    @if (auth.user()) {
+      <button class="navbar-toggler" type="button" aria-controls="main-nav" [attr.aria-expanded]="menuOpen()"
+              [attr.aria-label]="i18n.t('Menu')" (click)="menuOpen.set(!menuOpen())">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="main-nav" [class.show]="menuOpen()">
+        @if (auth.user()!.is_admin) {
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item"><a class="nav-link" routerLink="/admin" routerLinkActive="active">{{ i18n.t('Administration') }}</a></li>
+        </ul>
+        } @else {
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item"><a class="nav-link" routerLink="/calendar" routerLinkActive="active">{{ i18n.t('Calendar') }}</a></li>
+          <li class="nav-sep d-none d-xl-block"></li>
+          @for (t of meta.names(false); track t) {
+            @if (meta.table(t)?.menu !== false) {
+              <li class="nav-item"><a class="nav-link" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
+            }
+          }
+          <li class="nav-sep d-none d-xl-block"></li>
+          @for (t of meta.names(true); track t) {
+            <li class="nav-item"><a class="nav-link" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
+          }
+          <li class="nav-sep d-none d-xl-block"></li>
+          <!-- Materials: one menu item opening its lists and the controlled-drugs register. -->
+          <li class="nav-item nav-dropdown">
+            <button type="button" class="nav-link" [class.active]="onStockPage()" aria-haspopup="true" [attr.aria-expanded]="stockOpen()"
+                    (click)="$event.stopPropagation(); langOpen.set(false); stockOpen.set(!stockOpen())">
+              {{ i18n.t('Materials') }} <span class="caret" aria-hidden="true">▾</span>
+            </button>
+            @if (stockOpen()) {
+              <ul class="dropdown-menu show">
+                @for (t of meta.names('stock'); track t) {
+                  @if (meta.table(t)?.menu !== false) {
+                    <li><a class="dropdown-item" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
+                  }
+                }
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item" routerLink="/stock/register" routerLinkActive="active">{{ i18n.t('Controlled drugs register') }}</a></li>
+              </ul>
+            }
+          </li>
+          <li class="nav-sep d-none d-xl-block"></li>
+          <li class="nav-item"><a class="nav-link" routerLink="/import" routerLinkActive="active">{{ i18n.t('Import') }}</a></li>
+          <li class="nav-item"><a class="nav-link" routerLink="/how-to" routerLinkActive="active">{{ i18n.t('How to') }}</a></li>
+          <!-- Passes the page it was opened from, sent with the message. -->
+          <li class="nav-item"><a class="nav-link" routerLink="/support" routerLinkActive="active" [state]="{ from: url() }">{{ i18n.t('Help & feedback') }}</a></li>
+        </ul>
+        }
+        <div class="d-flex align-items-center gap-2 me-xl-2 py-2 py-xl-0">
+          <!-- The National Companion Animal Registry's sign-in for vets, in a new tab (not for administrators: no clinic). -->
+          @if (!auth.user()!.is_admin) {
+            <a class="btn btn-outline-primary btn-sm text-nowrap" [href]="petGovUrl" target="_blank" rel="noopener"
+               [title]="i18n.t('Open pet.gov.gr')">pet.gov.gr ↗</a>
+          }
+          <!-- The user's name opens the profile; on tighter widths only the icon shows. -->
+          <a class="small nav-user" routerLink="/profile" routerLinkActive="active" [title]="i18n.t('Profile')" [attr.aria-label]="i18n.t('Profile') + ': ' + auth.user()!.name">
+            <app-icon name="user" /><span class="nav-user-name">{{ auth.user()!.name }}</span>
+          </a>
+          <button class="btn btn-outline-secondary btn-sm" type="button" [title]="auth.user()!.name" (click)="logout()">{{ i18n.t('Log out') }}</button>
+        </div>
+      </div>
+    }
+  </div>
+</nav>
+@if (auth.user()?.impersonator) {
+  <!-- An administrator opened this account from the admin panel; one click returns them to their own. -->
+  <div class="impersonation-bar no-print" role="status">
+    <span>{{ i18n.t('You are viewing the account «%s».', auth.user()!.name) }}</span>
+    <button type="button" class="btn btn-light btn-sm" (click)="stopImpersonating()">{{ i18n.t('Return to administration') }}</button>
+  </div>
+}
+@if (updates.available()) {
+  <!-- A newer build is out: the next page change loads it; or now. -->
+  <div class="update-bar" role="status">
+    <span>{{ i18n.t('A new version of VetPal is available.') }}</span>
+    <button type="button" class="btn btn-light btn-sm" (click)="updates.reload()">{{ i18n.t('Reload') }}</button>
+  </div>
+}
+<main class="app-main container-xxl py-3 px-3">
+  @if (flash.message(); as f) {
+    <div class="alert alert-{{ f.kind }} alert-dismissible">
+      {{ i18n.t(f.text) }}
+      <button type="button" class="btn-close" [attr.aria-label]="i18n.t('Close')" (click)="flash.message.set(null)"></button>
+    </div>
+  }
+  <router-outlet />
+  <!-- Covers the page content (not the menu) while it or its data loads. -->
+  @if (booting() || loading.visible()) {
+    <div class="loading-screen" [class.boot]="booting()" role="status" aria-live="polite">
+      <app-spinner />
+      <span>{{ i18n.t('Loading…') }}</span>
+    </div>
+  }
+</main>
+<!-- Confirmations (core/dialog.ts) -->
+<app-confirm-dialog />
+<!-- Pictures (core/lightbox.ts) -->
+<app-lightbox />

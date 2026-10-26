@@ -1,0 +1,30 @@
+<?php
+
+// Greek messages for the Laravel validation rules the API uses (signing in and up, the profile, uploads).
+// Rules not listed here fall back to English.
+return [
+    'array' => 'Το πεδίο :attribute πρέπει να είναι λίστα.',
+    'confirmed' => 'Η επιβεβαίωση του πεδίου :attribute δεν ταιριάζει.',
+    'current_password' => 'Ο κωδικός δεν είναι σωστός.',
+    'email' => 'Το πεδίο :attribute πρέπει να είναι έγκυρο email.',
+    'file' => 'Το πεδίο :attribute πρέπει να είναι αρχείο.',
+    'max' => [
+        'array' => 'Το πεδίο :attribute δεν μπορεί να έχει περισσότερα από :max στοιχεία.',
+        'file' => 'Το αρχείο :attribute δεν μπορεί να είναι μεγαλύτερο από :max KB.',
+        'string' => 'Το πεδίο :attribute δεν μπορεί να έχει περισσότερους από :max χαρακτήρες.',
+    ],
+    'min' => [
+        'string' => 'Το πεδίο :attribute πρέπει να έχει τουλάχιστον :min χαρακτήρες.',
+    ],
+    'required' => 'Το πεδίο :attribute είναι υποχρεωτικό.',
+    'string' => 'Το πεδίο :attribute πρέπει να είναι κείμενο.',
+    'unique' => 'Το :attribute χρησιμοποιείται ήδη.',
+
+    'attributes' => [
+        'name' => 'όνομα',
+        'current_password' => 'τρέχων κωδικός',
+        'email' => 'email',
+        'password' => 'κωδικός',
+        'files' => 'αρχεία',
+    ],
+];

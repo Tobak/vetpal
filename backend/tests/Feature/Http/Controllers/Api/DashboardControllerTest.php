@@ -1,0 +1,72 @@
+<?php
+
+namespace Tests\Feature\Http\Controllers\Api;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\CreatesClinicRecords;
+use Tests\TestCase;
+
+class DashboardControllerTest extends TestCase
+{
+    use CreatesClinicRecords, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedClinic();
+    }
+
+    public function test_counts_and_upcoming_appointments_from_today(): void
+    {
+        $patient = $this->makePatient();
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => now()->addDay()->format('Y-m-d 10:00:00'), 'status' => 'scheduled', 'reason' => 'Έλεγχος']);
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => now()->subDay()->format('Y-m-d 10:00:00'), 'status' => 'scheduled']); // past
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => now()->addDays(2)->format('Y-m-d 10:00:00'), 'status' => 'cancelled']);
+
+        $this->api()->getJson('/api/dashboard')->assertOk()
+            ->assertJsonPath('date', now()->format('Y-m-d'))
+            ->assertJsonPath('counts.patients', 1)->assertJsonPath('counts.species', 8)->assertJsonPath('counts.appointments', 3)
+            ->assertJsonCount(1, 'upcoming')
+            ->assertJsonPath('upcoming.0.patient', 'Λούνα')->assertJsonPath('upcoming.0.reason', 'Έλεγχος');
+    }
+
+    public function test_upcoming_from_a_chosen_date(): void
+    {
+        $patient = $this->makePatient();
+        foreach (['2026-11-01 09:00:00', '2026-11-02 00:00:00', '2026-11-05 10:00:00'] as $t) {
+            $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => $t, 'status' => 'scheduled']);
+        }
+
+        $this->api()->getJson('/api/dashboard?date=2026-11-02')->assertOk()
+            ->assertJsonPath('date', '2026-11-02')
+            ->assertJsonCount(2, 'upcoming')
+            ->assertJsonPath('upcoming.0.start_time', '2026-11-02 00:00')
+            ->assertJsonPath('upcoming.1.start_time', '2026-11-05 10:00');
+        // Counts don't depend on the date.
+        $this->api()->getJson('/api/dashboard?date=2030-01-01')->assertJsonPath('counts.appointments', 3)->assertJsonCount(0, 'upcoming');
+    }
+
+    public function test_notifications_due_within_a_week_of_the_date(): void
+    {
+        $patient = $this->makePatient();
+        $this->api()->postJson('/api/records/reminders', ['patient_id' => $patient->patient_id, 'title' => 'Εμβόλιο', 'start_date' => '2026-11-10', 'every_years' => '1'])->assertCreated();
+
+        $this->api()->getJson('/api/dashboard?date=2026-11-02')->assertJsonCount(0, 'notifications');
+        $this->api()->getJson('/api/dashboard?date=2026-11-03')->assertJsonCount(1, 'notifications')
+            ->assertJsonPath('notifications.0.due_date', '2026-11-10')->assertJsonPath('notifications.0.days_left', 7)
+            ->assertJsonPath('notifications.0.title', 'Εμβόλιο')->assertJsonPath('notifications.0.patient', 'Λούνα')
+            ->assertJsonPath('notifications.0.owner_phone', '306900000001')
+            ->assertJsonPath('notifications.0.number', 1)->assertJsonPath('notifications.0.total', 51);
+        $this->api()->getJson('/api/dashboard?date=2026-11-11')->assertJsonCount(0, 'notifications'); // expired
+        $this->api()->getJson('/api/dashboard?date=2027-11-10')->assertJsonPath('notifications.0.days_left', 0) // next year's
+            ->assertJsonPath('notifications.0.number', 2);
+    }
+
+    public function test_invalid_dates_fall_back_to_today(): void
+    {
+        foreach (['garbage', '2026-02-30', "2026-11-02' OR 1=1"] as $date) {
+            $this->api()->getJson('/api/dashboard?date='.urlencode($date))->assertOk()->assertJsonPath('date', now()->format('Y-m-d'));
+        }
+        $this->api()->getJson('/api/dashboard?date[]=x')->assertOk()->assertJsonPath('date', now()->format('Y-m-d'));
+    }
+}

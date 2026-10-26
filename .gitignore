@@ -1,0 +1,5 @@
+# Local database dumps — they hold real owner and patient data
+*.sql
+
+# Scratch notes
+Νέο έγγραφο κειμένου.txt

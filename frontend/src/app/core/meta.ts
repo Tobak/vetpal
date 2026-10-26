@@ -1,0 +1,177 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { ResolveFn } from '@angular/router';
+import { Api } from './api';
+import { I18n } from './i18n';
+
+export type FieldType = 'text' | 'textarea' | 'email' | 'date' | 'datetime' | 'enum' | 'fk' | 'integer' | 'decimal' | 'phone' | 'vat';
+
+/** Mirrors App\Support\Registry on the backend (see its doc comment). */
+export interface FieldMeta {
+  type: FieldType;
+  required?: boolean;
+  ref?: string;
+  options?: Record<string, string>;
+  label?: string;
+  depends?: string;
+  show?: 'md' | 'lg' | 'xl';
+  show_parent?: string;
+  /** datetime: times offered — [from, to] hours and minutes between choices. */
+  hours?: [number, number];
+  step?: number;
+  /** datetime: must be later than this other field (an appointment's end after its start). */
+  after?: string;
+  /** enum: the only options allowed while the `when` time is still ahead. */
+  future?: { when: string; options: string[] };
+  /** integer, decimal: allowed range, and the value when left empty. */
+  min?: number;
+  max?: number;
+  default?: number;
+  /** decimal: digits after the point. */
+  decimals?: number;
+  /** A note under the field, in English (translated). */
+  hint?: string;
+  /** date: can't be earlier than this other date field (sterilized after birth). */
+  not_before?: string;
+  /** false: in the form only, not a column of the list. */
+  list?: boolean;
+  /** enum: what the list column shows per choice — another field of the row (its value, else the label) or a fixed text. */
+  list_shows?: Record<string, { field?: string; text?: string }>;
+  /** Only while another field has this value, or one of these ({sterilized: 'yes'}); the server empties it otherwise. */
+  only_if?: Record<string, string | string[]>;
+  /** date: can't be in the future. */
+  past?: boolean;
+}
+
+export interface TableMeta {
+  label: string;
+  singular: string;
+  pk: string;
+  display: string;
+  lookup?: boolean;
+  /** false: left out of the main menu (still reachable from linked records). */
+  menu?: boolean;
+  /** Its menu group (materials), apart from the main tables and reference lists. */
+  group?: 'stock';
+  /** Only records with this status and a `future` time still ahead can be deleted. */
+  deletable?: { status: string; future: string; message: string };
+  fields: Record<string, FieldMeta>;
+  children: Record<string, string>; // child table => its column pointing here
+}
+
+/** A dropdown choice; 'parent' for dependent lists, 'info' for a linked record shown under the field. */
+export interface Option {
+  id: string;
+  label: string;
+  parent?: string | null;
+  info?: { id: string; table: string; label: string; contact: string[] } | null;
+}
+
+/** Table definitions from the backend, loaded once after login. */
+@Injectable({ providedIn: 'root' })
+export class Meta {
+  private api = inject(Api);
+  private i18n = inject(I18n);
+  readonly tables = signal<Record<string, TableMeta>>({});
+  pageSize = 25;
+  private loading?: Promise<void>;
+  private options = new Map<string, Promise<Option[]>>();
+
+  load(): Promise<void> {
+    return (this.loading ??= this.api.get<{ tables: Record<string, TableMeta>; pageSize: number }>('meta').then(r => {
+      this.tables.set(r.tables);
+      this.pageSize = r.pageSize;
+    }).catch(e => {
+      this.loading = undefined;
+      throw e;
+    }));
+  }
+
+  table(name: string): TableMeta | undefined {
+    return this.tables()[name];
+  }
+
+  /** The main tables (false), the reference lists (true: species, breeds) or a menu group ('stock': materials). */
+  names(which: boolean | 'stock'): string[] {
+    return Object.entries(this.tables())
+      .filter(([, m]) => typeof which === 'string' ? m.group === which : !m.group && !!m.lookup === which)
+      .map(([n]) => n);
+  }
+
+  tableLabel(table: string): string {
+    return this.i18n.tableName(this.table(table)?.label ?? table);
+  }
+
+  singular(table: string): string {
+    return this.i18n.t(this.table(table)?.singular ?? table);
+  }
+
+  /** Column title, e.g. 'patient_id' → 'Patient' (a linked column shows the linked record's name). */
+  fieldLabel(table: string, col: string): string {
+    const f = this.table(table)?.fields[col];
+    const name = f?.type === 'fk' ? col.replace(/_id$/, '') : col;
+    return this.i18n.t(f?.label ?? name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()));
+  }
+
+  enumLabel(f: FieldMeta, code: string | null | undefined): string {
+    return code != null && f.options?.[code] ? this.i18n.t(f.options[code]) : (code ?? '');
+  }
+
+  /** Bootstrap classes hiding a list column below its 'show' screen size. */
+  /** Mirrors the backend's 'deletable' rule (the server checks it again). */
+  canDelete(table: string, row: Record<string, unknown>): boolean {
+    const rule = this.table(table)?.deletable;
+    if (!rule) return true;
+    return row['status'] === rule.status && isFuture(row[rule.future]);
+  }
+
+  /** An option field's codes, in order; with a 'future' rule only those allowed while its time is ahead (plus the current value). */
+  enumCodes(f: FieldMeta, values: Record<string, unknown>, current: string | null | undefined): string[] {
+    const codes = Object.keys(f.options ?? {});
+    return f.future && isFuture(values[f.future.when]) ? codes.filter(c => f.future!.options.includes(c) || c === current) : codes;
+  }
+
+  colClass(f: FieldMeta): string {
+    return f.show ? `d-none d-${f.show}-table-cell` : '';
+  }
+
+  /** Dropdown choices for fields linking to `table` (cached until that table changes). */
+  optionsFor(table: string): Promise<Option[]> {
+    let p = this.options.get(table);
+    if (!p) {
+      p = this.api.get<{ data: Option[] }>(`records/${table}/options`).then(r => r.data);
+      p.catch(() => this.options.delete(table));
+      this.options.set(table, p);
+    }
+    return p;
+  }
+
+  /** Another user signed in (or out): nothing of the previous one's records may be shown. */
+  forgetAll(): void {
+    this.options.clear();
+  }
+
+  /** After a change to `table`, its dropdown choices (and those that show its records) must reload. */
+  invalidate(table: string): void {
+    this.options.delete(table);
+    for (const [name, m] of Object.entries(this.tables())) {
+      if (Object.values(m.fields).some(f => f.ref === table)) {
+        this.options.delete(name); // e.g. patient options carry owner details
+      }
+    }
+  }
+}
+
+export const metaResolver: ResolveFn<boolean> = async () => {
+  await inject(Meta).load();
+  return true;
+};
+
+/** A local "Y-m-d H:i(:s)" or datetime-local value later than now (the backend compares the same way). */
+function isFuture(value: unknown): boolean {
+  if (!value) return false;
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  const now = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  const v = String(value).replace('T', ' ');
+  return (v.length === 16 ? v + ':00' : v) > now;
+}

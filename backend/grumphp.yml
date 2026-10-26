@@ -1,0 +1,19 @@
+grumphp:
+    # Not a git repository: run by hand with `vendor/bin/grumphp run`.
+    process_timeout: 300
+    tasks:
+        # PHP syntax of every file (php-parallel-lint).
+        phplint:
+            exclude: ['vendor', 'storage', 'bootstrap/cache', 'node_modules']
+            triggered_by: ['php']
+        # Code style: Laravel Pint in check mode (fix with `vendor/bin/pint`).
+        shell:
+            scripts:
+                - ['-c', 'vendor/bin/pint --test']
+            triggered_by: ['php']
+        # Static analysis: PHPStan with Larastan, settings in phpstan.neon.
+        phpstan:
+            configuration: phpstan.neon
+            memory_limit: '1G'
+            use_grumphp_paths: false
+            triggered_by: ['php']

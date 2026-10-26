@@ -1,0 +1,75 @@
+<?php
+
+namespace Tests\Concerns;
+
+use App\Models\User;
+use App\Repositories\RecordRepository;
+use App\Services\ReferenceDataService;
+use App\Support\Tenant;
+
+/**
+ * Helpers for feature tests on the clinic database: reference species and
+ * breeds, records with generated IDs (exactly as the app creates them), and
+ * a signed-in API user.
+ */
+trait CreatesClinicRecords
+{
+    protected User $user;
+
+    /** A user with the standard species and breeds, whose clinic the test works in (App\Support\Tenant). */
+    protected function seedClinic(): void
+    {
+        $this->user = User::factory()->create(['email' => 'vet@example.com', 'password' => 'secret-pass']);
+        Tenant::set($this->user->id);
+        app(ReferenceDataService::class)->seedIfEmpty();
+    }
+
+    /** Another user with a clinic of their own (their species and breeds), for checking the two never mix. */
+    protected function otherClinic(string $email = 'other@example.com'): User
+    {
+        $other = User::factory()->create(['email' => $email, 'password' => 'secret-pass']);
+        Tenant::act($other->id, fn () => app(ReferenceDataService::class)->seedIfEmpty());
+
+        return $other;
+    }
+
+    /** API requests as the signed-in test user (Sanctum). */
+    protected function api(): static
+    {
+        return $this->actingAs($this->user, 'sanctum');
+    }
+
+    /**
+     * Insert a record with a generated ID, as the app does; returns the stored row.
+     *
+     * @return \stdClass
+     */
+    protected function create(string $table, array $data): object
+    {
+        $records = app(RecordRepository::class);
+
+        return (object) $records->find($table, $records->insertWithNewId($table, $data));
+    }
+
+    protected function speciesId(string $nameEn): string
+    {
+        return Tenant::table('species')->where('name_en', $nameEn)->value('species_id');
+    }
+
+    protected function breedId(string $speciesEn, string $nameEn): string
+    {
+        return Tenant::table('breeds')->where('species_id', $this->speciesId($speciesEn))->where('name_en', $nameEn)->value('breed_id');
+    }
+
+    /**
+     * A dog called Λούνα, owned by Μαρία Παπαδοπούλου.
+     *
+     * @return \stdClass
+     */
+    protected function makePatient(array $overrides = []): object
+    {
+        $owner = $this->create('owners', ['name' => 'Μαρία Παπαδοπούλου', 'phone' => '306900000001', 'email' => 'maria@example.com']);
+
+        return $this->create('patients', $overrides + ['owner_id' => $owner->owner_id, 'name' => 'Λούνα', 'species_id' => $this->speciesId('Dog')]);
+    }
+}

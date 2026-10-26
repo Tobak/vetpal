@@ -1,0 +1,223 @@
+# VetPal — coding skills and conventions
+
+How this project is built and the rules it follows, gathered from the whole
+development history in this folder (60 requests: from a small PHP CRUD app to
+the current Laravel 12 + Angular 20 app). Use it as the checklist for any new
+change. Request numbers in brackets (e.g. [52]) refer to the history at the end.
+
+---
+
+## 1. Architecture
+
+| Layer | Where | Rule |
+|---|---|---|
+| Table metadata | `backend/app/Support/Registry.php` | One source of truth for every table: fields, types, labels, validation, list columns. The Angular forms and lists are built from it (`GET /api/meta`). |
+| IDs | all clinic tables | Record IDs and the foreign keys to them are `VARCHAR(30)` (`Registry::ID_LENGTH`, checked in validation); Laravel tables and the numeric `notifications.id` keep their defaults. |
+| Repositories | `backend/app/Repositories/` | **All** SQL lives here [27]. Query builder only, values always bound. |
+| Services | `backend/app/Services/` | Business logic; call repositories, never the DB directly. |
+| Controllers | `backend/app/Http/Controllers/Api/` | Thin: read the request, call a service, return JSON. Services are injected **per action**, not in the constructor (safe under Octane; no stale per-request caches). |
+| Events / listeners | `app/Events`, `app/Listeners` | Side effects of saving (e.g. `RecordSaved` → `RegenerateNotifications`). Laravel auto-discovers listeners. |
+| Errors | `App\Exceptions\RecordException` (+ `App\Support\DbErrors`) | Validation and DB errors become `{message, errors[]}` JSON with 404/409/422; MySQL error codes (1451, 1452, 1062, 1406) mapped to readable, translated messages naming the field. |
+| Frontend | `frontend/src/app/{core,shared,pages}` | Angular 20 standalone components + signals; one global stylesheet `src/styles.css`. |
+| Serving | root `.htaccess` | Apache serves only `backend/public` and the built `frontend/dist/vetpal/browser`. |
+
+### Adding a table (the Registry way)
+1. Migration in `backend/database/migrations/` (new file; never edit one already run on `vetpal_next`).
+2. Entry in `Registry::TABLES` — `pk`, `prefix` (IDs are prefix + number: `R001`), `display`, `fields`.
+3. Field keys available: `type` (text, textarea, email, phone, vat, integer, date, datetime, enum, fk), `required`, `ref`, `options`, `label`, `alias`, `depends`, `show` (md/lg/xl — smallest screen showing the column), `show_parent`, `label_with_parent` (list shows "Λούνα — Μαρία Παπαδοπούλου", search by owner), `hours`/`step`/`after` (datetime), `min`/`max`/`default` (integer), `hint` (note under the field), `menu` (false: not in the main menu).
+4. Cross-field rules: a table-level `'validator'` class with `rowErrors(array $data): string[]` (never sent to the browser).
+5. Greek labels in `backend/lang/el.json` and `frontend/src/app/core/lang-el.ts` (including `New X`, `Edit X`, `X Id`).
+6. Tests (section 6). Lists, forms, search, sort and child links then work automatically.
+
+---
+
+## 2. Backend skills (Laravel 12, PHP 8.2, MySQL/MariaDB)
+
+- **Prepared statements everywhere** [3][9]: values only as bindings. The only SQL built from strings are identifiers, all from `Registry`, checked by `Registry::checkIdentifiers()` (`/^[a-z][a-z0-9_]{0,63}$/`).
+- **IDs are generated** [2], never taken from the client: `insertWithNewId()` computes `prefix + next number` and retries on a primary-key clash.
+- **Validation in `RecordService::normalize()`**: strips control characters, max lengths (255 / 10 000), empty → NULL (or the field's `default`), per-type parsing:
+  - `date` strict `Y-m-d`; `datetime` accepts ISO with offset or `datetime-local`, stored as local clock time.
+  - `enum` stored as code; accepts the code or its label in any UI language, accent-insensitive (`fold()` lowercases and strips Greek tonos).
+  - `integer` digits only, within `min`/`max`.
+  - `phone` [52]: strips spaces, `-`, `.`, `()`, a leading `+`; then 3–20 digits.
+  - `vat` [62]: Greek ΑΦΜ — strips spaces, `.`, `-` and an `EL`/`GR` prefix; 9 digits with a valid check digit (`RecordService::validVatNumber`); unique per owner.
+  - `fk` with `depends` must belong to the parent (breed → species); `after` must be later (appointment end after start).
+  - The table `validator` sees the stored row merged in, so partial updates can't bypass cross-field rules.
+- **Linked records shown by name, not ID** [10]; dropdown labels tell namesakes apart with a `detail` column; patients show their owner ("Λούνα — Μαρία Παπαδοπούλου") [40] and search by owner name [41].
+- **Greek-aware sorting** [42]: linked columns sort by the linked record's name; enum columns by their translated label using `Collator('el_GR')`; MySQL collation `utf8mb4_unicode_ci`.
+- **Search**: LIKE with `%`/`_` escaped, across text columns, enum labels in both languages and linked names.
+- **Paging / lazy loading** [4]: `offset` + `limit` (max 100), page size 25.
+- **Legacy copy** (`vetpal:copy-legacy`): skips tables and columns the original database doesn't have.
+- **Import from other software** [72] (`/import`, lazy chunk; `POST /api/import/analyze` then `/api/import/run`): CSV (BOM stripped, Windows-1253 converted with `iconv`, delimiter `,` `;` tab `|` detected) or Excel/ODS via phpoffice/phpspreadsheet (`App\Support\ImportFile`; Excel dates → `Y-m-d`, whole numbers without `.0`); ≤ 20 MB, ≤ 20000 rows, staged as `storage/app/imports/{uuid}.json` for 1 hour. `ImportService::suggest` picks the table and a column → field matching from `SYNONYMS` and the field labels in every language, compared after `fold()` (case, accents, dots and punctuation ignored); a matching saved with «Remember this matching as» (`import_mappings`, keyed by a hash of the column names + table) wins next time. Targets are fields or `field:name` (a linked record found by its name: species/breed via the Registry alias, others via `ImportRepository::idsByName`, «unknown» / «ambiguous» otherwise). Every row goes through `RecordService::normalize` like a form save: rows with a code are merged with the stored record and upserted (added / updated / unchanged), unless the stored record with that code is another one (`IDENTITY`: a different name, or another patient — compared folded) → refused, never overwritten; rows without a code first look for the same record (`SAME_RECORD`: owner = name + any one of phone / VAT / email given, patient = name + owner, appointment = patient + start, visit = patient + date [+ complaint, diagnosis], medication = patient + drug + start) and update it, so a re-import adds nothing; several matches → refused (add codes); else a new code. Namesakes: a linked table with `option_with` (patients) gets a `field:with` target «Ιδιοκτήτης (όνομα)» (its own matching slot, not the field's) and `idsByName` narrows by the owner's name; without it, ambiguous names are refused asking for that column. `RecordSaved` per row. Failed rows are listed as «Line N: …» (first 100) and the rest still import. Several files or a whole folder at once (`webkitdirectory`, or folders dropped: read through with `webkitGetAsEntry`; non-CSV/Excel files skipped and counted): one matching card per file, imported in turn in dependency order (owners, vets, patients, appointments, history, medications — `ORDER` in `import-page.ts`), a failed file doesn't stop the others; the file name also hints the table (`FILE_NAMES` + table labels, +5). Templates: `GET /api/import/template/{table}?lang=el` (`?lang` because a download link sends no X-Locale) → `VetPal - Ιδιοκτήτες.xlsx`, one bold column per field in that language (links by name, a visit/appointment by code; required marked *), enum columns with a choice list; `&example=1` fills in a few made-up rows from `database/data/import_examples.php` (Greek for el, English otherwise; choices as codes → labels, dates as `{-30}` / `{+3 10:00}` from today; written as text so leading zeros stay) — the six example files import in order without an error (tested); target labels in every language are matching words, so a filled template matches back fully in any UI language.
+- **Merging duplicates** (species, breeds — `MergeService`, `GET/POST /api/merge/{table}/{id}?into=`): every Registry link to the record is pointed at the other (generic: fields whose `ref` is the table), then it is deleted, in one transaction; a breed only into a breed of its species; a species takes its breeds along — one the other species already has (same Greek or English name) is merged into it, the rest move over. The preview lists what happens; the record page shows a Merge box for `lookup` tables (breeds: only the same species' breeds offered); the dialog's detail heading is set with `detailsTitle`.
+- **Deletes cascade** (`ON DELETE CASCADE` on every link): an owner takes their pets, a pet its appointments, history, reminders/notifications and files, a species its breeds and patients, a breed its patients, a vet their appointments. Links marked `on_delete => 'set null'` in the Registry (a history entry's appointment; a file's visit) only lose the link. `RecordService::deletePreview` walks the same links and the delete prompt lists what goes with the record («Θα διαγραφούν επίσης: 2 Ασθενείς, 2 Ραντεβού, 1 αρχείο»); stored files of deleted patients are removed after the delete. The appointment `deletable` rule still applies to deleting an appointment itself.
+- **Attachments**: lab results / imaging / letters (PDF, JPEG, PNG, WebP, ≤ 20 MB, type checked by content) per patient, optionally per visit, and one photo per patient (resized to ≤ 800 px JPEG, which also drops EXIF/GPS). Stored under random names in `storage/app/private/attachments`, served only by the logged-in API (`inline`, `nosniff`); deleting a patient deletes its files (rows by cascade, stored files by the `RecordDeleted` listener), a deleted visit leaves its files on the patient. API URLs answer 401 (never a redirect) without a session, also for links opened in a new tab. Backups must include that folder.
+- **Sample breed photos** (`php artisan vetpal:breed-photos [--replace]`): hand-picked Wikimedia Commons files per "Species|Breed" in `database/data/breed_photos.php` (reviewed by eye: no X-rays, specimens or wrong animals), given in turn to patients of that breed, "Species|Mixed" as fallback. Each licence is re-checked when fetched (CC0 / public domain / CC BY / CC BY-SA only) and the credit + file page are stored (`attachments.source`, `source_url`) and shown under the photo, as the licences require. Be a polite API client: identify in the User-Agent, pause between files, retry 429s honouring Retry-After, and request standard thumbnail widths (960, else 500) — non-standard sizes and original files are rate-limited much harder.
+- **Recurring reminders** [52]–[56]: occurrence *n* = first date + n × (years, months, days) using `addYearsNoOverflow`/`addMonthsNoOverflow` (31st → 30th/28th, 29 Feb → 28 Feb, no drift); stop at the end date, the number of times or 50 years — whichever is first; all-zero interval = one-time. Rows regenerated in one transaction, inserted in chunks of 1000. Dashboard shows notifications due in **[date, date + 7]** (a rolling 7 days, not the calendar week), with `days_left` and `number/total` computed by SQL subqueries; past ones stay in the DB for viewing earlier dates.
+- **Materials management**: `products` (category, unit, stock edited by hand, `min_stock` → dashboard alert), `stock_batches` (lot, expiry, received / left) and `stock_usage` (a visit's use of a material and lot), menu group `'stock'`. Tables marked `moves_stock` pass the stored row on `RecordSaved`/`RecordDeleted` (`$before`), and `AdjustStock` → `StockService` moves stock by the difference: a new batch adds what is left (empty = all received), a use takes from product and lot, changing or deleting either moves it back; never below 0 (`GREATEST`, signed columns). A deleted visit/product doesn't give its uses back. Lots past expiry by the visit date are refused (table validator). Dashboard: low stock + batches expiring within 60 days (expired too). `GET /api/stock/register?from&to`: the controlled-drugs register (receipts + uses of category `controlled`, this month by default), page `/stock/register`, printable.
+- **How to page** (`/how-to`, lazy chunk): content in `frontend/src/app/core/how-to.ts` (same sections in en/el/es/it — keep them in step and use the interface's exact labels); screenshots in `frontend/public/how-to/{el,en}-*.webp` (Greek guide → Greek shots, others → English), taken with `frontend/scripts/how-to-shots.mjs`; after retaking, bump `HOW_TO_SHOTS_VERSION` (the files aren't content-hashed). `ONLY=import,import-matching` retakes just those shots and a `-` for the DICOM IDs leaves the viewer out; brand-new shot names need no version bump.
+- **DICOM images**: recognised by content ("DICM" after the 128-byte preamble), not name — export folders often have no extensions; up to 100 MB per file (others 20 MB; both capped by php.ini `upload_max_filesize`/`post_max_size`). `App\Support\DicomHeader` reads only header details (study/series UID, instance number, modality, body part, date, description; never the patient name); kind forced to imaging, title "X-ray · THORAX", date from StudyDate; DICOMDIR refused. Stored as `.dcm` / `application/dicom` with `attachments.study_uid…body_part`; the list shows one row per study; `DELETE /api/patients/{id}/studies/{uid}`. Viewer `/viewer?files=…` (lazy chunk; `core/dicom.ts` with dicom-parser + jpeg-lossless-decoder-js, pure JS because the CSP allows no WebAssembly): uncompressed, RLE, JPEG baseline, JPEG lossless; JPEG 2000 / JPEG-LS are reported as not yet supported, with a download. Tools: contrast/brightness drag, move, measure (mm from PixelSpacing), zoom, invert, frames/play.
+- **Medications** (`medications`, prefix T): home treatment per patient (drug, dose, frequency, route, start, until — empty = ongoing), optionally the visit that started it (`depends` patient, `set null`); validator `MedicationService` (no end before start); doesn't touch stock (that is `stock_usage`). Patient card: `shared/current-medications.ts` (started by today, no end or ending today or later). New child records from a visit get its patient too (`childParams`).
+- **Time zone** `Europe/Athens` (`APP_TIMEZONE`); never assume UTC for "today".
+- **Config, not `env()`** outside `config/` (e.g. `config('app.admin_email')`), so a cached config still works.
+- **Auth**: Sanctum SPA cookie login with XSRF token, login throttling, admin created by the seeder from config; passwords stored only hashed — never write a password into a file.
+- **Security headers** as global middleware (`SecurityHeaders`), so even 401/404 responses carry them; locale from the `X-Locale` header (`SetLocale`).
+
+---
+
+## 3. Frontend skills (Angular 20)
+
+- **Standalone components + signals** (`signal`, `computed`, `effect` with `untracked` for loads); OnPush where useful.
+- **Everything is metadata-driven**: `core/meta.ts` mirrors the Registry (`FieldMeta` types must match the backend's); `pages/list-page`, `pages/edit-page` and `shared/record-table` render any table.
+- **Form inputs by field type**: searchable `app-combobox` for foreign keys [6]; own `app-date-picker` with translated day, month and year views [46][47]; time `<select>` offering only valid times (clinic hours, 15-min steps, end after start) [48]; `integer` → `type=number` with min/max/step and a "From x to y" hint; `phone` → `type=tel inputmode=numeric`, non-digits removed as typed or pasted.
+- **i18n** [11]: English, Spanish, Italian and Greek (switcher in that order). Every UI string goes through `i18n.t('English text', ...args)` with `%s`/`%d`; translations in `core/lang-{es,it,el}.ts` (same keys), server messages in `backend/lang/{es,it,el}.json` + `{es,it,el}/validation.php` (a test fails if a language misses a message or a placeholder); language dropdown top right; dates and month names from `Intl`; sorting per language (`es_ES`, `it_IT`, `el_GR` collation); stored data (names, reasons, species) is never translated. Add a language: `SetLocale::LOCALES`, `LANGS` + dictionary in `i18n.ts`, a flag in `icons.ts`, the date-picker locale.
+- **Icons instead of words** for edit/delete/show-password [15][49] (`shared/icons.ts`, inline SVG components).
+- **Responsive with Bootstrap 5** [16][18][21]: columns hide below their `show` size; text wraps inside cells, column titles never shrink; paging bar above and below tables.
+- **Loading behaviour** (user feedback, apply to every page) [31]–[39]:
+  - No flash of unformatted content, and no flash of the page before the loader appears.
+  - No dimmed/opaque page while loading.
+  - While loading, don't render column titles or calendar grid lines — only a spinning circle-arrows icon in the container.
+  - Show the loader after a short delay and keep it at least 250 ms (`core/loading.ts`); background requests (prefetch) don't trigger it.
+- **Calendar speed** [28][30]: cache weeks and prefetch neighbours on the frontend; render the grid only when its data is ready.
+- **Navigation keeps context**: edit pages return to where you came from (`?return=` validated by `safeReturn`), dashboard keeps its `?date=`.
+- **Dashboard** [45][54]: date picker drives both lists; notifications on top, upcoming appointments below.
+
+### CSP and static files
+- Strict Content-Security-Policy: **no inline styles or scripts**, no component `styles`, `inlineCritical: false`; all CSS in `src/styles.css`.
+- Cache busting [50]: the build content-hashes CSS/JS names and `npm run build` adds `?v=N` to their links (`frontend/scripts/version-assets.mjs`; N rises only when the built code changes, kept in `frontend/assets-version.json` — build with `npm run build`, not `npx ng build`); open tabs poll the no-cache `version.json` (`core/updates.ts`): a newer build shows a bar and the next page change does a full reload (never mid-form; one try only, so no reload loop) — an SPA otherwise keeps running old code until a real reload; `.htaccess` caches hashed files for a year (immutable) and makes `index.html` no-cache. Only the icons (`favicon.ico`, `favicon.svg`, `apple-touch-icon.png`, linked with `?v=N`) need a manual bump. The icon is an original two-paw SVG mark (orange `#e8862a`), rendered to PNG/ICO with headless Edge; the same `favicon.svg` is the logo (`img.logo`) in the navbar and on the login page.
+- Build: `cd frontend && npm run build` → `frontend/dist/vetpal/browser`.
+
+---
+
+## 4. UI/UX rules learned from feedback
+
+- Show names, never internal IDs or ID prefixes, in views [10].
+- Appointments: only **scheduled** ones that **haven't started** can be deleted (Registry `deletable`; calendar trash icon / list button only then); a **future** appointment's status can only be Scheduled or Cancelled (status field `future` rule; the form's dropdown narrows to match). Both rules are enforced by the server too.
+- Calendar drag and drop (move the card, or resize by its bottom edge): only scheduled appointments, snapped to the start_time `step` (15 min) within its `hours` (08–20), never into the past, length kept; saved by `PATCH /api/calendar/appointments/{id}` (CalendarService::move), card moves at once and returns if refused.
+- Links are **bold, never underlined** (`a { font-weight: 600; text-decoration: none }`); link-built blocks keep their own weight (buttons, menu, dropdowns, calendar cards, dashboard counters).
+- Table rows are striped **grey, white, grey…** (first row grey) in every `.data-table`; neutral option pills (`.tag`) are dark enough to show on both.
+- **Deleting** goes through `core/record-delete.ts` (`confirmAndDelete(table, id, label)`): the dialog names the record and lists what cascades with it, then the server's reply shows. Used by list rows and by the red-outlined Delete button on every saved record's card, which afterwards returns to `?return=` (else the table's list); disabled with the reason when the table's `deletable` rule forbids it.
+- **No browser pop-ups**: confirmations use the app's dialog (`await inject(Dialog).confirm({title, message, details, confirm, danger})`, rendered once by `<app-confirm-dialog>` in app.html; Cancel focused, Esc/outside click cancel); every server reply, error and warning is a Bootstrap `.alert`, restyled globally as a white card with a coloured edge and ✓/! mark (success teal, danger red, warning amber). Record deletes show the server's «Η εγγραφή διαγράφηκε.» too.
+- Folded menu (below 1200 px, ☰): when open, a light grey panel (`var(--bg)`) edge to edge; items turn white on hover; the current page is white with a teal left marker.
+- Sort arrows: **▼ = ascending** (A→Z, smallest/oldest first), **▲ = descending** — values grow in the arrow's direction.
+- When editing an appointment, show the patient's owner (with contact details) under the field [19].
+- Calendar rows tall enough for their text [20]; weekly view with "jump to any date" [14][17].
+- Badges for state: due today (red), within 2 days (amber), later (grey); series position "2/3" next to a reminder [56].
+- Wording must match behaviour (e.g. "Nothing due in the next 7 days", not "this week") [55].
+- When a request is undone ("undo" [24]), restore the previous behaviour exactly.
+
+---
+
+## 5. Security checklist [9]
+
+- SQL: bindings only; identifiers whitelisted via the Registry.
+- XSS: Angular interpolation only (no `innerHTML` with data); strict CSP; security headers on every response.
+- CSRF: Sanctum XSRF cookie + `X-XSRF-TOKEN` header.
+- Mass assignment: input filtered to Registry fields; client-sent IDs ignored on create; IDs immutable on update.
+- Uploads: patient files only (PDF, JPEG, PNG, WebP), type checked by content.
+- Redirects: only internal `return` paths.
+- Server details (class names like a table `validator`) are stripped from `/api/meta`.
+- Secrets: never written to files or docs; admin password only hashed in the DB.
+
+---
+
+## 6. Testing skills [43][44]
+
+- **Layout mirrors `app/`**: `app/Services/X.php` → `tests/Unit/Services/XTest.php` (no database, Mockery) and `tests/Feature/Services/XTest.php` (real test database). Every new app file gets both.
+- **Repositories unit-tested in pretend mode** (`Tests\Concerns\CapturesQueries`): assert the SQL shape and that user values are bindings.
+- **Helpers** in `tests/Concerns`: `CreatesClinicRecords` (seed species/breeds, `makePatient()`, `api()` as a signed-in user), `UsesLegacyDatabase`.
+- **Separate databases** via `backend/.env.testing`: `vetpal_test`, `vetpal_test_legacy` (+ `_N` per parallel worker); `Tests\TestCase` refuses any other database name, so tests can never touch `vetpal_next` or `vetpal`.
+- Mocks typed as intersections (`MockInterface&RecordRepository`); `Event::fake()` to assert dispatches.
+- Run: `php artisan test --parallel` (after migration changes: `--recreate-databases`). Current suite: 309 tests.
+
+---
+
+## 7. Quality tools [59][60]
+
+Run from `backend/`:
+
+```bash
+vendor/bin/grumphp run      # all three checks below
+vendor/bin/pint             # fix code style (Laravel preset); --test only checks
+vendor/bin/phpstan analyse  # level 5 + Larastan + Mockery extension (phpstan.neon)
+```
+
+- GrumPHP tasks: `phplint` (php-parallel-lint), `shell` (`pint --test`), `phpstan`. Not a git repo, so it runs by hand, not on commit.
+- Fix PHPStan findings at the cause (relation generics `@return BelongsTo<Patient, $this>`, typed accessors such as `Registry::tables()`), not with ignores or baselines.
+- Code style: Pint clean; comments explain *why*, in the same terse style as the surrounding code.
+
+---
+
+## 8. Working method
+
+- **Verify for real**: after backend changes run the test suite; after frontend changes run `npm run build`; check behaviour end-to-end with curl against Apache (`http://localhost/vetpal/backend/public/api/...`, CSRF cookie + `X-XSRF-TOKEN` + `Referer`). Say plainly what was and wasn't checked (e.g. UI not seen in a browser).
+- **Migrations**: new migration file per change; run `php artisan migrate --force` on `vetpal_next`; clean up any test records created on the live database.
+- **Edits**: use exact-string replacements (Edit tool or a PHP script with "must match once" checks). Avoid inline `php -r`/`sed` regex rewrites and long bash heredocs containing PHP — they have emptied files and broken on quoting before; on Windows `sed` also eats backslashes in replacements.
+- Windows/XAMPP: PHP prints an Xdebug connect warning on every CLI run — filter it out of output; Greek JSON for curl goes through a UTF-8 file (`--data-binary @file.json`).
+- Prefer frontend fixes when the user says the *frontend* is slow [30]; don't run heavy diagnostics the user declined.
+
+---
+
+## 9. Project history (requests in order)
+
+1. Small PHP app: CSV import + CRUD on MySQL
+2. Auto-generated IDs; patient → appointments and clinical history links
+3. Are all queries prepared statements?
+4. Sort arrows and lazy loading
+5. Greek data, +30 records per table
+6. Predefined species/breeds with CRUD; searchable dropdowns on patients
+7. Vets table with CRUD
+8. Import: no vet → first (default) vet
+9. Protect against all injections, frontend and backend
+10. Remove ID prefixes from views
+11. EN/EL flags translating the UI
+14. Weekly appointment calendar with "add appointment"
+15. Icons instead of "edit"/"delete"
+16. Fit columns, Bootstrap for mobile, paging bars on top too
+17. Calendar: jump to any date
+18. Text wraps, columns fit the page
+19. Show the owner when editing an appointment
+20. Taller calendar rows
+21. Column titles don't shrink
+22–24. Lock owner on edit — then undone
+25. Rewrite as Laravel backend + standalone Angular (with login, replacing the old app)
+26, 33. Login credentials
+27. All queries in repositories, called from services
+28–30. Calendar frontend loads fast
+31. No flash before the calendar is formatted
+32, 34–39. Loading screen rules (spinner, no flash, no opaque page, no titles/grid lines)
+40. Owner next to patient names in dropdowns
+41. Patient search also by owner
+42. Correct Greek sorting
+43. Unit + feature tests for every backend file, mirroring `app/`
+44. Testing database and `.env.testing`
+45. Choose the dashboard date
+46. Translated mini calendar
+47. Year selection in the mini calendar
+48. Only valid appointment times
+49. Show-password eye icon on login
+50. Versioned static files
+51. Change the admin email and password
+52. Recurring reminders → notifications table, form (days/months/years, max 50 years), dashboard for a week; phone input numeric only
+53. Number of times a reminder repeats
+54. Notifications above appointments on the dashboard
+55. Show notifications 7 days before, regardless of week boundaries
+56. Show the notification's number in its series (2/3)
+57. Install the frontend-design Claude Code plugin
+59. Run GrumPHP
+60. GrumPHP: code style, PHP syntax, PHPStan
+61. This file
+62. ΑΦΜ (VAT number) on owners
+63. Pictures open in a lightbox with a download button
+64. Materials management: stock, minimum stock on the dashboard, batches with lot and expiry, use in visits, controlled-drugs register
+65. Clinical history out of the main menu
+66. CSV import removed
+67. Materials edited inside the visit form (POST/PUT /api/visits, one transaction)
+68. Browser caching of patient files; list labels loaded only for the rows shown
+69. Medications: what a patient takes at home (dose, frequency, route, start/until), current ones on the patient's card
+70. DICOM upload (files or a whole export folder) and an in-browser viewer
+71. How to page: the user guide with screenshots, in all four languages
+72. Import from other software: CSV / Excel, suggested and remembered column matching
+73. Import: Excel templates per table, several files or a whole folder at once
+74. Import: codes of other records refused, re-imports without codes update instead of duplicating, namesake pets told apart by owner
+75. Merge duplicate species and breeds

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64">
+  <!-- VetPal mark: two paw prints, like the 🐾 next to the name. -->
+  <defs>
+    <g id="paw">
+      <path d="M16 14.5c-4.8 0-9.5 5.8-9.5 10 0 3.1 2.4 4.8 5.2 4.8 1.7 0 2.7-.9 4.3-.9s2.6.9 4.3.9c2.8 0 5.2-1.7 5.2-4.8 0-4.2-4.7-10-9.5-10z"/>
+      <ellipse cx="5.6" cy="12.4" rx="3.3" ry="4.3" transform="rotate(-25 5.6 12.4)"/>
+      <ellipse cx="11.7" cy="6.2" rx="3.4" ry="4.7" transform="rotate(-8 11.7 6.2)"/>
+      <ellipse cx="20.3" cy="6.2" rx="3.4" ry="4.7" transform="rotate(8 20.3 6.2)"/>
+      <ellipse cx="26.4" cy="12.4" rx="3.3" ry="4.3" transform="rotate(25 26.4 12.4)"/>
+    </g>
+  </defs>
+  <g fill="#e8862a">
+    <use xlink:href="#paw" href="#paw" transform="translate(1 31) rotate(-18 16 16)"/>
+    <use xlink:href="#paw" href="#paw" transform="translate(31 1) rotate(18 16 16)"/>
+  </g>
+</svg>

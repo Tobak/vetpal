@@ -1,0 +1,26 @@
+@if (m(); as m) {
+  <div class="toolbar">
+    <h1 class="h3">
+      {{ meta.tableLabel(table()) }}
+      @if (shown(); as s) {
+        <small>{{ s.shown < s.total ? i18n.t('showing %d of %d', s.shown, s.total) : '(' + s.total + ')' }}</small>
+      }
+    </h1>
+    <form class="search" role="search" (submit)="$event.preventDefault()">
+      <input class="form-control form-control-sm" type="search" [placeholder]="i18n.t('Search…')" [attr.aria-label]="i18n.t('Search…')"
+             [value]="searchText()" (input)="onSearch($any($event.target).value)">
+    </form>
+    <a class="btn btn-primary btn-sm" [routerLink]="['/records', table(), 'new']" [queryParams]="newParams()">+ {{ i18n.t('New') }}</a>
+  </div>
+
+  @for (f of filters() | keyvalue; track f.key) {
+    <p class="filter">
+      {{ meta.fieldLabel(table(), f.key) }}:
+      <a [routerLink]="['/records', m.fields[f.key].ref, f.value]">{{ filterLabels()[f.key] ?? f.value }}</a>
+      <a class="clear" [routerLink]="['/records', table()]" [title]="i18n.t('Clear filter')">✕ {{ i18n.t('show all') }}</a>
+    </p>
+  }
+
+  <app-record-table [table]="table()" [filters]="filters()" [q]="q()" [sort]="sort()"
+                    (sortChange)="onSort($event)" (totalChange)="shown.set($event)" />
+}

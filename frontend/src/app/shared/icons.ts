@@ -1,0 +1,90 @@
+import { Component, input } from '@angular/core';
+
+/** Line icons drawn in the current text colour. */
+@Component({
+  selector: 'app-icon',
+  template: `
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+      @switch (name()) {
+        @case ('edit') { <path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/> }
+        @case ('delete') {
+          <path d="M4 7h16"/><path d="M10 11v6M14 11v6"/>
+          <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/>
+        }
+        @case ('download') { <path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/> }
+        @case ('chart') { <path d="M4 4v16h16"/><path d="M7 15l4-4 3 3 5-6"/> }
+        @case ('copy') { <rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/> }
+        @case ('check') { <path d="M5 12l5 5 9-10"/> }
+        @case ('user') { <circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/> }
+        @case ('close') { <path d="M6 6l12 12M18 6L6 18"/> }
+        @case ('eye') {
+          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
+        }
+        @case ('eye-off') {
+          <path d="M9.9 5.2A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.6 3.6"/>
+          <path d="M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/>
+          <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/>
+        }
+      }
+    </svg>
+  `,
+})
+export class Icon {
+  readonly name = input.required<'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'close' | 'chart' | 'user' | 'copy' | 'check'>();
+}
+
+/** Loading indicator: two circular arrows, spinning (animation in styles.css: .spin-arrows). */
+@Component({
+  selector: 'app-spinner',
+  template: `
+    <svg class="spin-arrows" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+      <path d="M21 4v5h-5"/>
+      <path d="M3 20v-5h5"/>
+      <path d="M4.6 9A8 8 0 0 1 19 7.5L21 9"/>
+      <path d="M19.4 15A8 8 0 0 1 5 16.5L3 15"/>
+    </svg>
+  `,
+})
+export class Spinner {}
+
+/** Inline SVG flags (emoji flags don't render on Windows). */
+@Component({
+  selector: 'app-flag',
+  template: `
+    @if (lang() === 'el') {
+      <svg viewBox="0 0 27 18" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <rect width="27" height="18" fill="#0d5eaf"/>
+        <path d="M0 3h27M0 7h27M0 11h27M0 15h27" stroke="#fff" stroke-width="2"/>
+        <rect width="10" height="10" fill="#0d5eaf"/>
+        <path d="M0 5h10M5 0v10" stroke="#fff" stroke-width="2"/>
+      </svg>
+    } @else if (lang() === 'it') {
+      <!-- Green–white–red vertical thirds. -->
+      <svg viewBox="0 0 3 2" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <rect width="1" height="2" fill="#009246"/>
+        <rect x="1" width="1" height="2" fill="#fff"/>
+        <rect x="2" width="1" height="2" fill="#ce2b37"/>
+      </svg>
+    } @else if (lang() === 'es') {
+      <!-- Red–yellow–red bands (1:2:1); the coat of arms is left out at this size. -->
+      <svg viewBox="0 0 30 20" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <rect width="30" height="20" fill="#aa151b"/>
+        <rect y="5" width="30" height="10" fill="#f1bf00"/>
+      </svg>
+    } @else {
+      <svg viewBox="0 0 60 30" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <clipPath id="uk-clip"><path d="M30 15h30v15zv15H0zH0V0zV0h30z"/></clipPath>
+        <rect width="60" height="30" fill="#012169"/>
+        <path d="M0 0l60 30m0-30L0 30" stroke="#fff" stroke-width="6"/>
+        <path d="M0 0l60 30m0-30L0 30" clip-path="url(#uk-clip)" stroke="#c8102e" stroke-width="4"/>
+        <path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/>
+        <path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/>
+      </svg>
+    }
+  `,
+})
+export class Flag {
+  readonly lang = input.required<string>();
+}

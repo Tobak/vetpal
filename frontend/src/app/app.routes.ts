@@ -1,0 +1,42 @@
+import { Routes } from '@angular/router';
+import { adminGuard, authGuard, clinicGuard } from './core/auth';
+import { metaResolver } from './core/meta';
+import { CalendarPage } from './pages/calendar-page';
+import { DashboardPage } from './pages/dashboard-page';
+import { EditPage } from './pages/edit-page';
+import { ListPage } from './pages/list-page';
+import { LoginPage } from './pages/login-page';
+import { SignUpPage } from './pages/sign-up-page';
+import { RegisterPage } from './pages/register-page';
+
+export const routes: Routes = [
+  { path: 'login', component: LoginPage, title: 'VetPal' },
+  { path: 'sign-up', component: SignUpPage, title: 'VetPal' },
+  // The public contact form (for the landing page; no account).
+  { path: 'contact', loadComponent: () => import('./pages/contact-page').then(m => m.ContactPage), title: 'VetPal' },
+  {
+    // Everything else needs a signed-in user and the table definitions.
+    path: '',
+    canActivate: [authGuard],
+    resolve: { meta: metaResolver },
+    runGuardsAndResolvers: 'always',
+    children: [
+      { path: '', component: DashboardPage, canActivate: [clinicGuard], title: 'VetPal' },
+      // Administrators: the accounts and their plans, and the messages.
+      { path: 'admin', canActivate: [adminGuard], loadComponent: () => import('./pages/admin-page').then(m => m.AdminPage), title: 'VetPal' },
+      { path: 'support', loadComponent: () => import('./pages/support-page').then(m => m.SupportPage), title: 'VetPal' },
+      { path: 'calendar', component: CalendarPage, title: 'VetPal' },
+      { path: 'stock/register', component: RegisterPage, title: 'VetPal' },
+      // Import from other software (loaded only when opened).
+      { path: 'import', loadComponent: () => import('./pages/import-page').then(m => m.ImportPage), title: 'VetPal' },
+      { path: 'profile', loadComponent: () => import('./pages/profile-page').then(m => m.ProfilePage), title: 'VetPal' },
+      { path: 'how-to', loadComponent: () => import('./pages/how-to-page').then(m => m.HowToPage), title: 'VetPal' },
+      // Loaded only when opened: the DICOM parser and decoders stay out of the main bundle.
+      { path: 'viewer', loadComponent: () => import('./pages/dicom-viewer-page').then(m => m.DicomViewerPage), title: 'VetPal' },
+      { path: 'records/:table', component: ListPage, title: 'VetPal' },
+      { path: 'records/:table/new', component: EditPage, title: 'VetPal' },
+      { path: 'records/:table/:id', component: EditPage, title: 'VetPal' },
+    ],
+  },
+  { path: '**', redirectTo: '' },
+];

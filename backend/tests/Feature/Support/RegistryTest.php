@@ -1,0 +1,62 @@
+<?php
+
+namespace Tests\Feature\Support;
+
+use App\Support\Registry;
+use App\Support\Tenant;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+/**
+ * The Registry must match the real database schema the migrations build —
+ * where every table is per user (App\Support\Tenant): user_id in the key
+ * and in every link.
+ */
+class RegistryTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_every_table_and_field_exists_in_the_database(): void
+    {
+        foreach (Registry::TABLES as $table => $m) {
+            $this->assertTrue(Schema::hasTable($table), "table $table");
+            $userColumns = ['user_id', ...array_map([Tenant::class, 'linkUser'], array_keys(Tenant::CLEARED_LINKS[$table] ?? []))];
+            $this->assertEqualsCanonicalizing([...array_keys($m['fields']), ...$userColumns], Schema::getColumnListing($table), "columns of $table");
+        }
+    }
+
+    public function test_primary_keys_and_foreign_keys_match(): void
+    {
+        foreach (Registry::TABLES as $table => $m) {
+            $primary = collect(Schema::getIndexes($table))->firstWhere('primary', true);
+            $this->assertSame(['user_id', $m['pk']], $primary['columns'], "primary key of $table: codes are per user");
+
+            // Each link: [its columns] => [linked table, linked columns]. The user is always part of it.
+            $foreign = collect(Schema::getForeignKeys($table))->mapWithKeys(fn ($fk) => [implode(',', $fk['columns']) => [$fk['foreign_table'], $fk['foreign_columns']]])->all();
+            $this->assertSame(['users', ['id']], $foreign['user_id'] ?? null, "$table belongs to a user");
+            foreach ($m['fields'] as $col => $f) {
+                if ($f['type'] === 'fk') {
+                    $user = isset(Tenant::CLEARED_LINKS[$table][$col]) ? Tenant::linkUser($col) : 'user_id';
+                    $refPk = Registry::get($f['ref'])['pk'];
+                    $this->assertSame([$f['ref'], ['user_id', $refPk]], $foreign["$user,$col"] ?? null, "foreign key $table.$col");
+                }
+            }
+        }
+    }
+
+    public function test_enum_options_match_the_database_enum_values(): void
+    {
+        foreach (Registry::TABLES as $table => $m) {
+            foreach ($m['fields'] as $col => $f) {
+                if ($f['type'] !== 'enum') {
+                    continue;
+                }
+                $type = DB::selectOne('SELECT COLUMN_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?', [$table, $col])->t;
+                preg_match_all("/'([^']*)'/", $type, $values);
+                $this->assertSame(array_map('strval', array_keys($f['options'])), $values[1], "$table.$col");
+            }
+        }
+    }
+}

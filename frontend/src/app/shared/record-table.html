@@ -1,0 +1,87 @@
+@for (e of errors(); track $index) {
+  <div class="alert alert-danger">{{ i18n.t(e) }}</div>
+}
+<!-- Nothing (not even the column titles) until this table's rows have arrived. -->
+@if (ready()) {
+<div class="data-table table-responsive" appTopScroll>
+  <table class="table table-sm table-hover align-middle">
+    <thead>
+      <tr>
+        @for (c of columns(); track c.name) {
+          @if (sortable()) {
+            <th class="sortable {{ meta.colClass(c.f) }}" [class.sorted]="activeSort().sort === c.name"
+                [attr.aria-sort]="activeSort().sort === c.name ? (activeSort().dir === 'asc' ? 'ascending' : 'descending') : 'none'">
+              <a href="#" (click)="$event.preventDefault(); setSort(c.name)">{{ meta.fieldLabel(table(), c.name) }}</a>
+              <span class="arrows">
+                <!-- ▲ largest first (Z→A, newest), ▼ smallest first (A→Z, oldest): values grow in the arrow's direction. -->
+                <a href="#" [class.on]="activeSort().sort === c.name && activeSort().dir === 'desc'" [title]="i18n.t('Sort descending')"
+                   (click)="$event.preventDefault(); setSort(c.name, 'desc')">▲</a>
+                <a href="#" [class.on]="activeSort().sort === c.name && activeSort().dir === 'asc'" [title]="i18n.t('Sort ascending')"
+                   (click)="$event.preventDefault(); setSort(c.name, 'asc')">▼</a>
+              </span>
+            </th>
+          } @else {
+            <th [class]="meta.colClass(c.f)">{{ meta.fieldLabel(table(), c.name) }}</th>
+          }
+        }
+        @if (children().length) {
+          <th class="d-none d-md-table-cell">{{ i18n.t('Related') }}</th>
+        }
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track id(row)) {
+        <tr>
+          @for (c of columns(); track c.name) {
+            <td [class]="meta.colClass(c.f)">
+              @if (c.name === m().pk) {
+                <a [routerLink]="['/records', table(), id(row)]" [queryParams]="{ return: returnUrl }">{{ id(row) }}</a>
+              } @else if (c.name === m().display && c.f.type !== 'fk' && row[c.name]) {
+                <a [routerLink]="['/records', table(), id(row)]" [queryParams]="{ return: returnUrl }">{{ cell(row, c.name, c.f) }}</a>
+              } @else if (c.f.type === 'fk' && row[c.name]) {
+                <a [routerLink]="['/records', c.f.ref, row[c.name]]">{{ cell(row, c.name, c.f) }}</a>
+              } @else if (c.f.type === 'enum' && row[c.name] && !c.f.list_shows?.[row[c.name]!]) {
+                <span class="tag {{ row[c.name] }}">{{ cell(row, c.name, c.f) }}</span>
+              } @else {
+                {{ cell(row, c.name, c.f) }}
+              }
+            </td>
+          }
+          @if (children().length) {
+            <td class="related d-none d-md-table-cell">
+              @for (ch of children(); track ch.table) {
+                <a [routerLink]="['/records', ch.table]" [queryParams]="param(ch.fk, id(row))">
+                  {{ meta.tableLabel(ch.table) }} <span class="count">{{ counts()[ch.table]?.[id(row)] ?? 0 }}</span>
+                </a>
+              }
+            </td>
+          }
+          <td class="row-actions">
+            <a class="icon-btn" [routerLink]="['/records', table(), id(row)]" [queryParams]="{ return: returnUrl }"
+               [title]="i18n.t('Edit')" [attr.aria-label]="i18n.t('Edit') + ' ' + id(row)"><app-icon name="edit" /></a>
+            @if (meta.canDelete(table(), row)) {
+              <button type="button" class="icon-btn danger" [title]="i18n.t('Delete')" [attr.aria-label]="i18n.t('Delete') + ' ' + id(row)"
+                      (click)="remove(row)"><app-icon name="delete" /></button>
+            } @else {
+              <button type="button" class="icon-btn" disabled [title]="i18n.t(m().deletable!.message)"
+                      [attr.aria-label]="i18n.t(m().deletable!.message)"><app-icon name="delete" /></button>
+            }
+          </td>
+        </tr>
+      } @empty {
+        @if (!loading()) {
+          <tr><td [attr.colspan]="columns().length + 2" class="muted">{{ i18n.t('No records.') }}</td></tr>
+        }
+      }
+    </tbody>
+  </table>
+</div>
+@if (lazy() && (hasMore() || loadFailed())) {
+  <div class="lazy" (appInView)="loadMore()">
+    <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="loading()" (click)="loadMore()">
+      {{ loading() ? i18n.t('Loading…') : loadFailed() ? i18n.t('Failed to load — retry') : i18n.t('Load more') }}
+    </button>
+  </div>
+}
+}

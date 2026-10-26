@@ -1,0 +1,694 @@
+<?php
+
+namespace App\Services;
+
+use App\Events\RecordDeleted;
+use App\Events\RecordSaved;
+use App\Exceptions\RecordException;
+use App\Http\Middleware\SetLocale;
+use App\Repositories\RecordRepository;
+use App\Support\DbErrors;
+use App\Support\Registry;
+use App\Support\Tenant;
+use App\Support\VatNumber;
+use DateTime;
+use Exception;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Lang;
+
+/**
+ * Generic record logic for the tables in App\Support\Registry: listing
+ * (search, filters, sort, paging), names of linked records, dropdown
+ * options, validation, and create / update / delete. Data access is
+ * delegated to RecordRepository.
+ */
+class RecordService
+{
+    public const PAGE_SIZE = 25;
+
+    /** How each UI language sorts text (Greek, Spanish ñ after n…). */
+    private const COLLATIONS = ['en' => 'en_US', 'el' => 'el_GR', 'es' => 'es_ES', 'it' => 'it_IT'];
+
+    /** @var array<string, array<string, string>> dropdown labels per user and table ("1:owners"), cached for the request */
+    private array $labelCache = [];
+
+    public function __construct(private RecordRepository $records) {}
+
+    /* ----------------------------------------------------------- listing */
+
+    /**
+     * Read list options from request parameters. Sort column and direction
+     * are validated against the Registry; only string values are accepted.
+     */
+    public function listOptions(string $table, array $params): array
+    {
+        $m = Registry::get($table);
+        $filters = [];
+        foreach ($m['fields'] as $c => $f) {
+            if ($f['type'] === 'fk' && is_string($params[$c] ?? null) && $params[$c] !== '') {
+                $filters[$c] = $params[$c];
+            }
+        }
+        $sort = is_string($params['sort'] ?? null) ? $params['sort'] : '';
+
+        return [
+            'q' => mb_substr(trim(is_string($params['q'] ?? null) ? $params['q'] : ''), 0, 100),
+            'filters' => $filters,
+            'sort' => isset($m['fields'][$sort]) ? $sort : $m['pk'],
+            'dir' => ($params['dir'] ?? '') === 'desc' ? 'desc' : 'asc',
+        ];
+    }
+
+    /** One page of a list: rows, total, linked-record labels and child counts. */
+    public function list(string $table, array $opt, int $offset, int $limit): array
+    {
+        $page = $this->records->paginate($table, $opt['filters'], $this->searchCriteria($table, $opt['q']),
+            $this->sortOrder($table, $opt['sort'], $opt['dir']), $offset, min(100, max(1, $limit)));
+
+        return [
+            'data' => $page['rows'],
+            'total' => $page['total'],
+            'labels' => $this->labelsFor($table, $page['rows']),
+            'counts' => $this->childCounts($table, array_column($page['rows'], Registry::get($table)['pk'])),
+        ];
+    }
+
+    /**
+     * Sort by what the column shows: a linked column (owner, species…) by the
+     * linked record's name, an option column (status, sex) by its label in the
+     * current language, sorted the Greek/English way; others by their value.
+     */
+    private function sortOrder(string $table, string $column, string $dir): array
+    {
+        $f = Registry::get($table)['fields'][$column];
+        $order = ['column' => $column, 'dir' => $dir];
+        if ($f['type'] === 'fk') {
+            $order['linked'] = $f['ref'];
+        } elseif ($f['type'] === 'enum') {
+            $labels = [];
+            foreach (array_keys($f['options']) as $code) {
+                $labels[(string) $code] = Registry::enumLabel($f, (string) $code);
+            }
+            $collator = class_exists(\Collator::class) ? new \Collator(self::COLLATIONS[app()->getLocale()] ?? 'en_US') : null;
+            uasort($labels, fn ($a, $b) => $collator ? $collator->compare($a, $b) : strcmp(self::fold($a), self::fold($b)));
+            $order['codes'] = array_map('strval', array_keys($labels));
+        }
+
+        return $order;
+    }
+
+    /**
+     * Search text across all columns: LIKE on text columns (with % and _
+     * taken literally); option columns match their labels in any UI language;
+     * linked columns also match the linked record's name (patients by owner).
+     * Text that looks like a number ("+30 690 000", "EL 105 599 184") also
+     * matches phone and VAT columns by its digits, as those are stored.
+     */
+    private function searchCriteria(string $table, string $q): ?array
+    {
+        if ($q === '') {
+            return null;
+        }
+        $criteria = ['pattern' => '%'.addcslashes($q, '\\%_').'%', 'like' => [], 'in' => [], 'linked' => []];
+        $digits = preg_match('/^(EL|GR)?[\d\s+\-.()]+$/i', $q) ? preg_replace('/\D/', '', $q) : '';
+        foreach (Registry::get($table)['fields'] as $c => $f) {
+            if ($f['type'] === 'fk') {
+                $criteria['linked'][$c] = $f['ref']; // the linked record's name (a patient's owner)
+                $with = ! empty($f['label_with_parent']) ? (Registry::get($f['ref'])['option_with'] ?? null) : null;
+                if ($with) {
+                    $criteria['linked_parent'][$c] = [$f['ref'], $with]; // its parent's name (a patient's owner)
+                }
+            }
+            if (in_array($f['type'], ['phone', 'vat'], true) && $digits !== '') {
+                $criteria['digits'][$c] = '%'.$digits.'%';
+            }
+            if ($f['type'] !== 'enum') {
+                $criteria['like'][] = $c;
+
+                continue;
+            }
+            $codes = [];
+            foreach ($f['options'] as $code => $label) {
+                foreach ([$code, ...$this->labelsInAllLocales($label)] as $text) {
+                    if (str_contains(self::fold($text), self::fold($q))) {
+                        $codes[] = (string) $code;
+                        break;
+                    }
+                }
+            }
+            if ($codes) {
+                $criteria['in'][$c] = $codes;
+            }
+        }
+
+        return $criteria;
+    }
+
+    /**
+     * Names of linked records shown in the rows: [fkColumn => [id => label]].
+     * With 'label_with_parent' the linked record's parent follows its name
+     * ("Λούνα — Μαρία Παπαδοπούλου").
+     */
+    public function labelsFor(string $table, array $rows): array
+    {
+        $out = [];
+        foreach (Registry::get($table)['fields'] as $c => $f) {
+            if ($f['type'] !== 'fk') {
+                continue;
+            }
+            $ids = array_values(array_unique(array_filter(array_column($rows, $c), fn ($v) => $v !== null)));
+            $all = $this->labelsOf($f['ref'], $ids);
+            $with = ! empty($f['label_with_parent']) ? (Registry::get($f['ref'])['option_with'] ?? null) : null;
+            $parents = $with && $ids ? $this->records->parentLabels($f['ref'], $with, $ids) : [];
+            foreach ($ids as $id) {
+                $out[$c][$id] = ($all[$id] ?? (string) $id).(isset($parents[$id]) ? ' — '.$parents[$id] : '');
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The labels optionLabels gives these records of $table, read for them
+     * alone (a page of patients needs 25 owners' names, not every owner's).
+     */
+    public function labelsOf(string $table, array $ids): array
+    {
+        if (isset($this->labelCache[Tenant::id().':'.$table])) {
+            return array_intersect_key($this->labelCache[Tenant::id().':'.$table], array_flip($ids));
+        }
+        $labels = [];
+        foreach ($ids ? $this->records->labelRowsFor($table, $ids) : [] as $r) {
+            $label = (string) $r->label;
+            if ($r->namesakes > 1 && ($r->detail ?? '') !== '') {
+                $label .= ' ('.$r->detail.')';
+            }
+            $labels[$r->id] = $label;
+        }
+
+        return $labels;
+    }
+
+    /** Number of related records per row: [childTable => [id => count]]. */
+    public function childCounts(string $table, array $ids): array
+    {
+        $out = [];
+        foreach (Registry::children($table) as $child => $fk) {
+            $out[$child] = $this->records->countsBy($child, $fk, $ids);
+        }
+
+        return $out;
+    }
+
+    /** A record with the names of its linked records; RecordException 404 if unknown. */
+    public function show(string $table, string $id): array
+    {
+        $row = $this->records->find($table, $id) ?? throw RecordException::notFound();
+
+        return ['data' => $row, 'labels' => $this->labelsFor($table, [$row])];
+    }
+
+    public function nextId(string $table): string
+    {
+        return $this->records->nextId($table);
+    }
+
+    /* ------------------------------------------- create, update, delete */
+
+    /**
+     * Create a record from user input; the ID is always generated.
+     *
+     * @return array{id: string, data: array}
+     *
+     * @throws RecordException 422 with the validation or database messages
+     */
+    public function create(string $table, array $input): array
+    {
+        $m = Registry::get($table);
+        $input = array_intersect_key($input, $m['fields']);
+        $input[$m['pk']] = 'auto'; // placeholder so validation passes; never chosen by the client
+        $data = $this->validated($table, $input);
+        unset($data[$m['pk']]);
+        try {
+            $id = $this->records->insertWithNewId($table, $data);
+        } catch (QueryException $e) {
+            throw new RecordException([DbErrors::message($e)]);
+        }
+        RecordSaved::dispatch($table, $id);
+
+        return ['id' => $id, 'data' => $this->records->find($table, $id)];
+    }
+
+    /**
+     * Update a record; its ID can't change.
+     *
+     * @throws RecordException 404 if unknown, 422 for invalid data
+     */
+    public function update(string $table, string $id, array $input): array
+    {
+        $m = Registry::get($table);
+        $stored = $this->records->find($table, $id) ?? throw RecordException::notFound();
+        $input = array_intersect_key($input, $m['fields']);
+        $input[$m['pk']] = $id;
+        $data = $this->validated($table, $input, $stored);
+        try {
+            $this->records->update($table, $id, array_diff_key($data, [$m['pk'] => true]));
+        } catch (QueryException $e) {
+            throw new RecordException([DbErrors::message($e)]);
+        }
+        RecordSaved::dispatch($table, $id, empty($m['moves_stock']) ? [] : $stored);
+
+        return $this->records->find($table, $id);
+    }
+
+    /**
+     * Delete a record — and, through the database's ON DELETE CASCADE, what
+     * belongs to it (see deletePreview); the stored files of the patients
+     * deleted with it are removed afterwards (RecordDeleted).
+     *
+     * @throws RecordException 409 when the table's 'deletable' rule forbids it, 404 if unknown
+     */
+    public function delete(string $table, string $id): void
+    {
+        $m = Registry::get($table);
+        $rule = $m['deletable'] ?? null;
+        $row = [];
+        if ($rule || ! empty($m['moves_stock'])) {
+            $row = $this->records->find($table, $id) ?? throw RecordException::notFound();
+            if ($rule && ! self::isDeletable($rule, $row)) {
+                throw new RecordException([__($rule['message'])], 409);
+            }
+        }
+        $files = $this->filesOf($this->cascade($table, $id));
+        try {
+            $deleted = $this->records->delete($table, $id);
+        } catch (QueryException $e) {
+            throw new RecordException([DbErrors::message($e)], DbErrors::isReferenced($e) ? 409 : 422);
+        }
+        if (! $deleted) {
+            throw RecordException::notFound();
+        }
+        RecordDeleted::dispatch($table, $id, $files, empty($m['moves_stock']) ? [] : $row);
+    }
+
+    /**
+     * What deleting a record also deletes: how many records of each table
+     * (owners → patients → appointments, history, reminders…) and how many
+     * of the deleted patients' files.
+     *
+     * @return array{counts: array<string, int>, files: int}
+     */
+    public function deletePreview(string $table, string $id): array
+    {
+        $affected = $this->cascade($table, $id);
+        unset($affected[$table][array_search($id, $affected[$table], true)]);
+
+        return [
+            'counts' => array_filter(array_map('count', $affected)),
+            'files' => count($this->filesOf($affected)),
+        ];
+    }
+
+    /**
+     * The record and everything its deletion cascades to, by table:
+     * [table => ids], following every link but the 'set null' ones.
+     */
+    private function cascade(string $table, string $id): array
+    {
+        $affected = [$table => [$id]];
+        $queue = [[$table, [$id]]];
+        while ($queue) {
+            [$parent, $ids] = array_shift($queue);
+            foreach (Registry::children($parent) as $child => $fk) {
+                if ((Registry::get($child)['fields'][$fk]['on_delete'] ?? 'cascade') !== 'cascade') {
+                    continue;
+                }
+                $new = array_values(array_diff(
+                    $this->records->pluckWhereIn($child, $fk, $ids, Registry::get($child)['pk']), $affected[$child] ?? []));
+                if ($new) {
+                    $affected[$child] = array_merge($affected[$child] ?? [], $new);
+                    $queue[] = [$child, $new];
+                }
+            }
+        }
+
+        return $affected;
+    }
+
+    /** The stored files (paths) of the patients among the affected records. */
+    private function filesOf(array $affected): array
+    {
+        return $this->records->pluckWhereIn('attachments', 'patient_id', $affected['patients'] ?? [], 'path');
+    }
+
+    /**
+     * A 'deletable' rule: the row has the given status and its 'future' time
+     * (stored as local "Y-m-d H:i:s") is still ahead.
+     */
+    public static function isDeletable(array $rule, array $row): bool
+    {
+        return ($row['status'] ?? null) === $rule['status']
+            && (string) ($row[$rule['future']] ?? '') > now()->format('Y-m-d H:i:s');
+    }
+
+    /** Normalised data, or RecordException 422 with every problem found. */
+    private function validated(string $table, array $input, array $stored = []): array
+    {
+        [$data, $errors] = $this->normalize($table, $input, $stored);
+        if ($errors) {
+            throw new RecordException($errors);
+        }
+
+        return $data;
+    }
+
+    /* ------------------------------------------------- dropdown options */
+
+    /**
+     * Labels for a table's records, sorted by name (or date). Records sharing
+     * a label are told apart by their 'detail' column: "Φωτεινή Βλάχου (30690…)".
+     */
+    public function optionLabels(string $table): array
+    {
+        $key = Tenant::id().':'.$table;
+        if (isset($this->labelCache[$key])) {
+            return $this->labelCache[$key];
+        }
+        $rows = $this->records->labelRows($table);
+        $seen = array_count_values(array_map(fn ($r) => (string) $r->label, $rows));
+        $labels = [];
+        foreach ($rows as $r) {
+            $label = (string) $r->label;
+            if ($seen[$label] > 1 && ($r->detail ?? '') !== '') {
+                $label .= ' ('.$r->detail.')';
+            }
+            $labels[$r->id] = $label;
+        }
+
+        return $this->labelCache[$key] = $labels;
+    }
+
+    /**
+     * Options for a dropdown of $table: [{id, label, parent?, info?}].
+     * 'parent' is set for dependent lists (a breed's species); 'info' carries
+     * the record behind a 'show_parent' field (a patient's owner + contact).
+     */
+    public function options(string $table): array
+    {
+        $parentCols = [];
+        $infoCols = [];
+        foreach (Registry::tables() as $m) {
+            foreach ($m['fields'] as $f) {
+                if (($f['ref'] ?? null) === $table && isset($f['depends'])) {
+                    $parentCols[$f['depends']] = true;
+                }
+                if (($f['ref'] ?? null) === $table && isset($f['show_parent'])) {
+                    $infoCols[$f['show_parent']] = true;
+                }
+            }
+        }
+        $parents = $parentCols ? $this->records->columnsById($table, array_keys($parentCols)) : [];
+        $details = [];
+        foreach (array_keys($infoCols) as $col) {
+            $details[$col] = $this->parentDetails($table, $col);
+        }
+        // e.g. patients: the owner's name follows the patient's ("Λούνα — Μαρία Παπαδοπούλου"),
+        // so pets are recognisable — and findable by typing the owner's name.
+        $withCol = Registry::get($table)['option_with'] ?? null;
+        $with = $withCol ? ($details[$withCol] ?? $this->parentDetails($table, $withCol)) : [];
+
+        $out = [];
+        foreach ($this->optionLabels($table) as $id => $label) {
+            if (isset($with[$id])) {
+                $label .= ' — '.$with[$id]['label'];
+            }
+            $o = ['id' => (string) $id, 'label' => $label];
+            foreach (array_keys($parentCols) as $col) {
+                $o['parent'] = $parents[$id][$col] ?? null;
+            }
+            foreach (array_keys($infoCols) as $col) {
+                $o['info'] = $details[$col][$id] ?? null;
+            }
+            $out[] = $o;
+        }
+
+        return $out;
+    }
+
+    /**
+     * The record linked from each row of $table through $col, with contact
+     * details: each patient's owner → [id, table, label, contact[]].
+     */
+    public function parentDetails(string $table, string $col): array
+    {
+        $parentTable = Registry::get($table)['fields'][$col]['ref'];
+        $contact = Registry::get($parentTable)['contact'] ?? [];
+        $out = [];
+        foreach ($this->records->withParent($table, $col, $contact) as $r) {
+            $out[$r->row_id] = [
+                'id' => (string) $r->parent_id,
+                'table' => $parentTable,
+                'label' => (string) $r->parent_label, // plain name; contact details follow
+                'contact' => array_values(array_filter(array_map(fn ($c) => (string) ($r->$c ?? ''), $contact), fn (string $c) => $c !== '')),
+            ];
+        }
+
+        return $out;
+    }
+
+    /* -------------------------------------------------------- validation */
+
+    /**
+     * Validate and normalise a row. Returns [data, errors]. CSV rows may give
+     * a lookup by name ('alias', e.g. species "Dog") instead of an ID.
+     * $stored: the record being updated, whose values stand in for fields
+     * not given when checking rules across fields.
+     */
+    public function normalize(string $table, array $input, array $stored = []): array
+    {
+        $m = Registry::get($table);
+        $data = [];
+        $errors = [];
+        foreach ($m['fields'] as $name => $field) {
+            if (isset($field['alias']) && ! array_key_exists($name, $input) && array_key_exists($field['alias'], $input)) {
+                $lookup = trim((string) $input[$field['alias']]);
+                $input[$name] = '';
+                if ($lookup !== '') {
+                    $scope = isset($field['depends']) ? [$field['depends'] => $data[$field['depends']] ?? ''] : [];
+                    $id = $this->records->findIdByName($field['ref'], $lookup, $scope);
+                    if ($id === null) {
+                        $errors[] = __("Unknown :field ':value'", ['field' => mb_strtolower(Registry::fieldLabel($table, $name)), 'value' => $lookup]);
+                    } else {
+                        $input[$name] = $id;
+                    }
+                }
+            }
+            if (! array_key_exists($name, $input)) {
+                continue;
+            }
+            [$data[$name], $err] = $this->normalizeValue($field, Registry::fieldLabel($table, $name), $input[$name]);
+            if (! $err && ($name === $m['pk'] || $field['type'] === 'fk') && mb_strlen((string) $data[$name]) > Registry::ID_LENGTH) {
+                $err = __(':field: too long (max :max characters)', ['field' => Registry::fieldLabel($table, $name), 'max' => Registry::ID_LENGTH]);
+                $data[$name] = null;
+            }
+            if ($err) {
+                $errors[] = $err;
+            }
+        }
+        foreach ($m['fields'] as $name => $field) {
+            if (! empty($field['required']) && ! array_key_exists($name, $data)) {
+                $errors[] = __('The field «:field» is required', ['field' => Registry::fieldLabel($table, $name)]);
+            }
+            // A dependent choice (breed) must belong to its parent (species).
+            if (isset($field['depends']) && ($data[$name] ?? null) !== null) {
+                $parent = $this->records->value($field['ref'], $data[$name], $field['depends']);
+                if ($parent !== null && $parent !== ($data[$field['depends']] ?? null)) {
+                    $errors[] = __('«:field» does not belong to the selected «:parent»', [
+                        'field' => Registry::fieldLabel($table, $name), 'parent' => mb_strtolower(Registry::fieldLabel($table, $field['depends'])),
+                    ]);
+                }
+            }
+            // A later time (an appointment's end) must come after the other one (its start).
+            // Normalised values are "Y-m-d H:i:s", so they compare as strings.
+            if (isset($field['after']) && ($data[$name] ?? null) !== null && ($data[$field['after']] ?? null) !== null
+                && $data[$name] <= $data[$field['after']]) {
+                $errors[] = __('«:field» must be after «:other»', [
+                    'field' => Registry::fieldLabel($table, $name), 'other' => mb_strtolower(Registry::fieldLabel($table, $field['after'])),
+                ]);
+            }
+            // Options allowed only while a time is ahead (a future appointment: scheduled or cancelled).
+            $when = isset($field['future']) ? ($data[$field['future']['when']] ?? $stored[$field['future']['when']] ?? null) : null;
+            if ($when !== null && ($data[$name] ?? null) !== null && (string) $when > now()->format('Y-m-d H:i:s')
+                && ! in_array($data[$name], $field['future']['options'], true)) {
+                $errors[] = __('«:field» can only be :choices while «:when» is in the future', [
+                    'field' => Registry::fieldLabel($table, $name),
+                    'choices' => implode(' / ', array_map(fn ($c) => Registry::enumLabel($field, $c), $field['future']['options'])),
+                    'when' => mb_strtolower(Registry::fieldLabel($table, $field['future']['when'])),
+                ]);
+            }
+        }
+        // A detail only kept while another field has a value (a sterilization date while "sterilized" is Yes).
+        foreach ($m['fields'] as $name => $field) {
+            if (! isset($field['only_if'])) {
+                continue;
+            }
+            [$other, $wanted] = [array_key_first($field['only_if']), (array) reset($field['only_if'])];
+            $current = array_key_exists($other, $data) ? $data[$other] : ($stored[$other] ?? null);
+            if (! in_array($current, $wanted, true) && (array_key_exists($name, $data) || ($stored[$name] ?? null) !== null)) {
+                $data[$name] = null;
+            }
+        }
+        // A date that can't be in the future (sterilized, died); Y-m-d compares as a string.
+        foreach ($m['fields'] as $name => $field) {
+            if (! empty($field['past']) && ($data[$name] ?? null) !== null && $data[$name] > now()->format('Y-m-d')) {
+                $errors[] = __('«:field» can\'t be in the future', ['field' => Registry::fieldLabel($table, $name)]);
+            }
+        }
+        // A date that can't be earlier than another (sterilized after birth). Whichever of the two
+        // was just changed is the one the message names; values are Y-m-d, so they compare as strings.
+        foreach ($m['fields'] as $name => $field) {
+            if (! isset($field['not_before'])) {
+                continue;
+            }
+            $other = $field['not_before'];
+            $value = fn (string $f) => array_key_exists($f, $data) ? $data[$f] : ($stored[$f] ?? null);
+            $changed = fn (string $f) => array_key_exists($f, $data) && $data[$f] !== ($stored[$f] ?? null);
+            if ($value($name) !== null && $value($other) !== null && $value($name) < $value($other)) {
+                [$later, $earlier] = [Registry::fieldLabel($table, $name), Registry::fieldLabel($table, $other)];
+                $errors[] = $changed($other) && ! $changed($name)
+                    ? __('«:field» can\'t be after «:other»', ['field' => $earlier, 'other' => mb_strtolower($later)])
+                    : __('«:field» can\'t be before «:other»', ['field' => $later, 'other' => mb_strtolower($earlier)]);
+            }
+        }
+        // Rules across fields (a reminder's interval and end date).
+        if (isset($m['validator']) && ! $errors) {
+            array_push($errors, ...app($m['validator'])->rowErrors($data + $stored));
+        }
+
+        return [$data, $errors];
+    }
+
+    /** One field: [value|null, error|null]. Empty strings become NULL. */
+    public function normalizeValue(array $field, string $name, mixed $raw): array
+    {
+        if ($raw !== null && ! is_scalar($raw)) {
+            return [null, __(':field: invalid value', ['field' => $name])];
+        }
+        // Strip control characters (NUL, escape sequences...) but keep tabs and newlines.
+        $v = trim(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', (string) ($raw ?? '')) ?? '');
+        $max = $field['type'] === 'textarea' ? 10000 : 255;
+        if (mb_strlen($v) > $max) {
+            return [null, __(':field: too long (max :max characters)', ['field' => $name, 'max' => $max])];
+        }
+        if ($v === '') {
+            if (array_key_exists('default', $field)) {
+                return [$field['default'], null];
+            }
+
+            return [null, ! empty($field['required']) ? __('The field «:field» is required', ['field' => $name]) : null];
+        }
+        switch ($field['type']) {
+            case 'integer':
+                if (! preg_match('/^\d{1,9}$/', $v)) {
+                    return [null, __(':field: must be a whole number', ['field' => $name])];
+                }
+                $v = (int) $v;
+                if ($v < ($field['min'] ?? 0) || (isset($field['max']) && $v > $field['max'])) {
+                    return [null, __(':field: must be between :min and :max', ['field' => $name, 'min' => $field['min'] ?? 0, 'max' => $field['max'] ?? PHP_INT_MAX])];
+                }
+                break;
+            case 'decimal':
+                // A point or a comma before the decimals; kept with exactly that many (12,5 → 12.50).
+                $places = $field['decimals'] ?? 2;
+                if (! preg_match('/^\d{1,9}(?:[.,]\d{1,'.$places.'})?$/', $v)) {
+                    return [null, __(':field: must be a number with at most :decimals decimals', ['field' => $name, 'decimals' => $places])];
+                }
+                $n = (float) str_replace(',', '.', $v);
+                if ($n < ($field['min'] ?? 0) || (isset($field['max']) && $n > $field['max'])) {
+                    return [null, __(':field: must be between :min and :max', ['field' => $name, 'min' => $field['min'] ?? 0, 'max' => $field['max'] ?? PHP_INT_MAX])];
+                }
+                $v = number_format($n, $places, '.', '');
+                break;
+            case 'phone':
+                // Digits only; spaces, dashes, dots, brackets and a leading + are dropped.
+                $digits = preg_replace('/[\s\-.()]/', '', preg_replace('/^\+/', '', $v));
+                if (! preg_match('/^\d{3,20}$/', $digits)) {
+                    return [null, __(":field: invalid phone number ':value' (digits only)", ['field' => $name, 'value' => $v])];
+                }
+                $v = $digits;
+                break;
+            case 'vat':
+                // ΑΦΜ: spaces, dots, dashes and an EL/GR prefix are dropped.
+                $digits = preg_replace('/^(EL|GR)/i', '', preg_replace('/[\s\-.]/', '', $v));
+                if (! VatNumber::isValid($digits)) {
+                    return [null, __(":field: invalid VAT number ':value' (9 digits)", ['field' => $name, 'value' => $v])];
+                }
+                $v = $digits;
+                break;
+            case 'email':
+                if (! filter_var($v, FILTER_VALIDATE_EMAIL)) {
+                    return [null, __(":field: invalid email ':value'", ['field' => $name, 'value' => $v])];
+                }
+                break;
+            case 'date':
+                $d = DateTime::createFromFormat('!Y-m-d', $v);
+                if (! $d || $d->format('Y-m-d') !== $v) {
+                    return [null, __(":field: invalid date ':value' (expected YYYY-MM-DD)", ['field' => $name, 'value' => $v])];
+                }
+                break;
+            case 'datetime':
+                // ISO 8601 with offset (CSV) or datetime-local (form); stored as the local clock time given.
+                try {
+                    $v = (new DateTime($v))->format('Y-m-d H:i:s');
+                } catch (Exception) {
+                    return [null, __(":field: invalid date/time ':value'", ['field' => $name, 'value' => $v])];
+                }
+                break;
+            case 'enum':
+                // Stored as codes; accept the code or its label in any UI language.
+                $match = null;
+                foreach ($field['options'] as $code => $label) {
+                    $labels = array_map([self::class, 'fold'], $this->labelsInAllLocales($label));
+                    if (strcasecmp((string) $code, $v) === 0 || in_array(self::fold($v), $labels, true)) {
+                        $match = (string) $code;
+                    }
+                }
+                if ($match === null) {
+                    $choices = implode(', ', array_map(fn ($c) => Registry::enumLabel($field, (string) $c), array_keys($field['options'])));
+
+                    return [null, __(":field: ':value' is not one of :choices", ['field' => $name, 'value' => $v, 'choices' => $choices])];
+                }
+                $v = $match;
+                break;
+        }
+
+        return [$v, null];
+    }
+
+    /** The default record: lowest ID, preferring 'active' ones when the table has a status. */
+    public function firstId(string $table): ?string
+    {
+        return $this->records->firstId($table, isset(Registry::get($table)['fields']['status']['options']['active']));
+    }
+
+    /** An English UI string in every supported locale. */
+    private function labelsInAllLocales(string $label): array
+    {
+        return array_unique(array_map(fn ($l) => Lang::get($label, [], $l), SetLocale::LOCALES));
+    }
+
+    /**
+     * Lowercase and strip Greek, Spanish and Italian accents, for comparing typed
+     * values: Greek capitals are written without accents, so 'ΘΗΛΥΚΟ' must
+     * match 'Θηλυκό' (and 'CANCELADA' 'cancelada', 'Medico' 'Médico').
+     */
+    public static function fold(string $s): string
+    {
+        return strtr(mb_strtolower($s), [
+            'ά' => 'α', 'έ' => 'ε', 'ή' => 'η', 'ί' => 'ι', 'ϊ' => 'ι', 'ΐ' => 'ι',
+            'ό' => 'ο', 'ύ' => 'υ', 'ϋ' => 'υ', 'ΰ' => 'υ', 'ώ' => 'ω', 'ς' => 'σ',
+            'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u',
+            'à' => 'a', 'è' => 'e', 'ì' => 'i', 'ò' => 'o', 'ù' => 'u',
+        ]);
+    }
+}

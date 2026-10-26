@@ -1,0 +1,377 @@
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Api, apiErrors } from '../core/api';
+import { Flash, safeReturn } from '../core/flash';
+import { Dialog } from '../core/dialog';
+import { RecordDelete } from '../core/record-delete';
+import { I18n } from '../core/i18n';
+import { FieldMeta, Meta, Option } from '../core/meta';
+import { Combobox } from '../shared/combobox';
+import { CurrentMedications } from '../shared/current-medications';
+import { DatePicker } from '../shared/date-picker';
+import { PetGovSummary } from '../shared/pet-gov-summary';
+import { WeightChart } from '../shared/weight-chart';
+import { Attachments } from '../shared/attachments';
+import { PatientPhoto } from '../shared/patient-photo';
+import { RecordTable } from '../shared/record-table';
+import { MaterialRow, VisitMaterials } from '../shared/visit-materials';
+
+type Values = Record<string, string | null>;
+
+/**
+ * /records/:table/new and /records/:table/:id — the form, built from the
+ * table's metadata. A new record can be pre-filled from the URL (e.g.
+ * ?patient_id=P001 or a calendar slot's &start_time=…); after saving, the
+ * app returns to ?return=… An existing record also lists its related records;
+ * a patient's card has their photo and files, a visit its own files. A visit's form also
+ * edits the materials used in it, saved together (POST/PUT /api/visits).
+ * A species or breed can be merged into another (a duplicate: GET/POST /api/merge/…).
+ */
+@Component({
+  selector: 'app-edit-page',
+  imports: [RouterLink, Combobox, DatePicker, RecordTable, Attachments, PatientPhoto, VisitMaterials, CurrentMedications, PetGovSummary, WeightChart],
+  templateUrl: './edit-page.html',
+})
+export class EditPage {
+  protected meta = inject(Meta);
+  protected i18n = inject(I18n);
+  private api = inject(Api);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private flash = inject(Flash);
+  private deleter = inject(RecordDelete);
+  private dialog = inject(Dialog);
+
+  private params = toSignal(this.route.paramMap, { requireSync: true });
+  private query = toSignal(this.route.queryParamMap, { requireSync: true });
+
+  protected table = computed(() => this.params().get('table') ?? '');
+  protected id = computed(() => this.params().get('id'));
+  protected isNew = computed(() => this.id() === null);
+  protected m = computed(() => this.meta.table(this.table())!);
+  /** The form's fields; one with only_if only while the other field has that value (a sterilization date once "sterilized" is Yes). */
+  protected fields = computed(() => Object.entries(this.m().fields)
+    .filter(([, f]) => !f.only_if || Object.entries(f.only_if)
+      .every(([other, wanted]) => ([] as (string | null | undefined)[]).concat(wanted).includes(this.values()[other])))
+    .map(([name, f]) => ({ name, f })));
+  protected returnUrl = computed(() => safeReturn(this.query().get('return'), `/records/${this.table()}`));
+
+  protected values = signal<Values>({});
+  protected stored = signal<Values | null>(null);
+  protected nextId = signal('');
+  protected options = signal<Partial<Record<string, Option[]>>>({});
+  protected errors = signal<string[]>([]);
+  protected saving = signal(false);
+  protected childTotals = signal<Partial<Record<string, number>>>({});
+  /** A visit's materials, edited in its form. */
+  protected materials = signal<MaterialRow[]>([]);
+  protected isVisit = computed(() => this.table() === 'clinical_history');
+  /** Reference records (species, breeds) that can be merged into this one's duplicate… or this one into another. */
+  protected mergeOptions = signal<Option[]>([]);
+  protected mergeInto = signal('');
+  protected merging = signal(false);
+
+  /** Related lists; a visit's materials are in its form instead. */
+  protected children = computed(() => (this.isNew() ? [] : Object.entries(this.m().children)
+    .filter(([table]) => !(this.isVisit() && table === 'stock_usage'))
+    .map(([table, fk]) => ({ table, fk }))));
+  /** Filter per related table, e.g. appointments → {patient_id: 'P001'} (one stable object each). */
+  protected childFilters = computed(() => Object.fromEntries(this.children().map(ch => [ch.table, { [ch.fk]: this.id()! }])));
+  /** A saved patient: their photo on the card. */
+  protected photoFor = computed(() => (this.table() === 'patients' && !this.isNew() ? this.id() : null));
+  /** Files: all of a saved patient's, or a saved visit's (of the patient it was saved with). */
+  protected filesFor = computed(() => {
+    if (this.isNew()) return null;
+    if (this.table() === 'patients') return { patient: this.id()!, record: null };
+    const patient = this.stored()?.['patient_id'];
+    return this.table() === 'clinical_history' && patient ? { patient, record: this.id()! } : null;
+  });
+  protected title = computed(() => this.i18n.t((this.isNew() ? 'New ' : 'Edit ') + this.m().singular));
+
+  constructor() {
+    effect(() => {
+      const [table, id] = [this.table(), this.id()];
+      untracked(() => this.load(table, id));
+    });
+  }
+
+  private async load(table: string, id: string | null): Promise<void> {
+    this.errors.set([]);
+    this.stored.set(null);
+    this.childTotals.set({});
+    const m = this.meta.table(table);
+    if (!m) {
+      this.router.navigate(['/']);
+      return;
+    }
+    // Choices for every linked field.
+    for (const [name, f] of Object.entries(m.fields)) {
+      if (f.type === 'fk') {
+        this.meta.optionsFor(f.ref!).then(opts => this.options.update(o => ({ ...o, [name]: opts })));
+      }
+    }
+    if (id === null) {
+      const prefill: Values = {};
+      for (const [name, f] of Object.entries(m.fields)) {
+        const v = this.query().get(name);
+        if (name !== m.pk && v !== null) prefill[name] = toInput(f, v);
+        else if (f.default !== undefined) prefill[name] = String(f.default);
+      }
+      this.values.set(prefill);
+      this.api.get<{ id: string }>(`records/${table}/next-id`).then(r => this.nextId.set(r.id));
+    } else {
+      try {
+        const r = await this.api.get<{ data: Values }>(`records/${table}/${encodeURIComponent(id)}`);
+        const v: Values = {};
+        for (const [name, f] of Object.entries(m.fields)) v[name] = toInput(f, r.data[name]);
+        this.values.set(v);
+        this.stored.set(r.data);
+        this.mergeInto.set('');
+        this.mergeOptions.set([]);
+        if (m.lookup) {
+          // Another record of the same list (a breed: of the same species).
+          this.meta.optionsFor(table).then(opts => this.mergeOptions.set(opts.filter(o => o.id !== id
+            && (table !== 'breeds' || o.parent === r.data['species_id']))));
+        }
+      } catch (e) {
+        this.flash.next(apiErrors(e)[0], 'danger');
+        this.router.navigateByUrl(`/records/${table}`);
+      }
+    }
+  }
+
+  /** Phone and VAT numbers: digits only, whatever is typed or pasted. */
+  protected setDigits(name: string, input: HTMLInputElement): void {
+    const digits = input.value.replace(/\D/g, '');
+    if (digits !== input.value) input.value = digits;
+    this.set(name, digits);
+  }
+
+  /** A decimal box keeps only digits and one point or comma, with at most `decimals` digits after it. */
+  protected setDecimal(name: string, input: HTMLInputElement, decimals = 2): void {
+    const [whole, ...rest] = input.value.replace(/[^\d.,]/g, '').split(/[.,]/);
+    const sep = /[.,]/.exec(input.value)?.[0] ?? '';
+    const clean = rest.length ? `${whole}${sep}${rest.join('').slice(0, decimals)}` : whole;
+    if (clean !== input.value) input.value = clean;
+    this.set(name, clean);
+  }
+
+  protected set(name: string, value: string | null): void {
+    this.values.update(v => ({ ...v, [name]: value }));
+  }
+
+  /** Date-and-time fields are held as "YYYY-MM-DDTHH:mm" and edited as a date plus a time. */
+  /**
+   * The days a date field can take: not before its not_before date (a sterilization date not before
+   * birth), not in the future when `past`, and not after any date that must come after it (a date of
+   * birth not after the sterilization, vaccination or death dates). Only fields shown count.
+   */
+  protected dateLimits(name: string): { min: string | null; max: string | null } {
+    const shown = new Set(this.fields().map(fd => fd.name));
+    const value = (field: string) => (shown.has(field) ? this.datePart(this.values()[field]) : null);
+    const f = this.m().fields[name];
+    const today = new Date();
+    const ceilings = [
+      f.past ? `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}` : null,
+      ...this.fields().filter(fd => fd.f.not_before === name).map(fd => value(fd.name)),
+    ].filter((d): d is string => !!d).sort();
+    return { min: f.not_before ? value(f.not_before) : null, max: ceilings[0] ?? null };
+  }
+
+  protected datePart(v: string | null | undefined): string | null {
+    return v ? v.slice(0, 10) : null;
+  }
+
+  protected timePart(v: string | null | undefined): string {
+    return v && v.length >= 16 ? v.slice(11, 16) : '';
+  }
+
+  protected setDate(name: string, date: string | null): void {
+    if (!date) {
+      this.set(name, null); // clearing the date clears the field
+    } else {
+      // Keep the time if it is still valid on the new date; otherwise the first valid one.
+      const time = this.timePart(this.values()[name]);
+      this.set(name, `${date}T${this.validTimes(name, date).includes(time) ? time : this.validTimes(name, date)[0] ?? ''}`);
+    }
+    this.followStart(name);
+  }
+
+  protected setTime(name: string, time: string): void {
+    const date = this.datePart(this.values()[name]);
+    this.set(name, date ? (time ? `${date}T${time}` : null) : null);
+    this.followStart(name);
+  }
+
+  /**
+   * The times a date-and-time field offers: its clinic hours in steps (a start
+   * can't be at closing time; an end can), an end only after its start on the
+   * same day — plus the current value, so an existing off-grid time (10:20) is
+   * kept when editing.
+   */
+  protected timeOptions(name: string): string[] {
+    const date = this.datePart(this.values()[name]);
+    const times = date ? this.validTimes(name, date) : [];
+    const current = this.timePart(this.values()[name]);
+    return current && !times.includes(current) ? [...times, current].sort() : times;
+  }
+
+  private validTimes(name: string, date: string): string[] {
+    const f = this.m().fields[name];
+    const [from, to] = f.hours ?? [0, 24];
+    const step = f.step ?? 30;
+    const last = to * 60 - (f.after ? 0 : step); // ends may be at closing time, starts not
+    const times: string[] = [];
+    for (let min = from * 60; min <= Math.min(last, 24 * 60 - step); min += step) {
+      times.push(hhmm(min));
+    }
+    const start = f.after ? this.values()[f.after] : null;
+    return start && this.datePart(start) === date ? times.filter(t => t > this.timePart(start)) : times;
+  }
+
+  /**
+   * When a start changes, the field that must come after it (the end) follows:
+   * empty or no longer later → start + 30 minutes on the same day (or empty
+   * if that would be past closing time).
+   */
+  private followStart(name: string): void {
+    const start = this.values()[name];
+    for (const [other, f] of Object.entries(this.m().fields)) {
+      if (f.after !== name || !start) continue;
+      const end = this.values()[other];
+      if (end && end > start) continue;
+      const date = this.datePart(start)!;
+      const [h, mi] = this.timePart(start).split(':').map(Number);
+      const target = hhmm(h * 60 + mi + 30);
+      const options = this.validTimes(other, date);
+      const time = options.includes(target) ? target : options[0];
+      this.set(other, time ? `${date}T${time}` : null);
+    }
+  }
+
+  /** For a dependent list (breed): the chosen parent (species), null if none; undefined if not dependent. */
+  protected parentOf(f: FieldMeta): string | null | undefined {
+    return f.depends ? (this.values()[f.depends] || null) : undefined;
+  }
+
+  /** The record shown under a field, e.g. the chosen patient's owner. */
+  protected infoFor(name: string): Option['info'] {
+    const id = this.values()[name];
+    return id ? (this.options()[name]?.find(o => o.id === id)?.info ?? null) : null;
+  }
+
+  /** Delete this record (asking first, with what goes with it), then back to the page the user came from. */
+  protected async remove(): Promise<void> {
+    this.errors.set([]);
+    try {
+      if (await this.deleter.confirmAndDelete(this.table(), this.id()!, this.describeStored())) {
+        this.router.navigateByUrl(this.returnUrl());
+      }
+    } catch (e) {
+      this.errors.set(apiErrors(e));
+    }
+  }
+
+  /**
+   * Merge this duplicate into the chosen record: the dialog lists what moves
+   * (its patients, a species' breeds) and that this one is deleted; then the
+   * record merged into opens.
+   */
+  protected async merge(): Promise<void> {
+    const into = this.mergeInto();
+    if (!into || this.merging()) return;
+    this.errors.set([]);
+    const url = `merge/${this.table()}/${encodeURIComponent(this.id()!)}`;
+    this.merging.set(true);
+    try {
+      const p = await this.api.get<{ from: string; into: string; details: string[] }>(url, { into });
+      const ok = await this.dialog.confirm({
+        title: this.i18n.t('Merge «%s» into «%s»?', p.from, p.into),
+        details: p.details,
+        detailsTitle: this.i18n.t('What happens:'),
+        confirm: this.i18n.t('Merge'),
+        danger: true,
+      });
+      if (!ok) return;
+      const r = await this.api.post<{ message: string; id: string }>(url, { into });
+      ['species', 'breeds', 'patients'].forEach(t => this.meta.invalidate(t));
+      this.flash.next(r.message);
+      this.router.navigate(['/records', this.table(), r.id]);
+    } catch (e) {
+      this.errors.set(apiErrors(e));
+    } finally {
+      this.merging.set(false);
+    }
+  }
+
+  /** The record as the delete question names it: its name (or time…), with its patient when it has one. */
+  private describeStored(): string {
+    const m = this.m();
+    const s = this.stored() ?? {};
+    const text = (col: string): string => {
+      const f = m.fields[col];
+      const v = s[col];
+      if (v == null || v === '') return '';
+      if (f?.type === 'fk') return this.options()[col]?.find(o => o.id === v)?.label ?? String(v);
+      if (f?.type === 'enum') return this.meta.enumLabel(f, String(v));
+      return f?.type === 'datetime' ? String(v).slice(0, 16).replace('T', ' ') : String(v);
+    };
+    const col = m.display === m.pk && m.fields['product_id'] ? 'product_id' : m.display;
+    const name = text(col);
+    const patient = col !== 'patient_id' && m.fields['patient_id'] ? text('patient_id') : '';
+    return patient ? `${name} — ${patient}` : name || this.id()!;
+  }
+
+  protected async save(event: Event): Promise<void> {
+    event.preventDefault();
+    if (this.saving()) return;
+    this.saving.set(true);
+    this.errors.set([]);
+    const table = this.table();
+    try {
+      // A visit goes with its materials (one transaction: a refused row saves nothing).
+      const [path, body] = this.isVisit() ? ['visits', { ...this.values(), materials: this.materials() }] : [`records/${table}`, this.values()];
+      const r = this.isNew()
+        ? await this.api.post<{ message: string }>(path, body)
+        : await this.api.put<{ message: string }>(`${path}/${encodeURIComponent(this.id()!)}`, body);
+      this.meta.invalidate(table);
+      if (this.isVisit()) {
+        ['stock_usage', 'stock_batches', 'products'].forEach(t => this.meta.invalidate(t));
+      }
+      this.flash.next(r.message);
+      this.router.navigateByUrl(this.returnUrl());
+    } catch (e) {
+      this.errors.set(apiErrors(e));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  /** A new related record: linked here — and to this record's patient when it has one too (a visit's medication). */
+  protected childParams(table: string, fk: string): Record<string, string> {
+    const patient = this.stored()?.['patient_id'];
+    const withPatient = fk !== 'patient_id' && patient && this.meta.table(table)?.fields['patient_id'];
+    return { [fk]: this.id()!, ...(withPatient ? { patient_id: patient } : {}), return: this.router.url };
+  }
+
+  protected viewAllParams(fk: string): Record<string, string> {
+    return { [fk]: this.id()!, sort: this.meta.table(this.table())!.pk, dir: 'desc' };
+  }
+
+  protected setChildTotal(table: string, total: number): void {
+    this.childTotals.update(t => ({ ...t, [table]: total }));
+  }
+}
+
+function hhmm(min: number): string {
+  return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+}
+
+/** Database value → form value (date-and-time fields are held as "YYYY-MM-DDTHH:mm"). */
+function toInput(f: FieldMeta, v: string | number | null | undefined): string | null {
+  if (v == null) return null;
+  v = String(v);
+  return f.type === 'datetime' ? v.slice(0, 16).replace(' ', 'T') : v;
+}

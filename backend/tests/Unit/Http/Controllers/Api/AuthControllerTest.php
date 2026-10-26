@@ -1,0 +1,79 @@
+<?php
+
+namespace Tests\Unit\Http\Controllers\Api;
+
+use App\Http\Controllers\Api\AuthController;
+use App\Models\User;
+use App\Services\AuthService;
+use App\Services\ImpersonationService;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Mockery;
+use Tests\TestCase;
+
+/** The controller only validates input and delegates to AuthService. */
+class AuthControllerTest extends TestCase
+{
+    private function request(array $data): Request
+    {
+        return Request::create('/api/login', 'POST', $data);
+    }
+
+    /** Impersonation isn't being tested here: a stub that reports no admin behind the session. */
+    private function impersonation(): ImpersonationService
+    {
+        $mock = Mockery::mock(ImpersonationService::class);
+        $mock->shouldReceive('impersonatorFor')->andReturn(null);
+
+        return $mock;
+    }
+
+    public function test_login_returns_the_user_from_the_service(): void
+    {
+        $auth = Mockery::mock(AuthService::class);
+        $auth->shouldReceive('login')->once()
+            ->withArgs(fn ($req, $email, $password, $remember) => $email === 'a@example.com' && $password === 'pw' && $remember === true)
+            ->andReturn(['id' => 1, 'name' => 'A', 'email' => 'a@example.com']);
+
+        $response = (new AuthController($auth, $this->impersonation()))->login($this->request(['email' => 'a@example.com', 'password' => 'pw', 'remember' => '1']));
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(['user' => ['id' => 1, 'name' => 'A', 'email' => 'a@example.com']], $response->getData(true));
+    }
+
+    public function test_wrong_credentials_are_422(): void
+    {
+        app()->setLocale('en');
+        $auth = Mockery::mock(AuthService::class);
+        $auth->shouldReceive('login')->once()->andReturn(null);
+
+        $response = (new AuthController($auth, $this->impersonation()))->login($this->request(['email' => 'a@example.com', 'password' => 'bad']));
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertSame('These credentials do not match our records.', $response->getData(true)['message']);
+    }
+
+    public function test_invalid_input_never_reaches_the_service(): void
+    {
+        $auth = Mockery::mock(AuthService::class);
+        $auth->shouldNotReceive('login');
+        $this->expectException(ValidationException::class);
+        (new AuthController($auth, $this->impersonation()))->login($this->request(['email' => 'not-an-email', 'password' => ['array']]));
+    }
+
+    public function test_logout_delegates_and_returns_no_content(): void
+    {
+        $auth = Mockery::mock(AuthService::class);
+        $auth->shouldReceive('logout')->once();
+        $this->assertSame(204, (new AuthController($auth, $this->impersonation()))->logout($this->request([]))->getStatusCode());
+    }
+
+    public function test_user_returns_the_public_view_of_the_signed_in_user(): void
+    {
+        $user = new User(['name' => 'A', 'email' => 'a@example.com']);
+        $request = $this->request([]);
+        $request->setUserResolver(fn () => $user);
+        $auth = Mockery::mock(AuthService::class);
+        $auth->shouldReceive('publicUser')->once()->with($user)->andReturn(['id' => 7, 'name' => 'A', 'email' => 'a@example.com']);
+
+        $this->assertSame(['user' => ['id' => 7, 'name' => 'A', 'email' => 'a@example.com']], (new AuthController($auth, $this->impersonation()))->user($request)->getData(true));
+    }
+}

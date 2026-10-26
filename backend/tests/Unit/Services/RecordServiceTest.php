@@ -1,0 +1,471 @@
+<?php
+
+namespace Tests\Unit\Services;
+
+use App\Events\RecordDeleted;
+use App\Events\RecordSaved;
+use App\Exceptions\RecordException;
+use App\Repositories\RecordRepository;
+use App\Services\RecordService;
+use App\Support\Registry;
+use App\Support\Tenant;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Event;
+use Mockery;
+use Mockery\MockInterface;
+use PDOException;
+use Tests\TestCase;
+
+/** RecordService logic with a mocked repository: no database. */
+class RecordServiceTest extends TestCase
+{
+    private MockInterface&RecordRepository $repo;
+
+    private RecordService $service;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        app()->setLocale('en');
+        Tenant::set(1); // labels are cached per user
+        $this->repo = Mockery::mock(RecordRepository::class);
+        // Defaults for calls a test doesn't care about; tests set their own expectations on top.
+        $this->repo->shouldReceive('countsBy')->andReturn([])->byDefault();
+        $this->repo->shouldReceive('labelRows')->andReturn([])->byDefault();
+        $this->repo->shouldReceive('labelRowsFor')->andReturn([])->byDefault();
+        $this->repo->shouldReceive('pluckWhereIn')->andReturn([])->byDefault(); // nothing linked
+        $this->service = new RecordService($this->repo);
+    }
+
+    private function queryException(int $code): QueryException
+    {
+        $pdo = new PDOException('db error');
+        $pdo->errorInfo = ['HY000', $code, 'db error'];
+
+        return new QueryException('mysql', 'sql', [], $pdo);
+    }
+
+    /* ------------------------------------------------------- list options */
+
+    public function test_list_options_accept_only_known_columns_and_strings(): void
+    {
+        $this->assertSame(['q' => 'λούνα', 'filters' => ['owner_id' => 'O001'], 'sort' => 'name', 'dir' => 'desc'],
+            $this->service->listOptions('patients', ['q' => '  λούνα ', 'owner_id' => 'O001', 'sort' => 'name', 'dir' => 'desc', 'junk' => 'x']));
+
+        $this->assertSame(['q' => '', 'filters' => [], 'sort' => 'patient_id', 'dir' => 'asc'],
+            $this->service->listOptions('patients', ['q' => ['x'], 'owner_id' => ['O1'], 'name' => 'Λούνα', 'sort' => 'password', 'dir' => 'DROP']));
+
+        $this->assertSame(100, mb_strlen($this->service->listOptions('owners', ['q' => str_repeat('α', 500)])['q']));
+    }
+
+    public function test_list_builds_search_and_sort_criteria_for_the_repository(): void
+    {
+        $this->repo->shouldReceive('paginate')->once()->withArgs(function ($table, $filters, $search, $order, $offset, $limit) {
+            return $table === 'appointments' && $filters === ['patient_id' => 'P001']
+                && $search['pattern'] === '%50\%\_ολοκλ%'                       // % and _ escaped
+                && in_array('reason', $search['like'], true) && ! in_array('status', $search['like'], true)
+                && $search['linked'] === ['patient_id' => 'patients', 'veterinarian_id' => 'veterinarians']
+                && $order === ['column' => 'patient_id', 'dir' => 'asc', 'linked' => 'patients']
+                && $offset === 0 && $limit === 100;                                   // capped
+        })->andReturn(['rows' => [], 'total' => 0]);
+        $this->repo->shouldReceive('labelRows')->andReturn([]);
+
+        $this->service->list('appointments', ['q' => '50%_ολοκλ', 'filters' => ['patient_id' => 'P001'], 'sort' => 'patient_id', 'dir' => 'asc'], 0, 1000);
+    }
+
+    public function test_numbers_typed_with_spaces_or_prefixes_search_phone_and_vat_by_digits(): void
+    {
+        $searches = [];
+        $this->repo->shouldReceive('paginate')->andReturnUsing(function ($t, $f, $search) use (&$searches) {
+            $searches[] = $search;
+
+            return ['rows' => [], 'total' => 0];
+        });
+        foreach (['+30 690-000 (0001)', 'EL 105.599.184', 'Μαρία 2'] as $q) {
+            $this->service->list('owners', ['q' => $q, 'filters' => [], 'sort' => 'owner_id', 'dir' => 'asc'], 0, 25);
+        }
+        $this->assertSame(['phone' => '%306900000001%', 'landline' => '%306900000001%', 'vat_number' => '%306900000001%'], $searches[0]['digits']);
+        $this->assertSame(['phone' => '%105599184%', 'landline' => '%105599184%', 'vat_number' => '%105599184%'], $searches[1]['digits']);
+        $this->assertArrayNotHasKey('digits', $searches[2]); // words with a number aren't a phone search
+    }
+
+    public function test_search_matches_option_labels_in_both_languages(): void
+    {
+        foreach (['ΟΛΟΚΛΗΡΩΘΗΚΕ', 'complet', 'no_sh'] as $q) {
+            $this->repo->shouldReceive('paginate')->once()->withArgs(fn ($t, $f, $search) => ($search['in']['status'] ?? null) === [$q === 'no_sh' ? 'no_show' : 'completed'])
+                ->andReturn(['rows' => [], 'total' => 0]);
+            $this->repo->shouldReceive('labelRows')->andReturn([]);
+            $this->service->list('appointments', ['q' => $q, 'filters' => [], 'sort' => 'appointment_id', 'dir' => 'asc'], 0, 25);
+        }
+    }
+
+    public function test_option_columns_sort_by_their_label_in_the_ui_language(): void
+    {
+        foreach (['el' => ['cancelled', 'no_show', 'completed', 'scheduled'], 'en' => ['cancelled', 'completed', 'no_show', 'scheduled']] as $locale => $codes) {
+            app()->setLocale($locale);
+            $this->repo->shouldReceive('paginate')->once()->withArgs(fn ($t, $f, $s, $order) => $order['codes'] === $codes)->andReturn(['rows' => [], 'total' => 0]);
+            $this->repo->shouldReceive('labelRows')->andReturn([]);
+            $this->service->list('appointments', ['q' => '', 'filters' => [], 'sort' => 'status', 'dir' => 'asc'], 0, 25);
+        }
+    }
+
+    public function test_clinical_history_shows_and_searches_the_patients_owner(): void
+    {
+        $this->repo->shouldReceive('paginate')->once()
+            ->withArgs(fn ($t, $f, $search) => $search['linked_parent'] === ['patient_id' => ['patients', 'owner_id']])
+            ->andReturn(['rows' => [['record_id' => 'H001', 'patient_id' => 'P001', 'appointment_id' => null]], 'total' => 1]);
+        $this->repo->shouldReceive('labelRowsFor')->with('patients', ['P001'])->andReturn([(object) ['id' => 'P001', 'label' => 'Λούνα', 'namesakes' => 1]]);
+        $this->repo->shouldReceive('parentLabels')->once()->with('patients', 'owner_id', ['P001'])->andReturn(['P001' => 'Μαρία Παπαδοπούλου']);
+
+        $page = $this->service->list('clinical_history', ['q' => 'Μαρία', 'filters' => [], 'sort' => 'record_id', 'dir' => 'asc'], 0, 25);
+        $this->assertSame(['P001' => 'Λούνα — Μαρία Παπαδοπούλου'], $page['labels']['patient_id']);
+    }
+
+    public function test_list_returns_rows_with_linked_labels_and_child_counts(): void
+    {
+        $this->repo->shouldReceive('paginate')->andReturn(['rows' => [['patient_id' => 'P001', 'owner_id' => 'O001', 'species_id' => 'S001', 'breed_id' => null]], 'total' => 1]);
+        // Only the linked records on the page are read (no breed: no query for breeds).
+        $this->repo->shouldReceive('labelRowsFor')->once()->with('owners', ['O001'])->andReturn([(object) ['id' => 'O001', 'label' => 'Μαρία', 'detail' => null, 'namesakes' => 1]]);
+        $this->repo->shouldReceive('labelRowsFor')->once()->with('species', ['S001'])->andReturn([(object) ['id' => 'S001', 'label' => 'Σκύλος', 'namesakes' => 1]]);
+        $this->repo->shouldNotReceive('labelRows');
+        $this->repo->shouldReceive('countsBy')->with('appointments', 'patient_id', ['P001'])->andReturn(['P001' => 3]);
+        $this->repo->shouldReceive('countsBy')->with('clinical_history', 'patient_id', ['P001'])->andReturn([]);
+        $this->repo->shouldReceive('countsBy')->with('reminders', 'patient_id', ['P001'])->andReturn([]);
+
+        $page = $this->service->list('patients', ['q' => '', 'filters' => [], 'sort' => 'patient_id', 'dir' => 'asc'], 0, 25);
+        $this->assertSame(1, $page['total']);
+        $this->assertSame(['owner_id' => ['O001' => 'Μαρία'], 'species_id' => ['S001' => 'Σκύλος']], $page['labels']);
+        $this->assertSame(['appointments' => ['P001' => 3], 'clinical_history' => [], 'reminders' => [], 'medications' => []], $page['counts']);
+    }
+
+    /* ------------------------------------------------- dropdown options */
+
+    public function test_option_labels_tell_namesakes_apart_and_are_cached(): void
+    {
+        $this->repo->shouldReceive('labelRows')->once()->with('owners')->andReturn([
+            (object) ['id' => 'O001', 'label' => 'Φωτεινή', 'detail' => '111'],
+            (object) ['id' => 'O002', 'label' => 'Φωτεινή', 'detail' => '222'],
+            (object) ['id' => 'O003', 'label' => 'Μαρία', 'detail' => '333'],
+        ]);
+        $expected = ['O001' => 'Φωτεινή (111)', 'O002' => 'Φωτεινή (222)', 'O003' => 'Μαρία'];
+        $first = $this->service->optionLabels('owners');
+        $cached = $this->service->optionLabels('owners'); // second call: cache, no query (labelRows once)
+        $this->assertSame($expected, $first);
+        $this->assertSame($expected, $cached);
+    }
+
+    public function test_labels_of_some_records_tell_namesakes_apart_like_the_options(): void
+    {
+        $this->repo->shouldReceive('labelRowsFor')->once()->with('owners', ['O001', 'O003'])->andReturn([
+            (object) ['id' => 'O001', 'label' => 'Φωτεινή', 'detail' => '111', 'namesakes' => 2], // O002 is off the page
+            (object) ['id' => 'O003', 'label' => 'Μαρία', 'detail' => '333', 'namesakes' => 1],
+        ]);
+        $this->assertSame(['O001' => 'Φωτεινή (111)', 'O003' => 'Μαρία'], $this->service->labelsOf('owners', ['O001', 'O003']));
+        $this->assertSame([], $this->service->labelsOf('owners', []));
+    }
+
+    public function test_patient_options_carry_owner_in_label_and_info(): void
+    {
+        $this->repo->shouldReceive('labelRows')->with('patients')->andReturn([(object) ['id' => 'P001', 'label' => 'Λούνα', 'detail' => null]]);
+        $this->repo->shouldReceive('withParent')->with('patients', 'owner_id', ['phone', 'email'])
+            ->andReturn([(object) ['row_id' => 'P001', 'parent_id' => 'O001', 'parent_label' => 'Μαρία', 'phone' => '30690', 'email' => null]]);
+
+        $this->assertSame([['id' => 'P001', 'label' => 'Λούνα — Μαρία',
+            'info' => ['id' => 'O001', 'table' => 'owners', 'label' => 'Μαρία', 'contact' => ['30690']]]], $this->service->options('patients'));
+    }
+
+    public function test_breed_options_carry_their_species(): void
+    {
+        $this->repo->shouldReceive('labelRows')->with('breeds')->andReturn([(object) ['id' => 'B001', 'label' => 'Ημίαιμο']]);
+        $this->repo->shouldReceive('columnsById')->with('breeds', ['species_id'])->andReturn(['B001' => ['breed_id' => 'B001', 'species_id' => 'S001']]);
+
+        $this->assertSame([['id' => 'B001', 'label' => 'Ημίαιμο', 'parent' => 'S001']], $this->service->options('breeds'));
+    }
+
+    /* -------------------------------------------------------- validation */
+
+    public function test_normalize_value_per_type(): void
+    {
+        $fields = Registry::get('appointments')['fields'];
+        $check = fn ($field, $raw) => $this->service->normalizeValue($field, 'F', $raw);
+
+        $this->assertSame([null, null], $check(['type' => 'text'], '   '));
+        $this->assertSame([null, 'The field «F» is required'], $check(['type' => 'text', 'required' => true], ''));
+        $this->assertSame(['ab', null], $check(['type' => 'text'], "a\x00b\x1B"));                 // control chars stripped
+        $this->assertSame(["line1\nline2", null], $check(['type' => 'textarea'], "line1\nline2"));  // newlines kept
+        $this->assertSame([null, 'F: too long (max 255 characters)'], $check(['type' => 'text'], str_repeat('x', 256)));
+        $this->assertSame([str_repeat('x', 10000), null], $check(['type' => 'textarea'], str_repeat('x', 10000)));
+        $this->assertSame([null, 'F: invalid value'], $check(['type' => 'text'], ['array']));
+        $this->assertSame([null, "F: invalid email 'nope'"], $check(['type' => 'email'], 'nope'));
+        $this->assertSame(['2026-02-28', null], $check(['type' => 'date'], '2026-02-28'));
+        $this->assertSame([null, "F: invalid date '2026-02-30' (expected YYYY-MM-DD)"], $check(['type' => 'date'], '2026-02-30'));
+        $this->assertSame(['2026-10-20 09:00:00', null], $check(['type' => 'datetime'], '2026-10-20T09:00:00+03:00')); // local clock time kept
+        $this->assertSame(['2026-10-21 10:00:00', null], $check(['type' => 'datetime'], '2026-10-21T10:00'));
+        $this->assertSame([null, "F: invalid date/time 'soon'"], $check(['type' => 'datetime'], 'soon'));
+        $this->assertSame(['no_show', null], $check($fields['status'], 'Δεν προσήλθε'));
+        $this->assertSame(['completed', null], $check($fields['status'], 'COMPLETED'));
+        $this->assertSame(['cancelled', null], $check($fields['status'], 'CANCELADA')); // Spanish label, any case
+        $this->assertSame(['no_show', null], $check($fields['status'], 'No se presento')); // accents optional
+        $this->assertSame(['cancelled', null], $check($fields['status'], 'ANNULLATO')); // Italian label
+        $this->assertSame([null, "F: 'later' is not one of Scheduled, Completed, Cancelled, No-show"], $check($fields['status'], 'later'));
+
+        $years = Registry::get('reminders')['fields']['every_years'];
+        $this->assertSame([0, null], $check($years, ''));      // empty: the default
+        $this->assertSame([50, null], $check($years, ' 50 '));
+        $this->assertSame([null, 'F: must be between 0 and 50'], $check($years, '51'));
+        $this->assertSame([null, 'F: must be a whole number'], $check($years, '-1'));
+        $this->assertSame([null, 'F: must be a whole number'], $check($years, '1e3'));
+        $this->assertSame([7, null], $check(['type' => 'integer'], 7));
+
+        $weight = Registry::get('clinical_history')['fields']['weight_kg'];
+        $this->assertSame(['12.50', null], $check($weight, '12,5'));   // a comma works too
+        $this->assertSame(['0.25', null], $check($weight, '0.25'));
+        $this->assertSame(['31.00', null], $check($weight, ' 31 '));
+        $this->assertSame([null, null], $check($weight, ''));          // optional
+        $this->assertSame([null, 'F: must be a number with at most 2 decimals'], $check($weight, '12.345'));
+        $this->assertSame([null, 'F: must be a number with at most 2 decimals'], $check($weight, '-3'));
+        $this->assertSame([null, 'F: must be between 0 and 9999.99'], $check($weight, '10000'));
+
+        $this->assertSame(['306901234567', null], $check(['type' => 'phone'], '+30 (690) 123-45.67'));
+        $this->assertSame([null, "F: invalid phone number '69' (digits only)"], $check(['type' => 'phone'], '69'));
+        $this->assertSame([null, "F: invalid phone number '690-abc' (digits only)"], $check(['type' => 'phone'], '690-abc'));
+        $this->assertSame([null, "F: invalid phone number '30+690' (digits only)"], $check(['type' => 'phone'], '30+690'));
+
+        $this->assertSame(['094019245', null], $check(['type' => 'vat'], '094019245'));
+        $this->assertSame(['094019245', null], $check(['type' => 'vat'], 'EL 094.019.245'));
+        $this->assertSame([null, "F: invalid VAT number '094019246' (9 digits)"], $check(['type' => 'vat'], '094019246')); // wrong check digit
+        $this->assertSame([null, "F: invalid VAT number '12345678' (9 digits)"], $check(['type' => 'vat'], '12345678'));
+        $this->assertSame([null, "F: invalid VAT number '000000000' (9 digits)"], $check(['type' => 'vat'], '000000000'));
+    }
+
+    public function test_the_table_validator_checks_rules_across_fields(): void
+    {
+        $base = ['reminder_id' => 'R1', 'patient_id' => 'P001', 'title' => 'Εμβόλιο', 'start_date' => '2026-01-01'];
+        [, $errors] = $this->service->normalize('reminders', $base + ['every_years' => '50', 'every_months' => '1']);
+        $this->assertSame(['The repeat interval can be at most 50 years'], $errors);
+        [$data, $errors] = $this->service->normalize('reminders', $base + ['every_months' => '3']);
+        $this->assertSame([], $errors);
+        $this->assertSame(3, $data['every_months']);
+    }
+
+    public function test_normalize_resolves_aliases_and_checks_dependent_choices(): void
+    {
+        $this->repo->shouldReceive('findIdByName')->with('species', 'Dog', [])->andReturn('S001');
+        $this->repo->shouldReceive('findIdByName')->with('breeds', 'Mixed', ['species_id' => 'S001'])->andReturn('B001');
+        $this->repo->shouldReceive('value')->with('breeds', 'B001', 'species_id')->andReturn('S001');
+
+        [$data, $errors] = $this->service->normalize('patients', ['patient_id' => 'P001', 'owner_id' => 'O001', 'name' => 'Luna', 'species' => 'Dog', 'breed' => 'Mixed']);
+        $this->assertSame([], $errors);
+        $this->assertSame(['species_id' => 'S001', 'breed_id' => 'B001'], array_intersect_key($data, ['species_id' => 1, 'breed_id' => 1]));
+    }
+
+    public function test_end_time_must_be_after_start_time(): void
+    {
+        $base = ['appointment_id' => 'A1', 'patient_id' => 'P001', 'status' => 'scheduled'];
+        foreach (['2026-10-20T09:00' => 1, '2026-10-20T08:30' => 1, '2026-10-20T09:15' => 0, '' => 0] as $end => $errorCount) {
+            [, $errors] = $this->service->normalize('appointments', $base + ['start_time' => '2026-10-20T09:00', 'end_time' => $end]);
+            $this->assertCount($errorCount, $errors, "end $end");
+        }
+        [, $errors] = $this->service->normalize('appointments', $base + ['start_time' => '2026-10-20T09:00', 'end_time' => '2026-10-20T08:00']);
+        $this->assertSame(['«End Time» must be after «start time»'], $errors);
+
+        app()->setLocale('el');
+        [, $errors] = $this->service->normalize('appointments', $base + ['start_time' => '2026-10-20T09:00', 'end_time' => '2026-10-20T08:00']);
+        $this->assertSame(['Το πεδίο «Λήξη» πρέπει να είναι μετά το «έναρξη»'], $errors);
+    }
+
+    public function test_record_ids_and_links_are_at_most_30_characters(): void
+    {
+        [, $errors] = $this->service->normalize('owners', ['owner_id' => str_repeat('O', 30), 'name' => 'X']);
+        $this->assertSame([], $errors);
+        [, $errors] = $this->service->normalize('owners', ['owner_id' => str_repeat('O', 31), 'name' => 'X']);
+        $this->assertSame(['Owner Id: too long (max 30 characters)'], $errors);
+        [, $errors] = $this->service->normalize('patients', ['patient_id' => 'P1', 'owner_id' => str_repeat('O', 31), 'name' => 'X', 'species_id' => 'S001']);
+        $this->assertContains('Owner: too long (max 30 characters)', $errors);
+    }
+
+    public function test_future_appointments_can_only_be_scheduled_or_cancelled(): void
+    {
+        $this->travelTo('2026-10-22 12:00:00');
+        $base = ['appointment_id' => 'A1', 'patient_id' => 'P001'];
+        $errors = fn (string $start, string $status) => $this->service->normalize('appointments', $base + ['start_time' => $start, 'status' => $status])[1];
+
+        foreach (['scheduled', 'cancelled'] as $status) {
+            $this->assertSame([], $errors('2026-10-22T12:15', $status), $status);
+        }
+        foreach (['completed', 'no_show'] as $status) {
+            $this->assertSame(['«Status» can only be Scheduled / Cancelled while «start time» is in the future'], $errors('2026-10-22T12:15', $status), $status);
+            $this->assertSame([], $errors('2026-10-22T11:45', $status), "$status, already started");
+        }
+        // An update without the start time is checked against the stored one.
+        [, $e] = $this->service->normalize('appointments', $base + ['status' => 'completed'], ['start_time' => '2026-11-01 10:00:00']);
+        $this->assertContains('«Status» can only be Scheduled / Cancelled while «start time» is in the future', $e);
+
+        app()->setLocale('el');
+        $this->assertSame(['Το πεδίο «Κατάσταση» μπορεί να είναι μόνο Προγραμματισμένο / Ακυρώθηκε όσο η «έναρξη» είναι στο μέλλον'], $errors('2026-10-23T09:00', 'completed'));
+    }
+
+    public function test_normalize_reports_unknown_names_missing_fields_and_wrong_breeds(): void
+    {
+        $this->repo->shouldReceive('findIdByName')->andReturn(null);
+        [, $errors] = $this->service->normalize('patients', ['patient_id' => 'P001', 'species' => 'Unicorn']);
+        $this->assertContains("Unknown species 'Unicorn'", $errors);
+        $this->assertContains('The field «Owner» is required', $errors);
+        $this->assertContains('The field «Name» is required', $errors);
+
+        $this->repo->shouldReceive('value')->with('breeds', 'B020', 'species_id')->andReturn('S002');
+        [, $errors] = $this->service->normalize('patients', ['patient_id' => 'P1', 'owner_id' => 'O1', 'name' => 'X', 'species_id' => 'S001', 'breed_id' => 'B020']);
+        $this->assertSame(['«Breed» does not belong to the selected «species»'], $errors);
+    }
+
+    /* ------------------------------------------- create, update, delete */
+
+    public function test_create_ignores_a_client_id_and_unknown_fields(): void
+    {
+        Event::fake([RecordSaved::class]);
+        $this->repo->shouldReceive('insertWithNewId')->once()->with('owners', ['name' => 'Νέος'])->andReturn('O007');
+        $this->repo->shouldReceive('find')->with('owners', 'O007')->andReturn(['owner_id' => 'O007', 'name' => 'Νέος']);
+
+        $this->assertSame(['id' => 'O007', 'data' => ['owner_id' => 'O007', 'name' => 'Νέος']],
+            $this->service->create('owners', ['owner_id' => 'O999', 'name' => 'Νέος', 'is_admin' => true]));
+        Event::assertDispatched(RecordSaved::class, fn (RecordSaved $e) => [$e->table, $e->id] === ['owners', 'O007']);
+    }
+
+    public function test_create_throws_422_with_all_validation_errors(): void
+    {
+        Event::fake([RecordSaved::class]);
+        $this->repo->shouldNotReceive('insertWithNewId');
+        try {
+            $this->service->create('owners', ['email' => 'bad']);
+            $this->fail('expected RecordException');
+        } catch (RecordException $e) {
+            $this->assertSame(422, $e->status);
+            $this->assertSame(["Email: invalid email 'bad'", 'The field «Name» is required'], $e->errors);
+        }
+        Event::assertNotDispatched(RecordSaved::class);
+    }
+
+    public function test_create_turns_database_errors_into_messages(): void
+    {
+        $this->repo->shouldReceive('insertWithNewId')->andThrow($this->queryException(1406));
+        $this->expectExceptionObject(new RecordException(['A value is too long for its field.']));
+        $this->service->create('owners', ['name' => 'X']);
+    }
+
+    public function test_update_keeps_the_id_and_404s_on_unknown_records(): void
+    {
+        Event::fake([RecordSaved::class]);
+        $this->repo->shouldReceive('find')->with('owners', 'O001')->andReturn(['owner_id' => 'O001', 'name' => 'Old'], ['owner_id' => 'O001', 'name' => 'New']);
+        $this->repo->shouldReceive('update')->once()->with('owners', 'O001', ['name' => 'New'])->andReturn(1);
+        $this->assertSame('New', $this->service->update('owners', 'O001', ['owner_id' => 'O999', 'name' => 'New'])['name']);
+        Event::assertDispatched(RecordSaved::class, fn (RecordSaved $e) => [$e->table, $e->id] === ['owners', 'O001']);
+
+        $this->repo->shouldReceive('find')->with('owners', 'O404')->andReturn(null);
+        try {
+            $this->service->update('owners', 'O404', ['name' => 'x']);
+            $this->fail('expected 404');
+        } catch (RecordException $e) {
+            $this->assertSame(404, $e->status);
+        }
+    }
+
+    public function test_only_upcoming_scheduled_appointments_can_be_deleted(): void
+    {
+        $this->travelTo('2026-10-22 12:00:00');
+        $rows = [
+            'A1' => ['appointment_id' => 'A1', 'status' => 'scheduled', 'start_time' => '2026-10-22 12:30:00'],
+            'A2' => ['appointment_id' => 'A2', 'status' => 'scheduled', 'start_time' => '2026-10-22 11:30:00'], // started
+            'A3' => ['appointment_id' => 'A3', 'status' => 'cancelled', 'start_time' => '2026-11-01 10:00:00'],
+            'A4' => ['appointment_id' => 'A4', 'status' => 'completed', 'start_time' => '2026-10-20 10:00:00'],
+        ];
+        foreach ($rows as $id => $row) {
+            $this->repo->shouldReceive('find')->with('appointments', $id)->andReturn($row);
+        }
+        $this->repo->shouldReceive('delete')->once()->with('appointments', 'A1')->andReturn(1);
+        $this->service->delete('appointments', 'A1');
+
+        foreach (['A2', 'A3', 'A4'] as $id) {
+            try {
+                $this->service->delete('appointments', $id);
+                $this->fail("$id should not be deletable");
+            } catch (RecordException $e) {
+                $this->assertSame(409, $e->status);
+                $this->assertSame(["Only scheduled appointments that haven't started yet can be deleted."], $e->errors);
+            }
+        }
+        $this->repo->shouldReceive('find')->with('appointments', 'A404')->andReturn(null);
+        $this->expectExceptionObject(RecordException::notFound());
+        $this->service->delete('appointments', 'A404');
+    }
+
+    public function test_delete_preview_follows_every_cascading_link_but_set_null_ones(): void
+    {
+        $links = [
+            'patients|owner_id|O001' => ['P001', 'P002'],
+            'appointments|patient_id|P001,P002' => ['A001', 'A002', 'A003'],
+            'clinical_history|patient_id|P001,P002' => ['H001'],
+            'reminders|patient_id|P001,P002' => ['R001'],
+            'attachments|patient_id|P001,P002' => ['attachments/a.pdf', 'attachments/b.jpg'],
+            'clinical_history|appointment_id|A001,A002,A003' => ['H009'], // 'set null': must not be asked
+        ];
+        $asked = [];
+        $this->repo->shouldReceive('pluckWhereIn')->andReturnUsing(function ($table, $column, $values) use ($links, &$asked) {
+            $asked[] = "$table|$column";
+
+            return $links["$table|$column|".implode(',', $values)] ?? [];
+        });
+
+        $this->assertSame(['counts' => ['patients' => 2, 'appointments' => 3, 'clinical_history' => 1, 'reminders' => 1], 'files' => 2],
+            $this->service->deletePreview('owners', 'O001'));
+        $this->assertNotContains('clinical_history|appointment_id', $asked);
+    }
+
+    public function test_delete_reports_the_files_to_remove(): void
+    {
+        Event::fake([RecordDeleted::class]);
+        $this->repo->shouldReceive('pluckWhereIn')->with('attachments', 'patient_id', ['P001'], 'path')->andReturn(['attachments/a.pdf']);
+        $this->repo->shouldReceive('delete')->once()->with('patients', 'P001')->andReturn(1);
+        $this->service->delete('patients', 'P001');
+        Event::assertDispatched(RecordDeleted::class, fn (RecordDeleted $e) => [$e->table, $e->id, $e->files] === ['patients', 'P001', ['attachments/a.pdf']]);
+    }
+
+    public function test_delete_maps_outcomes_to_statuses(): void
+    {
+        $this->repo->shouldReceive('delete')->with('owners', 'O001')->andReturn(1);
+        $this->service->delete('owners', 'O001');
+
+        $this->repo->shouldReceive('delete')->with('owners', 'O404')->andReturn(0);
+        $this->repo->shouldReceive('delete')->with('owners', 'O002')->andThrow($this->queryException(1451));
+        foreach (['O404' => 404, 'O002' => 409] as $id => $status) {
+            try {
+                $this->service->delete('owners', $id);
+                $this->fail("expected $status");
+            } catch (RecordException $e) {
+                $this->assertSame($status, $e->status);
+            }
+        }
+    }
+
+    public function test_show_and_first_id(): void
+    {
+        $this->repo->shouldReceive('find')->with('owners', 'O404')->andReturn(null);
+        $this->expectException(RecordException::class);
+        $this->service->show('owners', 'O404');
+    }
+
+    public function test_first_id_prefers_active_only_where_there_is_a_status(): void
+    {
+        $this->repo->shouldReceive('firstId')->with('veterinarians', true)->andReturn('V002');
+        $this->repo->shouldReceive('firstId')->with('owners', false)->andReturn('O001');
+        $this->assertSame('V002', $this->service->firstId('veterinarians'));
+        $this->assertSame('O001', $this->service->firstId('owners'));
+    }
+
+    public function test_fold_lowercases_and_strips_greek_accents(): void
+    {
+        $this->assertSame('θηλυκο', RecordService::fold('ΘΗΛΥΚΟ'));
+        $this->assertSame('θηλυκο', RecordService::fold('Θηλυκό'));
+        $this->assertSame('αεηιιουυωσ', RecordService::fold('ΆέήίϊόύϋώΣ'));
+        $this->assertSame('σοφια', RecordService::fold('Σοφία'));
+    }
+}

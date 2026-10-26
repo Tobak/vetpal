@@ -1,0 +1,143 @@
+<?php
+
+namespace Tests\Unit\Repositories;
+
+use App\Repositories\RecordRepository;
+use Tests\Concerns\CapturesQueries;
+use Tests\TestCase;
+
+/**
+ * How RecordRepository builds its SQL (pretend mode: nothing is executed).
+ * Above all: user-supplied values travel only as bound parameters, and
+ * every query — joins and subqueries too — is about one user's records.
+ */
+class RecordRepositoryTest extends TestCase
+{
+    use CapturesQueries;
+
+    private RecordRepository $repo;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->repo = new RecordRepository;
+    }
+
+    public function test_paginate_binds_filters_and_search_values(): void
+    {
+        $evil = "x' OR 1=1 --";
+        $queries = $this->captureQueries(fn () => $this->repo->paginate('patients', ['owner_id' => $evil],
+            ['pattern' => "%$evil%", 'like' => ['name'], 'in' => ['sex' => ['Female']], 'linked' => ['owner_id' => 'owners']],
+            ['column' => 'name', 'dir' => 'asc'], 25, 10));
+
+        $sql = $this->sqlOf($queries);
+        $this->assertStringNotContainsString('OR 1=1', $sql);
+        $this->assertContains($evil, $this->bindingsOf($queries));
+        $this->assertContains("%$evil%", $this->bindingsOf($queries));
+        $this->assertStringContainsString('where `patients`.`user_id` = ? and `owner_id` = ?', $sql);
+        $this->assertStringContainsString('`sex` in (?)', $sql);
+        $this->assertStringContainsString('`owner_id` in (select `owner_id` from `owners` where `user_id` = ? and `name` like ?)', $sql);
+        $this->assertStringContainsString('limit 10 offset 25', $sql);
+        $this->assertCount(2, $queries); // count + page
+    }
+
+    public function test_paginate_orders_linked_columns_by_name_and_options_by_label_order(): void
+    {
+        $linked = $this->sqlOf($this->captureQueries(fn () => $this->repo->paginate('patients', [], null,
+            ['column' => 'owner_id', 'dir' => 'desc', 'linked' => 'owners'], 0, 5)));
+        $this->assertStringContainsString('order by (select `name` from `owners` where `owners`.`owner_id` = `patients`.`owner_id` '
+            .'and `owners`.`user_id` = `patients`.`user_id`) desc, `patient_id` desc', $linked);
+
+        $codes = $this->captureQueries(fn () => $this->repo->paginate('appointments', [], null,
+            ['column' => 'status', 'dir' => 'asc', 'codes' => ['cancelled', 'no_show']], 0, 5));
+        $this->assertStringContainsString('order by FIELD(`status`, ?,?) asc', $this->sqlOf($codes));
+        $this->assertSame([self::TENANT, 'cancelled', 'no_show'], array_slice($this->bindingsOf($codes), 1, 3)); // after the count's
+    }
+
+    public function test_paginate_tie_breaks_on_the_key_but_not_twice(): void
+    {
+        $byKey = $this->sqlOf($this->captureQueries(fn () => $this->repo->paginate('owners', [], null, ['column' => 'owner_id', 'dir' => 'asc'], 0, 5)));
+        $this->assertStringContainsString('order by `owner_id` asc limit', $byKey);
+        $dir = $this->sqlOf($this->captureQueries(fn () => $this->repo->paginate('owners', [], null, ['column' => 'name', 'dir' => 'sideways'], 0, 5)));
+        $this->assertStringContainsString('order by `name` asc, `owner_id` asc', $dir); // unknown direction → asc
+    }
+
+    public function test_next_id_queries_the_tables_prefix(): void
+    {
+        $queries = $this->captureQueries(fn () => $this->assertSame('P001', $this->repo->nextId('patients'))); // pretend: no rows yet
+        $this->assertStringContainsString('where `patients`.`user_id` = ? and `patient_id` REGEXP ?', $this->sqlOf($queries)); // each user numbers from P001
+        $this->assertContains('^P[0-9]+$', $this->bindingsOf($queries));
+    }
+
+    public function test_insert_with_new_id_binds_the_data(): void
+    {
+        $queries = $this->captureQueries(fn () => $this->assertSame('O001', $this->repo->insertWithNewId('owners', ['name' => "Robert'); DROP TABLE owners;--"])));
+        $this->assertStringContainsString('insert into `owners` (`user_id`, `owner_id`, `name`) values (?, ?, ?)', $this->sqlOf($queries));
+        $this->assertContains(self::TENANT, $this->bindingsOf($queries));
+        $this->assertContains("Robert'); DROP TABLE owners;--", $this->bindingsOf($queries));
+    }
+
+    public function test_update_delete_find_and_value_use_the_primary_key(): void
+    {
+        $q = $this->captureQueries(function () {
+            $this->repo->update('owners', 'O001', ['name' => 'X']);
+            $this->repo->delete('owners', 'O001');
+            $this->assertNull($this->repo->find('owners', 'O001'));
+            $this->repo->value('owners', 'O001', 'name');
+        });
+        $sql = $this->sqlOf($q);
+        $this->assertStringContainsString('update `owners` set `name` = ? where `owners`.`user_id` = ? and `owner_id` = ?', $sql);
+        $this->assertStringContainsString('delete from `owners` where `owners`.`user_id` = ? and `owner_id` = ?', $sql);
+        $this->assertSame(4, substr_count($sql, '`owners`.`user_id` = ? and `owner_id` = ?'));
+    }
+
+    public function test_lookups_bind_their_values(): void
+    {
+        $q = $this->captureQueries(function () {
+            $this->repo->findIdByName('breeds', 'Mixed', ['species_id' => 'S001']);
+            $this->repo->countsBy('appointments', 'patient_id', ['P001', 'P002']);
+            $this->repo->firstId('veterinarians', true);
+        });
+        $sql = $this->sqlOf($q);
+        $this->assertStringContainsString('where `breeds`.`user_id` = ? and (`name` = ? or `name_en` = ?) and `species_id` = ?', $sql);
+        $this->assertStringContainsString('where `appointments`.`user_id` = ? and `patient_id` in (?, ?)', $sql);
+        $this->assertStringContainsString("where `veterinarians`.`user_id` = ? order by `status` = 'active' DESC", $sql);
+        $t = self::TENANT;
+        $this->assertSame([$t, 'Mixed', 'Mixed', 'S001', $t, 'P001', 'P002', $t], $this->bindingsOf($q));
+    }
+
+    public function test_counts_by_without_ids_runs_no_query(): void
+    {
+        $this->assertSame([], $this->captureQueries(fn () => $this->assertSame([], $this->repo->countsBy('appointments', 'patient_id', []))));
+    }
+
+    public function test_with_parent_joins_the_linked_table(): void
+    {
+        $sql = $this->sqlOf($this->captureQueries(fn () => $this->repo->withParent('patients', 'owner_id', ['phone', 'email'])));
+        $this->assertStringContainsString('inner join `owners` as `p` on `p`.`owner_id` = `r`.`owner_id` and `p`.`user_id` = `r`.`user_id` where `r`.`user_id` = ?', $sql);
+        $this->assertStringContainsString('`p`.`phone`, `p`.`email`', $sql);
+    }
+
+    public function test_label_rows_select_id_label_and_detail(): void
+    {
+        $sql = $this->sqlOf($this->captureQueries(fn () => $this->repo->labelRows('owners')));
+        $this->assertStringContainsString('select `owner_id` as `id`, `name` as `label`, `phone` as `detail` from `owners` where `owners`.`user_id` = ? order by `name` asc, `owner_id` asc', $sql);
+    }
+
+    public function test_label_rows_for_some_ids_count_namesakes_in_the_whole_table(): void
+    {
+        $q = $this->captureQueries(fn () => $this->repo->labelRowsFor('owners', ['O001', "O2' OR 1=1"]));
+        $this->assertStringContainsString('select `r`.`owner_id` as `id`, `r`.`name` as `label`, `r`.`phone` as `detail`, '
+            .'(select count(*) from `owners` as `s` where `s`.`user_id` = `r`.`user_id` and `s`.`name` = `r`.`name`) as `namesakes` '
+            .'from `owners` as `r` where `r`.`user_id` = ? and `r`.`owner_id` in (?, ?)', $this->sqlOf($q));
+        $this->assertSame([self::TENANT, 'O001', "O2' OR 1=1"], $this->bindingsOf($q));
+    }
+
+    public function test_parent_labels_join_the_parent_for_the_given_ids(): void
+    {
+        $q = $this->captureQueries(fn () => (new RecordRepository)->parentLabels('patients', 'owner_id', ['P001', "P2' OR 1=1"]));
+        $this->assertStringContainsString('from `patients` as `r` inner join `owners` as `p` on `p`.`owner_id` = `r`.`owner_id` and `p`.`user_id` = `r`.`user_id` '
+            .'where `r`.`user_id` = ? and `r`.`patient_id` in (?, ?)', $this->sqlOf($q));
+        $this->assertSame([self::TENANT, 'P001', "P2' OR 1=1"], $this->bindingsOf($q));
+    }
+}

@@ -1,0 +1,343 @@
+<?php
+
+namespace App\Repositories;
+
+use App\Support\Registry;
+use App\Support\Tenant;
+use Closure;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Data access for the clinic tables described in App\Support\Registry.
+ *
+ * Every query on those tables goes through here, and is about the current
+ * user's clinic only (App\Support\Tenant): their rows, joined on the code
+ * and the user. Values are always bound parameters; table and column names
+ * come only from the Registry (checked at boot by Registry::checkIdentifiers()).
+ * Rows come back without the user columns.
+ */
+class RecordRepository
+{
+    /**
+     * One page of rows plus the total number of matches.
+     *
+     * @param  array<string, string>  $filters  column => exact value
+     * @param  array{pattern: string, like: string[], in: array<string, string[]>, linked?: array<string, string>, linked_parent?: array<string, array{string, string}>, digits?: array<string, string>}|null  $search
+     *                                                                                                                                                                                                                  text search: LIKE $pattern on the 'like' columns, OR the column's value in the
+     *                                                                                                                                                                                                                  given codes, OR (linked: column => table) the linked record's name LIKE $pattern,
+     *                                                                                                                                                                                                                  OR (digits: column => pattern) the column LIKE its digits-only pattern
+     * @param  array{column: string, dir: string, linked?: string, codes?: string[]}  $order
+     *                                                                                        sort by the column; with 'linked' (a table) by the linked record's name instead of its ID;
+     *                                                                                        with 'codes' in that order (option codes listed by their translated label)
+     * @return array{rows: array<int, array<string, mixed>>, total: int}
+     */
+    public function paginate(string $table, array $filters, ?array $search, array $order, int $offset, int $limit): array
+    {
+        $pk = Registry::get($table)['pk'];
+        $query = Tenant::table($table);
+        foreach ($filters as $column => $value) {
+            $query->where($column, $value);
+        }
+        if ($search) {
+            $query->where(function (Builder $w) use ($search) {
+                foreach ($search['like'] as $column) {
+                    $w->orWhere($column, 'like', $search['pattern']);
+                }
+                foreach ($search['in'] as $column => $codes) {
+                    $w->orWhereIn($column, $codes);
+                }
+                // Phone / VAT columns by the digits of a number typed with spaces, + or a prefix.
+                foreach ($search['digits'] ?? [] as $column => $pattern) {
+                    $w->orWhere($column, 'like', $pattern);
+                }
+                // Linked records by their parent's name, e.g. clinical history whose patient's owner matches.
+                foreach ($search['linked_parent'] ?? [] as $column => [$refTable, $parentColumn]) {
+                    $ref = Registry::get($refTable);
+                    $parentTable = $ref['fields'][$parentColumn]['ref'];
+                    $parent = Registry::get($parentTable);
+                    $w->orWhereIn($column, fn (Builder $sub) => $sub->select($ref['pk'])->from($refTable)->where('user_id', Tenant::id())
+                        ->whereIn($parentColumn, fn (Builder $p) => $p->select($parent['pk'])->from($parentTable)->where('user_id', Tenant::id())
+                            ->where($parent['display'], 'like', $search['pattern'])));
+                }
+                // Linked records by name, e.g. patients whose owner's name matches.
+                foreach ($search['linked'] ?? [] as $column => $refTable) {
+                    $ref = Registry::get($refTable);
+                    $w->orWhereIn($column, fn (Builder $sub) => $sub->select($ref['pk'])->from($refTable)->where('user_id', Tenant::id())
+                        ->where($ref['display'], 'like', $search['pattern']));
+                }
+            });
+        }
+        $total = (clone $query)->count();
+        [$column, $dir] = [$order['column'], $order['dir'] === 'desc' ? 'desc' : 'asc'];
+        if (isset($order['linked'])) {
+            // By the name shown (owner's name), not the hidden ID (O001); the collation orders Greek correctly.
+            $ref = Registry::get($order['linked']);
+            $query->orderBy(DB::table($order['linked'])->select($ref['display'])
+                ->whereColumn($order['linked'].'.'.$ref['pk'], "$table.$column")->whereColumn($order['linked'].'.user_id', "$table.user_id"), $dir);
+        } elseif (! empty($order['codes'])) {
+            // Option codes in the order of their labels: FIELD() gives each code its position.
+            $query->orderByRaw('FIELD(`'.$column.'`, '.implode(',', array_fill(0, count($order['codes']), '?')).') '.$dir, $order['codes']);
+        } else {
+            $query->orderBy($column, $dir);
+        }
+        if ($column !== $pk) {
+            $query->orderBy($pk, $dir); // stable paging when sort values repeat
+        }
+
+        return [
+            'rows' => $query->offset(max(0, $offset))->limit($limit)->get()->map(fn ($r) => self::strip($table, (array) $r))->all(),
+            'total' => $total,
+        ];
+    }
+
+    public function find(string $table, string $id): ?array
+    {
+        $row = Tenant::table($table)->where(Registry::get($table)['pk'], $id)->first();
+
+        return $row ? self::strip($table, (array) $row) : null;
+    }
+
+    /** A row as the app knows it: without its user and the user copies of its links. */
+    private static function strip(string $table, array $row): array
+    {
+        unset($row['user_id']);
+        foreach (array_keys(Tenant::CLEARED_LINKS[$table] ?? []) as $column) {
+            unset($row[Tenant::linkUser($column)]);
+        }
+
+        return $row;
+    }
+
+    /** One column of one record, or null. */
+    public function value(string $table, string $id, string $column): mixed
+    {
+        return Tenant::table($table)->where(Registry::get($table)['pk'], $id)->value($column);
+    }
+
+    public function count(string $table): int
+    {
+        return Tenant::table($table)->count();
+    }
+
+    /* ---------------------------------------------------------- writes */
+
+    /** The next free ID, e.g. 'P035' after 'P034' (the table's Registry prefix plus 3+ digits). */
+    public function nextId(string $table): string
+    {
+        $m = Registry::get($table);
+        $max = Tenant::table($table)
+            ->whereRaw('`'.$m['pk'].'` REGEXP ?', ['^'.$m['prefix'].'[0-9]+$'])
+            ->selectRaw('MAX(CAST(SUBSTRING(`'.$m['pk'].'`, ?) AS UNSIGNED)) AS n', [strlen($m['prefix']) + 1])
+            ->value('n');
+
+        return $m['prefix'].str_pad((string) ((int) $max + 1), 3, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Insert with a newly generated ID; if another request took the same ID
+     * meanwhile, try the next one. Returns the ID.
+     */
+    public function insertWithNewId(string $table, array $data): string
+    {
+        $pk = Registry::get($table)['pk'];
+        for ($attempt = 0; ; $attempt++) {
+            $id = $this->nextId($table);
+            try {
+                DB::table($table)->insert(Tenant::row($table, [$pk => $id] + $data));
+
+                return $id;
+            } catch (UniqueConstraintViolationException $e) {
+                // Only retry clashes on the primary key, not e.g. a duplicate microchip.
+                if ($attempt >= 3 || ! str_contains($e->getMessage(), "'PRIMARY'")) {
+                    throw $e;
+                }
+            }
+        }
+    }
+
+    /** Returns the number of rows changed (0 when nothing differed or the ID is unknown). */
+    public function update(string $table, string $id, array $data): int
+    {
+        return Tenant::table($table)->where(Registry::get($table)['pk'], $id)->update(Tenant::links($table, $data));
+    }
+
+    /** Returns the number of rows deleted. */
+    public function delete(string $table, string $id): int
+    {
+        return Tenant::table($table)->where(Registry::get($table)['pk'], $id)->delete();
+    }
+
+    /**
+     * One column of the rows whose $column is one of $values: the records
+     * linked to some others (the patients of an owner…), or their files.
+     * Table and column names come from the Registry or the code, never input.
+     */
+    public function pluckWhereIn(string $table, string $column, array $values, string $pluck): array
+    {
+        return $values ? Tenant::table($table)->whereIn($column, $values)->pluck($pluck)->map(fn ($v) => (string) $v)->all() : [];
+    }
+
+    /** Insert or update by primary key: 'inserted' | 'updated' | 'unchanged'. */
+    public function upsert(string $table, array $data): string
+    {
+        $pk = Registry::get($table)['pk'];
+        if (! Tenant::table($table)->where($pk, $data[$pk])->exists()) {
+            DB::table($table)->insert(Tenant::row($table, $data));
+
+            return 'inserted';
+        }
+
+        return $this->update($table, $data[$pk], array_diff_key($data, [$pk => true])) ? 'updated' : 'unchanged';
+    }
+
+    /** Insert or update many rows at once by primary key. */
+    public function upsertMany(string $table, array $rows): void
+    {
+        $pk = Registry::get($table)['pk'];
+        $rows = array_map(fn ($r) => Tenant::row($table, $r), $rows);
+        DB::table($table)->upsert($rows, ['user_id', $pk], array_values(array_diff(array_keys($rows[0] ?? []), [$pk, 'user_id'])));
+    }
+
+    /** Insert unless the ID exists. Returns true if a row was inserted. */
+    public function insertIfMissing(string $table, array $data): bool
+    {
+        return DB::table($table)->insertOrIgnore(Tenant::row($table, $data)) > 0;
+    }
+
+    /** Run $work in a database transaction. */
+    public function transaction(Closure $work): mixed
+    {
+        return DB::transaction($work);
+    }
+
+    /* ------------------------------------------- lookups and labels */
+
+    /**
+     * id, label (display column) and detail column of every record, sorted by
+     * label: the raw material for dropdowns and linked-record names.
+     *
+     * @return array<int, object{id: string, label: mixed, detail?: mixed}>
+     */
+    public function labelRows(string $table): array
+    {
+        $m = Registry::get($table);
+        $cols = [$m['pk'].' as id', $m['display'].' as label'];
+        if (isset($m['detail'])) {
+            $cols[] = $m['detail'].' as detail';
+        }
+
+        return Tenant::table($table)->select($cols)->orderBy($m['display'])->orderBy($m['pk'])->get()->all();
+    }
+
+    /**
+     * labelRows for some records only (those shown on a page), each with
+     * `namesakes`: how many records in the whole table share its label, so
+     * namesakes are still told apart without loading every row.
+     */
+    public function labelRowsFor(string $table, array $ids): array
+    {
+        $m = Registry::get($table);
+        $cols = ['r.'.$m['pk'].' as id', 'r.'.$m['display'].' as label'];
+        if (isset($m['detail'])) {
+            $cols[] = 'r.'.$m['detail'].' as detail';
+        }
+
+        return Tenant::table("$table as r")->select($cols)->whereIn('r.'.$m['pk'], $ids)
+            ->selectSub(fn ($q) => $q->from("$table as s")->selectRaw('count(*)')->whereColumn('s.user_id', 'r.user_id')
+                ->whereColumn('s.'.$m['display'], 'r.'.$m['display']), 'namesakes')
+            ->get()->all();
+    }
+
+    /** Every record of $table in ID order (O2 before O10), as arrays. */
+    public function allRows(string $table): array
+    {
+        $pk = Registry::get($table)['pk'];
+
+        return Tenant::table($table)->orderByRaw("LENGTH(`$pk`), `$pk`")->get()->map(fn ($r) => self::strip($table, (array) $r))->all();
+    }
+
+    /** Some columns of every record, keyed by ID: [id => [column => value]]. */
+    public function columnsById(string $table, array $columns): array
+    {
+        $pk = Registry::get($table)['pk'];
+
+        return Tenant::table($table)->select(array_merge([$pk], $columns))->get()
+            ->keyBy($pk)->map(fn ($r) => (array) $r)->all();
+    }
+
+    /** Number of rows of $child per value of its $fk column, for the given IDs: [id => count]. */
+    public function countsBy(string $child, string $fk, array $ids): array
+    {
+        if (! $ids) {
+            return [];
+        }
+
+        return Tenant::table($child)->whereIn($fk, $ids)->groupBy($fk)
+            ->selectRaw('`'.$fk.'` AS id, COUNT(*) AS n')->pluck('n', 'id')->map(fn ($n) => (int) $n)->all();
+    }
+
+    /**
+     * Each row of $table joined with the record its $column points to:
+     * row_id, parent_id, parent_label and the parent's $contact columns.
+     *
+     * @return array<int, \stdClass>
+     */
+    public function withParent(string $table, string $column, array $contact): array
+    {
+        $parentTable = Registry::get($table)['fields'][$column]['ref'];
+        $pm = Registry::get($parentTable);
+
+        return Tenant::table("$table as r")
+            ->join("$parentTable as p", fn ($j) => Tenant::on($j, 'p.'.$pm['pk'], 'r.'.$column))
+            ->select(array_merge(
+                ['r.'.Registry::get($table)['pk'].' as row_id', 'p.'.$pm['pk'].' as parent_id', 'p.'.$pm['display'].' as parent_label'],
+                array_map(fn ($c) => "p.$c", $contact),
+            ))
+            ->get()->all();
+    }
+
+    /**
+     * For the given records of $table, the name of the record their $column
+     * points to: patients → their owner's name, [patient_id => name].
+     *
+     * @return array<string, string>
+     */
+    public function parentLabels(string $table, string $column, array $ids): array
+    {
+        $m = Registry::get($table);
+        $parentTable = $m['fields'][$column]['ref'];
+        $pm = Registry::get($parentTable);
+
+        return Tenant::table("$table as r")
+            ->join("$parentTable as p", fn ($j) => Tenant::on($j, 'p.'.$pm['pk'], 'r.'.$column))
+            ->whereIn('r.'.$m['pk'], $ids)
+            ->pluck('p.'.$pm['display'], 'r.'.$m['pk'])->map(fn ($v) => (string) $v)->all();
+    }
+
+    /** ID of a reference record (species, breed) by Greek or English name; the collation ignores case and accents. */
+    public function findIdByName(string $table, string $name, array $scope = []): ?string
+    {
+        $query = Tenant::table($table)->where(fn ($w) => $w->where('name', $name)->orWhere('name_en', $name));
+        foreach ($scope as $column => $value) {
+            $query->where($column, $value);
+        }
+        $id = $query->value(Registry::get($table)['pk']);
+
+        return $id === null ? null : (string) $id;
+    }
+
+    /** The lowest ID, optionally preferring records whose status is 'active'. */
+    public function firstId(string $table, bool $preferActive): ?string
+    {
+        $pk = Registry::get($table)['pk'];
+        $query = Tenant::table($table);
+        if ($preferActive) {
+            $query->orderByRaw("`status` = 'active' DESC");
+        }
+        $id = $query->orderBy($pk)->value($pk);
+
+        return $id === null ? null : (string) $id;
+    }
+}
