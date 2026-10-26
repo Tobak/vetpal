@@ -5,7 +5,7 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build && node scripts/version-assets.mjs",
-    "build:root": "ng build --configuration production,root && node scripts/version-assets.mjs",
+    "build:root": "ng build --configuration production,root && node scripts/version-assets.mjs dist/vetpal-root/browser assets-version-root.json",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },

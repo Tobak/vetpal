@@ -85,7 +85,8 @@
               }
             },
             "root": {
-              "baseHref": "/"
+              "baseHref": "/",
+              "outputPath": "dist/vetpal-root"
             },
             "development": {
               "optimization": false,
