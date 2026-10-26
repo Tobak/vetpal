@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\DB;
  * every link includes the user — the database refuses a link to another
  * user's record. Links that are only cleared when the linked record goes
  * (a visit's appointment…) carry their own copy of the user, which the
- * database can clear; a CHECK keeps it equal to the row's user.
+ * database can clear; App\Support\Tenant keeps it equal to the row's user
+ * (a CHECK cannot: MySQL refuses one on a column a foreign key clears).
  *
  * Records already here belong to the first user (the one who has used
  * VetPal so far).
@@ -91,7 +92,6 @@ return new class extends Migration
                 $user = preg_replace('/_id$/', '', $column).'_user_id';
                 DB::statement("ALTER TABLE `$t` ADD `$user` BIGINT UNSIGNED NULL AFTER `$column`");
                 DB::table($t)->whereNotNull($column)->update([$user => DB::raw('user_id')]);
-                DB::statement("ALTER TABLE `$t` ADD CONSTRAINT `{$t}_{$user}_check` CHECK ((`$column` IS NULL) = (`$user` IS NULL) AND (`$user` IS NULL OR `$user` = `user_id`))");
                 $local = "`$user`, `$column`";
             } else {
                 $local = "`user_id`, `$column`";
@@ -113,7 +113,7 @@ return new class extends Migration
         foreach (self::LINKS as [$t, $column, , , $onDelete]) {
             if ($onDelete === 'set null') {
                 $user = preg_replace('/_id$/', '', $column).'_user_id';
-                DB::statement("ALTER TABLE `$t` DROP CONSTRAINT `{$t}_{$user}_check`, DROP COLUMN `$user`");
+                DB::statement("ALTER TABLE `$t` DROP COLUMN `$user`");
             }
         }
         foreach ($tables as $t) {
