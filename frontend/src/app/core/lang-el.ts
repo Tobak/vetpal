@@ -315,6 +315,8 @@ export const LANG_EL: Record<string, string> = {
   "Create account": "Δημιουργία λογαριασμού",
   "Already have an account?": "Έχετε ήδη λογαριασμό;",
   "The two passwords are not the same.": "Οι δύο κωδικοί δεν είναι ίδιοι.",
+  "These credentials do not match our records.": "Τα στοιχεία σύνδεσης δεν είναι σωστά.",
+  "This account is deactivated. Contact us to activate it.": "Ο λογαριασμός είναι ανενεργός. Επικοινωνήστε μαζί μας για να ενεργοποιηθεί.",
   "Result": "Αποτέλεσμα",
   "Sat": "Σάβ",
   "Save": "Αποθήκευση",

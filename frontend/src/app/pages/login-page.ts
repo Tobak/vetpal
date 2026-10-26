@@ -1,13 +1,29 @@
 import { Component, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { apiErrors } from '../core/api';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Api, BACKEND, apiErrors } from '../core/api';
 import { Auth } from '../core/auth';
-import { offerToSavePassword } from '../core/credentials';
 import { safeReturn } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Icon } from '../shared/icons';
 
-/** /login — then back to the page that asked for it (?return=…). */
+/** What the server sends back as ?failed=… when the form post signed nobody in. */
+const FAILED: Record<string, string> = {
+  1: 'These credentials do not match our records.',
+  inactive: 'This account is deactivated. Contact us to activate it.',
+  stale: 'Your session has ended. Please sign in again.',
+};
+
+/**
+ * /login — then back to the page that asked for it (?return=…).
+ *
+ * The form is posted by the browser, not by JavaScript: it goes to the
+ * backend's own /login (LoginController), which signs the user in and
+ * redirects to the app. That is the only way password managers reliably
+ * notice a login — Chrome ignores both the Credential Management API and a
+ * form that a route change takes out of the page. It needs the session's CSRF
+ * token in a hidden field, fetched as the page opens; if that cannot be had,
+ * the form signs in over the API instead, so a login is always possible.
+ */
 @Component({
   selector: 'app-login-page',
   imports: [Icon, RouterLink],
@@ -20,8 +36,11 @@ import { Icon } from '../shared/icons';
       @if (error()) {
         <div class="alert alert-danger">{{ i18n.t(error()!) }}</div>
       }
-      <!-- method/name attributes: what browsers without the Credential Management API go by to offer saving. -->
-      <form method="post" (submit)="submit($event, email.value, password, remember.checked)">
+      <form method="post" [action]="action" (submit)="submit($event, email.value, password, remember.checked)">
+        <!-- The session's token, and where the app is served from, for the redirect back. -->
+        <input type="hidden" name="_token" [value]="token() ?? ''">
+        <input type="hidden" name="base" [value]="base">
+        <input type="hidden" name="return" [value]="next">
         <div class="mb-3">
           <label class="form-label" for="login-email">Email</label>
           <input #email class="form-control" id="login-email" name="email" type="email" autocomplete="username" required autofocus>
@@ -45,7 +64,7 @@ import { Icon } from '../shared/icons';
           </div>
         </div>
         <div class="form-check mb-3">
-          <input #remember class="form-check-input" id="login-remember" type="checkbox">
+          <input #remember class="form-check-input" id="login-remember" name="remember" type="checkbox" value="1">
           <label class="form-check-label" for="login-remember">{{ i18n.t('Remember me') }}</label>
         </div>
         <button class="btn btn-primary w-100" type="submit" [disabled]="busy()">{{ busy() ? i18n.t('Signing in…') : i18n.t('Sign in') }}</button>
@@ -58,12 +77,36 @@ import { Icon } from '../shared/icons';
 export class LoginPage {
   protected i18n = inject(I18n);
   private auth = inject(Auth);
-  private router = inject(Router);
+  private api = inject(Api);
   private route = inject(ActivatedRoute);
   protected busy = signal(false);
   protected error = signal<string | null>(null);
   protected expired = this.route.snapshot.queryParamMap.has('expired');
   protected showPassword = signal(false);
+  /** Where the form posts: the backend's own login, same origin as this page. */
+  protected readonly action = `${BACKEND}/login`;
+  /** Where the app is served from ("/vetpal/", or "/" under `ng serve`). */
+  protected readonly base = new URL(document.baseURI).pathname;
+  protected readonly next = safeReturn(this.route.snapshot.queryParamMap.get('return'), '/');
+  /** The session's CSRF token for the hidden field; null until it arrives. */
+  protected token = signal<string | null>(null);
+
+  constructor() {
+    const failed = this.route.snapshot.queryParamMap.get('failed');
+    if (failed) {
+      this.error.set(FAILED[failed] ?? FAILED[1]);
+    }
+    this.newToken();
+  }
+
+  /** Also starts the session the token belongs to, so the post is accepted. */
+  private async newToken(): Promise<void> {
+    try {
+      this.token.set((await this.api.loginToken()).token);
+    } catch {
+      this.token.set(null); // the form signs in over the API instead; see submit()
+    }
+  }
 
   /** The eye button, and the submit putting it back: the box's own type, so it starts out masked. */
   protected showAsText(show: boolean, ...inputs: HTMLInputElement[]): void {
@@ -72,24 +115,23 @@ export class LoginPage {
   }
 
   protected async submit(event: Event, email: string, password: HTMLInputElement, remember: boolean): Promise<void> {
-    event.preventDefault();
     this.showAsText(false, password); // never leave the password readable on screen
     this.busy.set(true);
     this.error.set(null);
+    // With a token the browser posts the form itself: it signs in, lands on the app,
+    // and the password manager has seen a login happen. Nothing else to do here.
+    if (this.token()) {
+      return;
+    }
+    // Without one (the token call failed): sign in over the API, then leave this page
+    // with a page load, which is the next best thing for a password manager.
+    event.preventDefault();
     try {
       await this.auth.login(email, password.value, remember);
-      const next = safeReturn(this.route.snapshot.queryParamMap.get('return'), '/');
-      // Told outright (Chrome, Edge): this page stays, and the dashboard comes in by
-      // a route change — the bar asking whether to save belongs to this document, and
-      // a page load would take it down before it could be answered. Left to its own
-      // guesswork (Firefox, Safari, the extensions): the page load is what it waits for.
-      if (await offerToSavePassword(email, password.value, this.auth.user()?.name)) {
-        this.router.navigateByUrl(next);
-      } else {
-        location.assign(new URL(next.replace(/^\//, ''), document.baseURI).href);
-      }
+      location.assign(new URL(this.next.replace(/^\//, ''), document.baseURI).href);
     } catch (e) {
       this.error.set(apiErrors(e)[0]);
+      await this.newToken(); // perhaps it can be had now
     } finally {
       this.busy.set(false);
     }

@@ -315,6 +315,8 @@ export const LANG_IT: Record<string, string> = {
   "Create account": "Crea account",
   "Already have an account?": "Ha già un account?",
   "The two passwords are not the same.": "Le due password non coincidono.",
+  "These credentials do not match our records.": "Le credenziali non sono corrette.",
+  "This account is deactivated. Contact us to activate it.": "Questo account è disattivato. Ci contatti per attivarlo.",
   "Result": "Risultato",
   "Sat": "sab",
   "Save": "Salva",

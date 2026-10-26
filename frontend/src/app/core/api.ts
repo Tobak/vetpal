@@ -46,6 +46,15 @@ export class Api {
   csrfCookie(): Promise<unknown> {
     return firstValueFrom(this.http.get(`${BACKEND}/sanctum/csrf-cookie`));
   }
+
+  /**
+   * The token the login form posts in a hidden field (see LoginController). A web
+   * route, not /api: the session it belongs to is always started there.
+   */
+  loginToken(): Promise<{ token: string }> {
+    return firstValueFrom(this.http.get<{ token: string }>(`${BACKEND}/csrf-token`,
+      { context: new HttpContext().set(BACKGROUND, true) }));
+  }
 }
 
 function toParams(params: Params): HttpParams {

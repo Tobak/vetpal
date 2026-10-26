@@ -6,6 +6,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -29,4 +30,16 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions) {
         // The API always answers in JSON, and never with internal details in production.
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*') || $request->expectsJson());
+        // A login form left open until its token went stale: back to the login page,
+        // which asks for a fresh one, rather than Laravel's "page expired". By the time
+        // a callback is asked, the mismatch has become a 419 HttpException.
+        $exceptions->render(function (HttpException $e, Request $request) {
+            if ($e->getStatusCode() !== 419 || ! $request->routeIs('login.form')) {
+                return null;
+            }
+            $base = (string) $request->input('base', '/');
+            $base = rtrim(preg_match('#^/(?!/)[A-Za-z0-9._~\-/]*$#', $base) ? $base : '/', '/') . '/';
+
+            return new Illuminate\Http\RedirectResponse($base . 'login?failed=stale');
+        });
     })->create();
