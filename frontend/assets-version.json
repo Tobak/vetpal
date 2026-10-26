@@ -1,7 +1,8 @@
 {
-  "version": 78,
-  "fingerprint": "480cfa817019a48b",
+  "version": 79,
+  "fingerprint": "434d4de4cdfef69f",
   "files": [
+    "chunk-5QI6PODM.js",
     "chunk-C5DHGWTL.js",
     "chunk-DR5PTKJH.js",
     "chunk-FZSUQWR4.js",
@@ -11,7 +12,7 @@
     "chunk-XV56Y57S.js",
     "chunk-YDJ777BI.js",
     "chunk-YDWEQKJ2.js",
-    "main-JEEG2UJH.js",
+    "main-VXAPN5PE.js",
     "polyfills-5CFQRCPP.js",
     "styles-RLT53JIY.css"
   ]

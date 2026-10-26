@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
 import { I18n } from '../core/i18n';
+import { DigitsOnly } from '../shared/directives';
 
 /**
  * /contact — the public contact form (for the landing page, no account):
@@ -13,7 +14,7 @@ import { I18n } from '../core/i18n';
  */
 @Component({
   selector: 'app-contact-page',
-  imports: [RouterLink],
+  imports: [RouterLink, DigitsOnly],
   template: `
     <div class="login-box card card-body">
       <h1 class="h4 mb-1"><img class="logo" src="favicon.svg?v=2" alt="" width="32" height="32">VetPal</h1>
@@ -34,7 +35,7 @@ import { I18n } from '../core/i18n';
           </div>
           <div class="mb-3">
             <label class="form-label" for="contact-phone">{{ i18n.t('Phone') }} <span class="muted small">({{ i18n.t('optional') }})</span></label>
-            <input #phone class="form-control" id="contact-phone" type="tel" autocomplete="tel" maxlength="30">
+            <input #phone appDigitsOnly class="form-control" id="contact-phone" type="tel" inputmode="numeric" pattern="[0-9]*" autocomplete="tel" maxlength="30">
           </div>
           <div class="mb-3">
             <label class="form-label" for="contact-message">{{ i18n.t('Message') }}</label>

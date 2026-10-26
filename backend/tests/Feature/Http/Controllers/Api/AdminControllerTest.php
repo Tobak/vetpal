@@ -63,6 +63,9 @@ class AdminControllerTest extends TestCase
         // The hidden "website" field filled in: a bot — told all went well, nothing kept.
         $this->postJson('/api/contact', ['name' => 'Bot', 'email' => 'bot@example.com', 'message' => 'spam', 'website' => 'http://spam'] + $this->answered())->assertCreated();
         $this->postJson('/api/contact', ['name' => 'X', 'email' => 'not-an-email', 'message' => 'x'] + $this->answered())->assertUnprocessable();
+        // The phone is digits only, as the form itself keeps it.
+        $this->postJson('/api/contact', ['name' => 'X', 'email' => 'x@example.com', 'message' => 'x', 'phone' => '+30 690 000 0000'] + $this->answered())
+            ->assertUnprocessable()->assertJsonValidationErrors('phone');
 
         $this->assertSame([['landing', 'Δρ. Νέα', 'unread', null]],
             DB::table('messages')->get(['source', 'name', 'status', 'user_id'])->map(fn ($m) => array_values((array) $m))->all());
@@ -82,9 +85,10 @@ class AdminControllerTest extends TestCase
             ->assertJsonPath('data.0.message', 'Δεν ανοίγει η ακτινογραφία')->assertJsonPath('data.0.status', 'unread');
         $this->assertDatabaseHas('messages', ['user_id' => $this->user->id, 'page' => '/records/patients/P001', 'app_version' => '67', 'user_agent' => 'Firefox',
             'name' => 'Δρ. Παπαδάκη', 'phone' => '6900000001']);
-        // Both optional; a phone too long is refused.
+        // Both optional; a phone too long, or with anything but digits, is refused.
         $this->api()->postJson('/api/support', ['category' => 'question', 'message' => 'Χωρίς στοιχεία'])->assertCreated();
         $this->api()->postJson('/api/support', ['category' => 'question', 'message' => 'x', 'phone' => str_repeat('6', 31)])->assertUnprocessable();
+        $this->api()->postJson('/api/support', ['category' => 'question', 'message' => 'x', 'phone' => '690-000-0001'])->assertUnprocessable();
     }
 
     public function test_only_administrators_reach_the_administration(): void

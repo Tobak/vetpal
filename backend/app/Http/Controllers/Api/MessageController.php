@@ -30,7 +30,7 @@ class MessageController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'string', 'email', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:30'],
+            'phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9]*$/'],
             'message' => ['required', 'string', 'max:5000'],
         ]);
         // After the fields: a typo in the email doesn't use up a question already answered.
@@ -54,7 +54,7 @@ class MessageController extends Controller
     public function store(Request $request): JsonResponse
     {
         $text = fn (string $key) => is_string($v = $request->input($key)) ? $v : '';
-        $request->validate(['name' => ['nullable', 'string', 'max:100'], 'phone' => ['nullable', 'string', 'max:30']]);
+        $request->validate(['name' => ['nullable', 'string', 'max:100'], 'phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9]*$/']]);
         $message = $this->messages->fromApp($request->user()->id, $text('category'), $text('message'),
             $text('page'), $request->userAgent(), $text('app_version'), $text('name'), $text('phone'));
 

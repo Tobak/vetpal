@@ -60,3 +60,25 @@ export class InView implements OnInit, OnDestroy {
     this.observer?.disconnect();
   }
 }
+
+/**
+ * A box that keeps digits only, whatever is typed or pasted: the phone fields
+ * of the contact and support forms, as the record editor's own phone boxes do.
+ */
+@Directive({ selector: '[appDigitsOnly]' })
+export class DigitsOnly implements OnInit {
+  private input = inject<ElementRef<HTMLInputElement>>(ElementRef).nativeElement;
+
+  ngOnInit(): void {
+    this.input.addEventListener('input', () => {
+      const typed = this.input.value;
+      const digits = typed.replace(/\D/g, '');
+      if (digits === typed) return;
+      // The caret stays where it was, less whatever was dropped before it.
+      const caret = this.input.selectionStart ?? typed.length;
+      const kept = typed.slice(0, caret).replace(/\D/g, '').length;
+      this.input.value = digits;
+      this.input.setSelectionRange(kept, kept);
+    });
+  }
+}

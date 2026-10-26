@@ -3,6 +3,7 @@ import { Api, apiErrors } from '../core/api';
 import { Auth } from '../core/auth';
 import { I18n } from '../core/i18n';
 import { Updates } from '../core/updates';
+import { DigitsOnly } from '../shared/directives';
 
 interface Sent { id: number; category: string; message: string; status: 'unread' | 'read' | 'answered'; reply: string | null; replied_at: string | null; created_at: string }
 
@@ -19,6 +20,7 @@ const CATEGORIES: [string, string][] = [
  */
 @Component({
   selector: 'app-support-page',
+  imports: [DigitsOnly],
   template: `
     <h1 class="h3">{{ i18n.t('Help & feedback') }}</h1>
     <div class="profile">
@@ -40,7 +42,7 @@ const CATEGORIES: [string, string][] = [
           </div>
           <div class="col-sm-6">
             <label class="form-label" for="support-phone">{{ i18n.t('Phone') }} <span class="muted small">({{ i18n.t('optional') }})</span></label>
-            <input #phone class="form-control" id="support-phone" type="tel" autocomplete="tel" maxlength="30">
+            <input #phone appDigitsOnly class="form-control" id="support-phone" type="tel" inputmode="numeric" pattern="[0-9]*" autocomplete="tel" maxlength="30">
           </div>
         </div>
         <div class="mb-3">
