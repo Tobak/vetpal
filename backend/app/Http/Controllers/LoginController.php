@@ -57,7 +57,7 @@ class LoginController extends Controller
             return $this->backToLogin($request, '1');
         }
 
-        return $this->toApp($this->base($request) . $this->wanted($request));
+        return $this->toApp($this->base($request).$this->wanted($request));
     }
 
     /** The login page again, saying what went wrong, keeping where they were headed. */
@@ -65,10 +65,10 @@ class LoginController extends Controller
     {
         $query = ['failed' => $failed];
         if ($wanted = $this->wanted($request)) {
-            $query['return'] = '/' . $wanted;
+            $query['return'] = '/'.$wanted;
         }
 
-        return $this->toApp($this->base($request) . 'login?' . http_build_query($query));
+        return $this->toApp($this->base($request).'login?'.http_build_query($query));
     }
 
     /**
@@ -86,7 +86,7 @@ class LoginController extends Controller
     {
         $base = (string) $request->input('base', '/');
 
-        return rtrim(preg_match(self::PATH, $base) ? $base : '/', '/') . '/';
+        return rtrim(preg_match(self::PATH, $base) ? $base : '/', '/').'/';
     }
 
     /** The page that asked for the login, without its leading slash; empty for the start page. */

@@ -5,6 +5,7 @@ use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -21,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
         // There is no login page here (the Angular app has it): a request without a session
         // gets 401 JSON — also a file opened in a new tab, which doesn't ask for JSON.
-        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/vetpal/');
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : (string) config('app.base'));
         $middleware->api(prepend: [SetLocale::class]);
         // Global, so every response gets the headers — also 401s from the auth check,
         // which stops a request before route-group middleware would run.
@@ -38,8 +39,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
             $base = (string) $request->input('base', '/');
-            $base = rtrim(preg_match('#^/(?!/)[A-Za-z0-9._~\-/]*$#', $base) ? $base : '/', '/') . '/';
+            $base = rtrim(preg_match('#^/(?!/)[A-Za-z0-9._~\-/]*$#', $base) ? $base : '/', '/').'/';
 
-            return new Illuminate\Http\RedirectResponse($base . 'login?failed=stale');
+            return new RedirectResponse($base.'login?failed=stale');
         });
     })->create();

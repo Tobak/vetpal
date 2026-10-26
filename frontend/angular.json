@@ -84,6 +84,9 @@
                 "fonts": false
               }
             },
+            "root": {
+              "baseHref": "/"
+            },
             "development": {
               "optimization": false,
               "extractLicenses": false,

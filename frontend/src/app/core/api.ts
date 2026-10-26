@@ -4,12 +4,16 @@ import { firstValueFrom } from 'rxjs';
 import { BACKGROUND } from './loading';
 
 /**
- * Where the Laravel backend is served. The same path works in production
- * (Apache: same origin) and in development (ng serve proxies it to
- * `php artisan serve`, see proxy.conf.json). Being same-origin is what lets
- * Sanctum's cookie login and CSRF protection work.
+ * Where the Laravel backend is served, below the app's own base href, so one
+ * build of the code serves both layouts: under "/vetpal/" (XAMPP, tobak.gr)
+ * and at "/" (vetpal.net) — see package.json's build:root. In development the
+ * base href is "/" and ng serve proxies that path to `php artisan serve` (see
+ * proxy.conf.json). Being same-origin is what lets Sanctum's cookie login and
+ * CSRF protection work.
  */
-export const BACKEND = '/vetpal/backend/public';
+const base = new URL(document.baseURI).pathname;
+
+export const BACKEND = `${base.replace(/\/+$/, '')}/backend/public`;
 
 export type Params = Record<string, string | number | undefined | null>;
 

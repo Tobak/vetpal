@@ -56,6 +56,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Angular App Base Path
+    |--------------------------------------------------------------------------
+    |
+    | Where the Angular app is served, matching its <base href>: "/vetpal/"
+    | under XAMPP and tobak.gr, "/" at vetpal.net (set APP_BASE=/ there).
+    | A guest who opens an app URL directly is sent here to log in.
+    |
+    */
+
+    'base' => env('APP_BASE', '/vetpal/'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |
