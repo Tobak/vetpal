@@ -18,16 +18,20 @@ use Tests\TestCase;
 
 class DashboardServiceTest extends TestCase
 {
-    /** A service whose repositories expect `upcoming` (and notifications) from $from (Y-m-d, start of day). */
-    private function serviceListingFrom(string $from, array $appointments = []): DashboardService
+    /**
+     * A service whose repositories expect the notifications of $from (Y-m-d, start of day) and `upcoming`
+     * from $listFrom (Y-m-d H:i:s), the current hour when $from is today and its midnight otherwise.
+     */
+    private function serviceListingFrom(string $from, array $appointments = [], string $listFrom = ''): DashboardService
     {
+        $listFrom = $listFrom ?: ($from === now()->format('Y-m-d') ? now()->startOfHour()->format('Y-m-d H:i:s') : "$from 00:00:00");
         $records = Mockery::mock(RecordRepository::class);
         foreach (array_keys(Registry::TABLES) as $i => $table) {
             $records->shouldReceive('count')->with($table)->andReturn($i);
         }
         $repo = Mockery::mock(AppointmentRepository::class);
         $repo->shouldReceive('upcoming')->once()
-            ->withArgs(fn (DateTimeInterface $f, int $limit) => $f->format('Y-m-d H:i:s') === "$from 00:00:00" && $limit === 10)
+            ->withArgs(fn (DateTimeInterface $f, int $limit) => $f->format('Y-m-d H:i:s') === $listFrom && $limit === 10)
             ->andReturn(new Collection($appointments));
 
         $notifications = Mockery::mock(NotificationService::class);
@@ -59,6 +63,15 @@ class DashboardServiceTest extends TestCase
     {
         $this->assertSame('2026-11-02', $this->serviceListingFrom('2026-11-02')->summary('2026-11-02')['date']);
         $this->assertSame('2024-02-29', $this->serviceListingFrom('2024-02-29')->summary('2024-02-29')['date']);
+    }
+
+    public function test_today_is_listed_from_the_current_hour_on(): void
+    {
+        $this->travelTo('2026-10-26 14:35:12');
+        $this->assertSame('2026-10-26', $this->serviceListingFrom('2026-10-26', [], '2026-10-26 14:00:00')->summary('2026-10-26')['date']);
+        $this->assertSame('2026-10-26', $this->serviceListingFrom('2026-10-26', [], '2026-10-26 14:00:00')->summary('')['date']);
+        // Any other day still starts at midnight, whatever the time of day is now.
+        $this->assertSame('2026-10-27', $this->serviceListingFrom('2026-10-27', [], '2026-10-27 00:00:00')->summary('2026-10-27')['date']);
     }
 
     public function test_invalid_dates_mean_today(): void

@@ -30,6 +30,22 @@ class DashboardControllerTest extends TestCase
             ->assertJsonPath('upcoming.0.patient', 'Λούνα')->assertJsonPath('upcoming.0.reason', 'Έλεγχος');
     }
 
+    public function test_todays_appointments_show_from_the_current_hour_on(): void
+    {
+        $this->travelTo('2026-10-26 14:35:00');
+        $patient = $this->makePatient();
+        foreach (['2026-10-26 09:00:00', '2026-10-26 14:15:00', '2026-10-26 16:00:00'] as $t) {
+            $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => $t, 'status' => 'scheduled']);
+        }
+
+        // 09:00 is over; 14:15 is in the hour running now, so it still shows.
+        $this->api()->getJson('/api/dashboard')->assertOk()
+            ->assertJsonPath('date', '2026-10-26')
+            ->assertJsonCount(2, 'upcoming')
+            ->assertJsonPath('upcoming.0.start_time', '2026-10-26 14:15')
+            ->assertJsonPath('upcoming.1.start_time', '2026-10-26 16:00');
+    }
+
     public function test_upcoming_from_a_chosen_date(): void
     {
         $patient = $this->makePatient();

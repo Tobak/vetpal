@@ -22,7 +22,7 @@ change. Request numbers in brackets (e.g. [52]) refer to the history at the end.
 | Serving | root `.htaccess` | Apache serves only `backend/public` and the built `frontend/dist/vetpal/browser`. |
 
 ### Adding a table (the Registry way)
-1. Migration in `backend/database/migrations/` (new file; never edit one already run on `vetpal_next`).
+1. Migration in `backend/database/migrations/` (new file; never edit one already run on `vetpal_next`; no CHECK constraints — see section 2).
 2. Entry in `Registry::TABLES` — `pk`, `prefix` (IDs are prefix + number: `R001`), `display`, `fields`.
 3. Field keys available: `type` (text, textarea, email, phone, vat, integer, date, datetime, enum, fk), `required`, `ref`, `options`, `label`, `alias`, `depends`, `show` (md/lg/xl — smallest screen showing the column), `show_parent`, `label_with_parent` (list shows "Λούνα — Μαρία Παπαδοπούλου", search by owner), `hours`/`step`/`after` (datetime), `min`/`max`/`default` (integer), `hint` (note under the field), `menu` (false: not in the main menu).
 4. Cross-field rules: a table-level `'validator'` class with `rowErrors(array $data): string[]` (never sent to the browser).
@@ -31,7 +31,7 @@ change. Request numbers in brackets (e.g. [52]) refer to the history at the end.
 
 ---
 
-## 2. Backend skills (Laravel 12, PHP 8.2, MySQL/MariaDB)
+## 2. Backend skills (Laravel 12, PHP 8.2, MySQL 8 / MariaDB — one schema for both)
 
 - **Prepared statements everywhere** [3][9]: values only as bindings. The only SQL built from strings are identifiers, all from `Registry`, checked by `Registry::checkIdentifiers()` (`/^[a-z][a-z0-9_]{0,63}$/`).
 - **IDs are generated** [2], never taken from the client: `insertWithNewId()` computes `prefix + next number` and retries on a primary-key clash.
@@ -58,6 +58,7 @@ change. Request numbers in brackets (e.g. [52]) refer to the history at the end.
 - **How to page** (`/how-to`, lazy chunk): content in `frontend/src/app/core/how-to.ts` (same sections in en/el/es/it — keep them in step and use the interface's exact labels); screenshots in `frontend/public/how-to/{el,en}-*.webp` (Greek guide → Greek shots, others → English), taken with `frontend/scripts/how-to-shots.mjs`; after retaking, bump `HOW_TO_SHOTS_VERSION` (the files aren't content-hashed). `ONLY=import,import-matching` retakes just those shots and a `-` for the DICOM IDs leaves the viewer out; brand-new shot names need no version bump.
 - **DICOM images**: recognised by content ("DICM" after the 128-byte preamble), not name — export folders often have no extensions; up to 100 MB per file (others 20 MB; both capped by php.ini `upload_max_filesize`/`post_max_size`). `App\Support\DicomHeader` reads only header details (study/series UID, instance number, modality, body part, date, description; never the patient name); kind forced to imaging, title "X-ray · THORAX", date from StudyDate; DICOMDIR refused. Stored as `.dcm` / `application/dicom` with `attachments.study_uid…body_part`; the list shows one row per study; `DELETE /api/patients/{id}/studies/{uid}`. Viewer `/viewer?files=…` (lazy chunk; `core/dicom.ts` with dicom-parser + jpeg-lossless-decoder-js, pure JS because the CSP allows no WebAssembly): uncompressed, RLE, JPEG baseline, JPEG lossless; JPEG 2000 / JPEG-LS are reported as not yet supported, with a download. Tools: contrast/brightness drag, move, measure (mm from PixelSpacing), zoom, invert, frames/play.
 - **Medications** (`medications`, prefix T): home treatment per patient (drug, dose, frequency, route, start, until — empty = ongoing), optionally the visit that started it (`depends` patient, `set null`); validator `MedicationService` (no end before start); doesn't touch stock (that is `stock_usage`). Patient card: `shared/current-medications.ts` (started by today, no end or ending today or later). New child records from a visit get its patient too (`childParams`).
+- **No CHECK constraints, nothing MariaDB-only**: XAMPP runs MariaDB, but the app must install on plain MySQL 8 too. MySQL refuses a CHECK on a column a foreign key clears or cascades (error 3823), so it skips such tables when a MariaDB dump is restored onto it — which is why the tenant checks were dropped (`2026_10_26_000004_drop_tenant_check_constraints`, not put back). Keep one schema both engines accept: no CHECK, no MariaDB-only syntax, functions or `information_schema` columns in migrations and repository SQL; enforce the rule in PHP instead (`App\Support\Tenant`, a Registry table `validator`) and let the foreign keys do the rest.
 - **Time zone** `Europe/Athens` (`APP_TIMEZONE`); never assume UTC for "today".
 - **Config, not `env()`** outside `config/` (e.g. `config('app.admin_email')`), so a cached config still works.
 - **Auth**: Sanctum SPA cookie login with XSRF token, login throttling, admin created by the seeder from config; passwords stored only hashed — never write a password into a file.

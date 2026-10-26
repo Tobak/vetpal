@@ -8,11 +8,12 @@ use App\Repositories\RecordRepository;
 use App\Support\Registry;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
+use DateTimeInterface;
 
 /**
- * Record counts, the next scheduled appointments from a chosen date, and the
- * reminders' notifications due within a week of it, and the materials
- * running low or expiring.
+ * Record counts, the next scheduled appointments from a chosen date (today's
+ * from the current hour on), and the reminders' notifications due within a
+ * week of it, and the materials running low or expiring.
  */
 class DashboardService
 {
@@ -22,20 +23,20 @@ class DashboardService
         private NotificationService $notifications, private StockService $stock) {}
 
     /**
-     * @param  string  $date  Y-m-d: list scheduled appointments from that day on; today if empty or invalid
+     * @param  string  $date  Y-m-d: list scheduled appointments from that day on; today from the current hour on if empty or invalid
      * @return array{date: string, counts: array<string, int>, upcoming: array, notifications: array, stock: array}
      */
     public function summary(string $date = ''): array
     {
         $from = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
         if (! $from || $from->format('Y-m-d') !== $date) {
-            $from = new DateTimeImmutable('today');
+            $from = CarbonImmutable::now()->startOfDay()->toDateTimeImmutable();
         }
         $counts = [];
         foreach (array_keys(Registry::TABLES) as $table) {
             $counts[$table] = $this->records->count($table);
         }
-        $upcoming = $this->appointments->upcoming($from, self::UPCOMING)
+        $upcoming = $this->appointments->upcoming($this->listFrom($from), self::UPCOMING)
             ->map(fn (Appointment $a) => [
                 'id' => $a->appointment_id,
                 'start_time' => $a->start_time->format('Y-m-d H:i'),
@@ -49,5 +50,16 @@ class DashboardService
             'notifications' => $this->notifications->shownOn(CarbonImmutable::instance($from)),
             'stock' => $this->stock->alerts(CarbonImmutable::instance($from)),
         ];
+    }
+
+    /**
+     * Today's appointments start at the current hour, so the hours already gone
+     * drop off the list; another day's start at midnight.
+     */
+    private function listFrom(DateTimeImmutable $day): DateTimeInterface
+    {
+        $now = CarbonImmutable::now();
+
+        return $day->format('Y-m-d') === $now->format('Y-m-d') ? $now->startOfHour() : $day;
     }
 }

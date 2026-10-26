@@ -25,7 +25,8 @@ interface Dashboard {
 
 /**
  * / and /?date=YYYY-MM-DD — record counts and the next scheduled appointments
- * from the chosen date (today if none or invalid; the backend decides), and
+ * from the chosen date, today's from the current hour on (today if none or
+ * invalid; the backend decides), and
  * the reminders' notifications: each shows from a week before its date until
  * that day, so an earlier date shows what was due then. Between them, the
  * materials at or below their minimum stock and the batches expiring soon.
