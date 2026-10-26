@@ -6,12 +6,12 @@ import { DashboardPage } from './pages/dashboard-page';
 import { EditPage } from './pages/edit-page';
 import { ListPage } from './pages/list-page';
 import { LoginPage } from './pages/login-page';
-import { SignUpPage } from './pages/sign-up-page';
 import { RegisterPage } from './pages/register-page';
 
 export const routes: Routes = [
   { path: 'login', component: LoginPage, title: 'VetPal' },
-  { path: 'sign-up', component: SignUpPage, title: 'VetPal' },
+  // Public sign-up is closed: the route and POST /api/register are disabled.
+  // To reopen, restore this route (component: SignUpPage) and the API route.
   // The public contact form (for the landing page; no account).
   { path: 'contact', loadComponent: () => import('./pages/contact-page').then(m => m.ContactPage), title: 'VetPal' },
   {

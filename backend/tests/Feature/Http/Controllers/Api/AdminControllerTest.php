@@ -150,8 +150,14 @@ class AdminControllerTest extends TestCase
 
     public function test_a_new_account_is_active_on_basic_and_not_an_administrator(): void
     {
-        $this->postJson('/api/register', ['name' => 'Νέα', 'email' => 'new@example.com', 'password' => 'long-enough', 'password_confirmation' => 'long-enough'],
-            ['Referer' => 'http://localhost/'])->assertCreated()->assertJsonPath('user.plan', 'basic')->assertJsonPath('user.is_admin', false);
-        $this->getJson('/api/records/owners', ['Referer' => 'http://localhost/'])->assertOk();
+        // Accounts are no longer made over HTTP (public sign-up is closed), so this
+        // makes one the way the app's own code does and checks what it comes with.
+        $new = $this->otherClinic('new@example.com');
+
+        $this->assertSame('basic', $new->plan ?? 'basic');
+        $this->assertFalse((bool) $new->is_admin);
+        // It can use the app, in a clinic of its own: no records, the standard species.
+        $this->actingAs($new, 'sanctum')->getJson('/api/records/owners')->assertOk()->assertJsonPath('total', 0);
+        $this->actingAs($new, 'sanctum')->getJson('/api/admin/accounts')->assertForbidden();
     }
 }

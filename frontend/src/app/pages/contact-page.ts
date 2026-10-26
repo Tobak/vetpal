@@ -54,7 +54,7 @@ import { DigitsOnly } from '../shared/directives';
           </div>
           <button class="btn btn-primary w-100" type="submit" [disabled]="busy()">{{ busy() ? i18n.t('Sending…') : i18n.t('Send') }}</button>
         </form>
-        <p class="text-center mt-3 mb-0"><a routerLink="/login">{{ i18n.t('Sign in') }}</a> · <a routerLink="/sign-up">{{ i18n.t('Create an account') }}</a></p>
+        <p class="text-center mt-3 mb-0"><a routerLink="/login">{{ i18n.t('Sign in') }}</a></p>
       }
     </div>
   `,

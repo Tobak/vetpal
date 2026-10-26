@@ -69,7 +69,6 @@ const FAILED: Record<string, string> = {
         </div>
         <button class="btn btn-primary w-100" type="submit" [disabled]="busy()">{{ busy() ? i18n.t('Signing in…') : i18n.t('Sign in') }}</button>
       </form>
-      <p class="text-center mt-3 mb-0">{{ i18n.t('New to VetPal?') }} <a routerLink="/sign-up">{{ i18n.t('Create an account') }}</a></p>
       <p class="text-center small mt-2 mb-0"><a routerLink="/contact">{{ i18n.t('Contact us') }}</a></p>
     </div>
   `,
