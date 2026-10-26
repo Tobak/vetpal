@@ -176,7 +176,7 @@ th.sorted > a { color: var(--fg); }
 .howto-shot figcaption { margin-top: .35rem; color: var(--muted); font-size: .85rem; }
 /* DICOM viewer (pages/dicom-viewer-page.ts): dark, filling the page under the menu. */
 .attach-type.dicom { background: #23324a; color: #fff; }
-.dicom-viewer { display: flex; flex-direction: column; height: calc(100dvh - 7rem); min-height: 22rem; border-radius: 12px; overflow: hidden; background: #111418; color: #e9edf2; }
+.dicom-viewer { position: relative; display: flex; flex-direction: column; height: calc(100dvh - 7rem); min-height: 22rem; border-radius: 12px; overflow: hidden; background: #111418; color: #e9edf2; }
 .dv-toolbar, .dv-frames { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .5rem .6rem; background: #1b2027; border-bottom: 1px solid #2a313b; }
 .dv-frames { border-top: 1px solid #2a313b; border-bottom: 0; flex-wrap: nowrap; }
 .dv-frames .form-range { flex: 1 1 auto; }
@@ -202,6 +202,14 @@ th.sorted > a { color: var(--fg); }
 .dv-message { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem;
   padding: 1rem; text-align: center; color: #c9d1db; }
 .dv-message p { max-width: 32rem; margin: 0; }
+/* The instructions panel (the ? button): over everything until dismissed. */
+.dv-help-backdrop { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: 1rem; background: #0009; }
+.dv-help { max-width: 30rem; max-height: 100%; overflow-y: auto; padding: .9rem 1.1rem; border: 1px solid #2a313b; border-radius: 10px;
+  background: #1b2027; box-shadow: 0 .5rem 1.5rem #0008; }
+.dv-help-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .6rem; }
+.dv-help dl { display: grid; grid-template-columns: auto 1fr; gap: .4rem .9rem; margin: 0; font-size: .85rem; line-height: 1.4; }
+.dv-help dt { margin: 0; font-weight: 600; white-space: nowrap; color: #e9edf2; }
+.dv-help dd { margin: 0; color: #c9d1db; }
 @media (max-width: 767.98px) {
   .dicom-viewer { height: calc(100dvh - 5.5rem); border-radius: 0; margin: -1rem -1rem 0; }
   .dv-list { flex-direction: row; overflow-x: auto; border-right: 0; }

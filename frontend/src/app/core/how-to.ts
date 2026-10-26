@@ -65,6 +65,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'In the form choose the patient (type part of its name or its owner\'s), the vet, the times and the reason, then Save.',
         'Drag a scheduled appointment to move it; drag its bottom edge to make it longer or shorter.',
         'Click an appointment to edit it or change its status (Completed, Cancelled, No-show).',
+        'On a saved appointment\'s card, Open in Calendar opens the week it belongs to — useful when you got there from a patient or a list.',
       ],
       tips: ['Only scheduled appointments that haven\'t started yet can be deleted; the others are kept as the clinic\'s record.'],
       shots: [
@@ -282,6 +283,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Στη φόρμα επιλέξτε τον ασθενή (γράψτε μέρος του ονόματός του ή του ιδιοκτήτη), τον κτηνίατρο, τις ώρες και την αιτία, και πατήστε Αποθήκευση.',
         'Σύρετε ένα προγραμματισμένο ραντεβού για να το μετακινήσετε· σύρετε την κάτω άκρη του για να αλλάξετε τη διάρκεια.',
         'Κάντε κλικ σε ένα ραντεβού για επεξεργασία ή αλλαγή κατάστασης (Ολοκληρώθηκε, Ακυρώθηκε, Δεν προσήλθε).',
+        'Στην καρτέλα ενός αποθηκευμένου ραντεβού, το Άνοιγμα στο ημερολόγιο ανοίγει την εβδομάδα στην οποία ανήκει — χρήσιμο όταν ήρθατε από έναν ασθενή ή μια λίστα.',
       ],
       tips: ['Διαγράφονται μόνο προγραμματισμένα ραντεβού που δεν έχουν αρχίσει· τα υπόλοιπα μένουν ως αρχείο της κλινικής.'],
       shots: [
@@ -499,6 +501,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'En el formulario elija el paciente (escriba parte de su nombre o del propietario), el veterinario, las horas y el motivo, y pulse Guardar.',
         'Arrastre una cita programada para moverla; arrastre su borde inferior para alargarla o acortarla.',
         'Haga clic en una cita para editarla o cambiar su estado (Completada, Cancelada, No se presentó).',
+        'En la ficha de una cita guardada, Abrir en el calendario abre la semana a la que pertenece — útil cuando ha llegado desde un paciente o una lista.',
       ],
       tips: ['Solo se pueden eliminar citas programadas que aún no han empezado; las demás se conservan como registro de la clínica.'],
       shots: [
@@ -716,6 +719,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Nel modulo scelga il paziente (scriva parte del suo nome o del proprietario), il veterinario, gli orari e il motivo, poi Salva.',
         'Trascini un appuntamento in programma per spostarlo; trascini il bordo inferiore per allungarlo o accorciarlo.',
         'Faccia clic su un appuntamento per modificarlo o cambiarne lo stato (Completato, Annullato, Non presentato).',
+        'Nella scheda di un appuntamento salvato, Apri nel calendario apre la settimana a cui appartiene — utile quando ci è arrivato da un paziente o da un elenco.',
       ],
       tips: ['Si possono eliminare solo appuntamenti in programma non ancora iniziati; gli altri restano come registro della clinica.'],
       shots: [

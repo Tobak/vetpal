@@ -29,9 +29,10 @@ const FRAME_CACHE = 24;
 /**
  * /viewer?files=12,13,14&return=… — a DICOM study's images (patient files
  * of type DICOM), loaded through the logged-in API and drawn on a canvas.
- * Tools: contrast/brightness (drag), move, measure (mm when the image
+ * Tools: contrast/brightness (drag; on colour images it adjusts the channels), move, measure (mm when the image
  * says its pixel size); wheel zooms, double-click fits; ←/→ steps through
- * frames (or images), PageUp/PageDown through images, Esc closes.
+ * frames (or images), PageUp/PageDown through images, Esc closes. All of
+ * that is listed in the instructions panel, opened with ? in the toolbar.
  */
 @Component({
   selector: 'app-dicom-viewer-page',
@@ -53,6 +54,8 @@ const FRAME_CACHE = 24;
         <button type="button" class="btn btn-sm dv-btn" (click)="fit()">{{ i18n.t('Fit to screen') }}</button>
         <button type="button" class="btn btn-sm dv-btn" [class.active]="inverted()" (click)="inverted.set(!inverted()); repaint()">{{ i18n.t('Invert') }}</button>
         <button type="button" class="btn btn-sm dv-btn" (click)="reset()">{{ i18n.t('Reset') }}</button>
+        <button type="button" class="btn btn-sm dv-btn" [class.active]="help()" (click)="help.set(!help())"
+                [title]="i18n.t('Instructions')" [attr.aria-label]="i18n.t('Instructions')">?</button>
         <span class="flex-grow-1"></span>
         @if (current(); as c) {
           <a class="btn btn-sm dv-btn" [href]="download(c.id)" download [title]="i18n.t('Download image')" [attr.aria-label]="i18n.t('Download image')">
@@ -88,7 +91,7 @@ const FRAME_CACHE = 24;
                 @if (c.image.frames > 1) { <span>{{ i18n.t('Frame %d of %d', frameIndex() + 1, c.image.frames) }}</span> }
               </div>
               <div class="dv-info dv-info-bl">
-                @if (!c.image.colour) { <span>W {{ round(win().width) }} · L {{ round(win().center) }}</span> }
+                <span>W {{ round(win().width) }} · L {{ round(win().center) }}</span>
                 <span>{{ round(zoom() * 100) }}%</span>
                 <span>{{ c.image.columns }} × {{ c.image.rows }}</span>
               </div>
@@ -105,6 +108,30 @@ const FRAME_CACHE = 24;
           }
         </div>
       </div>
+
+      <!-- The instructions, over the image; the backdrop and Esc close them. -->
+      @if (help()) {
+        <div class="dv-help-backdrop" (click)="help.set(false)">
+          <div class="dv-help" role="dialog" aria-modal="true" [attr.aria-label]="i18n.t('How to use the viewer')" (click)="$event.stopPropagation()">
+            <div class="dv-help-head">
+              <strong>{{ i18n.t('How to use the viewer') }}</strong>
+              <button type="button" class="btn btn-sm dv-btn" (click)="help.set(false)" [attr.aria-label]="i18n.t('Close')">✕</button>
+            </div>
+            <dl>
+              <dt>{{ i18n.t('Contrast') }}</dt>
+              <dd>{{ i18n.t('Drag: up/down for brightness, left/right for contrast.') }}</dd>
+              <dt>{{ i18n.t('Move') }}</dt>
+              <dd>{{ i18n.t('Drag to move the image.') }}</dd>
+              <dt>{{ i18n.t('Measure') }}</dt>
+              <dd>{{ i18n.t('Drag between two points to measure.') }} {{ i18n.t('In mm when the image carries its pixel size, otherwise in pixels.') }}</dd>
+              <dt>{{ i18n.t('Mouse') }}</dt>
+              <dd>{{ i18n.t('Wheel zooms, double-click fits the image to the screen.') }}</dd>
+              <dt>{{ i18n.t('Keys') }}</dt>
+              <dd>{{ i18n.t('← → frame or image, PageUp/PageDown image, + − zoom, 0 fit, Esc close.') }}</dd>
+            </dl>
+          </div>
+        </div>
+      }
 
       @if (current()?.image; as img) {
         @if (img.frames > 1 && !img.unsupported) {
@@ -134,6 +161,8 @@ export class DicomViewerPage {
   protected frameIndex = signal(0);
   protected loading = signal(true);
   protected tool = signal<Tool>('window');
+  /** The instructions panel (the ? button). */
+  protected help = signal(false);
   protected inverted = signal(false);
   protected zoom = signal(1);
   protected win = signal({ center: 0, width: 1 });
@@ -223,7 +252,7 @@ export class DicomViewerPage {
     this.frameIndex.set(f);
     this.frame = frame;
     if (resetWindow) {
-      this.win.set(img.window ?? { center: (frame.min + frame.max) / 2, width: Math.max(1, frame.max - frame.min) });
+      this.win.set((img.colour ? null : img.window) ?? { center: (frame.min + frame.max) / 2, width: Math.max(1, frame.max - frame.min) });
       this.inverted.set(false);
       this.fit();
     }
@@ -381,7 +410,7 @@ export class DicomViewerPage {
   protected reset(): void {
     const img = this.current()?.image;
     if (!img || !this.frame) return;
-    this.win.set(img.window ?? { center: (this.frame.min + this.frame.max) / 2, width: Math.max(1, this.frame.max - this.frame.min) });
+    this.win.set((img.colour ? null : img.window) ?? { center: (this.frame.min + this.frame.max) / 2, width: Math.max(1, this.frame.max - this.frame.min) });
     this.inverted.set(false);
     this.ruler = null;
     this.fit();
@@ -414,7 +443,10 @@ export class DicomViewerPage {
     if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
     const img = this.current()?.image;
     const images = this.items().length;
-    if (e.key === 'Escape') this.close();
+    if (e.key === 'Escape') {
+      if (this.help()) this.help.set(false);
+      else this.close();
+    }
     else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       const by = e.key === 'ArrowRight' ? 1 : -1;
       if (img && img.frames > 1) this.step(by);

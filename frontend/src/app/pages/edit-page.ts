@@ -87,6 +87,10 @@ export class EditPage {
     const patient = this.stored()?.['patient_id'];
     return this.table() === 'clinical_history' && patient ? { patient, record: this.id()! } : null;
   });
+  /** A saved appointment: the date whose week the calendar should open on (it finds the Monday itself). */
+  protected calendarWeek = computed(() => (this.table() === 'appointments' && !this.isNew()
+    ? this.datePart(this.stored()?.['start_time'])
+    : null));
   protected title = computed(() => this.i18n.t((this.isNew() ? 'New ' : 'Edit ') + this.m().singular));
 
   constructor() {
