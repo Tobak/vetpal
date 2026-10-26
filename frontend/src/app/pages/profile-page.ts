@@ -46,7 +46,7 @@ interface Outcome { ok?: string; errors?: string[] }
       </form>
 
       <!-- Password -->
-      <form #passwordForm class="card card-body mb-3" (submit)="savePassword($event, current.value, next.value, again.value, passwordForm)">
+      <form #passwordForm class="card card-body mb-3" (submit)="savePassword($event, current, next, again, passwordForm)">
         <h2 class="h5">{{ i18n.t('Password') }}</h2>
         @if (password().ok) { <div class="alert alert-success">{{ i18n.t(password().ok!) }}</div> }
         @for (e of password().errors ?? []; track $index) { <div class="alert alert-danger">{{ i18n.t(e) }}</div> }
@@ -54,19 +54,22 @@ interface Outcome { ok?: string; errors?: string[] }
         <input type="email" class="visually-hidden" autocomplete="username" tabindex="-1" aria-hidden="true" [value]="auth.user()?.email ?? ''">
         <div class="mb-3">
           <label class="form-label" for="profile-current">{{ i18n.t('Current password') }}</label>
-          <input #current class="form-control" id="profile-current" [type]="showPasswords() ? 'text' : 'password'"
+          <!-- All three boxes are born type="password" (a plain attribute, never a
+               binding): browsers offer to fill in and to save only what was a password
+               box from the start. The eye button switches them to text, and back. -->
+          <input #current class="form-control" id="profile-current" type="password"
                  autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
         </div>
         <div class="mb-3">
           <label class="form-label" for="profile-new">{{ i18n.t('New password') }}</label>
           <div class="input-group">
-            <input #next class="form-control" id="profile-new" [type]="showPasswords() ? 'text' : 'password'"
+            <input #next class="form-control" id="profile-new" type="password"
                    autocomplete="new-password" autocapitalize="off" spellcheck="false" minlength="8" maxlength="255" required>
             <button type="button" class="btn btn-outline-secondary password-toggle" aria-controls="profile-new"
                     [attr.aria-pressed]="showPasswords()"
                     [attr.aria-label]="showPasswords() ? i18n.t('Hide password') : i18n.t('Show password')"
                     [title]="showPasswords() ? i18n.t('Hide password') : i18n.t('Show password')"
-                    (mousedown)="$event.preventDefault()" (click)="showPasswords.set(!showPasswords())">
+                    (mousedown)="$event.preventDefault()" (click)="showAsText(!showPasswords(), current, next, again)">
               <app-icon [name]="showPasswords() ? 'eye-off' : 'eye'" />
             </button>
           </div>
@@ -74,7 +77,7 @@ interface Outcome { ok?: string; errors?: string[] }
         </div>
         <div class="mb-3">
           <label class="form-label" for="profile-again">{{ i18n.t('Password again') }}</label>
-          <input #again class="form-control" id="profile-again" [type]="showPasswords() ? 'text' : 'password'"
+          <input #again class="form-control" id="profile-again" type="password"
                  autocomplete="new-password" autocapitalize="off" spellcheck="false" minlength="8" maxlength="255" required>
         </div>
         <p class="form-text mt-0">{{ i18n.t('Changing it signs you out on every other device.') }}</p>
@@ -129,9 +132,18 @@ export class ProfilePage {
     }
   }
 
-  protected async savePassword(event: Event, current: string, next: string, again: string, form: HTMLFormElement): Promise<void> {
+  /** The eye button, and the submit putting it back: the boxes' own type, so they start out masked. */
+  protected showAsText(show: boolean, ...inputs: HTMLInputElement[]): void {
+    this.showPasswords.set(show);
+    for (const input of inputs) input.type = show ? 'text' : 'password';
+  }
+
+  protected async savePassword(event: Event, currentBox: HTMLInputElement, nextBox: HTMLInputElement, againBox: HTMLInputElement,
+    form: HTMLFormElement): Promise<void> {
     event.preventDefault();
-    this.showPasswords.set(false); // never leave a password readable on screen
+    this.showAsText(false, currentBox, nextBox, againBox); // never leave a password readable on screen
+    // Read while the boxes still hold them: the form is emptied once it goes through.
+    const [current, next, again] = [currentBox.value, nextBox.value, againBox.value];
     if (next !== again) {
       this.password.set({ errors: ['The two passwords are not the same.'] });
       return;

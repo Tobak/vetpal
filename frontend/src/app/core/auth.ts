@@ -121,9 +121,22 @@ export const clinicGuard: CanActivateFn = async () => {
   return (await auth.check()) && auth.user()!.is_admin ? inject(Router).createUrlTree(['/admin']) : true;
 };
 
+/**
+ * To the login page with a real page load, never a route change: a browser's
+ * password manager fills in — and offers to save — only a login form that was
+ * in the page it parsed, not one a route change put there afterwards.
+ */
+export function goToLogin(params: Record<string, string> = {}): void {
+  const query = new URLSearchParams(params).toString();
+  location.assign(new URL(`login${query ? '?' + query : ''}`, document.baseURI).href);
+}
+
 /** Pages behind login: otherwise go to the login page, then come back. */
 export const authGuard: CanActivateFn = async (_route, state) => {
-  const auth = inject(Auth);
-  const router = inject(Router);
-  return (await auth.check()) ? true : router.createUrlTree(['/login'], { queryParams: { return: state.url } });
+  if (await inject(Auth).check()) {
+    return true;
+  }
+  goToLogin({ return: state.url });
+
+  return false;
 };

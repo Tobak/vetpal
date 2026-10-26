@@ -2,7 +2,7 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, finalize, throwError } from 'rxjs';
-import { Auth } from './auth';
+import { Auth, goToLogin } from './auth';
 import { I18n } from './i18n';
 import { BACKGROUND, Loading } from './loading';
 
@@ -26,7 +26,7 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
       const quiet = req.url.endsWith('/api/user') || req.url.endsWith('/api/login');
       if ((err.status === 401 || err.status === 419) && !quiet && auth.user()) {
         auth.user.set(null);
-        router.navigate(['/login'], { queryParams: { return: router.url, expired: 1 } });
+        goToLogin({ return: router.url, expired: '1' });
       }
       return throwError(() => err);
     }),

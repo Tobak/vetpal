@@ -1,7 +1,7 @@
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { NavigationCancel, NavigationEnd, NavigationError, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
-import { Auth } from './core/auth';
+import { Auth, goToLogin } from './core/auth';
 import { Flash } from './core/flash';
 import { I18n, LANGS, Lang } from './core/i18n';
 import { Loading } from './core/loading';
@@ -70,7 +70,7 @@ export class App {
 
   protected async logout(): Promise<void> {
     await this.auth.logout();
-    this.router.navigate(['/login']);
+    goToLogin();
   }
 
   /** Leave an impersonated account and go back to the administration pages. */
