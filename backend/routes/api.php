@@ -23,8 +23,7 @@ use App\Services\MergeService;
 use App\Support\Registry;
 use Illuminate\Support\Facades\Route;
 
-// Login is rate-limited: 6 attempts per minute per IP.
-Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:6,1');
+Route::post('/login', [AuthController::class, 'login']);
 // Public sign-up is closed: no route, so POST /api/register is a 404. The
 // controller and AuthService::register are left in place; to reopen, restore
 // the route below and the 'sign-up' route in the app's app.routes.ts.
