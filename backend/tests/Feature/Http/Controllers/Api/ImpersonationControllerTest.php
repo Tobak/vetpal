@@ -4,7 +4,6 @@ namespace Tests\Feature\Http\Controllers\Api;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\CreatesClinicRecords;
 use Tests\TestCase;
@@ -22,7 +21,6 @@ class ImpersonationControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutMiddleware(ThrottleRequests::class);
         app()->setLocale('en');
         $this->seedClinic(); // vet@example.com: an ordinary account with a clinic
         $this->admin = User::factory()->create(['email' => 'admin@example.com']);

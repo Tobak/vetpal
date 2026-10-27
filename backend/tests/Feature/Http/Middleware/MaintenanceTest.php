@@ -5,7 +5,6 @@ namespace Tests\Feature\Http\Middleware;
 use App\Models\User;
 use App\Services\SettingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Routing\Middleware\ThrottleRequests;
 use Tests\Concerns\CreatesClinicRecords;
 use Tests\TestCase;
 
@@ -19,7 +18,6 @@ class MaintenanceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutMiddleware(ThrottleRequests::class);
         app()->setLocale('en');
         $this->seedClinic(); // vet@example.com: an ordinary account
         $this->admin = User::factory()->create(['email' => 'admin@example.com']);

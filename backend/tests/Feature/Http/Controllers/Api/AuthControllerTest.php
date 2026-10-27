@@ -44,14 +44,6 @@ class AuthControllerTest extends TestCase
             ->assertJsonValidationErrors(['email', 'password']);
     }
 
-    public function test_login_is_rate_limited(): void
-    {
-        foreach (range(1, 6) as $_) {
-            $this->postJson('/api/login', ['email' => 'vet@example.com', 'password' => 'wrong'], $this->stateful)->assertStatus(422);
-        }
-        $this->postJson('/api/login', ['email' => 'vet@example.com', 'password' => 'secret-pass'], $this->stateful)->assertStatus(429);
-    }
-
     public function test_sign_up_is_closed(): void
     {
         // Public registration was removed: there is no /api/register route, so

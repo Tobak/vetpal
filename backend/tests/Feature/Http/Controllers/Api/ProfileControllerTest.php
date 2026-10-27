@@ -5,7 +5,6 @@ namespace Tests\Feature\Http\Controllers\Api;
 use App\Models\User;
 use App\Repositories\UserRepository;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\Concerns\CreatesClinicRecords;
@@ -24,7 +23,6 @@ class ProfileControllerTest extends TestCase
         parent::setUp();
         $this->seedClinic(); // vet@example.com / secret-pass
         app()->setLocale('en');
-        $this->withoutMiddleware(ThrottleRequests::class); // more tries than the limits allow
         $this->postJson('/api/login', ['email' => 'vet@example.com', 'password' => 'secret-pass'], $this->stateful)->assertOk();
     }
 

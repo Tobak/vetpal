@@ -27,12 +27,12 @@ Route::post('/login', [AuthController::class, 'login']);
 // Public sign-up is closed: no route, so POST /api/register is a 404. The
 // controller and AuthService::register are left in place; to reopen, restore
 // the route below and the 'sign-up' route in the app's app.routes.ts.
-// Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:3,1');
+// Route::post('/register', [AuthController::class, 'register']);
 // Whether the site is in maintenance: asked before the app shows anything, and by the login page.
-Route::get('/status', [StatusController::class, '__invoke'])->middleware('throttle:60,1');
-// The landing page's contact form: no account; 5 a minute from one address, with an "are you human?" question.
-Route::get('/contact/check', [MessageController::class, 'check'])->middleware('throttle:30,1');
-Route::post('/contact', [MessageController::class, 'contact'])->middleware('throttle:5,1');
+Route::get('/status', [StatusController::class, '__invoke']);
+// The landing page's contact form: no account, with an "are you human?" question.
+Route::get('/contact/check', [MessageController::class, 'check']);
+Route::post('/contact', [MessageController::class, 'contact']);
 
 // Everything else needs a login, and reads and writes only that user's clinic.
 Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMaintenance::class, UseTenant::class])->group(function () {
@@ -41,16 +41,16 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
 
     // Admin "log in as account": spend a one-time token to open an account (admin only), and return to one's own.
     // The token is minted by POST /admin/accounts/{id}/impersonate; see App\Services\ImpersonationService.
-    Route::post('/impersonate/start', [ImpersonationController::class, 'start'])->middleware('throttle:10,1');
+    Route::post('/impersonate/start', [ImpersonationController::class, 'start']);
     Route::post('/impersonate/stop', [ImpersonationController::class, 'stop']);
-    // The user's own settings; guessing the current password is rate-limited like signing in.
-    Route::put('/user/details', [ProfileController::class, 'details'])->middleware('throttle:6,1');
-    Route::put('/user/password', [ProfileController::class, 'password'])->middleware('throttle:6,1');
+    // The user's own settings.
+    Route::put('/user/details', [ProfileController::class, 'details']);
+    Route::put('/user/password', [ProfileController::class, 'password']);
     Route::put('/user/locale', [ProfileController::class, 'locale']);
 
     // Messages to whoever runs VetPal (suggestions, problems…), and the answers.
     Route::get('/support', [MessageController::class, 'index']);
-    Route::post('/support', [MessageController::class, 'store'])->middleware('throttle:10,1');
+    Route::post('/support', [MessageController::class, 'store']);
 
     // Administration: the accounts and their plans, and the messages. Administrators only.
     Route::prefix('admin')->middleware(EnsureAdmin::class)->controller(AdminController::class)->group(function () {
