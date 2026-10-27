@@ -62,6 +62,7 @@ change. Request numbers in brackets (e.g. [52]) refer to the history at the end.
 - **Time zone** `Europe/Athens` (`APP_TIMEZONE`); never assume UTC for "today".
 - **Config, not `env()`** outside `config/` (e.g. `config('app.admin_email')`), so a cached config still works.
 - **Auth**: Sanctum SPA cookie login with XSRF token, login throttling, admin created by the seeder from config; passwords stored only hashed — never write a password into a file.
+- **Maintenance** [83]: `settings` (site-wide key/value, never tenant-scoped) holds `maintenance`; `SettingService` reads it once per request. `EnsureNotInMaintenance` on the clinic API answers 503 while it is on — but never to an administrator (or nobody could switch it off) and never for /user and /logout (so the app can still tell who it is). Public `GET /api/status` tells the app before anyone signs in; `PATCH /api/admin/maintenance {on}` is the switch. In the app, `maintenanceGuard` runs before `authGuard` and sends everyone but an administrator to `/maintenance`, and a 503 under an open tab takes them there too (core/http.ts). Signing in stays open (an administrator has to get in somehow) but `LoginController` lands a non-administrator on the maintenance page instead of where they were headed, and the login form says so before they type.
 - **Public sign-up is closed** [77]: `POST /api/register` has no route and the app has no `sign-up` route or link. `AuthController::register` and `AuthService::register` are left in place, so reopening is restoring the two routes. Accounts are made by the seeder, or in tests with `otherClinic()`.
 - **Security headers** as global middleware (`SecurityHeaders`), so even 401/404 responses carry them; locale from the `X-Locale` header (`SetLocale`).
 
@@ -231,3 +232,4 @@ vendor/bin/phpstan analyse  # level 5 + Larastan + Mockery extension (phpstan.ne
 80. DICOM viewer: measure in mm on ultrasound images too, calibrated from the ultrasound region deltas
 81. DICOM viewer: contrast/brightness on colour images too (per channel), with the W/L readout shown for them
 82. DICOM viewer: a ? button showing the instructions as a panel over the image
+83. Admin panel: a maintenance switch that closes the site to everyone but administrators, with a maintenance page

@@ -5,17 +5,20 @@ import { catchError, finalize, throwError } from 'rxjs';
 import { Auth, goToLogin } from './auth';
 import { I18n } from './i18n';
 import { BACKGROUND, Loading } from './loading';
+import { Maintenance } from './maintenance';
 
 /**
  * Every API call: JSON, the UI language (so server messages match), the
- * loading screen while it runs (unless marked BACKGROUND), and on 401
- * (session ended) back to the login page.
+ * loading screen while it runs (unless marked BACKGROUND), on 401
+ * (session ended) back to the login page, and on 503 (an administrator closed
+ * the site while the tab was open) to the maintenance page.
  */
 export const apiInterceptor: HttpInterceptorFn = (req, next) => {
   const i18n = inject(I18n);
   const auth = inject(Auth);
   const router = inject(Router);
   const loading = inject(Loading);
+  const maintenance = inject(Maintenance);
   const request = req.clone({
     setHeaders: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-Locale': i18n.lang() },
   });
@@ -27,6 +30,11 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
       if ((err.status === 401 || err.status === 419) && !quiet && auth.user()) {
         auth.user.set(null);
         goToLogin({ return: router.url, expired: '1' });
+      }
+      // Maintenance was switched on under an open tab: the clinic API now answers 503.
+      if (err.status === 503) {
+        maintenance.set(true);
+        router.navigateByUrl('/maintenance');
       }
       return throwError(() => err);
     }),

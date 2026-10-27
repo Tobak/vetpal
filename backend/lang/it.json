@@ -254,5 +254,8 @@
     "You can't deactivate your own account.": "Non può disattivare il suo account.",
     "Only administrators can do this.": "Solo gli amministratori possono farlo.",
     "This account is deactivated. Contact us to activate it.": "Questo account è disattivato. Ci contatti per attivarlo.",
-    "The answer to the check is not right: try the new question.": "La risposta al controllo non è corretta: provi con la nuova domanda."
+    "The answer to the check is not right: try the new question.": "La risposta al controllo non è corretta: provi con la nuova domanda.",
+    "VetPal is being maintained right now. Please try again shortly.": "VetPal è in manutenzione in questo momento. Riprovi tra breve.",
+    "The site is now in maintenance.": "Il sito è ora in manutenzione.",
+    "The site is open again.": "Il sito è di nuovo aperto."
 }

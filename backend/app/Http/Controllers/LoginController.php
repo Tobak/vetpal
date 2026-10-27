@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\RecordException;
 use App\Services\AuthService;
+use App\Services\SettingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,10 +25,13 @@ use Illuminate\Support\Facades\Validator;
  */
 class LoginController extends Controller
 {
+    /** Where a non-administrator lands while the site is in maintenance (app route). */
+    private const MAINTENANCE = 'maintenance';
+
     /** A path of ours: one leading slash, then the characters a path may hold. */
     private const PATH = '#^/(?!/)[A-Za-z0-9._~\-/]*$#';
 
-    public function __construct(private AuthService $auth) {}
+    public function __construct(private AuthService $auth, private SettingService $settings) {}
 
     /**
      * The token for the form's hidden field. Readable same-origin only, like the
@@ -55,6 +59,12 @@ class LoginController extends Controller
         }
         if (! $user) {
             return $this->backToLogin($request, '1');
+        }
+
+        // In maintenance only administrators get the app; everyone else is sent
+        // straight to the maintenance page rather than through it.
+        if ($this->settings->maintenance() && ! ($user['is_admin'] ?? false)) {
+            return $this->toApp($this->base($request).self::MAINTENANCE);
         }
 
         return $this->toApp($this->base($request).$this->wanted($request));

@@ -4,6 +4,7 @@ import { Api, BACKEND, apiErrors } from '../core/api';
 import { Auth } from '../core/auth';
 import { safeReturn } from '../core/flash';
 import { I18n } from '../core/i18n';
+import { Maintenance } from '../core/maintenance';
 import { Icon } from '../shared/icons';
 
 /** What the server sends back as ?failed=… when the form post signed nobody in. */
@@ -30,6 +31,9 @@ const FAILED: Record<string, string> = {
   template: `
     <div class="login-box card card-body">
       <h1 class="h4 mb-3"><img class="logo" src="favicon.svg?v=2" alt="" width="32" height="32">VetPal</h1>
+      @if (maintenance.on()) {
+        <div class="alert alert-warning">{{ i18n.t('VetPal is being maintained right now. Only administrators can sign in.') }}</div>
+      }
       @if (expired) {
         <div class="alert alert-warning">{{ i18n.t('Your session has ended. Please sign in again.') }}</div>
       }
@@ -76,6 +80,7 @@ const FAILED: Record<string, string> = {
 export class LoginPage {
   protected i18n = inject(I18n);
   private auth = inject(Auth);
+  protected maintenance = inject(Maintenance);
   private api = inject(Api);
   private route = inject(ActivatedRoute);
   protected busy = signal(false);
@@ -96,6 +101,8 @@ export class LoginPage {
       this.error.set(FAILED[failed] ?? FAILED[1]);
     }
     this.newToken();
+    // So an ordinary account is told before it types, not after it signs in.
+    void this.maintenance.check();
   }
 
   /** Also starts the session the token belongs to, so the post is accepted. */
@@ -127,7 +134,10 @@ export class LoginPage {
     event.preventDefault();
     try {
       await this.auth.login(email, password.value, remember);
-      location.assign(new URL(this.next.replace(/^\//, ''), document.baseURI).href);
+      // Same rule as the form post (LoginController): in maintenance only an
+      // administrator goes on to the app.
+      const to = this.maintenance.on() && !this.auth.user()?.is_admin ? '/maintenance' : this.next;
+      location.assign(new URL(to.replace(/^\//, ''), document.baseURI).href);
     } catch (e) {
       this.error.set(apiErrors(e)[0]);
       await this.newToken(); // perhaps it can be had now

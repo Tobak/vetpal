@@ -5,6 +5,7 @@ import { Api, apiErrors } from '../core/api';
 import { Auth } from '../core/auth';
 import { Dialog } from '../core/dialog';
 import { I18n } from '../core/i18n';
+import { Maintenance } from '../core/maintenance';
 
 interface Account {
   id: number; name: string; email: string; plan: string; active: boolean; is_admin: boolean; created_at: string;
@@ -31,6 +32,19 @@ const CATEGORIES: Partial<Record<string, string>> = { suggestion: 'Suggestion', 
   selector: 'app-admin-page',
   template: `
     <h1 class="h3">{{ i18n.t('Administration') }}</h1>
+
+    <!-- Closes the site to everyone but administrators; they keep working, so this can be undone. -->
+    <div class="card card-body py-2 mb-3">
+      <div class="form-check form-switch mb-0">
+        <input class="form-check-input" type="checkbox" role="switch" id="maintenance-switch"
+               [checked]="maintenance.on() === true" [disabled]="switching()"
+               (change)="setMaintenance($any($event.target).checked)">
+        <label class="form-check-label" for="maintenance-switch">
+          <strong>{{ i18n.t('Maintenance') }}</strong>
+          <span class="muted ms-2">{{ maintenance.on() === true ? i18n.t('The site is closed to everyone but administrators.') : i18n.t('The site is open.') }}</span>
+        </label>
+      </div>
+    </div>
     <ul class="nav nav-tabs mb-3">
       <li class="nav-item"><a class="nav-link" href="#" [class.active]="tab() === 'accounts'" (click)="$event.preventDefault(); go('accounts')">{{ i18n.t('Accounts') }}</a></li>
       <li class="nav-item">
@@ -194,6 +208,8 @@ export class AdminPage {
   protected counts = signal<Partial<Record<string, number>>>({});
   protected unread = signal<{ app: number; landing: number }>({ app: 0, landing: 0 });
   protected total = computed(() => Object.values(this.counts()).reduce((a: number, b) => a + (b ?? 0), 0));
+  protected maintenance = inject(Maintenance);
+  protected switching = signal(false);
   protected loading = signal(false);
   protected busy = signal<number | null>(null);
   protected replying = signal<number | null>(null);
@@ -205,6 +221,20 @@ export class AdminPage {
       const status = this.status();
       untracked(() => this.load(tab, status));
     });
+  }
+
+  /** Close the site to everyone but administrators, or open it again. */
+  protected async setMaintenance(on: boolean): Promise<void> {
+    this.switching.set(true);
+    try {
+      const r = await this.api.patch<{ maintenance: boolean; message: string }>('admin/maintenance', { on });
+      this.maintenance.set(r.maintenance);
+      this.errors.set([]);
+    } catch (e) {
+      this.errors.set(apiErrors(e));
+    } finally {
+      this.switching.set(false);
+    }
   }
 
   protected go(tab: Tab): void {

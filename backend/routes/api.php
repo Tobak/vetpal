@@ -12,10 +12,12 @@ use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\MetaController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\RecordController;
+use App\Http\Controllers\Api\StatusController;
 use App\Http\Controllers\Api\StockController;
 use App\Http\Controllers\Api\VisitController;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\EnsureNotInMaintenance;
 use App\Http\Middleware\UseTenant;
 use App\Services\MergeService;
 use App\Support\Registry;
@@ -27,12 +29,14 @@ Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:6,
 // controller and AuthService::register are left in place; to reopen, restore
 // the route below and the 'sign-up' route in the app's app.routes.ts.
 // Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:3,1');
+// Whether the site is in maintenance: asked before the app shows anything, and by the login page.
+Route::get('/status', [StatusController::class, '__invoke'])->middleware('throttle:60,1');
 // The landing page's contact form: no account; 5 a minute from one address, with an "are you human?" question.
 Route::get('/contact/check', [MessageController::class, 'check'])->middleware('throttle:30,1');
 Route::post('/contact', [MessageController::class, 'contact'])->middleware('throttle:5,1');
 
 // Everything else needs a login, and reads and writes only that user's clinic.
-Route::middleware(['auth:sanctum', EnsureActiveAccount::class, UseTenant::class])->group(function () {
+Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMaintenance::class, UseTenant::class])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->withoutMiddleware(EnsureActiveAccount::class);
     Route::get('/user', [AuthController::class, 'user']);
 
@@ -56,6 +60,7 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, UseTenant::class]
         Route::post('/accounts/{id}/impersonate', 'impersonate')->whereNumber('id');
         Route::get('/messages', 'messages');
         Route::patch('/messages/{id}', 'updateMessage')->whereNumber('id');
+        Route::patch('/maintenance', 'maintenance');
     });
 
     Route::get('/meta', MetaController::class);

@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { adminGuard, authGuard, clinicGuard } from './core/auth';
+import { maintenanceGuard } from './core/maintenance';
 import { metaResolver } from './core/meta';
 import { CalendarPage } from './pages/calendar-page';
 import { DashboardPage } from './pages/dashboard-page';
@@ -10,6 +11,8 @@ import { RegisterPage } from './pages/register-page';
 
 export const routes: Routes = [
   { path: 'login', component: LoginPage, title: 'VetPal' },
+  // Always reachable: it is what maintenanceGuard sends everyone else to.
+  { path: 'maintenance', loadComponent: () => import('./pages/maintenance-page').then(m => m.MaintenancePage), title: 'VetPal' },
   // Public sign-up is closed: the route and POST /api/register are disabled.
   // To reopen, restore this route (component: SignUpPage) and the API route.
   // The public contact form (for the landing page; no account).
@@ -17,7 +20,7 @@ export const routes: Routes = [
   {
     // Everything else needs a signed-in user and the table definitions.
     path: '',
-    canActivate: [authGuard],
+    canActivate: [maintenanceGuard, authGuard],
     resolve: { meta: metaResolver },
     runGuardsAndResolvers: 'always',
     children: [

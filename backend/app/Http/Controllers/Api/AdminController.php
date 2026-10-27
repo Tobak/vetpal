@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\AccountService;
 use App\Services\ImpersonationService;
 use App\Services\MessageService;
+use App\Services\SettingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -16,6 +17,7 @@ use Illuminate\Http\Request;
  *   POST  /admin/accounts/{id}/impersonate                    a one-time token to open that account (log in as it)
  *   GET   /admin/messages?source=app|landing&status=          messages, newest first, with counts per status
  *   PATCH /admin/messages/{id}        {status?, reply?}       mark unread / read / answered; an answer marks it answered
+ *   PATCH /admin/maintenance          {on}                    close the site to everyone but administrators
  */
 class AdminController extends Controller
 {
@@ -23,6 +25,7 @@ class AdminController extends Controller
         private AccountService $accounts,
         private MessageService $messages,
         private ImpersonationService $impersonation,
+        private SettingService $settings,
     ) {}
 
     public function accounts(): JsonResponse
@@ -48,6 +51,17 @@ class AdminController extends Controller
         $status = $request->query('status');
 
         return response()->json($this->messages->list(is_string($source) ? $source : '', is_string($status) && $status !== '' ? $status : null));
+    }
+
+    /** Maintenance on or off; administrators are not shut out by it. */
+    public function maintenance(Request $request): JsonResponse
+    {
+        $on = $this->settings->setMaintenance($request->boolean('on'));
+
+        return response()->json([
+            'maintenance' => $on,
+            'message' => $on ? __('The site is now in maintenance.') : __('The site is open again.'),
+        ]);
     }
 
     public function updateMessage(Request $request, int $id): JsonResponse

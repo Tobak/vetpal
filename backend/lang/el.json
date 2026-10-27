@@ -254,5 +254,8 @@
     "You can't deactivate your own account.": "Δεν μπορείτε να απενεργοποιήσετε τον δικό σας λογαριασμό.",
     "Only administrators can do this.": "Μόνο οι διαχειριστές μπορούν να το κάνουν αυτό.",
     "This account is deactivated. Contact us to activate it.": "Ο λογαριασμός είναι ανενεργός. Επικοινωνήστε μαζί μας για να ενεργοποιηθεί.",
-    "The answer to the check is not right: try the new question.": "Η απάντηση στον έλεγχο δεν είναι σωστή: δοκιμάστε τη νέα ερώτηση."
+    "The answer to the check is not right: try the new question.": "Η απάντηση στον έλεγχο δεν είναι σωστή: δοκιμάστε τη νέα ερώτηση.",
+    "VetPal is being maintained right now. Please try again shortly.": "Το VetPal βρίσκεται σε συντήρηση αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο.",
+    "The site is now in maintenance.": "Ο ιστότοπος μπήκε σε συντήρηση.",
+    "The site is open again.": "Ο ιστότοπος λειτουργεί ξανά."
 }
