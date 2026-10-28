@@ -282,9 +282,26 @@ th.sorted > a { color: var(--fg); }
 .top-scroll > div { height: 1px; }
 
 /* Cards */
-.stat { text-decoration: none; color: var(--fg); }
-.stat:hover { border-color: #b9d7d0; }
-.stat strong { display: block; font-size: 2rem; line-height: 1.1; color: var(--accent); }
+/* Light grey, so the mark pressed into the middle has a surface to sink into.
+   The mark takes the room left over the count and its name, which sit at the foot. */
+.stat {
+  display: flex; flex-direction: column; align-items: center; text-align: center; min-height: 7.5rem;
+  background: #edeff3; text-decoration: none; color: var(--fg);
+}
+/* Hovered: the whole block goes a shade darker. */
+.stat { transition: background-color .15s ease-in-out, border-color .15s ease-in-out; }
+.stat:hover { background: #dfe4ec; border-color: #b9d7d0; }
+/* Nothing lies behind the count: it keeps its own solid colour, a lighter
+   green than the accent so it sits softly on the grey. */
+.stat strong { display: block; font-size: 2rem; line-height: 1.1; color: #3d9381; opacity: 1; }
+/* Each record type's mark, pressed into the card: tilted, grey, worn, and
+   printed out of register — the dark copy up-left and the near-white one
+   down-right sink it below the surface (.em-a/.em-b/.em-c in table-emblem.ts).
+   `margin: auto` centres it in whatever height the text leaves. */
+.emblem { width: 3.75rem; height: 3.75rem; margin: auto; transform: rotate(-6deg); pointer-events: none; }
+.emblem .em-a { color: #b4bcc8; } /* the shadow in the hollow */
+.emblem .em-b { color: #fbfcfd; } /* the lit lower edge */
+.emblem .em-c { color: #d5dae2; } /* the face, a little darker than the card */
 
 /* Searchable dropdown (app.js) */
 .combo { position: relative; }

@@ -5,6 +5,7 @@ import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
 import { Meta } from '../core/meta';
 import { DatePicker } from '../shared/date-picker';
+import { TableEmblem } from '../shared/table-emblem';
 import { fileSize } from '../shared/sizes';
 
 interface Dashboard {
@@ -36,7 +37,7 @@ interface Dashboard {
  */
 @Component({
   selector: 'app-dashboard-page',
-  imports: [RouterLink, DatePicker],
+  imports: [RouterLink, DatePicker, TableEmblem],
   template: `
     <h1 class="h3">{{ i18n.t('Dashboard') }}</h1>
     @if (data(); as d) {
@@ -52,6 +53,7 @@ interface Dashboard {
         @for (t of tables; track t) {
           <div class="col-6 col-md-4 col-lg-3 col-xl">
             <a class="card card-body stat h-100" [routerLink]="['/records', t]">
+              <app-table-emblem [table]="t" />
               <strong>{{ d.counts[t] ?? 0 }}</strong>
               <span>{{ meta.tableLabel(t) }}</span>
             </a>
