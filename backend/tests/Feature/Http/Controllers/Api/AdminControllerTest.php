@@ -201,6 +201,45 @@ class AdminControllerTest extends TestCase
         $this->assertNull($this->user->fresh()->storage_limit);
     }
 
+    /** The space an account is charged for: what it adds to the rate, and the room that comes with it. */
+    public function test_the_space_an_account_is_charged_for_sets_its_rate_and_its_room(): void
+    {
+        $gb = 1024 * 1024 * 1024;
+        $patch = fn (array $values) => $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", $values);
+        $clinic = fn () => collect($this->actingAs($this->admin)->getJson('/api/admin/accounts')->assertOk()->json('data'))
+            ->firstWhere('email', 'vet@example.com');
+        $this->actingAs($this->admin)->getJson('/api/admin/accounts')->assertOk()
+            ->assertJsonPath('block_gb', 50)->assertJsonPath('block_price_eur', 4)->assertJsonPath('max_paid_blocks', 197);
+
+        // Nothing bought yet: Basic's own 5 GB, at Basic's price.
+        $this->assertSame([0, 0, 15], [$clinic()['paid_blocks'], $clinic()['space_price_eur'], $clinic()['monthly_rate_eur']]);
+
+        // Charged for three blocks: EUR 12 of space on top, and the 155 GB it pays for to use.
+        $patch(['paid_blocks' => 3])->assertOk()
+            ->assertJsonPath('data.space_price_eur', 12)->assertJsonPath('data.monthly_rate_eur', 27)
+            ->assertJsonPath('data.bought_gb', 150)
+            ->assertJsonPath('data.storage_limit', 155 * $gb)->assertJsonPath('data.storage_limit_own', true);
+
+        // An allowance already above what it pays for is left where it is.
+        $patch(['storage_limit' => 900])->assertOk();
+        $patch(['paid_blocks' => 4])->assertOk()
+            ->assertJsonPath('data.monthly_rate_eur', 31)->assertJsonPath('data.storage_limit', 900 * $gb);
+
+        // Charging for less takes no room away: that is done with the allowance.
+        $patch(['paid_blocks' => 0])->assertOk()
+            ->assertJsonPath('data.space_price_eur', 0)->assertJsonPath('data.monthly_rate_eur', 15)
+            ->assertJsonPath('data.storage_limit', 900 * $gb);
+
+        // A change of plan is priced with the blocks it is charged for.
+        $patch(['plan' => 'pro', 'paid_blocks' => 2])->assertOk()
+            ->assertJsonPath('data.plan_gb', 150)->assertJsonPath('data.monthly_rate_eur', 57);
+
+        foreach ([-1, 2.5, 'two', null, 198] as $bad) {
+            $patch(['paid_blocks' => $bad])->assertUnprocessable();
+        }
+        $this->assertSame(2, $this->user->fresh()->paid_blocks);
+    }
+
     public function test_messages_by_source_and_status_marked_and_answered(): void
     {
         $this->api()->postJson('/api/support', ['category' => 'question', 'message' => 'Πώς βάζω DICOM;'])->assertCreated();

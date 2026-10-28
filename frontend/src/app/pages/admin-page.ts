@@ -141,11 +141,28 @@ const CATEGORIES: Partial<Record<string, string>> = { suggestion: 'Suggestion', 
                   </div>
                 </td>
                 <!-- Plan plus the space above it, from plans.txt; without VAT. -->
-                <td class="text-end d-none d-lg-table-cell text-nowrap">
+                <td class="text-end d-none d-lg-table-cell" style="min-width: 9rem">
                   <strong>€{{ a.monthly_rate_eur }}</strong>
                   <div class="small muted">{{ i18n.t('plan €%d + space €%d', a.plan_price_eur, a.space_price_eur) }}</div>
                   <!-- The space bought, which the allowance beside it does not change. -->
                   <div class="small muted">{{ i18n.t('for %d GB (%d + %d bought)', a.plan_gb + a.bought_gb, a.plan_gb, a.bought_gb) }}</div>
+                  <!-- The space the account is charged for, in blocks: this is the rate.
+                       Charging for more gives it the room it pays for; charging for less
+                       only stops the charge — room is taken back with the allowance. -->
+                  <input class="form-range" type="range" min="0" [max]="blocksMax(a)" step="1"
+                         [value]="a.paid_blocks" [disabled]="busy() === a.id"
+                         [attr.aria-label]="i18n.t('Charged space') + ' ' + a.email"
+                         (change)="setPaidBlocks(a, $any($event.target).value)">
+                  <!-- The blocks themselves, to set exactly — and further than the slider goes. -->
+                  <div class="input-group input-group-sm">
+                    <input type="number" class="form-control" min="0" step="1" [max]="maxPaidBlocks()" [value]="a.paid_blocks"
+                           [class.fw-bold]="a.paid_blocks > 0" [disabled]="busy() === a.id"
+                           [title]="i18n.t('Blocks of %d GB charged for, on top of the plan’s own space.', blockGb())"
+                           [attr.aria-label]="i18n.t('Charged space') + ' (' + i18n.t('blocks') + ') ' + a.email"
+                           (change)="setPaidBlocks(a, $any($event.target).value)">
+                    <span class="input-group-text">× {{ blockGb() }} GB</span>
+                  </div>
+                  <div class="small muted">{{ i18n.t('charged for %d blocks of %d GB (€%d each)', a.paid_blocks, blockGb(), blockPriceEur()) }}</div>
                   @if (a.storage_limit_own) {
                     <div class="small muted">{{ i18n.t('allowed %d GB', gb(a.storage_limit)) }}</div>
                   }
@@ -260,6 +277,9 @@ export class AdminPage {
   /** The clinic's own slider steps in blocks of this many GB, up to this many blocks. */
   protected blockGb = signal(50);
   protected selfServeBlocks = signal(20);
+  /** What a block costs a month, and the most one account may be charged for (from the server). */
+  protected blockPriceEur = signal(4);
+  protected maxPaidBlocks = signal(197);
   protected messages = signal<Message[]>([]);
   protected counts = signal<Partial<Record<string, number>>>({});
   protected unread = signal<{ app: number; landing: number }>({ app: 0, landing: 0 });
@@ -308,13 +328,16 @@ export class AdminPage {
     try {
       if (tab === 'accounts') {
         const accounts = await this.api.get<{ data: Account[]; plan_storage_gb: Partial<Record<string, number>>;
-          max_storage_gb: number; max_notes: number; block_gb: number; self_serve_blocks: number }>('admin/accounts');
+          max_storage_gb: number; max_notes: number; block_gb: number; self_serve_blocks: number;
+          block_price_eur: number; max_paid_blocks: number }>('admin/accounts');
         this.accounts.set(accounts.data);
         this.planStorageGb.set(accounts.plan_storage_gb);
         this.maxStorageGb.set(accounts.max_storage_gb);
         this.maxNotes.set(accounts.max_notes);
         this.blockGb.set(accounts.block_gb);
         this.selfServeBlocks.set(accounts.self_serve_blocks);
+        this.blockPriceEur.set(accounts.block_price_eur);
+        this.maxPaidBlocks.set(accounts.max_paid_blocks);
         this.unread.set((await this.api.get<{ unread: { app: number; landing: number } }>('admin/messages', { source: 'app' }, true)).unread);
       } else {
         const r = await this.api.get<{ data: Message[]; counts: Record<string, number>; unread: { app: number; landing: number } }>(
@@ -331,7 +354,7 @@ export class AdminPage {
   }
 
   protected async updateAccount(a: Account,
-    values: { plan?: string; active?: boolean; storage_limit?: number | null; notes?: string }): Promise<void> {
+    values: { plan?: string; active?: boolean; storage_limit?: number | null; paid_blocks?: number; notes?: string }): Promise<void> {
     this.busy.set(a.id);
     this.errors.set([]);
     try {
@@ -395,6 +418,27 @@ export class AdminPage {
    */
   protected sliderMax(a: Account): number {
     return Math.max(this.gb(a.storage_limit), a.plan_gb + this.blockGb() * this.selfServeBlocks());
+  }
+
+  /**
+   * The space the account is charged for, in blocks above its plan. This is
+   * what it pays: the rate follows at once, and room it does not have yet
+   * comes with the sale. An emptied field is nothing to charge, not 0 blocks,
+   * so it is left alone — only a number ever changes a rate.
+   */
+  protected setPaidBlocks(a: Account, value: string): void {
+    const blocks = value.trim();
+    if (blocks !== '') {
+      void this.updateAccount(a, { paid_blocks: Number(blocks) });
+    }
+  }
+
+  /**
+   * How far the charged-space slider goes: as many blocks as a clinic may add
+   * itself, or what it is already charged for when that is more.
+   */
+  protected blocksMax(a: Account): number {
+    return Math.min(this.maxPaidBlocks(), Math.max(a.paid_blocks, this.selfServeBlocks()));
   }
 
   /** How full the account is, 0–100. */

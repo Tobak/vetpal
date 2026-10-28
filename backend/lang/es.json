@@ -260,6 +260,8 @@
     "The site is open again.": "El sitio vuelve a estar abierto.",
     "Space": "Espacio",
     ":field: GB between 0 and :max, with at most :decimals decimals, or empty for what the plan comes with": ":field: GB entre 0 y :max, con un máximo de :decimals decimales, o vacío para el espacio del plan",
+    "Charged space": "Espacio facturado",
+    ":field: a whole number of blocks between 0 and :max": ":field: un número entero de bloques entre 0 y :max",
     "Your space was saved.": "Su espacio se guardó.",
     ":field: GB between :min and :max, with at most :decimals decimals": ":field: GB entre :min y :max, con un máximo de :decimals decimales",
     "No room left for more files: this clinic uses :used of :limit. Delete files you no longer need.": "No queda espacio para más archivos: esta clínica usa :used de :limit. Borre los archivos que ya no necesite."

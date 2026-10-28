@@ -36,10 +36,10 @@ class AccountRepository
         return User::find($id);
     }
 
-    /** Plan, storage_limit, notes, active and is_admin are not mass assignable (User::$fillable): set one by one, here only. */
+    /** Plan, storage_limit, paid_blocks, notes, active and is_admin are not mass assignable (User::$fillable): set one by one, here only. */
     public function update(User $user, array $values): void
     {
-        foreach (array_intersect_key($values, array_flip(['plan', 'storage_limit', 'notes', 'active'])) as $key => $value) {
+        foreach (array_intersect_key($values, array_flip(['plan', 'storage_limit', 'paid_blocks', 'notes', 'active'])) as $key => $value) {
             $user->{$key} = $value;
         }
         $user->save();

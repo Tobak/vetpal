@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Api, apiErrors } from '../core/api';
 import { Auth } from '../core/auth';
 import { offerToSavePassword } from '../core/credentials';
+import { Dialog } from '../core/dialog';
 import { I18n, LANGS, Lang } from '../core/i18n';
 import { Icon } from '../shared/icons';
 import { fileSize, gigabytes } from '../shared/sizes';
@@ -125,7 +126,11 @@ interface Outcome { ok?: string; errors?: string[] }
           </div>
 
           <label class="form-label" for="profile-space">{{ i18n.t('Room for your files') }}</label>
-          @if (s.blocks > 0) {
+          <!-- Taking space on is ours to undo, not the clinic's: said once the
+               slider is dragged into a sale, and asked again before it is saved. -->
+          @if (changed(s) && takingOn(s)) {
+            <div class="alert alert-warning py-2 mb-2">{{ i18n.t('Space you take on can’t be given up here. Write to us and we will take it off for you.') }}</div>
+          } @else if (s.blocks > 0) {
             <div class="form-text mt-0">{{ i18n.t('Space you have already taken on stays with you — write to us to give it up.') }}</div>
           }
           <input class="form-range" id="profile-space" type="range" [min]="s.min_gb" [max]="s.max_gb" [step]="s.block_gb"
@@ -164,7 +169,7 @@ interface Outcome { ok?: string; errors?: string[] }
           </p>
           <div>
             <button class="btn btn-primary" type="button" [disabled]="busy() === 'space' || !changed(s)"
-                    (click)="saveSpace(chosenGb(s))">{{ i18n.t('Save') }}</button>
+                    (click)="saveSpace(s)">{{ i18n.t('Save') }}</button>
           </div>
         </div>
       }
@@ -183,6 +188,7 @@ export class ProfilePage {
   protected busy = signal<'details' | 'password' | 'space' | null>(null);
 
   private api = inject(Api);
+  private dialog = inject(Dialog);
   protected storage = signal<Storage | null>(null);
   /** The GB the slider is on, while it differs from what is saved. */
   protected chosen = signal<number | null>(null);
@@ -222,9 +228,13 @@ export class ProfilePage {
     return this.chosen() ?? this.gb(s.limit);
   }
 
-  /** Blocks asked for on top of the plan's own space (what would be charged). */
+  /**
+   * Blocks asked for on top of the plan's own space — what would be charged,
+   * counted from the plan as the server counts it (StorageService::blocksFor),
+   * so the rate shown here is the rate saving would set.
+   */
   protected extraBlocks(s: Storage): number {
-    return Math.max(0, Math.ceil((this.chosenGb(s) - s.min_gb) / s.block_gb));
+    return Math.max(0, Math.ceil((this.chosenGb(s) - s.plan_gb) / s.block_gb));
   }
 
   /** Whether the slider is somewhere other than the space the clinic has. */
@@ -232,7 +242,28 @@ export class ProfilePage {
     return this.chosenGb(s) !== this.gb(s.limit);
   }
 
-  protected async saveSpace(gb: number): Promise<void> {
+  /** Whether saving would take on space the clinic isn't charged for yet. */
+  protected takingOn(s: Storage): boolean {
+    return this.extraBlocks(s) > s.blocks;
+  }
+
+  /**
+   * Save the space the slider is on. Taking more space on is asked once more
+   * first: the clinic can't give it up again by itself — only we can take it
+   * off — so the question says so while there is still nothing to undo.
+   */
+  protected async saveSpace(s: Storage): Promise<void> {
+    const gb = this.chosenGb(s);
+    if (this.takingOn(s)) {
+      const ok = await this.dialog.confirm({
+        title: this.i18n.t('Take on %d GB for €%d a month?', gb, s.plan_price_eur + this.extraBlocks(s) * s.block_price_eur),
+        message: this.i18n.t('Space you take on can’t be given up here. Write to us and we will take it off for you.'),
+        confirm: this.i18n.t('Take on the space'),
+      });
+      if (!ok) {
+        return;
+      }
+    }
     this.busy.set('space');
     this.space.set({});
     try {

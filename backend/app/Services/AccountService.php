@@ -16,6 +16,13 @@ use App\Repositories\AccountRepository;
  * until an administrator gives that one account its own allowance, which then
  * stays with it through a change of plan — so extra space can be sold without
  * moving the clinic to another plan.
+ *
+ * Two things are set here, apart: the space the account may use (its
+ * allowance, charged for nothing) and the space it is charged for (whole
+ * blocks above its plan, which make up its monthly rate). Charging for more
+ * space raises the allowance to cover it — nobody pays for room they don't
+ * have — while charging for less leaves the allowance alone: room is taken
+ * back by lowering the allowance itself.
  */
 class AccountService
 {
@@ -32,13 +39,23 @@ class AccountService
 
     public function __construct(private AccountRepository $accounts) {}
 
+    /**
+     * The most blocks of space one account can be charged for: as many as fit
+     * under MAX_STORAGE_GB above the largest plan, so the allowance that
+     * follows a sale stays inside that guard too.
+     */
+    public static function maxPaidBlocks(): int
+    {
+        return (int) floor((self::MAX_STORAGE_GB - max(StorageService::PLAN_GB)) / StorageService::BLOCK_GB);
+    }
+
     public function all(): array
     {
         return array_map(function (object $a) {
             $plan = (string) $a->plan;
             // What it may use: its own allowance when it has one, else its plan's.
             $limit = $a->storage_limit !== null ? (int) $a->storage_limit : StorageService::planLimit($plan);
-            // What it is charged for is what it bought, never what an administrator allowed it.
+            // What it is charged for is the space sold to it, never the allowance it was given.
             $blocks = max(0, (int) $a->paid_blocks);
             $paid = StorageService::paidGb($plan, $blocks);
 
@@ -66,10 +83,12 @@ class AccountService
     }
 
     /**
-     * Change an account's plan, its file space, the note kept about it and /
-     * or whether it may sign in; never one's own access. A storage_limit of
-     * null (or '') gives the account its plan's space back; 0 leaves it no
-     * room for new files, while everything it already has stays readable.
+     * Change an account's plan, its file space, the space it is charged for,
+     * the note kept about it and / or whether it may sign in; never one's own
+     * access. A storage_limit of null (or '') gives the account its plan's
+     * space back; 0 leaves it no room for new files, while everything it
+     * already has stays readable. paid_blocks is what it pays for: raising it
+     * raises the allowance to the space sold, unless it is already higher.
      */
     public function update(User $admin, int $id, array $input): array
     {
@@ -83,6 +102,16 @@ class AccountService
         }
         if (array_key_exists('storage_limit', $input)) {
             $values['storage_limit'] = $this->storageLimit($input['storage_limit']);
+        }
+        if (array_key_exists('paid_blocks', $input)) {
+            $plan = (string) ($values['plan'] ?? $user->plan);
+            $values['paid_blocks'] = $blocks = $this->paidBlocks($input['paid_blocks']);
+            // What it pays for, it must have: the allowance is raised to the space
+            // sold. Charging for less takes nothing away — room is given back by
+            // lowering the allowance, so space given for nothing is never a sale.
+            $sold = (int) round((StorageService::planGb($plan) + $blocks * StorageService::BLOCK_GB) * 1024 * 1024 * 1024);
+            $allowed = array_key_exists('storage_limit', $values) ? $values['storage_limit'] : $user->storage_limit;
+            $values['storage_limit'] = max($allowed ?? StorageService::planLimit($plan), $sold);
         }
         if (array_key_exists('notes', $input)) {
             if (! is_string($input['notes']) && $input['notes'] !== null) {
@@ -128,5 +157,20 @@ class AccountService
         }
 
         return (int) round($value * 1024 * 1024 * 1024);
+    }
+
+    /**
+     * Blocks of space from an administrator as a whole number: what the
+     * account is charged for above its plan, 0 for its plan's space alone.
+     */
+    private function paidBlocks(mixed $blocks): int
+    {
+        $value = is_numeric($blocks) && (float) $blocks === floor((float) $blocks) ? (int) $blocks : -1;
+        if ($value < 0 || $value > self::maxPaidBlocks()) {
+            throw new RecordException([__(':field: a whole number of blocks between 0 and :max',
+                ['field' => __('Charged space'), 'max' => self::maxPaidBlocks()])]);
+        }
+
+        return $value;
     }
 }

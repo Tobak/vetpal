@@ -52,7 +52,10 @@ interface Dashboard {
       <div class="row g-3 mb-4">
         @for (t of tables; track t) {
           <div class="col-6 col-md-4 col-lg-3 col-xl">
-            <a class="card card-body stat h-100" [routerLink]="['/records', t]">
+            <!-- Each card opens its own list; the appointments one wears a calendar,
+                 so it opens the calendar on the week shown (cardLink). -->
+            <a class="card card-body stat h-100" [routerLink]="cardLink(t)"
+               [queryParams]="t === 'appointments' ? calendarParams() : null">
               <app-table-emblem [table]="t" />
               <strong>{{ d.counts[t] ?? 0 }}</strong>
               <span>{{ meta.tableLabel(t) }}</span>
@@ -177,6 +180,8 @@ interface Dashboard {
 
       <div class="toolbar section">
         <h2 class="h5">{{ i18n.t('Upcoming appointments') }}</h2>
+        <!-- The list first, as the other sections link to theirs; the calendar beside it, on the week shown. -->
+        <a routerLink="/records/appointments" [queryParams]="{ sort: 'start_time', dir: 'desc' }">{{ i18n.t('Appointments') }} →</a>
         <a [routerLink]="['/calendar']" [queryParams]="{ week: d.date }">{{ i18n.t('Open calendar') }} →</a>
       </div>
       <div class="data-table table-responsive">
@@ -226,12 +231,23 @@ export class DashboardPage {
   private date = computed(() => this.query().get('date') ?? '');
   /** Editing an appointment or reminder returns to this dashboard date. */
   protected returnParams = computed(() => ({ return: this.date() ? `/?date=${this.date()}` : '/' }));
+  /** The week the appointments card opens the calendar on: the date the dashboard shows. */
+  protected calendarParams = computed(() => ({ week: this.data()?.date ?? this.today }));
 
   constructor() {
     effect(() => {
       const date = this.date();
       untracked(() => this.api.get<Dashboard>('dashboard', { date }).then(d => this.data.set(d)));
     });
+  }
+
+  /**
+   * Where a card opens: its own list — except appointments, whose emblem is a
+   * calendar and which opens the weekly calendar, where appointments are
+   * actually worked on. Its list stays linked from Upcoming appointments.
+   */
+  protected cardLink(table: string): string[] {
+    return table === 'appointments' ? ['/calendar'] : ['/records', table];
   }
 
   protected setDate(date: string): void {
