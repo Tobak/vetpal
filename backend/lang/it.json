@@ -257,5 +257,10 @@
     "The answer to the check is not right: try the new question.": "La risposta al controllo non è corretta: provi con la nuova domanda.",
     "VetPal is being maintained right now. Please try again shortly.": "VetPal è in manutenzione in questo momento. Riprovi tra breve.",
     "The site is now in maintenance.": "Il sito è ora in manutenzione.",
-    "The site is open again.": "Il sito è di nuovo aperto."
+    "The site is open again.": "Il sito è di nuovo aperto.",
+    "Space": "Spazio",
+    ":field: GB between 0 and :max, with at most :decimals decimals, or empty for what the plan comes with": ":field: GB da 0 a :max, con al massimo :decimals decimali, oppure vuoto per lo spazio del piano",
+    "Your space was saved.": "Il suo spazio è stato salvato.",
+    ":field: GB between :min and :max, with at most :decimals decimals": ":field: GB da :min a :max, con al massimo :decimals decimali",
+    "No room left for more files: this clinic uses :used of :limit. Delete files you no longer need.": "Non c'è più spazio per altri file: questa clinica usa :used di :limit. Elimini i file che non le servono più."
 }

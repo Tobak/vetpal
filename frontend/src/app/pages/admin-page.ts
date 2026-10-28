@@ -6,10 +6,19 @@ import { Auth } from '../core/auth';
 import { Dialog } from '../core/dialog';
 import { I18n } from '../core/i18n';
 import { Maintenance } from '../core/maintenance';
+import { fileSize, gigabytes } from '../shared/sizes';
 
 interface Account {
   id: number; name: string; email: string; plan: string; active: boolean; is_admin: boolean; created_at: string;
   owners: number; patients: number; appointments: number; storage_bytes: number; unread_messages: number; last_active: string | null;
+  /** Bytes it may use, and whether that is its own allowance rather than its plan's. */
+  storage_limit: number; storage_limit_own: boolean;
+  /** What it comes to a month without VAT: its plan, its extra space, and the two together. */
+  plan_price_eur: number; space_price_eur: number; monthly_rate_eur: number;
+  /** The space that rate buys, in GB: the plan's own plus the blocks the clinic bought. */
+  plan_gb: number; bought_gb: number; paid_blocks: number;
+  /** What we want to remember about this account; the clinic never sees it. */
+  notes: string | null;
 }
 interface Message {
   id: number; source: 'app' | 'landing'; category: string | null; name: string | null; email: string | null; phone: string | null;
@@ -72,7 +81,9 @@ const CATEGORIES: Partial<Record<string, string>> = { suggestion: 'Suggestion', 
               <th class="text-end">{{ i18n.t('Owners') }}</th>
               <th class="text-end">{{ i18n.t('Patients') }}</th>
               <th class="text-end d-none d-md-table-cell">{{ i18n.t('Appointments') }}</th>
-              <th class="text-end d-none d-lg-table-cell">{{ i18n.t('Files') }}</th>
+              <th class="d-none d-lg-table-cell">{{ i18n.t('Space') }}</th>
+              <th class="text-end d-none d-lg-table-cell">{{ i18n.t('Monthly rate') }}</th>
+              <th class="d-none d-xl-table-cell">{{ i18n.t('Notes') }}</th>
               <th class="d-none d-lg-table-cell">{{ i18n.t('Last active') }}</th>
               <th class="d-none d-xl-table-cell">{{ i18n.t('Signed up') }}</th>
             </tr>
@@ -106,12 +117,50 @@ const CATEGORIES: Partial<Record<string, string>> = { suggestion: 'Suggestion', 
                 <td class="text-end">{{ a.owners }}</td>
                 <td class="text-end">{{ a.patients }}</td>
                 <td class="text-end d-none d-md-table-cell">{{ a.appointments }}</td>
-                <td class="text-end d-none d-lg-table-cell text-nowrap">{{ size(a.storage_bytes) }}</td>
+                <td class="d-none d-lg-table-cell text-nowrap" style="min-width: 9rem">
+                  <div class="small">{{ size(a.storage_bytes) }} / {{ gb(a.storage_limit) }} GB</div>
+                  <div class="progress mb-1" style="height: .35rem" role="progressbar" [attr.aria-valuenow]="percent(a)"
+                       aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="i18n.t('Space') + ' ' + a.email">
+                    <div class="progress-bar" [class.bg-warning]="percent(a) >= 80 && percent(a) < 100"
+                         [class.bg-danger]="percent(a) >= 100" [style.width.%]="percent(a)"></div>
+                  </div>
+                  <!-- The same slider the clinic has, but free to go down: a clinic
+                       never reduces space it bought, an administrator does it here. -->
+                  <input class="form-range" type="range" min="0" [max]="sliderMax(a)" [step]="blockGb()"
+                         [value]="gb(a.storage_limit)" [disabled]="busy() === a.id"
+                         [attr.aria-label]="i18n.t('Space') + ' ' + a.email"
+                         (change)="setSpace(a, $any($event.target).value)">
+                  <!-- Its own allowance in GB; 0 leaves no room for new files, emptied it goes back to the plan's. -->
+                  <div class="input-group input-group-sm">
+                    <input type="number" class="form-control" min="0" step="0.01" [max]="maxStorageGb()" [value]="gb(a.storage_limit)"
+                           [class.fw-bold]="a.storage_limit_own" [disabled]="busy() === a.id"
+                           [title]="i18n.t('Space in GB. Empty: the space the plan comes with (%d GB).', planStorageGb()[a.plan] ?? 0)"
+                           [attr.aria-label]="i18n.t('Space') + ' (GB) ' + a.email"
+                           (change)="setSpace(a, $any($event.target).value)">
+                    <span class="input-group-text">GB</span>
+                  </div>
+                </td>
+                <!-- Plan plus the space above it, from plans.txt; without VAT. -->
+                <td class="text-end d-none d-lg-table-cell text-nowrap">
+                  <strong>€{{ a.monthly_rate_eur }}</strong>
+                  <div class="small muted">{{ i18n.t('plan €%d + space €%d', a.plan_price_eur, a.space_price_eur) }}</div>
+                  <!-- The space bought, which the allowance beside it does not change. -->
+                  <div class="small muted">{{ i18n.t('for %d GB (%d + %d bought)', a.plan_gb + a.bought_gb, a.plan_gb, a.bought_gb) }}</div>
+                  @if (a.storage_limit_own) {
+                    <div class="small muted">{{ i18n.t('allowed %d GB', gb(a.storage_limit)) }}</div>
+                  }
+                </td>
+                <td class="d-none d-xl-table-cell">
+                  <textarea class="form-control form-control-sm admin-notes" rows="2" [value]="a.notes ?? ''"
+                            [disabled]="busy() === a.id" [attr.aria-label]="i18n.t('Notes') + ' ' + a.email"
+                            [attr.maxlength]="maxNotes()" [attr.placeholder]="i18n.t('Only we see this')"
+                            (change)="updateAccount(a, { notes: $any($event.target).value })"></textarea>
+                </td>
                 <td class="d-none d-lg-table-cell text-nowrap">{{ a.last_active ?? '—' }}</td>
                 <td class="d-none d-xl-table-cell text-nowrap">{{ a.created_at.slice(0, 10) }}</td>
               </tr>
             } @empty {
-              <tr><td colspan="9" class="muted">{{ i18n.t('Loading…') }}</td></tr>
+              <tr><td colspan="11" class="muted">{{ i18n.t('Loading…') }}</td></tr>
             }
           </tbody>
         </table>
@@ -204,6 +253,13 @@ export class AdminPage {
   protected status = signal<string | null>('unread');
 
   protected accounts = signal<Account[]>([]);
+  /** What each plan comes with, and the most one account can be given (from the server). */
+  protected planStorageGb = signal<Partial<Record<string, number>>>({});
+  protected maxStorageGb = signal(10000);
+  protected maxNotes = signal(2000);
+  /** The clinic's own slider steps in blocks of this many GB, up to this many blocks. */
+  protected blockGb = signal(50);
+  protected selfServeBlocks = signal(20);
   protected messages = signal<Message[]>([]);
   protected counts = signal<Partial<Record<string, number>>>({});
   protected unread = signal<{ app: number; landing: number }>({ app: 0, landing: 0 });
@@ -251,7 +307,14 @@ export class AdminPage {
     this.loading.set(true);
     try {
       if (tab === 'accounts') {
-        this.accounts.set((await this.api.get<{ data: Account[] }>('admin/accounts')).data);
+        const accounts = await this.api.get<{ data: Account[]; plan_storage_gb: Partial<Record<string, number>>;
+          max_storage_gb: number; max_notes: number; block_gb: number; self_serve_blocks: number }>('admin/accounts');
+        this.accounts.set(accounts.data);
+        this.planStorageGb.set(accounts.plan_storage_gb);
+        this.maxStorageGb.set(accounts.max_storage_gb);
+        this.maxNotes.set(accounts.max_notes);
+        this.blockGb.set(accounts.block_gb);
+        this.selfServeBlocks.set(accounts.self_serve_blocks);
         this.unread.set((await this.api.get<{ unread: { app: number; landing: number } }>('admin/messages', { source: 'app' }, true)).unread);
       } else {
         const r = await this.api.get<{ data: Message[]; counts: Record<string, number>; unread: { app: number; landing: number } }>(
@@ -267,7 +330,8 @@ export class AdminPage {
     }
   }
 
-  protected async updateAccount(a: Account, values: { plan?: string; active?: boolean }): Promise<void> {
+  protected async updateAccount(a: Account,
+    values: { plan?: string; active?: boolean; storage_limit?: number | null; notes?: string }): Promise<void> {
     this.busy.set(a.id);
     this.errors.set([]);
     try {
@@ -319,9 +383,25 @@ export class AdminPage {
     return [m.page, m.app_version ? 'v' + m.app_version : null, m.user_agent].filter(x => !!x).join(' · ');
   }
 
-  protected size(bytes: number): string {
-    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-    if (bytes < 1024 ** 3) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-    return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+  /** The space the account may use, in GB; emptied, it gets its plan's own space back. */
+  protected setSpace(a: Account, value: string): void {
+    const gb = value.trim();
+    void this.updateAccount(a, { storage_limit: gb === '' ? null : Number(gb) });
   }
+
+  /**
+   * How far the slider goes for an account: as far as the clinic's own does,
+   * or its allowance when an administrator has already typed a bigger one.
+   */
+  protected sliderMax(a: Account): number {
+    return Math.max(this.gb(a.storage_limit), a.plan_gb + this.blockGb() * this.selfServeBlocks());
+  }
+
+  /** How full the account is, 0–100. */
+  protected percent(a: Account): number {
+    return a.storage_limit > 0 ? Math.min(100, Math.round((a.storage_bytes / a.storage_limit) * 100)) : 100;
+  }
+
+  protected gb = gigabytes;
+  protected size = fileSize;
 }

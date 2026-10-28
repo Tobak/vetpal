@@ -8,8 +8,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * Every account with what an administrator needs to look after it: its plan,
  * whether it may sign in, the size of its clinic, the space its files take
- * and when it was last used. Reads across all accounts on purpose: only the
- * administration pages use it (App\Http\Middleware\EnsureAdmin).
+ * (against the space it is allowed) and when it was last used. Reads across
+ * all accounts on purpose: only the administration pages use it
+ * (App\Http\Middleware\EnsureAdmin).
  */
 class AccountRepository
 {
@@ -19,7 +20,7 @@ class AccountRepository
         $count = fn (string $table) => fn ($q) => $q->from($table)->selectRaw('COUNT(*)')->whereColumn("$table.user_id", 'u.id');
 
         return DB::table('users as u')
-            ->select('u.id', 'u.name', 'u.email', 'u.plan', 'u.active', 'u.is_admin', 'u.created_at')
+            ->select('u.id', 'u.name', 'u.email', 'u.plan', 'u.storage_limit', 'u.paid_blocks', 'u.notes', 'u.active', 'u.is_admin', 'u.created_at')
             ->selectSub($count('owners'), 'owners')
             ->selectSub($count('patients'), 'patients')
             ->selectSub($count('appointments'), 'appointments')
@@ -35,10 +36,10 @@ class AccountRepository
         return User::find($id);
     }
 
-    /** Plan, active and is_admin are not mass assignable (User::$fillable): set one by one, here only. */
+    /** Plan, storage_limit, notes, active and is_admin are not mass assignable (User::$fillable): set one by one, here only. */
     public function update(User $user, array $values): void
     {
-        foreach (array_intersect_key($values, array_flip(['plan', 'active'])) as $key => $value) {
+        foreach (array_intersect_key($values, array_flip(['plan', 'storage_limit', 'notes', 'active'])) as $key => $value) {
             $user->{$key} = $value;
         }
         $user->save();

@@ -7,13 +7,14 @@ use App\Services\AccountService;
 use App\Services\ImpersonationService;
 use App\Services\MessageService;
 use App\Services\SettingService;
+use App\Services\StorageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
  * The administration pages (administrators only, App\Http\Middleware\EnsureAdmin):
- *   GET   /admin/accounts                                     every account, its plan and size
- *   PATCH /admin/accounts/{id}        {plan?, active?}        change its plan, deactivate / activate it
+ *   GET   /admin/accounts                                     every account, its plan, size and file space
+ *   PATCH /admin/accounts/{id}        {plan?, storage_limit?, notes?, active?}  change its plan, its space (GB, null = the plan's) or the note kept about it, deactivate / activate it
  *   POST  /admin/accounts/{id}/impersonate                    a one-time token to open that account (log in as it)
  *   GET   /admin/messages?source=app|landing&status=          messages, newest first, with counts per status
  *   PATCH /admin/messages/{id}        {status?, reply?}       mark unread / read / answered; an answer marks it answered
@@ -30,13 +31,16 @@ class AdminController extends Controller
 
     public function accounts(): JsonResponse
     {
-        return response()->json(['data' => $this->accounts->all(), 'plans' => AccountService::PLANS]);
+        return response()->json(['data' => $this->accounts->all(), 'plans' => AccountService::PLANS,
+            'plan_storage_gb' => StorageService::PLAN_GB, 'max_storage_gb' => AccountService::MAX_STORAGE_GB,
+            'max_notes' => AccountService::MAX_NOTES,
+            'block_gb' => StorageService::BLOCK_GB, 'self_serve_blocks' => StorageService::SELF_SERVE_BLOCKS]);
     }
 
     public function updateAccount(Request $request, int $id): JsonResponse
     {
         return response()->json(['message' => __('Account updated.'),
-            'data' => $this->accounts->update($request->user(), $id, $request->only(['plan', 'active']))]);
+            'data' => $this->accounts->update($request->user(), $id, $request->only(['plan', 'storage_limit', 'notes', 'active']))]);
     }
 
     /** A one-time, short-lived token to open ($id)'s account; spent at once by POST /impersonate/start. */

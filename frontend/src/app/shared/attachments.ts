@@ -1,7 +1,9 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Subject } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
-import { Api, BACKEND, apiErrors } from '../core/api';
+import { Api, BACKEND, apiErrors, apiStatus } from '../core/api';
 import { looksLikeDicom } from '../core/dicom-file';
+import { filesFromDrop } from '../core/dropped-files';
 import { Dialog } from '../core/dialog';
 import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
@@ -47,6 +49,16 @@ export interface AttachmentList {
   dicom_max_mb: number;
 }
 
+/** Types the API accepts by themselves; DICOM is recognised by its content instead. */
+const UPLOAD_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+
+/**
+ * What to keep of a set of files: everything (files picked or dropped one by
+ * one — the server says what it won't take), a DICOM export's images only, or
+ * anything that can be attached (a dropped folder, which may hold either).
+ */
+type Keep = 'all' | 'dicom' | 'attachable';
+
 /** A file's address: shown in the browser by the logged-in API (never a public folder). */
 export function attachmentUrl(id: number): string {
   return `${BACKEND}/api/attachments/${id}/file`;
@@ -59,15 +71,24 @@ export function attachmentUrl(id: number): string {
  * DICOM images (X-ray, ultrasound…) are recognised by their content, also
  * from a whole export folder (other files in it are skipped); a study's
  * images are one row, opened in the viewer (/viewer) and deleted together.
+ *
+ * Folders can be dropped as well as picked. A dropped folder is read right
+ * through and only what can be attached is sent — an export holds a disc
+ * index, viewer programs and readme files beside the images.
  */
 @Component({
   selector: 'app-attachments',
   imports: [RouterLink, DatePicker, Icon],
   template: `
     @if (errors().length) {
-      <div class="alert alert-danger py-2"><ul class="mb-0">
-        @for (e of errors(); track $index) { <li>{{ e }}</li> }
-      </ul></div>
+      <div class="alert alert-danger py-2">
+        <ul class="mb-0">
+          @for (e of errors(); track $index) { <li>{{ e }}</li> }
+        </ul>
+        @if (full()) {
+          <a routerLink="/profile" fragment="space">{{ i18n.t('Ask for more space') }}</a>
+        }
+      </div>
     }
     <div class="attach-add">
       <select class="form-select form-select-sm" [attr.aria-label]="i18n.t('Type')" (change)="kind.set($any($event.target).value)">
@@ -78,14 +99,14 @@ export function attachmentUrl(id: number): string {
       <app-date-picker [small]="true" [value]="date()" (valueChange)="date.set($event)" [ariaLabel]="i18n.t('Document date')" />
       <label class="drop-zone" [class.over]="dragging()" [class.busy]="!!busy()"
              (dragover)="$event.preventDefault(); dragging.set(true)" (dragleave)="dragging.set(false)"
-             (drop)="$event.preventDefault(); dragging.set(false); add($event.dataTransfer?.files ?? null)">
+             (drop)="drop($event)">
         <input type="file" multiple class="visually-hidden" [disabled]="!!busy()"
                accept=".pdf,.jpg,.jpeg,.png,.webp,.dcm,application/pdf,image/jpeg,image/png,image/webp,application/dicom"
                (change)="add($any($event.target).files); $any($event.target).value = ''">
         @if (busy(); as name) {
           <span>{{ i18n.t('Uploading %s…', name) }}</span>
         } @else {
-          <strong>{{ i18n.t('Drop files here or click to choose') }}</strong>
+          <strong>{{ i18n.t('Drop files or a folder here, or click to choose') }}</strong>
           <small class="muted">{{ i18n.t('PDF, JPEG, PNG or WebP up to %d MB · DICOM up to %d MB', maxMb(), dicomMaxMb()) }}</small>
         }
       </label>
@@ -93,11 +114,29 @@ export function attachmentUrl(id: number): string {
       <label class="btn btn-outline-secondary btn-sm mb-0" [class.disabled]="!!busy()">
         {{ i18n.t('Choose a DICOM folder') }}
         <input type="file" multiple webkitdirectory class="visually-hidden" [disabled]="!!busy()"
-               (change)="add($any($event.target).files, true); $any($event.target).value = ''">
+               (change)="add($any($event.target).files, 'dicom'); $any($event.target).value = ''">
       </label>
     </div>
+    @if (busy()) {
+      <div class="attach-progress">
+        <div class="progress" role="progressbar" [attr.aria-valuenow]="percent()" aria-valuemin="0" aria-valuemax="100"
+             [attr.aria-label]="i18n.t('Uploading')">
+          <div class="progress-bar" [style.width.%]="percent()"></div>
+        </div>
+        <small class="muted text-nowrap">{{ i18n.t('%d of %d files', done(), total()) }}</small>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cancel()" [disabled]="cancelling()">
+          {{ i18n.t('Cancel') }}
+        </button>
+      </div>
+    }
+    @if (stopped(); as n) {
+      <div class="form-text">{{ i18n.t('Upload stopped: %d of %d files were attached.', n.done, n.total) }}</div>
+    }
     @if (skipped()) {
-      <div class="form-text">{{ i18n.t("Skipped %d files that aren't DICOM images.", skipped()) }}</div>
+      <div class="form-text">
+        {{ kept() === 'dicom' ? i18n.t("Skipped %d files that aren't DICOM images.", skipped())
+                              : i18n.t("Skipped %d files that can't be attached.", skipped()) }}
+      </div>
     }
 
     @if (loaded()) {
@@ -186,6 +225,23 @@ export class Attachments {
   protected dicomMaxMb = signal(100);
   /** Files of a chosen folder that weren't DICOM (left out). */
   protected skipped = signal(0);
+  /** Files dealt with and files in the run under way, for the progress bar. */
+  protected done = signal(0);
+  protected total = signal(0);
+  /** Of those, the ones actually attached (a skipped or refused file is not). */
+  protected attached = signal(0);
+  protected percent = computed(() => (this.total() ? Math.round((this.done() / this.total()) * 100) : 0));
+  /** Cancel asked for; the file in flight is dropped and the rest are left. */
+  protected cancelling = signal(false);
+  /** The clinic has filled its space: the error above says so, and where to ask for more. */
+  protected full = signal(false);
+  /** What a cancelled run managed to attach, shown once it has stopped. */
+  protected stopped = signal<{ done: number; total: number } | null>(null);
+  private cancelled = new Subject<void>();
+  /** The page has been left: don't ask the server for a list nobody will see. */
+  private gone = false;
+  /** What the last upload kept, so the count below the zone says the right thing. */
+  protected kept = signal<Keep>('all');
   /** One row per file, but one per DICOM study (its images in series and number order). */
   protected rows = computed<FileRow[]>(() => {
     const out: FileRow[] = [];
@@ -222,6 +278,12 @@ export class Attachments {
       const [patient, record] = [this.patientId(), this.recordId()];
       untracked(() => this.load(patient, record));
     });
+    // Leaving the page stops the upload: the file in flight is dropped and
+    // the rest are left, exactly as Cancel does.
+    inject(DestroyRef).onDestroy(() => {
+      this.gone = true;
+      this.cancel();
+    });
   }
 
   private async load(patient: string, record: string | null): Promise<void> {
@@ -233,37 +295,109 @@ export class Attachments {
     this.loaded.set(true);
   }
 
-  /** Upload files one by one; from a folder ($folder) only its DICOM images. */
-  protected async add(list: FileList | null, folder = false): Promise<void> {
-    if (!list?.length || this.busy()) return;
+  /**
+   * Everything dropped on the zone: loose files as they are, and a folder read
+   * right through, keeping only what can be attached.
+   */
+  protected async drop(event: DragEvent): Promise<void> {
+    event.preventDefault();
+    this.dragging.set(false);
+    if (!event.dataTransfer || this.busy()) return;
+    // Straight away, with nothing awaited before it: see core/dropped-files.
+    const dropped = await filesFromDrop(event.dataTransfer);
+    await this.add(dropped.files, dropped.folder ? 'attachable' : 'all');
+  }
+
+  /** Stop the run: the file in flight is dropped and the rest are left alone. */
+  protected cancel(): void {
+    if (!this.busy()) return;
+    this.cancelling.set(true);
+    this.cancelled.next();
+  }
+
+  /** Upload files one by one, keeping what $keep asks for. */
+  protected async add(list: File[] | FileList | null, keep: Keep = 'all'): Promise<void> {
+    if (!list || this.busy()) return;
+    const files = Array.from(list);
+    if (!files.length) return;
     this.errors.set([]);
     this.skipped.set(0);
-    for (const file of Array.from(list)) {
-      const dicom = await looksLikeDicom(file);
-      if (folder && (!dicom || file.name.toUpperCase() === 'DICOMDIR')) {
-        this.skipped.update(n => n + 1); // the disc's index, viewer programs, readme files…
-        continue;
-      }
-      const max = dicom ? this.dicomMaxMb() : this.maxMb();
-      if (file.size > max * 1024 * 1024) {
-        this.errors.update(e => [...e, this.i18n.t('%s: the file is larger than %d MB', file.name, max)]);
-        continue;
-      }
-      const body = new FormData();
-      body.append('file', file);
-      body.append('kind', this.kind());
-      if (this.date()) body.append('document_date', this.date()!);
-      if (this.recordId()) body.append('record_id', this.recordId()!);
-      this.busy.set(file.name);
-      try {
-        const r = await this.api.post<{ message: string }>(`patients/${encodeURIComponent(this.patientId())}/attachments`, body);
-        this.flash.next(r.message);
-      } catch (e) {
-        this.errors.update(x => [...x, ...apiErrors(e)]);
+    this.kept.set(keep);
+    this.stopped.set(null);
+    this.full.set(false);
+    this.cancelling.set(false);
+    this.done.set(0);
+    this.attached.set(0);
+    this.total.set(files.length);
+    let room = true;
+    for (const file of files) {
+      if (this.cancelling()) break;
+      room = await this.send(file, keep, files.length === 1);
+      this.done.update(n => n + 1); // every file counts towards the bar, sent or not
+      if (!room) break; // the space is full: the rest would be refused the same way
+    }
+    if (this.cancelling() || !room) this.stopped.set({ done: this.attached(), total: this.total() });
+    this.busy.set(null);
+    this.cancelling.set(false);
+    this.total.set(0);
+    if (!this.gone) await this.load(this.patientId(), this.recordId());
+  }
+
+  /**
+   * One file: skipped, refused for its size, or uploaded. Only a single file
+   * announces itself — a folder of 300 would be 300 messages, and the
+   * progress bar already says how it is going.
+   *
+   * False means stop: the clinic has filled its space (413), so every file
+   * after this one would be refused for the same reason. The server's own
+   * message says how much room there is.
+   */
+  private async send(file: File, keep: Keep, announce: boolean): Promise<boolean> {
+    const dicom = await looksLikeDicom(file);
+    if (!this.keeps(file, keep, dicom)) {
+      this.skipped.update(n => n + 1); // the disc's index, viewer programs, readme files…
+
+      return true;
+    }
+    const max = dicom ? this.dicomMaxMb() : this.maxMb();
+    if (file.size > max * 1024 * 1024) {
+      this.errors.update(e => [...e, this.i18n.t('%s: the file is larger than %d MB', file.name, max)]);
+
+      return true;
+    }
+    const body = new FormData();
+    body.append('file', file);
+    body.append('kind', this.kind());
+    if (this.date()) body.append('document_date', this.date()!);
+    if (this.recordId()) body.append('record_id', this.recordId()!);
+    this.busy.set(file.name);
+    try {
+      const r = await this.api.post<{ message: string }>(`patients/${encodeURIComponent(this.patientId())}/attachments`,
+        body, this.cancelled, true);
+      if (announce) this.flash.next(r.message);
+      this.attached.update(n => n + 1);
+    } catch (e) {
+      // A cancelled request rejects too: that isn't something to report.
+      if (this.cancelling()) return true;
+      this.errors.update(x => [...x, ...apiErrors(e)]);
+      if (apiStatus(e) === 413) {
+        this.full.set(true);
+
+        return false;
       }
     }
-    this.busy.set(null);
-    await this.load(this.patientId(), this.recordId());
+
+    return true;
+  }
+
+  /**
+   * Whether a file out of a folder is worth sending. Files picked one by one
+   * are all sent, so the server can say what is wrong with one.
+   */
+  private keeps(file: File, keep: Keep, dicom: boolean): boolean {
+    if (keep === 'all') return true;
+    if (file.name.toUpperCase() === 'DICOMDIR') return false; // the disc's index, not an image
+    return keep === 'dicom' ? dicom : dicom || UPLOAD_TYPES.includes(file.type);
   }
 
   /** Delete a file — or a DICOM study, all its images. */

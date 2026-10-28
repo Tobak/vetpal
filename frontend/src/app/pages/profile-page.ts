@@ -1,9 +1,21 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { apiErrors } from '../core/api';
+import { Api, apiErrors } from '../core/api';
 import { Auth } from '../core/auth';
 import { offerToSavePassword } from '../core/credentials';
 import { I18n, LANGS, Lang } from '../core/i18n';
 import { Icon } from '../shared/icons';
+import { fileSize, gigabytes } from '../shared/sizes';
+
+/** How full the clinic is, and the room it may add to its plan by itself. */
+interface Storage {
+  used: number; limit: number; percent: number; warn: boolean; full: boolean;
+  /** GB: what the plan comes with, and the range the clinic may choose. */
+  plan_gb: number; min_gb: number; max_gb: number;
+  /** Room is added in blocks of this many GB, at this price a month — not charged yet. */
+  block_gb: number; block_price_eur: number; blocks: number;
+  /** What the plan itself costs a month, so the clinic sees its total (plans.txt). */
+  plan_price_eur: number;
+}
 
 /** What a section of the page says after saving: done, or what went wrong. */
 interface Outcome { ok?: string; errors?: string[] }
@@ -11,7 +23,9 @@ interface Outcome { ok?: string; errors?: string[] }
 /**
  * /profile — the signed-in user's settings: name and email (a new email
  * needs the current password), password (other devices are signed out),
- * and the language, which the account keeps for every device.
+ * the language, which the account keeps for every device, and the room its
+ * files may take: the slider adds blocks on top of what the plan comes with
+ * and never goes below it. Nothing is charged for the extra room yet.
  */
 @Component({
   selector: 'app-profile-page',
@@ -95,6 +109,65 @@ interface Outcome { ok?: string; errors?: string[] }
           }
         </select>
       </div>
+
+      <!-- File space: added in blocks on top of the plan, never below it. Nothing is charged yet. -->
+      @if (storage(); as s) {
+        <div class="card card-body mb-3" id="space">
+          <h2 class="h5">{{ i18n.t('Space') }}</h2>
+          @if (space().ok) { <div class="alert alert-success">{{ i18n.t(space().ok!) }}</div> }
+          @for (e of space().errors ?? []; track $index) { <div class="alert alert-danger">{{ i18n.t(e) }}</div> }
+
+          <p class="mb-2">{{ i18n.t('Your files take %s of %s.', size(s.used), size(s.limit)) }}</p>
+          <div class="progress mb-3" style="height: .5rem" role="progressbar" [attr.aria-valuenow]="s.percent"
+               aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="i18n.t('Space')">
+            <div class="progress-bar" [class.bg-warning]="s.warn && !s.full" [class.bg-danger]="s.full"
+                 [style.width.%]="s.percent"></div>
+          </div>
+
+          <label class="form-label" for="profile-space">{{ i18n.t('Room for your files') }}</label>
+          @if (s.blocks > 0) {
+            <div class="form-text mt-0">{{ i18n.t('Space you have already taken on stays with you — write to us to give it up.') }}</div>
+          }
+          <input class="form-range" id="profile-space" type="range" [min]="s.min_gb" [max]="s.max_gb" [step]="s.block_gb"
+                 [value]="chosenGb(s)" [disabled]="busy() === 'space'"
+                 (input)="chosen.set(+$any($event.target).value)">
+          <div class="d-flex justify-content-between small muted">
+            <span>{{ s.min_gb }} GB</span>
+            <span>{{ s.max_gb }} GB</span>
+          </div>
+
+          <p class="mt-3 mb-1"><strong>{{ chosenGb(s) }} GB</strong></p>
+
+          <!-- All three follow the slider, so what a drag would cost is plain before saving. -->
+          <div class="space-rates mb-2">
+            <div><span>{{ i18n.t('Plan') }}</span><span>€{{ s.plan_price_eur }}</span></div>
+            <div>
+              <span>{{ i18n.t('Extra space') }}
+                @if (extraBlocks(s) > 0) {
+                  <small class="muted">{{ i18n.t('%d GB on top of your plan’s %d GB.', extraBlocks(s) * s.block_gb, s.plan_gb) }}</small>
+                }
+              </span>
+              <span>€{{ extraBlocks(s) * s.block_price_eur }}</span>
+            </div>
+            <div class="total">
+              <span>{{ i18n.t('Monthly rate') }}</span>
+              <span>€{{ s.plan_price_eur + extraBlocks(s) * s.block_price_eur }}</span>
+            </div>
+          </div>
+          <p class="muted small mb-2">
+            {{ i18n.t('Prices without VAT.') }}
+            @if (extraBlocks(s) > 0) {
+              {{ i18n.t('Nothing is charged yet — we will get in touch first.') }}
+            } @else {
+              {{ i18n.t('The space your plan comes with. Drag the slider to ask for more.') }}
+            }
+          </p>
+          <div>
+            <button class="btn btn-primary" type="button" [disabled]="busy() === 'space' || !changed(s)"
+                    (click)="saveSpace(chosenGb(s))">{{ i18n.t('Save') }}</button>
+          </div>
+        </div>
+      }
     </div>
   `,
 })
@@ -106,7 +179,15 @@ export class ProfilePage {
   protected details = signal<Outcome>({});
   protected password = signal<Outcome>({});
   protected language = signal<Outcome>({});
-  protected busy = signal<'details' | 'password' | null>(null);
+  protected space = signal<Outcome>({});
+  protected busy = signal<'details' | 'password' | 'space' | null>(null);
+
+  private api = inject(Api);
+  protected storage = signal<Storage | null>(null);
+  /** The GB the slider is on, while it differs from what is saved. */
+  protected chosen = signal<number | null>(null);
+  protected size = fileSize;
+  protected gb = gigabytes;
   protected showPasswords = signal(false);
 
   /** The email as typed; asking for the password only once it differs from the account's. */
@@ -117,6 +198,54 @@ export class ProfilePage {
     const typed = this.typedEmail();
     return typed !== null && typed.trim().toLowerCase() !== (this.auth.user()?.email ?? '');
   });
+
+  constructor() {
+    void this.loadStorage();
+  }
+
+  private async loadStorage(): Promise<void> {
+    try {
+      this.storage.set((await this.api.get<{ storage: Storage }>('user/storage')).storage);
+      // Arriving from an "Ask for more space" link: the card is the last on the
+      // page and only in it once its numbers are here, so bring it into view
+      // after Angular has drawn it.
+      if (location.hash === '#space') {
+        setTimeout(() => document.getElementById('space')?.scrollIntoView({ block: 'center' }));
+      }
+    } catch (e) {
+      this.space.set({ errors: apiErrors(e) });
+    }
+  }
+
+  /** The GB the slider shows: what is being dragged, else the space the clinic has. */
+  protected chosenGb(s: Storage): number {
+    return this.chosen() ?? this.gb(s.limit);
+  }
+
+  /** Blocks asked for on top of the plan's own space (what would be charged). */
+  protected extraBlocks(s: Storage): number {
+    return Math.max(0, Math.ceil((this.chosenGb(s) - s.min_gb) / s.block_gb));
+  }
+
+  /** Whether the slider is somewhere other than the space the clinic has. */
+  protected changed(s: Storage): boolean {
+    return this.chosenGb(s) !== this.gb(s.limit);
+  }
+
+  protected async saveSpace(gb: number): Promise<void> {
+    this.busy.set('space');
+    this.space.set({});
+    try {
+      const saved = await this.api.put<{ message: string; storage: Storage }>('user/storage', { gb });
+      this.storage.set(saved.storage);
+      this.chosen.set(null);
+      this.space.set({ ok: saved.message });
+    } catch (e) {
+      this.space.set({ errors: apiErrors(e) });
+    } finally {
+      this.busy.set(null);
+    }
+  }
 
   protected async saveDetails(event: Event, name: string, email: string, currentPassword: string): Promise<void> {
     event.preventDefault();

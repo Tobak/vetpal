@@ -125,6 +125,82 @@ class AdminControllerTest extends TestCase
         $this->assertSame(1, DB::table('patients')->where('user_id', $this->user->id)->count());
     }
 
+    /** What each clinic's files take, against what it may take, and giving one account more room. */
+    public function test_the_space_an_account_uses_and_the_space_it_is_allowed(): void
+    {
+        $gb = 1024 * 1024 * 1024;
+        $this->makePatient();
+        DB::table('attachments')->insert(['user_id' => $this->user->id, 'patient_id' => 'P001', 'kind' => 'lab',
+            'title' => 'Ούρα', 'original_name' => 'oura.pdf', 'mime' => 'application/pdf', 'size' => 3 * $gb,
+            'sha256' => str_repeat('a', 64), 'path' => 'attachments/one.pdf', 'created_at' => now()]);
+
+        $clinic = fn () => collect($this->actingAs($this->admin)->getJson('/api/admin/accounts')->assertOk()->json('data'))
+            ->firstWhere('email', 'vet@example.com');
+        $this->actingAs($this->admin)->getJson('/api/admin/accounts')->assertOk()
+            ->assertJsonPath('plan_storage_gb.basic', 5)->assertJsonPath('plan_storage_gb.pro', 150);
+
+        // On Basic, with no allowance of its own: the plan's 5 GB, 3 GB of them used.
+        $this->assertSame([3 * $gb, 5 * $gb, false], [$clinic()['storage_bytes'], $clinic()['storage_limit'], $clinic()['storage_limit_own']]);
+
+        // Given 400 GB of its own, which stays with it through a change of plan.
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['storage_limit' => 400])
+            ->assertOk()->assertJsonPath('data.storage_limit', 400 * $gb)->assertJsonPath('data.storage_limit_own', true);
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['plan' => 'clinic'])
+            ->assertOk()->assertJsonPath('data.storage_limit', 400 * $gb);
+
+        // Emptied, it goes back to the plan's own space.
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['storage_limit' => null])
+            ->assertOk()->assertJsonPath('data.storage_limit', 50 * $gb)->assertJsonPath('data.storage_limit_own', false);
+
+        // Part of a gigabyte, to two decimals.
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['storage_limit' => 0.5])
+            ->assertOk()->assertJsonPath('data.storage_limit', (int) ($gb / 2));
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['storage_limit' => '2.25'])
+            ->assertOk()->assertJsonPath('data.storage_limit', (int) (2.25 * $gb));
+
+        // 0 is allowed: it keeps what it has and can upload nothing more.
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['storage_limit' => 0])
+            ->assertOk()->assertJsonPath('data.storage_limit', 0)->assertJsonPath('data.storage_limit_own', true);
+        $this->assertSame(0, $this->user->fresh()->storage_limit);
+
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['storage_limit' => null])->assertOk();
+        // What the account comes to a month: its plan, plus EUR 4 for each block it bought.
+        // It is on Clinic by now, and has bought nothing.
+        $this->assertSame([29, 0, 29], [$clinic()['plan_price_eur'], $clinic()['space_price_eur'], $clinic()['monthly_rate_eur']]);
+
+        // An administrator giving it room is not a sale: the rate stays where it was.
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['storage_limit' => 600])
+            ->assertOk()->assertJsonPath('data.storage_limit', 600 * $gb)
+            ->assertJsonPath('data.paid_blocks', 0)
+            ->assertJsonPath('data.space_price_eur', 0)
+            ->assertJsonPath('data.monthly_rate_eur', 29)
+            ->assertJsonPath('data.plan_gb', 50)->assertJsonPath('data.bought_gb', 0);
+
+        // Only the clinic choosing more space in its own settings is charged for it.
+        $this->user->refresh()->forceFill(['paid_blocks' => 2])->save();
+        $this->assertSame([8, 37, 100], [$clinic()['space_price_eur'], $clinic()['monthly_rate_eur'], $clinic()['bought_gb']]);
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['storage_limit' => 80])
+            ->assertOk()->assertJsonPath('data.monthly_rate_eur', 37)   // untouched by the new allowance
+            ->assertJsonPath('data.paid_blocks', 2);
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['storage_limit' => null])->assertOk();
+
+        // The note kept about the account, which the clinic never sees.
+        $this->assertNull($clinic()['notes']);
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['notes' => '  Ζήτησε 100 GB
+Τιμολόγηση ετήσια  '])
+            ->assertOk()->assertJsonPath('data.notes', 'Ζήτησε 100 GB
+Τιμολόγηση ετήσια');
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['notes' => '   '])
+            ->assertOk()->assertJsonPath('data.notes', null); // emptied
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['notes' => str_repeat('x', 2001)])
+            ->assertUnprocessable();
+        foreach ([-5, 'lots', 2.555, 10000.01, 10001] as $bad) {
+            $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['storage_limit' => $bad])
+                ->assertUnprocessable();
+        }
+        $this->assertNull($this->user->fresh()->storage_limit);
+    }
+
     public function test_messages_by_source_and_status_marked_and_answered(): void
     {
         $this->api()->postJson('/api/support', ['category' => 'question', 'message' => 'Πώς βάζω DICOM;'])->assertCreated();

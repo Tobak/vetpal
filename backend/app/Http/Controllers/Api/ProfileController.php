@@ -14,6 +14,8 @@ use Illuminate\Validation\Rule;
  *   PUT /user/details   {name, email, current_password}            a new email needs the current password
  *   PUT /user/password  {current_password, password, password_confirmation}
  *   PUT /user/locale    {locale}                                   en | el | es | it
+ *   GET /user/storage                                               what its files take, and the room it can add
+ *   PUT /user/storage   {gb}                                        at least its plan's space; nothing is charged yet
  */
 class ProfileController extends Controller
 {
@@ -49,5 +51,17 @@ class ProfileController extends Controller
         $data = $request->validate(['locale' => ['required', Rule::in(SetLocale::LOCALES)]]);
 
         return response()->json(['user' => $this->profile->setLocale($request->user(), $data['locale'])]);
+    }
+
+    public function storage(Request $request): JsonResponse
+    {
+        return response()->json(['storage' => $this->profile->storage($request->user())]);
+    }
+
+    /** The clinic's own space. The range it may choose is checked by App\Services\StorageService. */
+    public function setStorage(Request $request): JsonResponse
+    {
+        return response()->json(['message' => __('Your space was saved.'),
+            'storage' => $this->profile->setStorage($request->user(), $request->input('gb'))]);
     }
 }

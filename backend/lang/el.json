@@ -257,5 +257,10 @@
     "The answer to the check is not right: try the new question.": "Η απάντηση στον έλεγχο δεν είναι σωστή: δοκιμάστε τη νέα ερώτηση.",
     "VetPal is being maintained right now. Please try again shortly.": "Το VetPal βρίσκεται σε συντήρηση αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο.",
     "The site is now in maintenance.": "Ο ιστότοπος μπήκε σε συντήρηση.",
-    "The site is open again.": "Ο ιστότοπος λειτουργεί ξανά."
+    "The site is open again.": "Ο ιστότοπος λειτουργεί ξανά.",
+    "Space": "Χώρος",
+    ":field: GB between 0 and :max, with at most :decimals decimals, or empty for what the plan comes with": ":field: GB από 0 έως :max, με έως :decimals δεκαδικά, ή κενό για τον χώρο του πλάνου",
+    "Your space was saved.": "Ο χώρος σας αποθηκεύτηκε.",
+    ":field: GB between :min and :max, with at most :decimals decimals": ":field: GB από :min έως :max, με έως :decimals δεκαδικά",
+    "No room left for more files: this clinic uses :used of :limit. Delete files you no longer need.": "Δεν υπάρχει άλλος χώρος για αρχεία: το κτηνιατρείο χρησιμοποιεί :used από :limit. Διαγράψτε αρχεία που δεν χρειάζεστε."
 }

@@ -47,6 +47,9 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     Route::put('/user/details', [ProfileController::class, 'details']);
     Route::put('/user/password', [ProfileController::class, 'password']);
     Route::put('/user/locale', [ProfileController::class, 'locale']);
+    // The clinic's own file space: at least what its plan comes with, in blocks it adds itself (not charged yet).
+    Route::get('/user/storage', [ProfileController::class, 'storage']);
+    Route::put('/user/storage', [ProfileController::class, 'setStorage']);
 
     // Messages to whoever runs VetPal (suggestions, problems…), and the answers.
     Route::get('/support', [MessageController::class, 'index']);

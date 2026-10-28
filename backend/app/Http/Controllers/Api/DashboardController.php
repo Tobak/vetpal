@@ -14,6 +14,6 @@ class DashboardController extends Controller
     {
         $date = $request->query('date');
 
-        return response()->json($dashboard->summary(is_string($date) ? $date : ''));
+        return response()->json($dashboard->summary(is_string($date) ? $date : '', $request->user()));
     }
 }

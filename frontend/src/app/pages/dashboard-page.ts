@@ -5,6 +5,7 @@ import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
 import { Meta } from '../core/meta';
 import { DatePicker } from '../shared/date-picker';
+import { fileSize } from '../shared/sizes';
 
 interface Dashboard {
   date: string;
@@ -16,6 +17,8 @@ interface Dashboard {
     id: number; due_date: string; days_left: number; number: number; total: number; reminder_id: string; title: string; notes: string | null;
     patient_id: string; patient: string; owner: string; owner_phone: string | null;
   }[];
+  /** How full the clinic's file space is; `warn` from 80% on, `full` when nothing more can be uploaded. */
+  storage?: { used: number; limit: number; percent: number; warn: boolean; full: boolean };
   /** Materials at or below their minimum, and batches with stock left expiring within 60 days (days_left < 0: expired). */
   stock: {
     low: { product_id: string; name: string; category: string; unit: string | null; stock: number; min_stock: number }[];
@@ -37,6 +40,14 @@ interface Dashboard {
   template: `
     <h1 class="h3">{{ i18n.t('Dashboard') }}</h1>
     @if (data(); as d) {
+      <!-- Said once the space is nearly gone, so nobody meets the limit only when an upload is refused. -->
+      @if (d.storage?.warn) {
+        <div class="alert" [class]="d.storage!.full ? 'alert-danger' : 'alert-warning'">
+          {{ i18n.t('Your files take %s of %s.', size(d.storage!.used), size(d.storage!.limit)) }}
+          {{ i18n.t('When the space is full no more files can be uploaded. Delete files you no longer need.') }}
+          <a routerLink="/profile" fragment="space">{{ i18n.t('Ask for more space') }}</a>
+        </div>
+      }
       <div class="row g-3 mb-4">
         @for (t of tables; track t) {
           <div class="col-6 col-md-4 col-lg-3 col-xl">
@@ -204,6 +215,8 @@ export class DashboardPage {
   protected data = signal<Dashboard | null>(null);
   protected tables = [...this.meta.names(false), ...this.meta.names(true)];
   protected readonly today = ymd(new Date());
+  /** For the space warning. */
+  protected size = fileSize;
   /** How far ahead notifications show (the backend's NotificationService::SHOW_DAYS_BEFORE). */
   protected readonly notificationDays = 7;
   /** How far ahead expiring batches show (the backend's StockService::EXPIRY_DAYS). */

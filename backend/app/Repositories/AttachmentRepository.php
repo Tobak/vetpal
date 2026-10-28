@@ -72,6 +72,12 @@ class AttachmentRepository
         return (int) DB::table('attachments')->insertGetId(Tenant::row('attachments', $row));
     }
 
+    /** Bytes this clinic's files take: every row carries its own size. */
+    public function usedBytes(): int
+    {
+        return (int) Tenant::table('attachments')->sum('size');
+    }
+
     public function delete(int $id): int
     {
         return Tenant::table('attachments')->where('id', $id)->delete();

@@ -41,7 +41,7 @@ class AttachmentService
     /** Photos are stored at most this wide/tall, as JPEG (which also drops camera metadata such as GPS). */
     private const PHOTO_SIZE = 800;
 
-    public function __construct(private AttachmentRepository $attachments) {}
+    public function __construct(private AttachmentRepository $attachments, private StorageService $storage) {}
 
     /** A patient's files (or one visit's), newest first, without photos. */
     public function list(string $patientId, ?string $recordId = null): array
@@ -262,6 +262,8 @@ class AttachmentService
     private function store(string $patientId, string $kind, string $title, ?string $date, ?string $recordId, string $name, string $mime, string $bytes, string $ext, ?int $userId, ?string $source = null, ?string $sourceUrl = null, ?array $dicom = null): array
     {
         $path = 'attachments/'.Str::uuid()->toString().'.'.$ext;
+        // Every file the clinic keeps passes through here, so this is where its space is checked.
+        $this->storage->checkRoomFor(strlen($bytes));
         $this->disk()->put($path, $bytes);
         try {
             $id = $this->attachments->insert([

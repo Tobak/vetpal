@@ -8,27 +8,69 @@ use App\Repositories\AccountRepository;
 
 /**
  * The administrators' view of the accounts: each one's plan, whether it may
- * sign in, how big its clinic is. A deactivated account is signed out at
- * once and can't sign in again until it is activated.
+ * sign in, how big its clinic is and how much of its file space is used. A
+ * deactivated account is signed out at once and can't sign in again until it
+ * is activated.
+ *
+ * An account's file space is its plan's (App\Services\StorageService::PLAN_GB)
+ * until an administrator gives that one account its own allowance, which then
+ * stays with it through a change of plan — so extra space can be sold without
+ * moving the clinic to another plan.
  */
 class AccountService
 {
     public const PLANS = ['trial', 'basic', 'clinic', 'pro'];
 
+    /** How long a note an administrator may keep about one account. */
+    public const MAX_NOTES = 2000;
+
+    /** The most space one account can be given, in GB: a guard against a typo, not a policy. 0 is allowed and means no room at all. */
+    public const MAX_STORAGE_GB = 10000;
+
+    /** Space is set in GB to this many decimals, so half a gigabyte or a quarter of one can be given. */
+    public const STORAGE_DECIMALS = 2;
+
     public function __construct(private AccountRepository $accounts) {}
 
     public function all(): array
     {
-        return array_map(fn (object $a) => [
-            'id' => (int) $a->id, 'name' => $a->name, 'email' => $a->email, 'plan' => $a->plan,
-            'active' => (bool) $a->active, 'is_admin' => (bool) $a->is_admin, 'created_at' => $a->created_at,
-            'owners' => (int) $a->owners, 'patients' => (int) $a->patients, 'appointments' => (int) $a->appointments,
-            'storage_bytes' => (int) $a->storage_bytes, 'unread_messages' => (int) $a->unread_messages,
-            'last_active' => $a->last_active ? date('Y-m-d H:i', (int) $a->last_active) : null,
-        ], $this->accounts->all());
+        return array_map(function (object $a) {
+            $plan = (string) $a->plan;
+            // What it may use: its own allowance when it has one, else its plan's.
+            $limit = $a->storage_limit !== null ? (int) $a->storage_limit : StorageService::planLimit($plan);
+            // What it is charged for is what it bought, never what an administrator allowed it.
+            $blocks = max(0, (int) $a->paid_blocks);
+            $paid = StorageService::paidGb($plan, $blocks);
+
+            return [
+                'id' => (int) $a->id, 'name' => $a->name, 'email' => $a->email, 'plan' => $a->plan,
+                'active' => (bool) $a->active, 'is_admin' => (bool) $a->is_admin, 'created_at' => $a->created_at,
+                'owners' => (int) $a->owners, 'patients' => (int) $a->patients, 'appointments' => (int) $a->appointments,
+                'storage_bytes' => (int) $a->storage_bytes, 'unread_messages' => (int) $a->unread_messages,
+                'storage_limit' => $limit,
+                'storage_limit_own' => $a->storage_limit !== null,
+                // The space its rate buys: the plan's own, plus the blocks it bought.
+                // Raising the allowance below does not change these.
+                'paid_blocks' => $blocks,
+                'plan_gb' => $paid['plan'],
+                'bought_gb' => $paid['bought'],
+                // What it comes to a month, without VAT: its plan plus the space above it (plans.txt).
+                'plan_price_eur' => StorageService::planPrice($plan),
+                'space_price_eur' => $blocks * StorageService::BLOCK_PRICE_EUR,
+                'monthly_rate_eur' => StorageService::monthlyRate($plan, $blocks),
+                // Only administrators ever see this.
+                'notes' => $a->notes,
+                'last_active' => $a->last_active ? date('Y-m-d H:i', (int) $a->last_active) : null,
+            ];
+        }, $this->accounts->all());
     }
 
-    /** Change an account's plan and / or whether it may sign in; never one's own access. */
+    /**
+     * Change an account's plan, its file space, the note kept about it and /
+     * or whether it may sign in; never one's own access. A storage_limit of
+     * null (or '') gives the account its plan's space back; 0 leaves it no
+     * room for new files, while everything it already has stays readable.
+     */
     public function update(User $admin, int $id, array $input): array
     {
         $user = $this->accounts->find($id) ?? throw RecordException::notFound();
@@ -38,6 +80,19 @@ class AccountService
                 throw new RecordException([__(':field: invalid value', ['field' => __('Plan')])]);
             }
             $values['plan'] = $input['plan'];
+        }
+        if (array_key_exists('storage_limit', $input)) {
+            $values['storage_limit'] = $this->storageLimit($input['storage_limit']);
+        }
+        if (array_key_exists('notes', $input)) {
+            if (! is_string($input['notes']) && $input['notes'] !== null) {
+                throw new RecordException([__(':field: invalid value', ['field' => __('Notes')])]);
+            }
+            $note = trim((string) $input['notes']);
+            if (mb_strlen($note) > self::MAX_NOTES) {
+                throw new RecordException([__(':field: too long (max :max characters)', ['field' => __('Notes'), 'max' => self::MAX_NOTES])]);
+            }
+            $values['notes'] = $note === '' ? null : $note;
         }
         if (array_key_exists('active', $input)) {
             if (! is_bool($input['active'])) {
@@ -54,5 +109,24 @@ class AccountService
         }
 
         return collect($this->all())->firstWhere('id', $user->id);
+    }
+
+    /**
+     * GB from an administrator as bytes, to STORAGE_DECIMALS decimals (0.5 GB
+     * is 536870912); null for "whatever the plan comes with", 0 for no room
+     * at all (nothing more can be uploaded).
+     */
+    private function storageLimit(mixed $gb): ?int
+    {
+        if ($gb === null || $gb === '') {
+            return null;
+        }
+        $value = is_numeric($gb) ? (float) $gb : -1.0;
+        if ($value < 0 || $value > self::MAX_STORAGE_GB || round($value, self::STORAGE_DECIMALS) !== $value) {
+            throw new RecordException([__(':field: GB between 0 and :max, with at most :decimals decimals, or empty for what the plan comes with',
+                ['field' => __('Space'), 'max' => self::MAX_STORAGE_GB, 'decimals' => self::STORAGE_DECIMALS])]);
+        }
+
+        return (int) round($value * 1024 * 1024 * 1024);
     }
 }

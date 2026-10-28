@@ -14,7 +14,7 @@ class DashboardControllerTest extends TestCase
     {
         $summary = ['date' => '2026-11-02', 'counts' => ['owners' => 3], 'upcoming' => [['id' => 'A001']]];
         $service = Mockery::mock(DashboardService::class);
-        $service->shouldReceive('summary')->once()->with('2026-11-02')->andReturn($summary);
+        $service->shouldReceive('summary')->once()->with('2026-11-02', null)->andReturn($summary);
 
         $response = (new DashboardController)(Request::create('/api/dashboard', 'GET', ['date' => '2026-11-02']), $service);
         $this->assertSame(200, $response->getStatusCode());
@@ -24,7 +24,7 @@ class DashboardControllerTest extends TestCase
     public function test_missing_or_non_string_date_means_the_default(): void
     {
         $service = Mockery::mock(DashboardService::class);
-        $service->shouldReceive('summary')->twice()->with('')->andReturn(['date' => 'x', 'counts' => [], 'upcoming' => []]);
+        $service->shouldReceive('summary')->twice()->with('', null)->andReturn(['date' => 'x', 'counts' => [], 'upcoming' => []]);
 
         (new DashboardController)(Request::create('/api/dashboard'), $service);
         (new DashboardController)(Request::create('/api/dashboard', 'GET', ['date' => ['2026-11-02']]), $service);

@@ -25,6 +25,18 @@ class UserRepository
         $user->fill($values)->save();
     }
 
+    /**
+     * The space the clinic has bought: the allowance and the blocks charged
+     * for, which only ever move together. Not mass assignable
+     * (User::$fillable), like plan and active, so they are set here.
+     */
+    public function setBoughtSpace(User $user, int $bytes, int $blocks): void
+    {
+        $user->storage_limit = $bytes;
+        $user->paid_blocks = $blocks;
+        $user->save();
+    }
+
     /** End the user's sessions in other browsers (stored in the database), keeping $keep. Returns how many. */
     public function endOtherSessions(int $userId, string $keep): int
     {

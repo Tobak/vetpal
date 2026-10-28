@@ -4,6 +4,7 @@ namespace Tests\Feature\Http\Controllers\Api;
 
 use App\Services\AttachmentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\CreatesClinicRecords;
 use Tests\Concerns\MakesDicom;
@@ -107,6 +108,32 @@ class AttachmentControllerTest extends TestCase
         $this->api()->deleteJson("/api/patients/$patient->patient_id/studies/1.2.826.0.1.3680043.2.1125.1")->assertOk()->assertJsonPath('message', '2 files deleted.');
         $this->api()->deleteJson("/api/patients/$patient->patient_id/studies/1.2.826.0.1.3680043.2.1125.1")->assertNotFound();
         $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    /**
+     * A clinic that has filled its space can still read everything it has:
+     * only new uploads are refused, and nothing of the refused file is kept.
+     */
+    public function test_uploads_stop_when_the_clinic_has_filled_its_space(): void
+    {
+        $patient = $this->makePatient();
+        $this->user->storage_limit = 0; // no room at all
+        $this->user->save();
+
+        $response = $this->api()->post("/api/patients/$patient->patient_id/attachments",
+            ['file' => $this->pdf('Ούρα.pdf'), 'kind' => 'lab'], ['Accept' => 'application/json'])->assertStatus(413);
+        $this->assertStringContainsString('No room left for more files', (string) $response->json('message'));
+        $this->assertSame(0, DB::table('attachments')->where('user_id', $this->user->id)->count());
+        $this->assertSame([], Storage::disk('local')->files('attachments'));
+
+        // Reading the clinic's files is never refused for lack of room.
+        $this->api()->getJson("/api/patients/$patient->patient_id/attachments")->assertOk();
+
+        // Given room, the same upload goes through.
+        $this->user->storage_limit = null;
+        $this->user->save();
+        $this->api()->post("/api/patients/$patient->patient_id/attachments",
+            ['file' => $this->pdf('Ούρα.pdf'), 'kind' => 'lab'], ['Accept' => 'application/json'])->assertCreated();
     }
 
     public function test_everything_needs_a_login_even_without_asking_for_json(): void

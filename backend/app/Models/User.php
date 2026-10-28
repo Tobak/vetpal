@@ -56,6 +56,8 @@ class User extends Authenticatable
             // Set by administrators only (never mass assignable): App\Services\AccountService, vetpal:admin.
             'active' => 'boolean',
             'is_admin' => 'boolean',
+            'storage_limit' => 'integer',
+            'paid_blocks' => 'integer',
         ];
     }
 }

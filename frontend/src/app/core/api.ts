@@ -1,6 +1,6 @@
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { Observable, firstValueFrom, takeUntil } from 'rxjs';
 import { BACKGROUND } from './loading';
 
 /**
@@ -30,8 +30,17 @@ export class Api {
     }));
   }
 
-  post<T>(path: string, body: unknown = {}): Promise<T> {
-    return firstValueFrom(this.http.post<T>(`${BACKEND}/api/${path}`, body));
+  /**
+   * With `cancel`, the request is dropped as soon as that fires and the
+   * promise rejects — so a long upload can be stopped part way. With
+   * `background` it doesn't show the loading screen (an upload has a progress
+   * bar of its own).
+   */
+  post<T>(path: string, body: unknown = {}, cancel?: Observable<unknown>, background = false): Promise<T> {
+    const request = this.http.post<T>(`${BACKEND}/api/${path}`, body,
+      { context: new HttpContext().set(BACKGROUND, background) });
+
+    return firstValueFrom(cancel ? request.pipe(takeUntil(cancel)) : request);
   }
 
   put<T>(path: string, body: unknown): Promise<T> {
@@ -72,6 +81,10 @@ function toParams(params: Params): HttpParams {
 }
 
 /** The user-facing message of a failed API call (validation errors first). */
+export function apiStatus(err: unknown): number | undefined {
+  return (err as { status?: number } | null)?.status;
+}
+
 export function apiErrors(err: unknown): string[] {
   const e = err as { status?: number; error?: { errors?: unknown; message?: string } };
   const errors = e?.error?.errors;

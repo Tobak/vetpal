@@ -5,6 +5,7 @@ namespace Tests\Unit\Services;
 use App\Exceptions\RecordException;
 use App\Repositories\AttachmentRepository;
 use App\Services\AttachmentService;
+use App\Services\StorageService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
@@ -20,6 +21,9 @@ class AttachmentServiceTest extends TestCase
 
     private MockInterface&AttachmentRepository $repo;
 
+    /** Room for everything unless a test says otherwise. */
+    private MockInterface&StorageService $storage;
+
     private AttachmentService $service;
 
     protected function setUp(): void
@@ -29,7 +33,9 @@ class AttachmentServiceTest extends TestCase
         Storage::fake('local');
         $this->repo = Mockery::mock(AttachmentRepository::class);
         $this->repo->shouldReceive('patientExists')->andReturnUsing(fn ($id) => $id === 'P001')->byDefault();
-        $this->service = new AttachmentService($this->repo);
+        $this->storage = Mockery::mock(StorageService::class);
+        $this->storage->shouldReceive('checkRoomFor')->byDefault();
+        $this->service = new AttachmentService($this->repo, $this->storage);
     }
 
     protected function tearDown(): void

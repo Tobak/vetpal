@@ -9,6 +9,7 @@ use App\Repositories\RecordRepository;
 use App\Services\DashboardService;
 use App\Services\NotificationService;
 use App\Services\StockService;
+use App\Services\StorageService;
 use App\Support\Registry;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -42,7 +43,7 @@ class DashboardServiceTest extends TestCase
         $stock->shouldReceive('alerts')->once()
             ->withArgs(fn (CarbonImmutable $d) => $d->format('Y-m-d') === $from)->andReturn(['low' => [], 'expiring' => [['batch_id' => 'L001']]]);
 
-        return new DashboardService($records, $repo, $notifications, $stock);
+        return new DashboardService($records, $repo, $notifications, $stock, Mockery::mock(StorageService::class));
     }
 
     public function test_counts_every_table_and_lists_the_next_ten_from_today_by_default(): void
