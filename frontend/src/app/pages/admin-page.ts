@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
@@ -25,6 +25,11 @@ interface Message {
   message: string; page: string | null; user_agent: string | null; app_version: string | null;
   status: 'unread' | 'read' | 'answered'; reply: string | null; replied_at: string | null; created_at: string;
   account_name: string | null; account_email: string | null; account_plan: string | null;
+}
+/** One line of an account's log: what changed, and what it came to a month afterwards. */
+interface AccountEvent {
+  id: number; kind: string; from: string | null; to: string | null;
+  monthly_rate_eur: number; by: string | null; by_self: boolean; at: string;
 }
 type Tab = 'accounts' | 'app' | 'landing';
 const STATUSES = ['unread', 'read', 'answered'] as const;
@@ -96,11 +101,15 @@ const CATEGORIES: Partial<Record<string, string>> = { suggestion: 'Suggestion', 
                   @if (a.is_admin) { <span class="badge text-bg-dark ms-1">{{ i18n.t('Administrator') }}</span> }
                   @if (a.unread_messages) { <span class="badge text-bg-danger ms-1" [title]="i18n.t('Unread messages')">✉ {{ a.unread_messages }}</span> }
                   <div class="small muted">{{ a.email }}</div>
-                  <!-- Open the account to support it ("log in as"); not an administrator or oneself, and only while active. -->
-                  @if (!a.is_admin && a.id !== auth.user()?.id) {
-                    <button type="button" class="btn btn-sm btn-outline-primary mt-1" [disabled]="busy() === a.id || !a.active"
-                            (click)="impersonate(a)">{{ i18n.t('Log in as') }}</button>
-                  }
+                  <div class="d-flex flex-wrap gap-1 mt-1">
+                    <!-- Open the account to support it ("log in as"); not an administrator or oneself, and only while active. -->
+                    @if (!a.is_admin && a.id !== auth.user()?.id) {
+                      <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="busy() === a.id || !a.active"
+                              (click)="impersonate(a)">{{ i18n.t('Log in as') }}</button>
+                    }
+                    <!-- What was done to its plan and its space, over the page. -->
+                    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openLog(a)">{{ i18n.t('Log') }}</button>
+                  </div>
                 </td>
                 <td>
                   <select class="form-select form-select-sm" [value]="a.plan" [disabled]="busy() === a.id" [attr.aria-label]="i18n.t('Plan') + ' ' + a.email"
@@ -183,6 +192,51 @@ const CATEGORIES: Partial<Record<string, string>> = { suggestion: 'Suggestion', 
         </table>
       </div>
       <p class="muted small">{{ i18n.t('A deactivated account is signed out at once and can’t sign in until it is activated again. Its records are kept.') }}</p>
+
+      <!-- One account's log, over the page: every change of its plan and its space,
+           newest first, with the rate each one left behind. Esc or a click outside closes. -->
+      @if (logFor(); as a) {
+        <div class="dialog-backdrop" (click)="closeLog()">
+          <div class="admin-log" role="dialog" aria-modal="true" aria-labelledby="admin-log-title" (click)="$event.stopPropagation()">
+            <div class="admin-log-head">
+              <h2 class="h5" id="admin-log-title">{{ i18n.t('Plan and space log') }}
+                <span class="muted">· {{ a.name }}</span>
+              </h2>
+              <button type="button" class="btn-close" [attr.aria-label]="i18n.t('Close')" (click)="closeLog()"></button>
+            </div>
+            @if (logRows(); as rows) {
+              <div class="data-table table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th>{{ i18n.t('When') }}</th>
+                      <th>{{ i18n.t('What') }}</th>
+                      <th>{{ i18n.t('Change') }}</th>
+                      <th class="text-end">{{ i18n.t('Monthly rate') }}</th>
+                      <th>{{ i18n.t('By') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (e of rows; track e.id) {
+                      <tr>
+                        <td class="text-nowrap">{{ e.at }}</td>
+                        <td>{{ i18n.t(kindLabel[e.kind] ?? e.kind) }}</td>
+                        <td class="text-nowrap">{{ change(e) }}</td>
+                        <td class="text-end text-nowrap">€{{ e.monthly_rate_eur }}</td>
+                        <td>{{ e.by_self ? i18n.t('The clinic itself') : (e.by || '—') }}</td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="5" class="muted">{{ i18n.t('Nothing has changed yet.') }}</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="muted mb-0">{{ i18n.t('Loading…') }}</p>
+            }
+          </div>
+        </div>
+      }
     } @else {
       <div class="d-flex flex-wrap gap-2 mb-3" role="group" [attr.aria-label]="i18n.t('Status')">
         <button type="button" class="btn btn-sm" [class]="status() === null ? 'btn-primary' : 'btn-outline-secondary'" (click)="setStatus(null)">
@@ -280,6 +334,10 @@ export class AdminPage {
   /** What a block costs a month, and the most one account may be charged for (from the server). */
   protected blockPriceEur = signal(4);
   protected maxPaidBlocks = signal(197);
+  /** The account whose log is open, and its lines (null while they are on their way). */
+  protected logFor = signal<Account | null>(null);
+  protected logRows = signal<AccountEvent[] | null>(null);
+  protected readonly kindLabel: Partial<Record<string, string>> = { plan: 'Plan', space: 'Charged space', allowance: 'Allowance' };
   protected messages = signal<Message[]>([]);
   protected counts = signal<Partial<Record<string, number>>>({});
   protected unread = signal<{ app: number; landing: number }>({ app: 0, landing: 0 });
@@ -366,6 +424,48 @@ export class AdminPage {
     } finally {
       this.busy.set(null);
     }
+  }
+
+  /** The account's log, over the page. */
+  protected async openLog(a: Account): Promise<void> {
+    this.logFor.set(a);
+    this.logRows.set(null);
+    try {
+      this.logRows.set((await this.api.get<{ data: AccountEvent[] }>(`admin/accounts/${a.id}/log`)).data);
+    } catch (e) {
+      this.closeLog();
+      this.errors.set(apiErrors(e));
+    }
+  }
+
+  protected closeLog(): void {
+    this.logFor.set(null);
+    this.logRows.set(null);
+  }
+
+  @HostListener('document:keydown.escape')
+  protected escape(): void {
+    if (this.logFor()) {
+      this.closeLog();
+    }
+  }
+
+  /**
+   * How a line reads: what it was, what it became. A plan by its name, space
+   * by the GB the blocks come to, an allowance by its GB (empty: the plan's).
+   */
+  protected change(e: AccountEvent): string {
+    const side = (v: string | null) => {
+      if (e.kind === 'plan') {
+        return this.plans[v ?? ''] ?? v ?? '—';
+      }
+      if (v === null) {
+        return this.i18n.t('the plan’s space');
+      }
+      return `${e.kind === 'space' ? Number(v) * this.blockGb() : Number(v)} GB`;
+    };
+
+    return `${side(e.from)} → ${side(e.to)}`;
   }
 
   /** Open the account as an administrator, for support; the app becomes that account until you return. */

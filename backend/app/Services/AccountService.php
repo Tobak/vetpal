@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\RecordException;
 use App\Models\User;
+use App\Repositories\AccountEventRepository;
 use App\Repositories\AccountRepository;
 
 /**
@@ -37,7 +38,7 @@ class AccountService
     /** Space is set in GB to this many decimals, so half a gigabyte or a quarter of one can be given. */
     public const STORAGE_DECIMALS = 2;
 
-    public function __construct(private AccountRepository $accounts) {}
+    public function __construct(private AccountRepository $accounts, private AccountEventRepository $events) {}
 
     /**
      * The most blocks of space one account can be charged for: as many as fit
@@ -93,6 +94,8 @@ class AccountService
     public function update(User $admin, int $id, array $input): array
     {
         $user = $this->accounts->find($id) ?? throw RecordException::notFound();
+        // How it reads now, to log what this change makes of it.
+        $before = ['plan' => (string) $user->plan, 'paid_blocks' => (int) $user->paid_blocks, 'storage_limit' => $user->storage_limit];
         $values = [];
         if (array_key_exists('plan', $input)) {
             if (! in_array($input['plan'], self::PLANS, true)) {
@@ -136,8 +139,47 @@ class AccountService
         if (($values['active'] ?? true) === false) {
             $this->accounts->endSessions($user->id);
         }
+        $this->record($admin, $user->refresh(), $input, $before);
 
         return collect($this->all())->firstWhere('id', $user->id);
+    }
+
+    /** One account's log, newest first: what was done to its plan and its space. */
+    public function log(int $id): array
+    {
+        $user = $this->accounts->find($id) ?? throw RecordException::notFound();
+
+        return array_map(fn (object $e) => [
+            'id' => (int) $e->id,
+            'kind' => $e->kind,
+            'from' => $e->from,
+            'to' => $e->to,
+            'monthly_rate_eur' => (int) $e->monthly_rate_eur,
+            'by' => $e->by_name !== '' ? $e->by_name : null,
+            'by_self' => (int) $e->by_user_id === $user->id,
+            'at' => substr((string) $e->created_at, 0, 16),
+        ], $this->events->forUser($user->id));
+    }
+
+    /**
+     * What this change makes of the account, for its log: a line for each thing
+     * the administrator set — its plan, the blocks it is charged for, the room it
+     * is allowed — with the rate left behind. An allowance that only followed a
+     * sale is part of that sale, not a line of its own.
+     */
+    private function record(User $admin, User $user, array $input, array $before): void
+    {
+        $rate = StorageService::monthlyRate((string) $user->plan, (int) $user->paid_blocks);
+        $gb = fn (?int $bytes) => $bytes === null ? null : rtrim(rtrim(number_format($bytes / (1024 ** 3), self::STORAGE_DECIMALS, '.', ''), '0'), '.');
+        if (array_key_exists('plan', $input) && $before['plan'] !== (string) $user->plan) {
+            $this->events->add($user->id, $admin, 'plan', $before['plan'], (string) $user->plan, $rate);
+        }
+        if (array_key_exists('paid_blocks', $input) && $before['paid_blocks'] !== (int) $user->paid_blocks) {
+            $this->events->add($user->id, $admin, 'space', (string) $before['paid_blocks'], (string) $user->paid_blocks, $rate);
+        }
+        if (array_key_exists('storage_limit', $input) && $before['storage_limit'] !== $user->storage_limit) {
+            $this->events->add($user->id, $admin, 'allowance', $gb($before['storage_limit']), $gb($user->storage_limit), $rate);
+        }
     }
 
     /**

@@ -59,6 +59,7 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     Route::prefix('admin')->middleware(EnsureAdmin::class)->controller(AdminController::class)->group(function () {
         Route::get('/accounts', 'accounts');
         Route::patch('/accounts/{id}', 'updateAccount')->whereNumber('id');
+        Route::get('/accounts/{id}/log', 'accountLog')->whereNumber('id');
         Route::post('/accounts/{id}/impersonate', 'impersonate')->whereNumber('id');
         Route::get('/messages', 'messages');
         Route::patch('/messages/{id}', 'updateMessage')->whereNumber('id');

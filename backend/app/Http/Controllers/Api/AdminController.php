@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
  * The administration pages (administrators only, App\Http\Middleware\EnsureAdmin):
  *   GET   /admin/accounts                                     every account, its plan, size and file space
  *   PATCH /admin/accounts/{id}        {plan?, storage_limit?, paid_blocks?, notes?, active?}  change its plan, its space (GB, null = the plan's), the space it is charged for (blocks) or the note kept about it, deactivate / activate it
+ *   GET   /admin/accounts/{id}/log                            what was done to its plan and its space, newest first
  *   POST  /admin/accounts/{id}/impersonate                    a one-time token to open that account (log in as it)
  *   GET   /admin/messages?source=app|landing&status=          messages, newest first, with counts per status
  *   PATCH /admin/messages/{id}        {status?, reply?}       mark unread / read / answered; an answer marks it answered
@@ -42,6 +43,12 @@ class AdminController extends Controller
     {
         return response()->json(['message' => __('Account updated.'),
             'data' => $this->accounts->update($request->user(), $id, $request->only(['plan', 'storage_limit', 'paid_blocks', 'notes', 'active']))]);
+    }
+
+    /** What was done to ($id)'s plan and space, newest first: the log shown in the account's row. */
+    public function accountLog(int $id): JsonResponse
+    {
+        return response()->json(['data' => $this->accounts->log($id)]);
     }
 
     /** A one-time, short-lived token to open ($id)'s account; spent at once by POST /impersonate/start. */

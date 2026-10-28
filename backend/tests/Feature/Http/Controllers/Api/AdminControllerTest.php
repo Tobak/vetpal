@@ -240,6 +240,59 @@ class AdminControllerTest extends TestCase
         $this->assertSame(2, $this->user->fresh()->paid_blocks);
     }
 
+    /** The log an administrator reads per account: plan and space changes, newest first. */
+    public function test_the_account_log_keeps_every_plan_and_space_change(): void
+    {
+        $gb = 1024 * 1024 * 1024;
+        $patch = fn (array $values) => $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", $values);
+        /** @return array<int, array<string, mixed>> */
+        $log = fn (): array => $this->actingAs($this->admin)->getJson("/api/admin/accounts/{$this->user->id}/log")->assertOk()->json('data');
+
+        $this->assertCount(0, $log()); // nothing has happened to it yet
+
+        // An administrator moves it to Clinic and sells it two blocks.
+        $patch(['plan' => 'clinic'])->assertOk();
+        $patch(['paid_blocks' => 2])->assertOk();
+        // And gives it room it is not charged for.
+        $patch(['storage_limit' => 400])->assertOk();
+
+        $rows = $log();
+        $this->assertCount(3, $rows);
+        // Newest first: the allowance, the sale, the plan.
+        $this->assertSame(['allowance', 'space', 'plan'], array_column($rows, 'kind'));
+        $this->assertSame(['150', '0', 'basic'], array_column($rows, 'from'));
+        $this->assertSame(['400', '2', 'clinic'], array_column($rows, 'to'));
+        // The rate each change left behind: Clinic alone, then its two blocks, which the allowance doesn't touch.
+        $this->assertSame([37, 37, 29], array_column($rows, 'monthly_rate_eur'));
+        // Every one of them by the administrator, not the clinic.
+        $by = $this->admin->name;
+        $this->assertSame([$by, $by, $by], array_map(fn ($r) => $r['by'], $rows));
+        $this->assertSame([false, false, false], array_column($rows, 'by_self'));
+        $this->assertMatchesRegularExpression('/^\d{4}-\d\d-\d\d \d\d:\d\d$/', $rows[0]['at']);
+
+        // A change that changes nothing is not a line: the plan is already Clinic.
+        $patch(['plan' => 'clinic'])->assertOk();
+        $patch(['notes' => 'Τιμολόγηση ετήσια'])->assertOk();
+        $this->assertCount(3, $log());
+
+        // The clinic buying space itself is logged as its own doing.
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/login', ['email' => 'vet@example.com', 'password' => 'secret-pass'], ['Referer' => 'http://localhost/'])->assertOk();
+        $this->putJson('/api/user/storage', ['gb' => 250], ['Referer' => 'http://localhost/'])->assertOk();
+        $this->app['auth']->forgetGuards();
+
+        $rows = $log();
+        $this->assertCount(4, $rows);
+        $this->assertSame(['space', '2', '4', true], [$rows[0]['kind'], $rows[0]['from'], $rows[0]['to'], $rows[0]['by_self']]);
+        $this->assertSame(45, $rows[0]['monthly_rate_eur']); // Clinic's 29 + four blocks
+        $this->assertSame(400 * $gb, $this->user->fresh()->storage_limit); // the room it was given stays
+
+        // Only administrators read it.
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->user->fresh())->getJson("/api/admin/accounts/{$this->user->id}/log")->assertForbidden();
+        $this->actingAs($this->admin)->getJson('/api/admin/accounts/99999/log')->assertNotFound();
+    }
+
     public function test_messages_by_source_and_status_marked_and_answered(): void
     {
         $this->api()->postJson('/api/support', ['category' => 'question', 'message' => 'Πώς βάζω DICOM;'])->assertCreated();

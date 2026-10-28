@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\RecordException;
 use App\Models\User;
+use App\Repositories\AccountEventRepository;
 use App\Repositories\UserRepository;
 use Illuminate\Http\Request;
 
@@ -17,7 +18,8 @@ use Illuminate\Http\Request;
  */
 class ProfileService
 {
-    public function __construct(private UserRepository $users, private AuthService $auth, private StorageService $storage) {}
+    public function __construct(private UserRepository $users, private AuthService $auth, private StorageService $storage,
+        private AccountEventRepository $events) {}
 
     public function updateDetails(User $user, string $name): array
     {
@@ -69,6 +71,11 @@ class ProfileService
         // says it again where the rate is written, since a rate is money.
         $this->users->setBoughtSpace($user, max($bytes, $this->storage->limit($user)),
             max($blocks, StorageService::blocksFor($plan, (float) $gb)));
+        // The clinic's own purchase, for the log an administrator reads.
+        $now = max(0, (int) $user->refresh()->paid_blocks);
+        if ($now !== $blocks) {
+            $this->events->add($user->id, $user, 'space', (string) $blocks, (string) $now, StorageService::monthlyRate($plan, $now));
+        }
 
         return $this->storage->settings($user->refresh());
     }
