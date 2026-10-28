@@ -306,7 +306,7 @@ export const LANG_IT: Record<string, string> = {
   "Profile": "Profilo",
   "Your details": "I suoi dati",
   "Current password": "Password attuale",
-  "Needed to change the email you sign in with.": "Serve per cambiare l’email con cui accede.",
+  "The email you sign in with can’t be changed here. Write to us and we will change it for you.": "L’email con cui accede non si può cambiare da qui. Ci scriva e la cambiamo noi.",
   "New password": "Nuova password",
   "Changing it signs you out on every other device.": "Cambiandola si esce da tutti gli altri dispositivi.",
   "Change password": "Cambia password",

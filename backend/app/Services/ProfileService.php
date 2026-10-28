@@ -8,18 +8,20 @@ use App\Repositories\UserRepository;
 use Illuminate\Http\Request;
 
 /**
- * A signed-in user's own settings: name and email, password, language, and
- * how much room its files may take.
- * (Checking the current password and that a new email is free is done by
- * the request's validation, App\Http\Controllers\Api\ProfileController.)
+ * A signed-in user's own settings: name, password, language, and how much
+ * room its files may take. Not its email: that is what the account signs in
+ * with, set when it is created and changed by us in the database, never
+ * through the app (App\Repositories\UserRepository::update drops it).
+ * (Checking the current password is done by the request's validation,
+ * App\Http\Controllers\Api\ProfileController.)
  */
 class ProfileService
 {
     public function __construct(private UserRepository $users, private AuthService $auth, private StorageService $storage) {}
 
-    public function updateDetails(User $user, string $name, string $email): array
+    public function updateDetails(User $user, string $name): array
     {
-        $this->users->update($user, ['name' => $name, 'email' => $email]);
+        $this->users->update($user, ['name' => $name]);
 
         return $this->auth->publicUser($user);
     }
@@ -62,9 +64,11 @@ class ProfileService
         $blocks = max(0, (int) $user->paid_blocks);
         $bytes = $this->storage->selfServeBytes($gb, $plan, $blocks);
         // Never below the room it already has: an administrator may have given it
-        // more than it bought, and buying more must not take that away.
+        // more than it bought, and buying more must not take that away. Nor below
+        // what it is already charged for — selfServeBytes refuses that, and this
+        // says it again where the rate is written, since a rate is money.
         $this->users->setBoughtSpace($user, max($bytes, $this->storage->limit($user)),
-            StorageService::blocksFor($plan, (float) $gb));
+            max($blocks, StorageService::blocksFor($plan, (float) $gb)));
 
         return $this->storage->settings($user->refresh());
     }

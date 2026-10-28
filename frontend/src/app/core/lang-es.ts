@@ -306,7 +306,7 @@ export const LANG_ES: Record<string, string> = {
   "Profile": "Perfil",
   "Your details": "Sus datos",
   "Current password": "Contraseña actual",
-  "Needed to change the email you sign in with.": "Necesaria para cambiar el email con el que inicia sesión.",
+  "The email you sign in with can’t be changed here. Write to us and we will change it for you.": "El correo con el que inicia sesión no se puede cambiar aquí. Escríbanos y lo cambiaremos nosotros.",
   "New password": "Contraseña nueva",
   "Changing it signs you out on every other device.": "Al cambiarla se cierra la sesión en todos los demás dispositivos.",
   "Change password": "Cambiar contraseña",

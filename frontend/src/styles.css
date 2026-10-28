@@ -30,12 +30,13 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 /* The paw mark (same image as the favicon) before the name. */
 .logo { display: inline-block; vertical-align: -.3em; margin-right: .4rem; }
 .navbar .nav-link { border-radius: 6px; padding-left: .7rem !important; padding-right: .7rem !important; }
-.navbar .nav-link.active { background: var(--bg); color: var(--fg); }
+/* Hovered (and keyboard-focused) reads like the page you are on: the same pill. */
+.navbar .nav-link:hover, .navbar .nav-link:focus-visible, .navbar .nav-link.active { background: var(--bg); color: var(--fg); }
 /* The folded (phone / narrow screen) menu, when open: a light grey panel like the page, edge to edge;
-   white on hover, and the current page white with a teal marker. */
+   the current page — and whatever is hovered — white with a teal marker. */
 @media (max-width: 1199.98px) {
   .navbar-collapse { margin: .5rem -.75rem -.5rem; padding: .5rem .75rem .75rem; background: var(--bg); border-top: 1px solid var(--line); }
-  .navbar .nav-link:hover, .navbar .nav-link:focus-visible { background: #fff; color: var(--fg); }
+  .navbar .nav-link:hover, .navbar .nav-link:focus-visible,
   .navbar .nav-link.active { background: #fff; color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
 }
 /* One-row menu from 1200px: on narrower desktops (and longer Greek/Spanish labels) tighter links, no user name. */
@@ -151,11 +152,13 @@ th.sorted > a { color: var(--fg); }
 .nav-dropdown > .nav-link { border: 0; background: none; width: 100%; text-align: start; }
 .nav-dropdown .caret { font-size: .65rem; color: var(--muted); }
 .nav-dropdown .dropdown-menu { position: absolute; top: calc(100% + 4px); left: 0; min-width: 14rem; }
-.nav-dropdown .dropdown-item.active { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+.nav-dropdown .dropdown-item:hover, .nav-dropdown .dropdown-item:focus-visible,
+.nav-dropdown .dropdown-item.active { background: var(--accent-soft); color: var(--fg); }
+/* Bold stays the page you are on, so hovering a list of items doesn't reflow it. */
+.nav-dropdown .dropdown-item.active { font-weight: 600; }
 @media (max-width: 1199.98px) {
   .nav-dropdown .dropdown-menu { position: static; margin: 0 0 .25rem .75rem; border: 0; padding: 0; background: none; box-shadow: none; }
   .nav-dropdown .dropdown-item { border-radius: 6px; padding: .4rem .7rem; }
-  .nav-dropdown .dropdown-item:hover { background: #fff; }
 }
 /* How to page (pages/how-to-page.ts): contents beside the guide on wide screens, above it on small ones. */
 .howto { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }

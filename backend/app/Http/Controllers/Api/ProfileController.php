@@ -11,7 +11,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * The signed-in user's settings:
- *   PUT /user/details   {name, email, current_password}            a new email needs the current password
+ *   PUT /user/details   {name}                                      the name only: the email it signs in with never changes
  *   PUT /user/password  {current_password, password, password_confirmation}
  *   PUT /user/locale    {locale}                                   en | el | es | it
  *   GET /user/storage                                               what its files take, and the room it can add
@@ -21,18 +21,22 @@ class ProfileController extends Controller
 {
     public function __construct(private ProfileService $profile) {}
 
+    /** The account's name. Its email is what it signs in with and is not changed here — nor anywhere else in the app. */
     public function details(Request $request): JsonResponse
     {
         $user = $request->user();
-        $request->merge(['email' => mb_strtolower(trim((string) $request->input('email'))), 'name' => trim((string) $request->input('name'))]);
+        $request->merge(['name' => trim((string) $request->input('name'))]);
+        if ($request->has('email')) {
+            $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
+        }
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            // Whoever finds a signed-in computer can't take over the account by changing its email.
-            'current_password' => [Rule::requiredIf($request->input('email') !== $user->email), 'nullable', 'string', 'current_password:sanctum'],
-        ], ['email.unique' => __('An account with this email already exists.')]);
+            // An email sent along (an older app in a tab left open) has to be the
+            // account's own: it is never a change, so it is refused, not ignored.
+            'email' => ['sometimes', Rule::in([(string) $user->email])],
+        ], ['email.in' => __('The email you sign in with can’t be changed here. Write to us and we will change it for you.')]);
 
-        return response()->json(['message' => __('Your details were saved.'), 'user' => $this->profile->updateDetails($user, $data['name'], $data['email'])]);
+        return response()->json(['message' => __('Your details were saved.'), 'user' => $this->profile->updateDetails($user, $data['name'])]);
     }
 
     public function password(Request $request): JsonResponse

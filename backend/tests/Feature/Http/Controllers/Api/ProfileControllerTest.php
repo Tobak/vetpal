@@ -26,27 +26,41 @@ class ProfileControllerTest extends TestCase
         $this->postJson('/api/login', ['email' => 'vet@example.com', 'password' => 'secret-pass'], $this->stateful)->assertOk();
     }
 
-    public function test_a_new_name_needs_no_password(): void
+    public function test_the_name_is_saved_on_its_own(): void
     {
-        $this->putJson('/api/user/details', ['name' => ' Κλινική Λευκός ', 'email' => 'vet@example.com'], $this->stateful)
+        $this->putJson('/api/user/details', ['name' => ' Κλινική Λευκός '], $this->stateful)
             ->assertOk()->assertJsonPath('user.name', 'Κλινική Λευκός')->assertJsonPath('message', 'Your details were saved.');
         $this->getJson('/api/user', $this->stateful)->assertJsonPath('user.name', 'Κλινική Λευκός');
     }
 
-    public function test_a_new_email_needs_the_current_password_and_must_be_free(): void
+    /** The email an account signs in with can't be changed through the app at all. */
+    public function test_the_email_cant_be_changed(): void
     {
         User::factory()->create(['email' => 'taken@example.com']);
-        $put = fn (array $extra) => $this->putJson('/api/user/details', ['name' => 'Vet', 'email' => 'New@Example.com'] + $extra, $this->stateful);
+        $put = fn (array $data) => $this->putJson('/api/user/details', $data, $this->stateful);
+        $refused = 'The email you sign in with can’t be changed here. Write to us and we will change it for you.';
 
-        $put([])->assertUnprocessable()->assertJsonValidationErrors('current_password');
-        $put(['current_password' => 'wrong'])->assertUnprocessable()->assertJsonPath('errors.current_password.0', 'The password is incorrect.');
-        $this->putJson('/api/user/details', ['name' => 'Vet', 'email' => 'TAKEN@example.com', 'current_password' => 'secret-pass'], $this->stateful)
-            ->assertUnprocessable()->assertJsonPath('errors.email.0', 'An account with this email already exists.');
+        // A different one is refused — free or taken, with the right password or without.
+        $put(['name' => 'Vet', 'email' => 'New@Example.com'])->assertUnprocessable()->assertJsonPath('errors.email.0', $refused);
+        $put(['name' => 'Vet', 'email' => 'taken@example.com'])->assertUnprocessable()->assertJsonPath('errors.email.0', $refused);
+        $put(['name' => 'Vet', 'email' => 'new@example.com', 'current_password' => 'secret-pass'])
+            ->assertUnprocessable()->assertJsonPath('errors.email.0', $refused);
+        // An empty one is no email at all (the framework turns it to null): nothing changes.
+        $put(['name' => 'Vet', 'email' => ''])->assertOk();
         $this->assertSame('vet@example.com', $this->user->fresh()->email);
 
-        $put(['current_password' => 'secret-pass'])->assertOk()->assertJsonPath('user.email', 'new@example.com');
+        // Its own, sent by an older app in an open tab, is no change: the name is saved.
+        $put(['name' => 'Vet', 'email' => 'VET@Example.com'])->assertOk()->assertJsonPath('user.email', 'vet@example.com');
+        $this->assertSame(['Vet', 'vet@example.com'], [$this->user->fresh()->name, $this->user->fresh()->email]);
+
+        // Not even the repository every other change goes through will write one.
+        app(UserRepository::class)->update($this->user->fresh(), ['name' => 'Still us', 'email' => 'sneaky@example.com']);
+        $this->assertSame(['Still us', 'vet@example.com'], [$this->user->fresh()->name, $this->user->fresh()->email]);
+
+        // And the account still signs in with the email it had.
         $this->postJson('/api/logout', [], $this->stateful)->assertNoContent();
-        $this->postJson('/api/login', ['email' => 'new@example.com', 'password' => 'secret-pass'], $this->stateful)->assertOk();
+        $this->postJson('/api/login', ['email' => 'new@example.com', 'password' => 'secret-pass'], $this->stateful)->assertUnprocessable();
+        $this->postJson('/api/login', ['email' => 'vet@example.com', 'password' => 'secret-pass'], $this->stateful)->assertOk();
     }
 
     public function test_changing_the_password(): void
@@ -143,6 +157,19 @@ class ProfileControllerTest extends TestCase
             ->assertJsonPath('storage.plan_price_eur', 49);
         $this->putJson('/api/user/storage', ['gb' => 150])->assertUnprocessable();
         $this->putJson('/api/user/storage', ['gb' => 400])->assertOk()->assertJsonPath('storage.blocks', 5);
+
+        // An administrator may charge it for more blocks than it could add itself;
+        // it still can't undercut that rate by saving its own slider lower.
+        $this->user->refresh()->forceFill(['paid_blocks' => 40])->save();
+        $this->app['auth']->forgetGuards(); // the test's app instance keeps the resolved user otherwise
+        $this->getJson('/api/user/storage')->assertOk()
+            ->assertJsonPath('storage.min_gb', 2150)   // Pro's 150 GB + the 40 blocks charged for
+            ->assertJsonPath('storage.max_gb', 2150)   // and no room below it to drop to
+            ->assertJsonPath('storage.blocks', 40);
+        foreach ([400, 1150, 2149.99] as $under) {
+            $this->putJson('/api/user/storage', ['gb' => $under])->assertUnprocessable();
+        }
+        $this->assertSame(40, (int) $this->user->fresh()->paid_blocks);
     }
 
     public function test_settings_need_a_login(): void

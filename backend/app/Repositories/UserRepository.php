@@ -19,9 +19,15 @@ class UserRepository
         return User::create(['name' => $name, 'email' => $email, 'password' => $password]);
     }
 
-    /** Save changed values (a password is hashed by the model's cast). */
+    /**
+     * Save changed values (a password is hashed by the model's cast). An email
+     * is given to an account when it is created and never changed afterwards:
+     * it is what the account signs in with, so it is dropped here — no caller,
+     * now or later, can change it by passing it along.
+     */
     public function update(User $user, array $values): void
     {
+        unset($values['email']);
         $user->fill($values)->save();
     }
 

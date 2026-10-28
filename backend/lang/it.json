@@ -242,6 +242,7 @@
     ":file: the zip holds more than :files files or :max MB: split it into smaller ones.": ":file: lo zip contiene più di :files file o :max MB: lo divida in file più piccoli.",
     ":file: the zip has no CSV or Excel files.": ":file: lo zip non contiene file CSV o Excel.",
     "An account with this email already exists.": "Esiste già un account con questa email.",
+    "The email you sign in with can’t be changed here. Write to us and we will change it for you.": "L’email con cui accede non si può cambiare da qui. Ci scriva e la cambiamo noi.",
     "Your details were saved.": "I suoi dati sono stati salvati.",
     "Your password was changed. Other devices were signed out.": "La password è stata cambiata. Gli altri dispositivi sono stati disconnessi.",
     "Choose what the message is about.": "Scelga di cosa tratta il messaggio.",

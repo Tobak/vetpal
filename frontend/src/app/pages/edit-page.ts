@@ -56,6 +56,13 @@ export class EditPage {
       .every(([other, wanted]) => ([] as (string | null | undefined)[]).concat(wanted).includes(this.values()[other])))
     .map(([name, f]) => ({ name, f })));
   protected returnUrl = computed(() => safeReturn(this.query().get('return'), `/records/${this.table()}`));
+  /**
+   * The same address as a parsed tree, for Cancel's link: a routerLink given
+   * the bare string keeps the whole of it as one path, query and all, so
+   * «/records/patients/P001?return=/…» would ask for a record called
+   * «P001?return=/…» — and come back "Record not found".
+   */
+  protected returnLink = computed(() => this.router.parseUrl(this.returnUrl()));
 
   protected values = signal<Values>({});
   protected stored = signal<Values | null>(null);

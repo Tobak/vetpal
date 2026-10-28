@@ -226,7 +226,7 @@ final class Registry
             'label' => 'Medications', 'singular' => 'Medication',
             'menu' => false, // added and listed on its patient (and visit)
             'pk' => 'medication_id', 'prefix' => 'T', 'display' => 'drug',
-            'validator' => MedicationService::class, // it can't end before it starts
+            'validator' => MedicationService::class, // it must end after it starts
             'fields' => [
                 'medication_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
                 'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'label_with_parent' => true],
@@ -237,7 +237,9 @@ final class Registry
                     'oral' => 'By mouth', 'injection' => 'Injection', 'topical' => 'On the skin',
                     'eye' => 'In the eye', 'ear' => 'In the ear', 'other' => 'Other']],
                 'start_date' => ['type' => 'date', 'required' => true, 'label' => 'Start'],
-                'end_date' => ['type' => 'date', 'label' => 'Until', 'hint' => 'Empty: ongoing.'],
+                // Checked both ways (not_before): each calendar keeps to its side of the
+                // other, and the error names whichever date was just changed.
+                'end_date' => ['type' => 'date', 'label' => 'Until', 'not_before' => 'start_date', 'hint' => 'Empty: ongoing.'],
                 // The visit that started it (only that patient's visits); deleting the visit keeps it.
                 'record_id' => ['type' => 'fk', 'ref' => 'clinical_history', 'label' => 'Visit', 'depends' => 'patient_id', 'on_delete' => 'set null', 'show' => 'xl'],
                 'notes' => ['type' => 'textarea', 'show' => 'xl'],

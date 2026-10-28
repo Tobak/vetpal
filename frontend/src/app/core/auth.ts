@@ -76,8 +76,8 @@ export class Auth {
   }
 
   /** Name and email; a new email needs the current password. */
-  async updateDetails(name: string, email: string, currentPassword: string): Promise<string> {
-    const r = await this.api.put<{ user: User; message: string }>('user/details', { name, email, current_password: currentPassword || null });
+  async updateDetails(name: string): Promise<string> {
+    const r = await this.api.put<{ user: User; message: string }>('user/details', { name });
     this.user.set(r.user);
     return r.message;
   }

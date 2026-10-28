@@ -242,6 +242,7 @@
     ":file: the zip holds more than :files files or :max MB: split it into smaller ones.": ":file: το zip περιέχει πάνω από :files αρχεία ή :max MB· χωρίστε το σε μικρότερα.",
     ":file: the zip has no CSV or Excel files.": ":file: το zip δεν περιέχει αρχεία CSV ή Excel.",
     "An account with this email already exists.": "Υπάρχει ήδη λογαριασμός με αυτό το email.",
+    "The email you sign in with can’t be changed here. Write to us and we will change it for you.": "Το email με το οποίο συνδέεστε δεν αλλάζει από εδώ. Γράψτε μας και θα το αλλάξουμε εμείς.",
     "Your details were saved.": "Τα στοιχεία σας αποθηκεύτηκαν.",
     "Your password was changed. Other devices were signed out.": "Ο κωδικός σας άλλαξε. Οι άλλες συσκευές αποσυνδέθηκαν.",
     "Choose what the message is about.": "Διαλέξτε το θέμα του μηνύματος.",

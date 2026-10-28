@@ -153,18 +153,25 @@ class StorageService
     }
 
     /**
-     * What a clinic may set its own space to: never below what it has already
-     * bought — space is not given back here, an administrator reduces it —
-     * and never more than SELF_SERVE_BLOCKS blocks above its plan.
+     * What a clinic may set its own space to: never below what it is already
+     * charged for — space is not given back here, an administrator reduces it
+     * — and never more than SELF_SERVE_BLOCKS blocks above its plan.
+     *
+     * An administrator may charge it for more blocks than it could add itself
+     * (App\Services\AccountService), and then both ends are what it pays for:
+     * a clinic must never be able to undercut its own rate from here.
      *
      * @return array{min: float, max: float} GB
      */
     public static function selfServeRange(string $plan, int $paidBlocks = 0): array
     {
         $planGb = self::planGb($plan);
-        $max = $planGb + self::BLOCK_GB * self::SELF_SERVE_BLOCKS;
+        $blocks = max(0, $paidBlocks);
 
-        return ['min' => min($max, $planGb + max(0, $paidBlocks) * self::BLOCK_GB), 'max' => $max];
+        return [
+            'min' => $planGb + $blocks * self::BLOCK_GB,
+            'max' => $planGb + max(self::SELF_SERVE_BLOCKS, $blocks) * self::BLOCK_GB,
+        ];
     }
 
     /**

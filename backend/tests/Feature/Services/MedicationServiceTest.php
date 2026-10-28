@@ -43,6 +43,24 @@ class MedicationServiceTest extends TestCase
         } catch (RecordException $e) {
             $this->assertStringContainsString('can\'t be before', $e->errors[0]);
         }
+        // The same day either: a course that stops the day it starts is left ongoing.
+        try {
+            $records->create('medications', ['patient_id' => $patient, 'drug' => 'X', 'start_date' => '2026-10-20', 'end_date' => '2026-10-20']);
+            $this->fail('end on the start day accepted');
+        } catch (RecordException $e) {
+            $this->assertStringContainsString('must be after', $e->errors[0]);
+        }
+        // And the other way round: a start moved past the end names the start.
+        $row = ['patient_id' => $patient, 'drug' => 'X', 'end_date' => '2026-10-30'];
+        $med = $this->create('medications', ['start_date' => '2026-10-20'] + $row);
+        try {
+            $records->update('medications', $med->medication_id, ['start_date' => '2026-11-05'] + $row);
+            $this->fail('start after end accepted');
+        } catch (RecordException $e) {
+            $this->assertStringContainsString("can't be after", $e->errors[0]);
+        }
+        $records->update('medications', $med->medication_id, ['start_date' => '2026-10-29'] + $row); // still before the end
+
         $this->expectException(RecordException::class);
         $records->create('medications', ['patient_id' => $patient, 'record_id' => $visit, 'drug' => 'X', 'start_date' => '2026-10-20']);
     }

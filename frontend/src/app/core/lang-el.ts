@@ -306,7 +306,7 @@ export const LANG_EL: Record<string, string> = {
   "Profile": "Προφίλ",
   "Your details": "Τα στοιχεία σας",
   "Current password": "Τρέχων κωδικός",
-  "Needed to change the email you sign in with.": "Χρειάζεται για να αλλάξει το email σύνδεσης.",
+  "The email you sign in with can’t be changed here. Write to us and we will change it for you.": "Το email με το οποίο συνδέεστε δεν αλλάζει από εδώ. Γράψτε μας και θα το αλλάξουμε εμείς.",
   "New password": "Νέος κωδικός",
   "Changing it signs you out on every other device.": "Με την αλλαγή αποσυνδέεστε από όλες τις άλλες συσκευές.",
   "Change password": "Αλλαγή κωδικού",

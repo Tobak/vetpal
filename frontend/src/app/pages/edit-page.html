@@ -129,7 +129,7 @@
     }
     <div class="d-flex gap-2 mt-3">
       <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? i18n.t('Saving…') : i18n.t('Save') }}</button>
-      <a class="btn btn-outline-secondary" [routerLink]="returnUrl()">{{ i18n.t('Cancel') }}</a>
+      <a class="btn btn-outline-secondary" [routerLink]="returnLink()">{{ i18n.t('Cancel') }}</a>
       <!-- A saved appointment: the calendar, on the week it is in. -->
       @if (calendarWeek(); as week) {
         <a class="btn btn-outline-secondary" [routerLink]="['/calendar']" [queryParams]="{ week: week }">{{ i18n.t('Open in Calendar') }}</a>

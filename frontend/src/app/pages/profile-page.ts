@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { Api, apiErrors } from '../core/api';
 import { Auth } from '../core/auth';
 import { offerToSavePassword } from '../core/credentials';
@@ -35,7 +35,7 @@ interface Outcome { ok?: string; errors?: string[] }
     <h1 class="h3">{{ i18n.t('Profile') }}</h1>
     <div class="profile">
       <!-- Name and email -->
-      <form class="card card-body mb-3" (submit)="saveDetails($event, name.value, email.value, detailsPassword())">
+      <form class="card card-body mb-3" (submit)="saveDetails($event, name.value)">
         <h2 class="h5">{{ i18n.t('Your details') }}</h2>
         @if (details().ok) { <div class="alert alert-success">{{ i18n.t(details().ok!) }}</div> }
         @for (e of details().errors ?? []; track $index) { <div class="alert alert-danger">{{ i18n.t(e) }}</div> }
@@ -43,20 +43,13 @@ interface Outcome { ok?: string; errors?: string[] }
           <label class="form-label" for="profile-name">{{ i18n.t('Your name or the clinic’s') }}</label>
           <input #name class="form-control" id="profile-name" autocomplete="name" maxlength="100" required [value]="auth.user()?.name ?? ''">
         </div>
+        <!-- Shown, never changed: it is what the account signs in with. -->
         <div class="mb-3">
           <label class="form-label" for="profile-email">Email</label>
-          <input #email class="form-control" id="profile-email" type="email" autocomplete="username" maxlength="255" required
-                 [value]="auth.user()?.email ?? ''" (input)="typedEmail.set(email.value)">
+          <input class="form-control" id="profile-email" type="email" autocomplete="username" readonly
+                 [value]="auth.user()?.email ?? ''">
+          <div class="form-text">{{ i18n.t('The email you sign in with can’t be changed here. Write to us and we will change it for you.') }}</div>
         </div>
-        <!-- Only when the email changes: whoever finds a signed-in computer can't take the account. -->
-        @if (emailChanged()) {
-          <div class="mb-3">
-            <label class="form-label" for="profile-details-password">{{ i18n.t('Current password') }}</label>
-            <input class="form-control" id="profile-details-password" type="password" autocomplete="current-password" required
-                   [value]="detailsPassword()" (input)="detailsPassword.set($any($event.target).value)">
-            <div class="form-text">{{ i18n.t('Needed to change the email you sign in with.') }}</div>
-          </div>
-        }
         <div><button class="btn btn-primary" type="submit" [disabled]="busy() === 'details'">{{ i18n.t('Save') }}</button></div>
       </form>
 
@@ -196,15 +189,6 @@ export class ProfilePage {
   protected gb = gigabytes;
   protected showPasswords = signal(false);
 
-  /** The email as typed; asking for the password only once it differs from the account's. */
-  protected typedEmail = signal<string | null>(null);
-  /** The current password, typed when the email changes. */
-  protected detailsPassword = signal('');
-  protected emailChanged = computed(() => {
-    const typed = this.typedEmail();
-    return typed !== null && typed.trim().toLowerCase() !== (this.auth.user()?.email ?? '');
-  });
-
   constructor() {
     void this.loadStorage();
   }
@@ -278,13 +262,11 @@ export class ProfilePage {
     }
   }
 
-  protected async saveDetails(event: Event, name: string, email: string, currentPassword: string): Promise<void> {
+  protected async saveDetails(event: Event, name: string): Promise<void> {
     event.preventDefault();
     this.busy.set('details');
     try {
-      this.details.set({ ok: await this.auth.updateDetails(name, email, currentPassword) });
-      this.typedEmail.set(null);
-      this.detailsPassword.set('');
+      this.details.set({ ok: await this.auth.updateDetails(name) });
     } catch (e) {
       this.details.set({ errors: apiErrors(e) });
     } finally {
