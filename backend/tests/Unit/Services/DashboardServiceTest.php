@@ -23,8 +23,9 @@ class DashboardServiceTest extends TestCase
     /**
      * A service whose repositories expect the notifications of $from (Y-m-d, start of day) and `upcoming`
      * from $listFrom (Y-m-d H:i:s), the current hour when $from is today and its midnight otherwise.
+     * $vet is the doctor all three of them are expected to be asked for (null: every vet).
      */
-    private function serviceListingFrom(string $from, array $appointments = [], string $listFrom = ''): DashboardService
+    private function serviceListingFrom(string $from, array $appointments = [], string $listFrom = '', ?string $vet = null): DashboardService
     {
         $listFrom = $listFrom ?: ($from === now()->format('Y-m-d') ? now()->startOfHour()->format('Y-m-d H:i:s') : "$from 00:00:00");
         $records = Mockery::mock(RecordRepository::class);
@@ -33,12 +34,12 @@ class DashboardServiceTest extends TestCase
         }
         $repo = Mockery::mock(AppointmentRepository::class);
         $repo->shouldReceive('upcoming')->once()
-            ->withArgs(fn (DateTimeInterface $f, int $limit) => $f->format('Y-m-d H:i:s') === $listFrom && $limit === 10)
+            ->withArgs(fn (DateTimeInterface $f, int $limit, ?string $v) => $f->format('Y-m-d H:i:s') === $listFrom && $limit === 10 && $v === $vet)
             ->andReturn(new Collection($appointments));
 
         $notifications = Mockery::mock(NotificationService::class);
         $notifications->shouldReceive('shownOn')->once()
-            ->withArgs(fn (CarbonImmutable $d) => $d->format('Y-m-d H:i:s') === "$from 00:00:00")->andReturn([['id' => 1]]);
+            ->withArgs(fn (CarbonImmutable $d, ?string $v) => $d->format('Y-m-d H:i:s') === "$from 00:00:00" && $v === $vet)->andReturn([['id' => 1]]);
 
         $stock = Mockery::mock(StockService::class);
         $stock->shouldReceive('alerts')->once()
@@ -46,7 +47,7 @@ class DashboardServiceTest extends TestCase
 
         // What the two «tell everyone» buttons would send from the same day.
         $notify = Mockery::mock(NotifyService::class);
-        $notify->shouldReceive('pending')->once()->with($from)->andReturn(['date' => $from, 'days' => 5]);
+        $notify->shouldReceive('pending')->once()->with($from, $vet)->andReturn(['date' => $from, 'days' => 5]);
 
         return new DashboardService($records, $repo, $notifications, $stock, Mockery::mock(StorageService::class), $notify);
     }
@@ -70,6 +71,20 @@ class DashboardServiceTest extends TestCase
         $this->assertSame([['id' => 1]], $summary['notifications']);
         $this->assertSame(['date' => now()->format('Y-m-d'), 'days' => 5], $summary['notify']);
         $this->assertSame(['low' => [], 'expiring' => [['batch_id' => 'L001']]], $summary['stock']);
+        // No vet asked for: every doctor's, and the payload says so.
+        $this->assertNull($summary['vet']);
+    }
+
+    public function test_one_vet_filters_the_appointments_the_notifications_and_the_buttons(): void
+    {
+        $day = now()->format('Y-m-d');
+        // The three of them are asked for V001 (the mock refuses any other argument).
+        $summary = $this->serviceListingFrom($day, [], '', 'V001')->summary($day, null, 'V001');
+        // The dropdown shows the vet the lists were actually read for.
+        $this->assertSame('V001', $summary['vet']);
+
+        // «All vets» arrives as an empty string and means no vet at all.
+        $this->assertNull($this->serviceListingFrom($day)->summary($day, null, '')['vet']);
     }
 
     public function test_lists_from_a_chosen_date(): void
