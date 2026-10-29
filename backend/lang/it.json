@@ -285,5 +285,22 @@
     ":field: a whole number of SMS between :min and :max": ":field: un numero intero di SMS tra :min e :max",
     "Your space was saved.": "Il suo spazio è stato salvato.",
     ":field: GB between :min and :max, with at most :decimals decimals": ":field: GB da :min a :max, con al massimo :decimals decimali",
-    "No room left for more files: this clinic uses :used of :limit. Delete files you no longer need.": "Non c'è più spazio per altri file: questa clinica usa :used di :limit. Elimini i file che non le servono più."
+    "No room left for more files: this clinic uses :used of :limit. Delete files you no longer need.": "Non c'è più spazio per altri file: questa clinica usa :used di :limit. Elimini i file che non le servono più.",
+    "Appointment for :patient on :date": "Appuntamento di :patient il :date",
+    "Reminder for :patient": "Promemoria per :patient",
+    "Reminder for :patient: :title": "Promemoria per :patient: :title",
+    "Cancelled: appointment for :patient on :date": "Annullato: appuntamento di :patient il :date",
+    "Dear :owner,": "Gentile :owner,",
+    ":patient has an appointment at :clinic on :date at :time.": ":patient ha un appuntamento presso :clinic il :date alle :time.",
+    "Reason: :reason": "Motivo: :reason",
+    "Please call us if that time does not suit you.": "Se l'orario non le va bene, ci chiami.",
+    ":patient is due for :title on :date.": ":patient ha in programma :title il :date.",
+    ":patient is due for a visit on :date.": ":patient ha in programma una visita il :date.",
+    "Please call us to arrange a visit.": "Ci chiami per fissare una visita.",
+    "The appointment for :patient on :date at :time has been cancelled.": "L'appuntamento di :patient il :date alle :time è stato annullato.",
+    "Please call us to arrange another time.": "Ci chiami per fissare un altro orario.",
+    "Kind regards,": "Cordiali saluti,",
+    "You are receiving this message because :clinic has you as the owner of :patient.": "Riceve questo messaggio perché :clinic la registra come proprietaria di :patient.",
+    "The email could not be sent. Please try again.": "Impossibile inviare l'email. Riprovi.",
+    "Emails not sent: :count.": "Email non inviate: :count."
 }

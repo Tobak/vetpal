@@ -32,7 +32,12 @@ return [
     |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    // A signed-in clinic is never signed out again by time: 400 days of idling,
+    // slid forward by every request (the session cookie and the XSRF one are
+    // rewritten on each response). 400 is the ceiling that means "never" —
+    // browsers cap a cookie's life there, so a larger figure would only make
+    // the sessions row outlive the cookie that reaches it.
+    'lifetime' => (int) env('SESSION_LIFETIME', 400 * 24 * 60),
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 

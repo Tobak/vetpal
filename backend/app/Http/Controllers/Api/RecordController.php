@@ -81,6 +81,9 @@ class RecordController extends Controller
         if ($told['unpaid']) {
             $said[] = __('No SMS left to send. Order a package in your settings.');
         }
+        if ($told['failed']) {
+            $said[] = __('The email could not be sent. Please try again.');
+        }
 
         return response()->json(['message' => implode(' ', $said), ...$told]);
     }

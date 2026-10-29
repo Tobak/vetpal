@@ -285,5 +285,22 @@
     ":field: a whole number of SMS between :min and :max": ":field: ακέραιος αριθμός SMS από :min έως :max",
     "Your space was saved.": "Ο χώρος σας αποθηκεύτηκε.",
     ":field: GB between :min and :max, with at most :decimals decimals": ":field: GB από :min έως :max, με έως :decimals δεκαδικά",
-    "No room left for more files: this clinic uses :used of :limit. Delete files you no longer need.": "Δεν υπάρχει άλλος χώρος για αρχεία: το κτηνιατρείο χρησιμοποιεί :used από :limit. Διαγράψτε αρχεία που δεν χρειάζεστε."
+    "No room left for more files: this clinic uses :used of :limit. Delete files you no longer need.": "Δεν υπάρχει άλλος χώρος για αρχεία: το κτηνιατρείο χρησιμοποιεί :used από :limit. Διαγράψτε αρχεία που δεν χρειάζεστε.",
+    "Appointment for :patient on :date": "Ραντεβού για :patient στις :date",
+    "Reminder for :patient": "Υπενθύμιση για :patient",
+    "Reminder for :patient: :title": "Υπενθύμιση για :patient: :title",
+    "Cancelled: appointment for :patient on :date": "Ακύρωση: ραντεβού για :patient στις :date",
+    "Dear :owner,": "Αγαπητέ/ή :owner,",
+    ":patient has an appointment at :clinic on :date at :time.": "Για :patient υπάρχει ραντεβού στο :clinic στις :date, :time.",
+    "Reason: :reason": "Αιτία: :reason",
+    "Please call us if that time does not suit you.": "Αν η ώρα δεν σας εξυπηρετεί, επικοινωνήστε μαζί μας.",
+    ":patient is due for :title on :date.": "Για :patient προγραμματίζεται :title στις :date.",
+    ":patient is due for a visit on :date.": "Για :patient προγραμματίζεται επίσκεψη στις :date.",
+    "Please call us to arrange a visit.": "Επικοινωνήστε μαζί μας για να κλείσετε ραντεβού.",
+    "The appointment for :patient on :date at :time has been cancelled.": "Το ραντεβού για :patient στις :date, :time ακυρώθηκε.",
+    "Please call us to arrange another time.": "Επικοινωνήστε μαζί μας για νέο ραντεβού.",
+    "Kind regards,": "Με εκτίμηση,",
+    "You are receiving this message because :clinic has you as the owner of :patient.": "Λαμβάνετε αυτό το μήνυμα επειδή το :clinic σας έχει καταχωρίσει ως ιδιοκτήτη για :patient.",
+    "The email could not be sent. Please try again.": "Το email δεν στάλθηκε. Δοκιμάστε ξανά.",
+    "Emails not sent: :count.": "Email που δεν στάλθηκαν: :count."
 }

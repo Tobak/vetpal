@@ -3,12 +3,16 @@
 namespace App\Services;
 
 use App\Exceptions\RecordException;
+use App\Http\Middleware\SetLocale;
+use App\Mail\OwnerNotice;
 use App\Models\User;
 use App\Repositories\NotifyRepository;
 use App\Support\Notifiable;
 use App\Support\Registry;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
+use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 /**
  * Telling an animal's owner about an appointment, or about one occurrence of
@@ -26,10 +30,16 @@ use DateTimeImmutable;
  * is never offered in the first place).
  *
  * An SMS is counted against what the clinic has (App\Services\SmsService);
- * email is in every plan and costs nothing (plans.txt). Neither actually
- * leaves yet — there is no SMS provider and MAIL_MAILER=log — so this counts
- * the SMS, marks the row, and does nothing else. When either is connected,
- * this is where the message is handed over.
+ * email is in every plan and costs nothing (plans.txt). The email really
+ * goes out from here (App\Mail\OwnerNotice over SMTP) — the SMS does not yet,
+ * there being no provider, so that one is still counted and marked and
+ * nothing else; this is where it will be handed over too.
+ *
+ * The order never changes: the message is handed to the mailer **before** the
+ * row is marked, so a clinic is never shown a tick for an email that bounced
+ * off its own mail server. One that can't be sent is said so plainly — a
+ * single one as a 422, a day's worth as a count of what didn't go — and the
+ * row stays as it was, ready for the button to be pressed again.
  *
  * A whole day's worth goes out at once from the dashboard's two buttons
  * (sendAll), and pending() is what they say they will do before they are
@@ -84,8 +94,12 @@ class NotifyService
             throw new RecordException([__('This owner has no email, so nothing can be sent by email.')]);
         }
         // The SMS is counted first: one the clinic can't pay for is not sent, and
-        // nothing is then marked as told to the owner.
+        // nothing is then marked as told to the owner. The email is handed over
+        // first for the same reason — a message that didn't go is not a tick.
         $left = $channel === 'sms' ? $this->sms->spendOne($user) : null;
+        if ($channel === 'email' && ! $this->deliver($user, $about, $row)) {
+            throw new RecordException([__('The email could not be sent. Please try again.')]);
+        }
         $at = now()->format('Y-m-d H:i:s');
         $this->rows->stamp($about, $key, $channel, $at);
 
@@ -93,6 +107,48 @@ class NotifyService
             'about' => $about, 'id' => $key, 'channel' => $channel,
             'sent_at' => substr($at, 0, 16), 'sms_left' => $left,
         ];
+    }
+
+    /**
+     * Hand one message to the mailer: to the owner's address, in the language
+     * the clinic reads, from the clinic by name and with the clinic's own
+     * address to reply to (App\Mail\OwnerNotice). False when it did not go —
+     * the mail server refused it, or there isn't one — and the caller then
+     * says so and leaves the row unmarked; the reason goes to the log, not to
+     * the clinic, which can do nothing with an SMTP code.
+     *
+     * $kind is what the message is about: one of NotifyRepository::ABOUT's
+     * keys, or 'called_off' for an appointment that is off.
+     */
+    private function deliver(User $user, string $kind, object $row): bool
+    {
+        try {
+            Mail::to((string) $row->owner_email)
+                ->locale(self::language($user))
+                ->send(new OwnerNotice($kind, $row, (string) $user->name, (string) $user->email));
+
+            return true;
+        } catch (Throwable $e) {
+            report($e);
+
+            return false;
+        }
+    }
+
+    /**
+     * The language the clinic reads, so that its owners are written to in it
+     * as well — unless `mail.locale` names one, which writes every message in
+     * that language while this is being developed (config/mail.php).
+     */
+    private static function language(User $user): string
+    {
+        $forced = config('mail.locale');
+        if (is_string($forced) && in_array($forced, SetLocale::LOCALES, true)) {
+            return $forced;
+        }
+        $locale = is_string($user->locale) ? $user->locale : '';
+
+        return in_array($locale, SetLocale::LOCALES, true) ? $locale : app()->getLocale();
     }
 
     /**
@@ -144,7 +200,7 @@ class NotifyService
      * nothing left to pay for is reported rather than thrown — the record is
      * already deleted by then, and a thrown error would claim otherwise.
      *
-     * @return array{sent: list<string>, unpaid: bool, sms_left: int|null}
+     * @return array{sent: list<string>, unpaid: bool, failed: bool, sms_left: int|null}
      */
     public function calledOff(User $user, ?object $row, mixed $channels): array
     {
@@ -152,6 +208,7 @@ class NotifyService
         $wanted = is_string($channels) ? explode(',', $channels) : [];
         $sent = [];
         $unpaid = false;
+        $failed = false;
         foreach (array_keys(NotifyRepository::CHANNELS) as $channel) {
             if (! $can[$channel] || ! in_array($channel, $wanted, true)) {
                 continue;
@@ -163,10 +220,16 @@ class NotifyService
 
                 continue;
             }
+            // $row is not null here: channels() offers nothing without one.
+            if ($channel === 'email' && $row !== null && ! $this->deliver($user, 'called_off', $row)) {
+                $failed = true;
+
+                continue;
+            }
             $sent[] = $channel;
         }
 
-        return ['sent' => $sent, 'unpaid' => $unpaid,
+        return ['sent' => $sent, 'unpaid' => $unpaid, 'failed' => $failed,
             'sms_left' => in_array('sms', $sent, true) || $unpaid ? $this->sms->settings($user)['left'] : null];
     }
 
@@ -248,7 +311,7 @@ class NotifyService
      * when the SMS run out the remaining ones are simply left unsent — and
      * said so — rather than the whole thing failing.
      *
-     * @return array{sms: int, email: int, unpaid: int, date: string, sms_left: int|null}
+     * @return array{sms: int, email: int, unpaid: int, failed: int, date: string, sms_left: int|null}
      *
      * @throws RecordException 422 for anything that is not one of our channels
      */
@@ -262,6 +325,7 @@ class NotifyService
         $at = now()->format('Y-m-d H:i:s');
         $sent = ['sms' => 0, 'email' => 0];
         $unpaid = 0;
+        $failed = 0;
         foreach ($this->dueFrom($day, $vetId) as $row) {
             $by = $this->through($row, $channel, $orTheOther);
             if ($by === null) {
@@ -275,11 +339,19 @@ class NotifyService
 
                 continue;
             }
+            // And every email is handed over before it is marked, for the same
+            // reason: one the mail server wouldn't take is counted as not sent,
+            // and the owners after it are still written to.
+            if ($by === 'email' && ! $this->deliver($user, $row->about, $row)) {
+                $failed++;
+
+                continue;
+            }
             $this->rows->stamp($row->about, (string) $row->id, $by, $at);
             $sent[$by]++;
         }
 
-        return [...$sent, 'unpaid' => $unpaid, 'date' => $day,
+        return [...$sent, 'unpaid' => $unpaid, 'failed' => $failed, 'date' => $day,
             'sms_left' => $sent['sms'] || $unpaid ? $this->sms->settings($user)['left'] : null];
     }
 

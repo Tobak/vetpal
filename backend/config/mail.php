@@ -113,4 +113,29 @@ return [
         'name' => env('MAIL_FROM_NAME', 'Example'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | While This Is Being Developed
+    |--------------------------------------------------------------------------
+    |
+    | Nothing an animal's owner would be sent should reach them while we are
+    | still trying it out, so MAIL_TO_ADDRESS sends every message of the whole
+    | application to that one address instead (Laravel's own alwaysTo: the
+    | recipient is replaced, cc and bcc dropped), and App\Mail\OwnerNotice puts
+    | the address it was really for in front of the subject so a mailbox full
+    | of them can still be told apart. MAIL_LOCALE writes them all in one
+    | language whatever the clinic reads.
+    |
+    | Both are empty in production: clear them and the owners are written to in
+    | their own clinic's language, as they are meant to be.
+    |
+    */
+
+    'to' => [
+        'address' => env('MAIL_TO_ADDRESS'),
+        'name' => env('MAIL_TO_NAME'),
+    ],
+
+    'locale' => env('MAIL_LOCALE'),
+
 ];

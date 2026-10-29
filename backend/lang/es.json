@@ -285,5 +285,22 @@
     ":field: a whole number of SMS between :min and :max": ":field: un número entero de SMS entre :min y :max",
     "Your space was saved.": "Su espacio se guardó.",
     ":field: GB between :min and :max, with at most :decimals decimals": ":field: GB entre :min y :max, con un máximo de :decimals decimales",
-    "No room left for more files: this clinic uses :used of :limit. Delete files you no longer need.": "No queda espacio para más archivos: esta clínica usa :used de :limit. Borre los archivos que ya no necesite."
+    "No room left for more files: this clinic uses :used of :limit. Delete files you no longer need.": "No queda espacio para más archivos: esta clínica usa :used de :limit. Borre los archivos que ya no necesite.",
+    "Appointment for :patient on :date": "Cita de :patient el :date",
+    "Reminder for :patient": "Recordatorio para :patient",
+    "Reminder for :patient: :title": "Recordatorio para :patient: :title",
+    "Cancelled: appointment for :patient on :date": "Cancelada: cita de :patient el :date",
+    "Dear :owner,": "Estimado/a :owner,",
+    ":patient has an appointment at :clinic on :date at :time.": ":patient tiene cita en :clinic el :date a las :time.",
+    "Reason: :reason": "Motivo: :reason",
+    "Please call us if that time does not suit you.": "Si esa hora no le va bien, llámenos.",
+    ":patient is due for :title on :date.": ":patient necesita :title el :date.",
+    ":patient is due for a visit on :date.": ":patient necesita una visita el :date.",
+    "Please call us to arrange a visit.": "Llámenos para concertar una visita.",
+    "The appointment for :patient on :date at :time has been cancelled.": "La cita de :patient el :date a las :time ha sido cancelada.",
+    "Please call us to arrange another time.": "Llámenos para concertar otra hora.",
+    "Kind regards,": "Un cordial saludo,",
+    "You are receiving this message because :clinic has you as the owner of :patient.": "Recibe este mensaje porque :clinic le tiene registrado como propietario de :patient.",
+    "The email could not be sent. Please try again.": "No se ha podido enviar el email. Inténtelo de nuevo.",
+    "Emails not sent: :count.": "Emails no enviados: :count."
 }

@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Support\Tenant;
+use Illuminate\Database\Query\Builder;
 
 /**
  * Whether the owner has been told about an appointment or about one
@@ -21,16 +22,18 @@ class NotifyRepository
      * What can be notified: its table, the column its key is in, the column
      * saying when it is due, what a row must be for a whole day of them to go
      * out at once (a cancelled appointment is not reminded of; every
-     * occurrence of a reminder is one), and where its vet is — the
-     * appointment's own column, or, for an occurrence, its reminder's, which
-     * is reached through the join named in 'through'. Identifiers only ever
+     * occurrence of a reminder is one), where its vet is, and what the
+     * message calls it — the appointment's own columns, or, for an
+     * occurrence, its reminder's, which is reached through the join named in
+     * 'through' (the same join for both, added once). Identifiers only ever
      * come from here, never from a request.
      */
     public const ABOUT = [
         'appointment' => ['appointments', 'appointment_id', 'start_time', ['status' => 'scheduled'],
-            ['column' => 'r.veterinarian_id']],
+            ['column' => 'r.veterinarian_id'], ['column' => 'r.reason']],
         'notification' => ['notifications', 'id', 'due_date', [],
-            ['column' => 'rem.veterinarian_id', 'through' => ['reminders as rem', 'rem.reminder_id', 'r.reminder_id']]],
+            ['column' => 'rem.veterinarian_id', 'through' => ['reminders as rem', 'rem.reminder_id', 'r.reminder_id']],
+            ['column' => 'rem.title', 'through' => ['reminders as rem', 'rem.reminder_id', 'r.reminder_id']]],
     ];
 
     /** How the owner was told, and the column that remembers it. */
@@ -38,20 +41,24 @@ class NotifyRepository
 
     /**
      * One thing to notify about, with what the rules need: when it is due, the
-     * owner's email and phone, and when they were last told either way. Null
-     * when this clinic has no such row.
+     * owner's email and phone, and when they were last told either way — and
+     * what a message about it says (the pet, and the appointment's reason or
+     * the reminder's title). Null when this clinic has no such row.
      */
     public function find(string $about, string $id): ?object
     {
-        [$table, $key, $due] = self::ABOUT[$about];
-
-        return Tenant::table("$table as r")
+        [$table, $key, $due, , , $detail] = self::ABOUT[$about];
+        $query = Tenant::table("$table as r")
             ->join('patients as p', fn ($j) => Tenant::on($j, 'p.patient_id', 'r.patient_id'))
             ->join('owners as o', fn ($j) => Tenant::on($j, 'o.owner_id', 'p.owner_id'))
             ->where("r.$key", $id)
             ->select('r.sms_sent_at', 'r.email_sent_at', "r.$due as due_at",
-                'o.name as owner', 'o.email as owner_email', 'o.phone as owner_phone')
-            ->first();
+                'p.name as patient', $detail['column'].' as detail',
+                'o.name as owner', 'o.email as owner_email', 'o.phone as owner_phone');
+        $joined = [];
+        self::alsoJoin($query, $detail, $joined);
+
+        return $query->first();
     }
 
     /**
@@ -66,7 +73,7 @@ class NotifyRepository
      */
     public function due(string $about, string $from, string $to, ?string $vetId = null): array
     {
-        [$table, $key, $due, $only, $vet] = self::ABOUT[$about];
+        [$table, $key, $due, $only, $vet, $detail] = self::ABOUT[$about];
         $query = Tenant::table("$table as r")
             ->join('patients as p', fn ($j) => Tenant::on($j, 'p.patient_id', 'r.patient_id'))
             ->join('owners as o', fn ($j) => Tenant::on($j, 'o.owner_id', 'p.owner_id'))
@@ -75,16 +82,34 @@ class NotifyRepository
             ->where(array_combine(array_map(fn (string $c) => "r.$c", array_keys($only)), $only))
             ->orderBy("r.$due")->orderBy("r.$key")
             ->select("r.$key as id", 'r.sms_sent_at', 'r.email_sent_at', "r.$due as due_at",
+                'p.name as patient', $detail['column'].' as detail',
                 'o.name as owner', 'o.email as owner_email', 'o.phone as owner_phone');
+        $joined = [];
+        self::alsoJoin($query, $detail, $joined);
         if ($vetId !== null) {
-            if (isset($vet['through'])) {
-                [$join, $left, $right] = $vet['through']; // an occurrence's vet is on its reminder
-                $query->join($join, fn ($j) => Tenant::on($j, $left, $right));
-            }
+            self::alsoJoin($query, $vet, $joined); // an occurrence's vet is on its reminder, where its title is too
             $query->where($vet['column'], $vetId);
         }
 
         return $query->get()->all();
+    }
+
+    /**
+     * The table a column of ABOUT lives in, joined — once: an occurrence's
+     * title and its vet are both its reminder's, and the same join serves
+     * them both, while an appointment's are its own and need none.
+     *
+     * @param  array{column: string, through?: array{string, string, string}}  $spec
+     * @param  array<string, true>  $joined  which ones are in already
+     */
+    private static function alsoJoin(Builder $query, array $spec, array &$joined): void
+    {
+        [$join, $left, $right] = $spec['through'] ?? [null, null, null];
+        if ($join === null || isset($joined[$join])) {
+            return;
+        }
+        $joined[$join] = true;
+        $query->join($join, fn ($j) => Tenant::on($j, $left, $right));
     }
 
     /**

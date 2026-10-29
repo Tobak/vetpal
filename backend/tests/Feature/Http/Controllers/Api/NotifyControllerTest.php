@@ -2,11 +2,18 @@
 
 namespace Tests\Feature\Http\Controllers\Api;
 
+use App\Mail\OwnerNotice;
 use App\Repositories\NotificationRepository;
 use App\Support\Tenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\PendingMail;
+use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
+use RuntimeException;
+use Symfony\Component\Mime\Email;
 use Tests\Concerns\CreatesClinicRecords;
 use Tests\TestCase;
 
@@ -622,5 +629,88 @@ class NotifyControllerTest extends TestCase
         $this->api()->postJson('/api/notify/all/viber', ['date' => $today])->assertNotFound();
         $this->app['auth']->forgetGuards(); // the test's app instance keeps the resolved user otherwise
         $this->postJson('/api/notify/all/sms', [])->assertUnauthorized();
+    }
+
+    /**
+     * The email is a real one: addressed to the owner, about this pet and
+     * this appointment, from the clinic — and a cancelled one says so
+     * instead.
+     */
+    public function test_the_owner_is_really_written_to(): void
+    {
+        Mail::fake();
+        $this->notify('email', ['about' => 'appointment', 'id' => $this->appointment])->assertOk();
+        Mail::assertSent(OwnerNotice::class, function (OwnerNotice $mail) {
+            return $mail->hasTo('maria@example.com') && $mail->kind === 'appointment'
+                && $mail->row->patient === 'Λούνα' && $mail->row->detail === 'Εμβόλιο'
+                && $mail->clinic === $this->user->name;
+        });
+
+        // Deleting it writes to them again, about the appointment being off.
+        $this->api()->deleteJson("/api/records/appointments/{$this->appointment}?notify=email")->assertOk()
+            ->assertJsonPath('sent', ['email'])->assertJsonPath('failed', false);
+        Mail::assertSent(OwnerNotice::class, fn (OwnerNotice $mail) => $mail->kind === 'called_off');
+        Mail::assertSentCount(2);
+    }
+
+    /**
+     * While this is being developed: whatever language the clinic reads, the
+     * message is written in the one `mail.locale` names, and it goes to us
+     * rather than to the owner — whose address is in front of the subject.
+     */
+    public function test_a_forced_language_and_one_address_win_over_the_clinics(): void
+    {
+        config(['mail.locale' => 'el', 'mail.to.address' => 'admin@vetpal.net']);
+        $this->user->forceFill(['locale' => 'en'])->save();
+        $this->app['auth']->forgetGuards(); // the test's app keeps the account it resolved
+
+        $this->notify('email', ['about' => 'appointment', 'id' => $this->appointment])->assertOk();
+
+        $transport = Mail::getSymfonyTransport();
+        $this->assertInstanceOf(ArrayTransport::class, $transport);
+        $sent = $transport->messages()[0]->getOriginalMessage();
+        $this->assertInstanceOf(Email::class, $sent);
+        $this->assertSame('[maria@example.com] Ραντεβού για Λούνα στις '.$this->written($this->day), $sent->getSubject());
+        $this->assertSame(['admin@vetpal.net'], array_map(fn ($a) => $a->getAddress(), $sent->getTo()));
+    }
+
+    /** A day as the Greek message writes it, so the date isn't pinned to one day of the year. */
+    private function written(string $date): string
+    {
+        return CarbonImmutable::parse($date)->locale('el')->isoFormat('LL');
+    }
+
+    /**
+     * A message that didn't go is not a tick: the mail server refusing it
+     * leaves the row unmarked and says so, so the button can be pressed
+     * again. Nothing of the clinic's is spent on an email either way.
+     */
+    public function test_an_email_that_cannot_be_sent_is_not_marked_as_told(): void
+    {
+        Mail::shouldReceive('to')->once()->andThrow(new RuntimeException('no mail server'));
+        $this->notify('email', ['about' => 'appointment', 'id' => $this->appointment])->assertUnprocessable()
+            ->assertJsonPath('message', 'The email could not be sent. Please try again.');
+        $this->assertNull($this->stamp('email_sent_at'));
+        $this->assertSame(0, (int) $this->user->fresh()->sms_used);
+    }
+
+    /** A day's sending counts the ones that didn't go, and writes to the rest. */
+    public function test_a_days_emails_that_fail_are_counted_and_the_rest_still_go(): void
+    {
+        $today = $this->thisMorning();
+        $this->create('appointments', ['patient_id' => $this->patient->patient_id,
+            'start_time' => "$today 09:00:00", 'status' => 'scheduled']);
+        $this->create('appointments', ['patient_id' => $this->patient->patient_id,
+            'start_time' => "$today 10:00:00", 'status' => 'scheduled']);
+        // The first one is refused by the mail server, the second is taken: the
+        // real mailer is kept hold of before the facade is mocked over it.
+        $mailer = app('mailer');
+        Mail::shouldReceive('to')->once()->andThrow(new RuntimeException('no mail server'));
+        Mail::shouldReceive('to')->once()->andReturnUsing(fn (string $to) => (new PendingMail($mailer))->to($to));
+
+        $this->sendAll('email', ['date' => $today])->assertOk()
+            ->assertJsonPath('email', 1)->assertJsonPath('failed', 1)
+            ->assertJsonPath('message', 'Emails sent: 1. Emails not sent: 1.');
+        $this->assertSame(1, Tenant::table('appointments')->whereNotNull('email_sent_at')->count());
     }
 }

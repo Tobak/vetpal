@@ -64,8 +64,8 @@ class RecordControllerTest extends TestCase
         $this->assertSame(['message' => 'Owner O002 updated.', 'data' => ['owner_id' => 'O002', 'name' => 'Άλλος']], $updated->getData(true));
 
         $this->service->shouldReceive('delete')->once()->with('owners', 'O002');
-        $this->notify->shouldReceive('calledOff')->once()->andReturn(['sent' => [], 'unpaid' => false, 'sms_left' => null]);
-        $this->assertSame(['message' => 'Owner O002 deleted.', 'sent' => [], 'unpaid' => false, 'sms_left' => null],
+        $this->notify->shouldReceive('calledOff')->once()->andReturn(['sent' => [], 'unpaid' => false, 'failed' => false, 'sms_left' => null]);
+        $this->assertSame(['message' => 'Owner O002 deleted.', 'sent' => [], 'unpaid' => false, 'failed' => false, 'sms_left' => null],
             $this->controller->destroy($this->deleteRequest(), $this->service, $this->notify, 'owners', 'O002')->getData(true));
     }
 
@@ -100,11 +100,11 @@ class RecordControllerTest extends TestCase
             ->andReturnUsing(function () use (&$order) {
                 $order[] = 'told';
 
-                return ['sent' => ['sms', 'email'], 'unpaid' => false, 'sms_left' => 7];
+                return ['sent' => ['sms', 'email'], 'unpaid' => false, 'failed' => false, 'sms_left' => 7];
             });
 
         $this->assertSame(['message' => 'Appointment A001 deleted. SMS sent. 7 left. Email sent.',
-            'sent' => ['sms', 'email'], 'unpaid' => false, 'sms_left' => 7],
+            'sent' => ['sms', 'email'], 'unpaid' => false, 'failed' => false, 'sms_left' => 7],
             $this->controller->destroy($request, $this->service, $this->notify, 'appointments', 'A001')->getData(true));
         $this->assertSame(['read', 'deleted', 'told'], $order);
     }
@@ -117,7 +117,7 @@ class RecordControllerTest extends TestCase
     public function test_destroy_only_looks_up_a_row_it_was_asked_to_notify_about(): void
     {
         $this->notify->shouldReceive('calledOff')->once()->with(Mockery::any(), null, null)
-            ->andReturn(['sent' => [], 'unpaid' => false, 'sms_left' => null]);
+            ->andReturn(['sent' => [], 'unpaid' => false, 'failed' => false, 'sms_left' => null]);
         $this->service->shouldReceive('delete')->once()->with('appointments', 'A001');
         $this->assertSame('Appointment A001 deleted.',
             $this->controller->destroy($this->deleteRequest(), $this->service, $this->notify, 'appointments', 'A001')->getData(true)['message']);
@@ -131,7 +131,7 @@ class RecordControllerTest extends TestCase
     public function test_destroy_says_what_there_were_no_sms_left_for(): void
     {
         $this->notify->shouldReceive('before')->once()->andReturn((object) []);
-        $this->notify->shouldReceive('calledOff')->once()->andReturn(['sent' => [], 'unpaid' => true, 'sms_left' => 0]);
+        $this->notify->shouldReceive('calledOff')->once()->andReturn(['sent' => [], 'unpaid' => true, 'failed' => false, 'sms_left' => 0]);
         $this->service->shouldReceive('delete')->once()->with('appointments', 'A001');
         $this->assertSame('Appointment A001 deleted. No SMS left to send. Order a package in your settings.',
             $this->controller->destroy($this->deleteRequest('sms'), $this->service, $this->notify, 'appointments', 'A001')->getData(true)['message']);

@@ -39,18 +39,35 @@ class NotifyRepositoryTest extends TestCase
     }
 
     /**
-     * An occurrence has no vet of its own: it is its reminder's, so the
-     * reminder is joined in only when one doctor is asked for.
+     * An occurrence has neither a title nor a vet of its own: both are its
+     * reminder's, so the reminder is joined — once, whether the title alone
+     * is wanted or the doctor is asked for as well.
      */
-    public function test_due_occurrences_of_one_vet_go_through_their_reminder(): void
+    public function test_due_occurrences_go_through_their_reminder_once(): void
     {
+        $join = 'inner join `reminders` as `rem` on `rem`.`reminder_id` = `r`.`reminder_id` and `rem`.`user_id` = `r`.`user_id`';
+
+        // The title is in every message, so it is read even with no vet asked for.
         $all = $this->captureQueries(fn () => (new NotifyRepository)->due('notification', '2026-10-21', '2026-10-25'));
-        $this->assertStringNotContainsString('`reminders`', $this->sqlOf($all));
+        $this->assertStringContainsString($join, $this->sqlOf($all));
+        $this->assertStringContainsString('`rem`.`title` as `detail`', $this->sqlOf($all));
+        $this->assertStringNotContainsString('veterinarian_id', $this->sqlOf($all));
 
         $q = $this->captureQueries(fn () => (new NotifyRepository)->due('notification', '2026-10-21', '2026-10-25', 'V001'));
         $sql = $this->sqlOf($q);
-        $this->assertStringContainsString('inner join `reminders` as `rem` on `rem`.`reminder_id` = `r`.`reminder_id` and `rem`.`user_id` = `r`.`user_id`', $sql);
+        $this->assertSame(1, substr_count($sql, $join)); // the same join serves both
         $this->assertStringContainsString('`rem`.`veterinarian_id` = ?', $sql);
         $this->assertSame([self::TENANT, '2026-10-21', '2026-10-25', 'V001'], $this->bindingsOf($q));
+    }
+
+    /** What a message says about the record comes from the same read: the pet, and the reason or title. */
+    public function test_find_reads_what_the_message_needs(): void
+    {
+        $q = $this->captureQueries(fn () => (new NotifyRepository)->find('appointment', "A001' --"));
+        $sql = $this->sqlOf($q);
+        $this->assertStringContainsString('`p`.`name` as `patient`', $sql);
+        $this->assertStringContainsString('`r`.`reason` as `detail`', $sql);
+        $this->assertStringNotContainsString('`reminders`', $sql); // an appointment's reason is its own
+        $this->assertContains("A001' --", $this->bindingsOf($q));
     }
 }
