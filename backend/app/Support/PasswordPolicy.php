@@ -14,8 +14,11 @@ use Illuminate\Validation\Rules\Password;
  * The rules, and why these:
  *   at least MIN_LENGTH characters, with upper and lower case and a number —
  *     length does most of the work, so the count is what was raised
- *   at most MAX_LENGTH, because bcrypt hashes the first 72 bytes and silently
- *     ignores the rest: a longer password would only pretend to be longer
+ *   at most MAX_BYTES, because bcrypt hashes the first 72 bytes and silently
+ *     ignores the rest: a longer password would only pretend to be longer —
+ *     counted in bytes, not characters, since a Greek letter is two of them
+ *     (36 Greek letters already fill the 72, and without this two passwords
+ *     sharing their first 72 bytes would both open the same account)
  *   never one that has turned up in a known breach (Password::uncompromised,
  *     which asks haveibeenpwned.com for the hash's prefix only — the password
  *     itself never leaves the server). If that check can't be reached it
@@ -33,7 +36,7 @@ final class PasswordPolicy
     public const MIN_LENGTH = 10;
 
     /** bcrypt only ever hashes the first 72 bytes; anything past that is make-believe. */
-    public const MAX_LENGTH = 72;
+    public const MAX_BYTES = 72;
 
     /** Words of the account's own that a password must not be built from, this long or longer. */
     private const SHORTEST_WORD = 4;
@@ -47,8 +50,15 @@ final class PasswordPolicy
     public static function rules(?string $email = null, ?string $name = null): array
     {
         return [
-            'required', 'string', 'max:'.self::MAX_LENGTH,
+            'required', 'string',
             Password::min(self::MIN_LENGTH)->letters()->mixedCase()->numbers()->uncompromised(),
+            // Laravel's own 'max' counts characters, so it would let 72 Greek letters
+            // through as 144 bytes, of which bcrypt would keep half.
+            static function (string $attribute, mixed $value, Closure $fail): void {
+                if (is_string($value) && strlen($value) > self::MAX_BYTES) {
+                    $fail(__('That password is too long: at most :max letters, and Greek ones count as two.', ['max' => self::MAX_BYTES]));
+                }
+            },
             static function (string $attribute, mixed $value, Closure $fail) use ($email, $name): void {
                 if (is_string($value) && self::isAbout($value, $email, $name)) {
                     $fail(__('Choose a password that isn\'t built out of your name, your email or the name of the app.'));

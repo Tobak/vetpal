@@ -142,6 +142,11 @@ class RecordServiceTest extends TestCase
         $this->assertSame('P002', $this->service->nextId('patients'));
         $this->assertSame($this->speciesId('Dog'), collect($this->service->options('breeds'))->firstWhere('id', $this->breedId('Dog', 'Mixed'))['parent']);
         $this->assertSame([$patient->owner_id => 'Μαρία Παπαδοπούλου'], $this->service->optionLabels('owners'));
+
+        // The owner shown under a patient's own owner field: itself, with the
+        // contact details, for a link beside the dropdown ('show_contact').
+        $this->assertSame(['id' => $patient->owner_id, 'table' => 'owners', 'label' => 'Μαρία Παπαδοπούλου',
+            'contact' => ['306900000001', 'maria@example.com']], $this->service->options('owners')[0]['info']);
     }
 
     public function test_dropdown_labels_are_cached_only_for_one_request(): void

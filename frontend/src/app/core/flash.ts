@@ -1,6 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
-import { NavigationEnd, Router } from '@angular/router';
-import { filter } from 'rxjs';
+import { Injectable, signal } from '@angular/core';
 
 export interface FlashMessage {
   kind: 'success' | 'danger' | 'warning';
@@ -14,10 +12,14 @@ const SHOWN_FOR_MS = 6000;
 const FADE_MS = 400;
 
 /**
- * A one-time message shown after a navigation ("Record P035 created."). It
- * fades out by itself after SHOWN_FOR_MS on the page it was meant for, and
- * the close button or a page change that isn't the one it was waiting for
- * takes it away sooner.
+ * A message about what the app has just done ("Record P035 created."), shown
+ * in the bar under the header.
+ *
+ * It lives SHOWN_FOR_MS from the moment it is set and then fades out, and that
+ * is the whole of its life: the navigation a save makes right after setting it
+ * carries it onto the page it lands on, as it always did, but nothing restarts
+ * the clock, so a message can never be older than its few seconds wherever the
+ * reader has gone meanwhile. The close button takes it away sooner.
  */
 @Injectable({ providedIn: 'root' })
 export class Flash {
@@ -26,45 +28,28 @@ export class Flash {
   /** The last moments, while the box is fading out. */
   readonly leaving = signal(false);
 
-  private keepForNext = false;
   private timers: ReturnType<typeof setTimeout>[] = [];
 
-  constructor() {
-    inject(Router).events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => {
-      if (this.keepForNext) {
-        // The page it was meant for: it is read from here, so time it from here.
-        this.keepForNext = false;
-        this.countDown();
-      } else {
-        this.close();
-      }
-    });
-  }
-
-  /** Show `text` on the page the app is about to navigate to. */
+  /**
+   * Show `text`: on the page the app is about to navigate to after a save, or
+   * where it stands for something done in place (an upload, an SMS, a dragged
+   * appointment).
+   */
   next(text: string, kind: FlashMessage['kind'] = 'success'): void {
     this.stopCountDown();
     this.leaving.set(false);
     this.message.set({ kind, text });
-    this.keepForNext = true;
-    // Nothing follows when the message is about something done in place
-    // (an upload, an SMS, a dragged appointment), so it is already counting.
-    this.countDown();
-  }
-
-  /** Take it away now: the close button, or a page change that doesn't carry it. */
-  close(): void {
-    this.stopCountDown();
-    this.leaving.set(false);
-    this.message.set(null);
-  }
-
-  private countDown(): void {
-    this.stopCountDown();
     this.timers = [
       setTimeout(() => this.leaving.set(true), SHOWN_FOR_MS),
       setTimeout(() => this.close(), SHOWN_FOR_MS + FADE_MS),
     ];
+  }
+
+  /** Take it away now (the close button). */
+  close(): void {
+    this.stopCountDown();
+    this.leaving.set(false);
+    this.message.set(null);
   }
 
   private stopCountDown(): void {

@@ -53,8 +53,8 @@ class RegistryTest extends TestCase
      * A table whose owner can be told about its rows names what the notify
      * side calls them, and that name points back at this very table — the two
      * maps are the only bridge between the Registry and NotifyRepository, so
-     * neither may name a thing the other doesn't know. 'off' is a rule over
-     * this table's own fields, as every other Registry rule is.
+     * neither may name a thing the other doesn't know. 'off' and 'retell' are
+     * rules over this table's own fields, as every other Registry rule is.
      */
     public function test_a_notifiable_table_and_the_notify_map_agree(): void
     {
@@ -63,9 +63,18 @@ class RegistryTest extends TestCase
         foreach ($notifiable as $table => $m) {
             $this->assertArrayHasKey($m['notify']['about'], NotifyRepository::ABOUT, $table);
             $this->assertSame($table, NotifyRepository::ABOUT[$m['notify']['about']][0]);
+            // The field holding the time the owner is told of, as both sides see it.
+            $this->assertSame(NotifyRepository::ABOUT[$m['notify']['about']][2], $m['notify']['due'], $table);
+            $this->assertArrayHasKey($m['notify']['due'], $m['fields'], $table);
             foreach ($m['notify']['off'] as $field => $value) {
                 $this->assertArrayHasKey($field, $m['fields'], $table);
                 $this->assertArrayHasKey($value, $m['fields'][$field]['options'], "$table.$field");
+            }
+            // A table the owner is told about says which of its fields make
+            // "they were told" untrue once saved differently (ForgetNotified).
+            $this->assertArrayHasKey('retell', $m['notify'], $table);
+            foreach ($m['notify']['retell'] as $field) {
+                $this->assertArrayHasKey($field, $m['fields'], $table);
             }
         }
     }

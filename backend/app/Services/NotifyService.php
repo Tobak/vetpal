@@ -96,19 +96,25 @@ class NotifyService
     }
 
     /**
-     * Which channels the question before calling something off may offer —
-     * before an appointment is cancelled or deleted: none at all unless the
+     * Which channels the question before changing something may offer — before
+     * an appointment is cancelled, deleted or moved: none at all unless the
      * owner has already been told about it some way, since there is no point
-     * telling them it is off if they never heard it was on, and then only the
-     * ones that can still reach them (App\Support\Notifiable, as everywhere
-     * else). The app asks this to draw the question; it decides nothing, and
-     * calledOff() holds a message to the same rules.
+     * writing to them about a change to something they never heard of, and
+     * then only the ones that can still reach them (App\Support\Notifiable, as
+     * everywhere else). The app asks this to draw the question; it decides
+     * nothing, and calledOff() holds a message to the same rules.
+     *
+     * $at is the time it is about to be moved to, for the question before a
+     * move: what can reach the owner is then asked of that time rather than of
+     * the stored one being left behind — an appointment moved out of this
+     * morning into this afternoon is still worth writing about. Anything that
+     * is not a date, or a date and a time, is ignored.
      *
      * @return array{sms: bool, email: bool}
      */
-    public function offer(string $table, mixed $id): array
+    public function offer(string $table, mixed $id, mixed $at = null): array
     {
-        return self::channels($this->before($table, $id));
+        return self::channels($this->before($table, $id), self::when($at));
     }
 
     /**
@@ -165,22 +171,45 @@ class NotifyService
     }
 
     /**
-     * The two channels, each true only where the owner may be told that this
-     * is off: they have heard about it before (either way), it hasn't passed,
-     * and that channel reaches them.
+     * The two channels, each true only where the owner may be told about a
+     * change to this: they have heard about it before (either way), the time
+     * in question is still ahead, and that channel reaches them. That time is
+     * $at where the record is being moved to another one, and the time the
+     * record stands at otherwise.
      *
      * @return array{sms: bool, email: bool}
      */
-    private static function channels(?object $row): array
+    private static function channels(?object $row, ?string $at = null): array
     {
         if ($row === null || ($row->sms_sent_at === null && $row->email_sent_at === null)) {
             return ['sms' => false, 'email' => false];
         }
+        $due = $at ?? $row->due_at;
 
         return [
-            'sms' => Notifiable::can('sms', $row->due_at, $row->owner_email, $row->owner_phone),
-            'email' => Notifiable::can('email', $row->due_at, $row->owner_email, $row->owner_phone),
+            'sms' => Notifiable::can('sms', $due, $row->owner_email, $row->owner_phone),
+            'email' => Notifiable::can('email', $due, $row->owner_email, $row->owner_phone),
         ];
+    }
+
+    /**
+     * A time the app says a record is being moved to, as the rules can read
+     * it: "Y-m-d H:i(:s)" (the T of a datetime-local field allowed, as the
+     * form sends it) or a date on its own. Null for anything else, a made-up
+     * date like 2026-02-30 among them — the question is then asked of the
+     * stored time, as it is everywhere else.
+     */
+    private static function when(mixed $at): ?string
+    {
+        $value = is_string($at) ? str_replace('T', ' ', trim($at)) : '';
+        foreach (['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d'] as $format) {
+            $time = DateTimeImmutable::createFromFormat('!'.$format, $value);
+            if ($time && $time->format($format) === $value) {
+                return $value;
+            }
+        }
+
+        return null;
     }
 
     /**

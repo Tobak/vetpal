@@ -12,20 +12,21 @@ export interface NotifyOffer {
 const CHANNELS = ['sms', 'email'] as const;
 
 /**
- * Telling an animal's owner that something is off — an appointment being
- * cancelled or deleted.
+ * Writing to an animal's owner about a change to something they were told of
+ * — an appointment being cancelled, deleted, or moved to another time.
  *
  * Only an owner who has already been told about it is asked about at all
- * (there is no point telling them it is off if they never heard it was on),
+ * (there is no point writing about a change to something they never heard of),
  * and only through a channel that can still reach them. The server works both
- * out (GET /notify/offer/{table}/{id}) and holds whatever is sent to the same
- * rules (App\Services\NotifyService), so a box is never offered that would
- * then be refused.
+ * out (GET /notify/offer/{table}/{id}, with `at` for the time a move would put
+ * it at) and holds whatever is sent to the same rules
+ * (App\Services\NotifyService), so a box is never offered that would then be
+ * refused.
  *
  * The boxes go in the question itself (core/dialog.ts: `choices`), and the
- * words live here, so they read the same wherever something is called off:
- * the calendar's cards, a list's rows, a record's own page, and the form that
- * cancels one.
+ * words live here, so they read the same wherever one of those happens: the
+ * calendar's cards and dragging on it, a list's rows, a record's own page, and
+ * the form that cancels or re-times one.
  */
 @Injectable({ providedIn: 'root' })
 export class NotifyOff {
@@ -38,12 +39,14 @@ export class NotifyOff {
   /**
    * What the server would allow for this record. `about` comes from the
    * table's own metadata (TableMeta.notify): without it nothing is asked and
-   * nothing is requested.
+   * nothing is requested. `at` is the time the record is about to be moved to,
+   * where that is what is being asked about: what can reach the owner is then
+   * judged by that time and not by the one being left behind.
    */
-  async offer(table: string, id: string, about: string | undefined): Promise<NotifyOffer> {
+  async offer(table: string, id: string, about: string | undefined, at?: string): Promise<NotifyOffer> {
     if (!about) return NotifyOff.NONE;
     try {
-      return await this.api.get<NotifyOffer>(`notify/offer/${table}/${encodeURIComponent(id)}`, {}, true);
+      return await this.api.get<NotifyOffer>(`notify/offer/${table}/${encodeURIComponent(id)}`, at ? { at } : {}, true);
     } catch {
       return NotifyOff.NONE; // no answer: the question simply doesn't ask
     }
@@ -60,28 +63,38 @@ export class NotifyOff {
     return this.i18n.t('The owner has been told about this. Tell them it is off?');
   }
 
+  /** The same, for a record being moved rather than called off. */
+  movedTitle(): string {
+    return this.i18n.t('The owner has been told about this. Tell them the new time?');
+  }
+
   /**
-   * Tell the owner through each channel ticked, once the record itself has
-   * been saved — what a *cancelled* appointment does. A deleted one is told
-   * about by the delete itself (DELETE …?notify=), the last moment its owner
-   * can still be found.
+   * Write to the owner through each channel ticked, once the record itself has
+   * been saved — what a *cancelled* or *moved* appointment does. A deleted one
+   * is told about by the delete itself (DELETE …?notify=), the last moment its
+   * owner can still be found.
    *
    * Each channel is its own message, and the server's own words are given
    * back for the flash; `failed` is true if any of them was refused, so the
-   * message can be shown as the warning it is.
+   * message can be shown as the warning it is. `at` holds the time each one
+   * went out, per channel, for a list that shows the tick without loading
+   * itself over again.
    */
-  async tell(about: string | undefined, id: string, channels: string[]): Promise<{ said: string[]; failed: boolean }> {
+  async tell(about: string | undefined, id: string, channels: string[]): Promise<{ said: string[]; failed: boolean; at: Record<string, string> }> {
     const said: string[] = [];
+    const at: Record<string, string> = {};
     let failed = false;
-    if (!about) return { said, failed }; // a table nothing is ever sent about
+    if (!about) return { said, failed, at }; // a table nothing is ever sent about
     for (const channel of channels) {
       try {
-        said.push((await this.api.post<{ message: string }>(`notify/${channel}`, { about, id })).message);
+        const sent = await this.api.post<{ message: string; sent_at: string }>(`notify/${channel}`, { about, id });
+        said.push(sent.message);
+        at[channel] = sent.sent_at;
       } catch (e) {
         said.push(apiErrors(e)[0]);
         failed = true;
       }
     }
-    return { said, failed };
+    return { said, failed, at };
   }
 }

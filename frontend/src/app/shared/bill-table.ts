@@ -48,7 +48,9 @@ export function money(eur: number, lang: string): string {
             <tr>
               <td class="text-nowrap">
                 {{ span(m) }}
-                @if (m.estimate) { <span class="badge text-bg-light border">{{ i18n.t('so far') }}</span> }
+                <!-- Not "so far": the period running is charged whole, to its end
+                     (the note under the table says so). -->
+                @if (m.estimate) { <span class="badge text-bg-light border">{{ i18n.t('running') }}</span> }
               </td>
               <td class="text-end text-nowrap">
                 {{ euro(m.plan_eur) }}

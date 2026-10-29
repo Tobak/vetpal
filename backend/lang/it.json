@@ -250,6 +250,7 @@
     "An administrator stays on the trial plan.": "Un amministratore resta sul piano di prova.",
     "A trial is only for the start of a subscription, and this account has already changed plan.": "La prova è solo per l’inizio di un abbonamento, e questo account ha già cambiato piano.",
     "Choose a password that isn't built out of your name, your email or the name of the app.": "Scelga una password che non sia costruita con il suo nome, la sua email o il nome dell’applicazione.",
+    "That password is too long: at most :max letters, and Greek ones count as two.": "Questa password è troppo lunga: al massimo :max lettere, e quelle greche contano doppio.",
     "At least :min characters, with upper and lower case and a number": "Almeno :min caratteri, con maiuscole, minuscole e un numero",
     ":kind :id created.": "Creato: :kind :id",
     ":kind :id updated.": "Salvato: :kind :id",

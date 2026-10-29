@@ -102,7 +102,10 @@ class BillingService
         $from = $opened->startOfDay();
         $next = 1; // the next plan we haven't started a period for
         while ($from <= $now && count($spans) < 1000) {
-            $to = $from->addMonth();
+            // No overflow, as everywhere a month is added here (reminders do the same):
+            // plain addMonth() turns the 31st into the 3rd of the month after, and the
+            // chain would then drift away from the day the plan was entered on.
+            $to = $from->addMonthNoOverflow();
             while (isset($entered[$next]) && $entered[$next] <= $from) {
                 $next++; // a plan entered at this very moment is this period's own
             }
@@ -129,7 +132,7 @@ class BillingService
     {
         // Space is priced by the month, so a month from this period's first day is
         // what a block's price buys — not the period, which may have been cut short.
-        $month = $from->addMonth()->getTimestamp() - $from->getTimestamp();
+        $month = $from->addMonthNoOverflow()->getTimestamp() - $from->getTimestamp();
         $length = max(1, $to->getTimestamp() - $from->getTimestamp());
         $spaceCents = $blocks = 0.0;
         $plan = '';

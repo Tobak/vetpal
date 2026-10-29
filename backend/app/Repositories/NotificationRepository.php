@@ -15,14 +15,16 @@ class NotificationRepository
      * transaction), keeping what the owner has already been told.
      *
      * The rows are thrown away and made again on every save of the reminder,
-     * so the stamps are carried over by due date: the occurrence on a day the
-     * reminder still falls on is the same occurrence, and the owner was told
-     * about that day. One whose date is gone takes its stamps with it.
+     * so the stamps are carried over by due date and patient: the occurrence
+     * on a day the reminder still falls on, for the same pet, is the same
+     * occurrence and the same owner, who was told about that day. One whose
+     * date is gone takes its stamps with it, and so does every one of them
+     * when the reminder is moved to another pet.
      */
     public function replaceForReminder(string $reminderId, string $patientId, array $dates): void
     {
         DB::transaction(function () use ($reminderId, $patientId, $dates) {
-            $told = $this->toldPerDate($reminderId);
+            $told = $this->toldPerDate($reminderId, $patientId);
             Tenant::table('notifications')->where('reminder_id', $reminderId)->delete();
             foreach (array_chunk($dates, self::INSERT_CHUNK) as $chunk) {
                 DB::table('notifications')->insert(array_map(
@@ -36,11 +38,16 @@ class NotificationRepository
      * When the owner was told about each of a reminder's dates, by date
      * (Y-m-d). Only the dates something was sent for are in it.
      *
+     * The patient narrows it because the stamps are the *owner's*: a reminder
+     * moved to another pet is a message to someone else, who has heard
+     * nothing, so what was sent to the first owner is not carried over.
+     *
      * @return array<string, object>
      */
-    private function toldPerDate(string $reminderId): array
+    private function toldPerDate(string $reminderId, string $patientId): array
     {
         $rows = Tenant::table('notifications')->where('reminder_id', $reminderId)
+            ->where('patient_id', $patientId)
             ->where(fn ($q) => $q->whereNotNull('sms_sent_at')->orWhereNotNull('email_sent_at'))
             ->get(['due_date', 'sms_sent_at', 'email_sent_at']);
 

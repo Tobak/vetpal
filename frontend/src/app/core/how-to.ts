@@ -15,7 +15,7 @@ export interface HowToSection {
  * Bumped whenever the screenshots are retaken: the files are copied by the
  * build without content hashes, so their links carry this instead.
  */
-export const HOW_TO_SHOTS_VERSION = 3;
+export const HOW_TO_SHOTS_VERSION = 4;
 
 /** Greek screenshots for the Greek guide; the others show the English interface. */
 export function shotUrl(lang: Lang, name: string): string {
@@ -49,6 +49,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       id: 'dashboard', title: 'The dashboard',
       intro: 'A summary of what needs attention today.',
       steps: [
+        'Tell the owners: two buttons that write to every owner due and not told yet — see Telling the owners below.',
         'Notifications: reminders due in the next 7 days (vaccines, deworming, check-ups). Red is today, amber within 2 days; 2/5 is the reminder\'s place in its series.',
         'Low stock: materials at or below their minimum stock. Click one to update it.',
         'Expiring batches: lots with stock left that expire within 60 days; already expired lots are red.',
@@ -177,6 +178,29 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       ],
     },
     {
+      id: 'notify', title: 'Telling the owners',
+      intro: 'VetPal tells an animal\'s owner about an appointment or a reminder by SMS or by email — one at a time, or everyone due that day at once.',
+      steps: [
+        'On the dashboard every notification and every upcoming appointment has two small buttons, SMS and email. Click one and that owner is told about that one thing. On the calendar the same two buttons sit on the appointment\'s card.',
+        'Once an owner has been told, the button becomes a ✓ — the time is in its tooltip — with Resend beside it, so the same message is never sent again by accident.',
+        'A button that can\'t reach the owner is greyed out and says why: the day has passed, the owner has no email, or no mobile number.',
+        'Tell the owners, at the top of the dashboard, writes to everyone at once: one message per owner not told yet — the appointments of the day shown and the reminders due in the next 5 days. Each button says how many messages that is before you press it, and asks once more.',
+        'Tick Write the other way… and the owners that channel can\'t reach are written to the other way; the numbers on the two buttons change with the box.',
+        'Cancelling an appointment, or deleting one, offers to tell the owner that it is off — By SMS, By email, or both. The boxes start empty and only the ways that can still reach that owner are offered.',
+      ],
+      tips: [
+        'Only an owner who has already been told about the appointment is asked about when it is called off: there is no point telling them it is off if they never heard it was on.',
+        'Nothing goes out about something already past — an appointment once its time has come, a reminder after its day.',
+        'SMS go to Greek and Cypriot mobile numbers (69… and eight digits more, or 9… and seven, with or without 30 / 357). Keep the mobile in Phone and the landline in Landline: a landline can\'t be texted.',
+        'Each SMS comes off the ones you have ordered (Profile → SMS) and the message says how many are left; email costs nothing. If they run out part-way through, the rest are left unsent and VetPal says so.',
+        'No message actually leaves yet: VetPal counts it and marks the row with the time it was sent. When the service is connected, the same buttons will send it.',
+      ],
+      shots: [
+        { name: 'notify', caption: 'Tell the owners, and the ticks on the rows already told.' },
+        { name: 'notify-off', caption: 'Cancelling an appointment: tell the owner it is off.' },
+      ],
+    },
+    {
       id: 'materials', title: 'Materials, stock and batches',
       intro: 'Vaccines, medicines, consumables and food, with their stock and lots.',
       steps: [
@@ -228,14 +252,38 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       ],
     },
     {
+      id: 'account', title: 'Your account: plan, space and SMS',
+      intro: 'Your name at the top right opens Profile: your details, your password, the language VetPal opens in, and what your account has.',
+      steps: [
+        'Your details: your name or the clinic\'s. The email you sign in with is not changed here — write to us and we change it for you.',
+        'Password: your current one, then the new one twice. At least 10 characters with upper and lower case and a number, and not a password that has turned up in a known leak. Changing it signs you out on every other device.',
+        'Language: the language VetPal opens in on any device you sign in on.',
+        'Space: how much your files take of what you have. Drag Room for your files to take on more, in blocks of 50 GB — the plan, the extra space and the monthly rate follow the slider, so what it costs is plain before you save, and you are asked once more.',
+        'SMS: how many you have left to send, and the packages to order (100, 500 or 1000). They are not part of the plan and the ones you don\'t send never expire.',
+        'What you pay: what the period running comes to if nothing changes. See every period → opens them all, each with its plan, its space and its SMS.',
+      ],
+      tips: [
+        'A charging period starts the day a plan is entered and lasts a month — not a calendar month. The plan is charged whole, your space counts for as long as you have it, and SMS fall in the period you order them.',
+        'Prices are without VAT and nothing is charged automatically: we get in touch first.',
+        'Space you have taken on and SMS you have ordered can\'t be given back from here — write to us and we take them off.',
+        'When the space is full no more files can be uploaded; the dashboard warns you before that, with a link to ask for more.',
+      ],
+      shots: [
+        { name: 'account', caption: 'Space, with the monthly rate following the slider.' },
+        { name: 'bills', caption: 'What you pay: every charging period.' },
+      ],
+    },
+    {
       id: 'tips', title: 'Good to know',
       intro: 'A few things that work the same everywhere.',
       steps: [
         'Save takes you back to where you came from; Cancel leaves without saving.',
+        'What VetPal has just done shows in a bar under the menu, naming the record («Appointment A001 created.»): green when it was done, red when it was refused. It goes away by itself, or at once with its × button.',
         'Before anything is deleted VetPal asks, naming the record and listing what goes with it (an owner takes their pets, a pet its appointments and files…).',
         'A species or breed entered twice ("Dog" and "Doggy")? Open the one to remove and under Merge choose the other: its patients (and a species\' breeds) move there, then it is deleted.',
         'Lists: click a column title to sort, use the search box to filter; links in the Related column open the record\'s appointments, visits and so on.',
         'When a new version of VetPal is ready, a bar appears at the top and it loads at your next page change.',
+        'While VetPal is being worked on you see a maintenance page instead of your records; nothing is lost and it comes back by itself.',
         'Dates in lists, the dashboard, the register and import files are shown as YYYY-MM-DD (2026-10-21). In date boxes choose the day on the little calendar, or type it (2026-10-21 or 21/10/2026).',
       ],
       shots: [],
@@ -267,6 +315,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       id: 'dashboard', title: 'Ο πίνακας ελέγχου',
       intro: 'Μια σύνοψη όσων χρειάζονται προσοχή σήμερα.',
       steps: [
+        'Ενημέρωση ιδιοκτητών: δύο κουμπιά που γράφουν σε κάθε ιδιοκτήτη που δεν έχει ενημερωθεί — δείτε την Ενημέρωση ιδιοκτητών παρακάτω.',
         'Ειδοποιήσεις: υπενθυμίσεις των επόμενων 7 ημερών (εμβόλια, αποπαρασιτώσεις, επανέλεγχοι). Κόκκινο είναι σήμερα, πορτοκαλί μέσα σε 2 μέρες· το 2/5 δείχνει τη σειρά της στις επαναλήψεις.',
         'Χαμηλό απόθεμα: υλικά στο ελάχιστο απόθεμα ή κάτω από αυτό. Κάντε κλικ για να το ενημερώσετε.',
         'Παρτίδες που λήγουν: παρτίδες με υπόλοιπο που λήγουν μέσα σε 60 ημέρες· όσες έχουν ήδη λήξει είναι κόκκινες.',
@@ -395,6 +444,29 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       ],
     },
     {
+      id: 'notify', title: 'Ενημέρωση ιδιοκτητών',
+      intro: 'Το VetPal ενημερώνει τον ιδιοκτήτη του ζώου για ένα ραντεβού ή μια υπενθύμιση με SMS ή με email — έναν κάθε φορά, ή όλους μαζί για την ημέρα.',
+      steps: [
+        'Στον πίνακα ελέγχου κάθε υπενθύμιση και κάθε επόμενο ραντεβού έχουν δύο μικρά κουμπιά, SMS και email. Πατήστε ένα και ο ιδιοκτήτης ενημερώνεται γι’ αυτό και μόνο. Στο ημερολόγιο τα ίδια δύο κουμπιά βρίσκονται πάνω στην κάρτα του ραντεβού.',
+        'Μόλις ο ιδιοκτήτης ενημερωθεί, το κουμπί γίνεται ✓ — η ώρα φαίνεται στη βοήθεια — με το Ξανά δίπλα του, ώστε το ίδιο μήνυμα να μη σταλεί δεύτερη φορά κατά λάθος.',
+        'Ένα κουμπί που δεν μπορεί να φτάσει τον ιδιοκτήτη είναι ανενεργό και λέει γιατί: η ημέρα πέρασε, ο ιδιοκτήτης δεν έχει email, ή δεν έχει κινητό.',
+        'Η Ενημέρωση ιδιοκτητών, στην κορυφή του πίνακα ελέγχου, γράφει σε όλους μαζί: ένα μήνυμα για κάθε ιδιοκτήτη που δεν έχει ενημερωθεί — τα ραντεβού της ημέρας που βλέπετε και οι υπενθυμίσεις των επόμενων 5 ημερών. Κάθε κουμπί λέει πόσα μηνύματα είναι αυτά πριν το πατήσετε, και ρωτά μία φορά ακόμα.',
+        'Τσεκάρετε το Με τον άλλο τρόπο… και σε όσους ιδιοκτήτες δεν φτάνει αυτός ο τρόπος γράφουμε με τον άλλο· οι αριθμοί στα δύο κουμπιά αλλάζουν μαζί με το κουτάκι.',
+        'Όταν ακυρώνετε ή διαγράφετε ένα ραντεβού, το VetPal προτείνει να ενημερωθεί ο ιδιοκτήτης ότι ακυρώνεται — Με SMS, Με email ή και τα δύο. Τα κουτάκια είναι αρχικά κενά και προσφέρονται μόνο οι τρόποι που φτάνουν ακόμα σ’ αυτόν.',
+      ],
+      tips: [
+        'Για την ακύρωση ρωτάμε μόνο όταν ο ιδιοκτήτης έχει ήδη ενημερωθεί για το ραντεβού: δεν έχει νόημα να του πούμε ότι ακυρώνεται, αν δεν έμαθε ποτέ ότι είχε οριστεί.',
+        'Δεν στέλνεται τίποτα για κάτι που έχει περάσει — ένα ραντεβού μόλις φτάσει η ώρα του, μια υπενθύμιση μετά την ημέρα της.',
+        'Τα SMS πάνε σε ελληνικά και κυπριακά κινητά (69… και άλλα οκτώ ψηφία, ή 9… και άλλα επτά, με ή χωρίς το 30 / 357). Κρατήστε το κινητό στο Τηλέφωνο και το σταθερό στο Σταθερό τηλέφωνο: σε σταθερό δεν στέλνεται SMS.',
+        'Κάθε SMS αφαιρείται από όσα έχετε παραγγείλει (Προφίλ → SMS) και το μήνυμα λέει πόσα μένουν· το email δεν κοστίζει. Αν τελειώσουν στη μέση, τα υπόλοιπα δεν στέλνονται και το VetPal σας το λέει.',
+        'Κανένα μήνυμα δεν φεύγει ακόμα στην πραγματικότητα: το VetPal το μετρά και σημειώνει την ώρα στην εγγραφή. Μόλις συνδεθεί η υπηρεσία, τα ίδια κουμπιά θα το στέλνουν.',
+      ],
+      shots: [
+        { name: 'notify', caption: 'Η Ενημέρωση ιδιοκτητών και τα ✓ στις γραμμές που ενημερώθηκαν.' },
+        { name: 'notify-off', caption: 'Ακύρωση ραντεβού: ενημέρωση του ιδιοκτήτη ότι ακυρώνεται.' },
+      ],
+    },
+    {
       id: 'materials', title: 'Υλικά, απόθεμα και παρτίδες',
       intro: 'Εμβόλια, φάρμακα, αναλώσιμα και τροφές, με το απόθεμα και τις παρτίδες τους.',
       steps: [
@@ -446,14 +518,38 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       ],
     },
     {
+      id: 'account', title: 'Ο λογαριασμός σας: πλάνο, χώρος και SMS',
+      intro: 'Το όνομά σας πάνω δεξιά ανοίγει το Προφίλ: τα στοιχεία σας, τον κωδικό, τη γλώσσα με την οποία ανοίγει το VetPal, και τι έχει ο λογαριασμός σας.',
+      steps: [
+        'Τα στοιχεία σας: το όνομά σας ή του ιατρείου. Το email με το οποίο συνδέεστε δεν αλλάζει από εδώ — γράψτε μας και το αλλάζουμε εμείς.',
+        'Κωδικός: ο τρέχων και μετά ο νέος δύο φορές. Τουλάχιστον 10 χαρακτήρες με κεφαλαία, πεζά και αριθμό, και όχι κωδικός που έχει εμφανιστεί σε γνωστή διαρροή. Η αλλαγή σας αποσυνδέει από κάθε άλλη συσκευή.',
+        'Γλώσσα: η γλώσσα με την οποία ανοίγει το VetPal σε όποια συσκευή συνδεθείτε.',
+        'Χώρος: πόσο καταλαμβάνουν τα αρχεία σας από όσο έχετε. Σύρετε τον Χώρο για τα αρχεία σας για να πάρετε περισσότερο, σε πακέτα 50 GB — το πλάνο, ο επιπλέον χώρος και η μηνιαία χρέωση ακολουθούν τον δείκτη, ώστε το κόστος να φαίνεται πριν την αποθήκευση, και ρωτάμε μία φορά ακόμα.',
+        'SMS: πόσα σας μένουν για αποστολή και τα πακέτα που μπορείτε να παραγγείλετε (100, 500 ή 1000). Δεν περιλαμβάνονται στο πλάνο και όσα δεν στείλετε δεν λήγουν ποτέ.',
+        'Τι πληρώνετε: πόσο βγάζει η τρέχουσα περίοδος αν δεν αλλάξει κάτι. Το Δείτε κάθε περίοδο → τις ανοίγει όλες, με το πλάνο, τον χώρο και τα SMS της καθεμιάς.',
+      ],
+      tips: [
+        'Η περίοδος χρέωσης ξεκινά την ημέρα που μπαίνετε σε ένα πλάνο και διαρκεί έναν μήνα — όχι ημερολογιακό μήνα. Το πλάνο χρεώνεται ολόκληρο, ο χώρος για όσο τον έχετε, και τα SMS στην περίοδο που τα παραγγέλνετε.',
+        'Οι τιμές είναι χωρίς ΦΠΑ και δεν χρεώνεται κάτι αυτόματα: επικοινωνούμε πρώτα μαζί σας.',
+        'Ο χώρος που έχετε πάρει και τα SMS που έχετε παραγγείλει δεν επιστρέφονται από εδώ — γράψτε μας και τα αφαιρούμε εμείς.',
+        'Όταν ο χώρος γεμίσει δεν ανεβαίνουν άλλα αρχεία· ο πίνακας ελέγχου σας προειδοποιεί πριν από αυτό, με σύνδεσμο για να ζητήσετε περισσότερο.',
+      ],
+      shots: [
+        { name: 'account', caption: 'Ο χώρος, με τη μηνιαία χρέωση να ακολουθεί τον δείκτη.' },
+        { name: 'bills', caption: 'Τι πληρώνετε: κάθε περίοδος χρέωσης.' },
+      ],
+    },
+    {
       id: 'tips', title: 'Καλό να ξέρετε',
       intro: 'Μερικά πράγματα που λειτουργούν παντού με τον ίδιο τρόπο.',
       steps: [
         'Η Αποθήκευση σας επιστρέφει εκεί που ήσασταν· η Ακύρωση φεύγει χωρίς αποθήκευση.',
+        'Ό,τι μόλις έκανε το VetPal εμφανίζεται σε μια μπάρα κάτω από το μενού, με το είδος της εγγραφής («Το ραντεβού A001 δημιουργήθηκε.»): πράσινη όταν έγινε, κόκκινη όταν απορρίφθηκε. Φεύγει μόνη της, ή αμέσως με το × της.',
         'Πριν από κάθε διαγραφή το VetPal ρωτά, αναφέροντας την εγγραφή και τι διαγράφεται μαζί της (ένας ιδιοκτήτης μαζί με τα ζώα του, ένα ζώο με τα ραντεβού και τα αρχεία του…).',
         'Ένα είδος ή μια ράτσα καταχωρίστηκε δύο φορές («Σκύλος» και «Σκυλί»); Ανοίξτε αυτή που θα φύγει και στη Συγχώνευση διαλέξτε την άλλη: οι ασθενείς της (και οι ράτσες ενός είδους) μεταφέρονται εκεί και μετά διαγράφεται.',
         'Λίστες: κλικ στον τίτλο στήλης για ταξινόμηση, το πεδίο αναζήτησης για φιλτράρισμα· οι σύνδεσμοι στη στήλη Σχετικά ανοίγουν ραντεβού, επισκέψεις κ.λπ. της εγγραφής.',
         'Όταν υπάρχει νέα έκδοση του VetPal, εμφανίζεται μια μπάρα επάνω και φορτώνεται στην επόμενη αλλαγή σελίδας.',
+        'Όσο γίνονται εργασίες στο VetPal βλέπετε μια σελίδα συντήρησης αντί για τις εγγραφές σας· δεν χάνεται τίποτα και επανέρχεται μόνο του.',
         'Οι ημερομηνίες σε λίστες, πίνακα ελέγχου, βιβλίο και αρχεία εισαγωγής εμφανίζονται ως ΕΕΕΕ-ΜΜ-ΗΗ (2026-10-21). Στα πεδία ημερομηνίας διαλέξτε την ημέρα στο μικρό ημερολόγιο ή πληκτρολογήστε την (2026-10-21 ή 21/10/2026).',
       ],
       shots: [],
@@ -485,6 +581,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       id: 'dashboard', title: 'El panel',
       intro: 'Un resumen de lo que requiere atención hoy.',
       steps: [
+        'Avisar a los propietarios: dos botones que escriben a cada propietario pendiente y no avisado todavía — vea Avisar a los propietarios más abajo.',
         'Notificaciones: recordatorios de los próximos 7 días (vacunas, desparasitaciones, revisiones). Rojo es hoy, ámbar en 2 días; 2/5 es su lugar en la serie.',
         'Stock bajo: materiales en su stock mínimo o por debajo. Haga clic en uno para actualizarlo.',
         'Lotes que caducan: lotes con existencias que caducan en 60 días; los ya caducados están en rojo.',
@@ -613,6 +710,29 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       ],
     },
     {
+      id: 'notify', title: 'Avisar a los propietarios',
+      intro: 'VetPal avisa al propietario del animal de una cita o un recordatorio por SMS o por correo: de uno en uno, o a todos los del día a la vez.',
+      steps: [
+        'En el panel cada recordatorio y cada cita próxima llevan dos botones pequeños, SMS y correo. Pulse uno y ese propietario queda avisado solo de eso. En el calendario los mismos dos botones están en la tarjeta de la cita.',
+        'Una vez avisado, el botón pasa a ser un ✓ — la hora está en la ayuda — con Reenviar al lado, para que el mismo mensaje no se envíe otra vez sin querer.',
+        'Un botón que no puede llegar al propietario queda apagado y dice por qué: el día ya pasó, el propietario no tiene correo, o no tiene móvil.',
+        'Avisar a los propietarios, arriba en el panel, escribe a todos a la vez: un mensaje por propietario no avisado todavía — las citas del día que ve y los recordatorios de los próximos 5 días. Cada botón dice cuántos mensajes son antes de pulsarlo, y pregunta una vez más.',
+        'Marque Escribir del otro modo… y a los propietarios a los que ese canal no llega se les escribe del otro; los números de los dos botones cambian con la casilla.',
+        'Al anular o borrar una cita, VetPal ofrece avisar al propietario de que se anula — Por SMS, Por correo o ambos. Las casillas empiezan vacías y solo se ofrecen los modos que aún llegan a ese propietario.',
+      ],
+      tips: [
+        'Solo se pregunta por el propietario que ya fue avisado de la cita: no tiene sentido decirle que se anula si nunca supo que existía.',
+        'No sale nada sobre algo ya pasado: una cita en cuanto llega su hora, un recordatorio después de su día.',
+        'Los SMS van a móviles griegos y chipriotas (69… y ocho dígitos más, o 9… y siete, con o sin 30 / 357). Guarde el móvil en Teléfono y el fijo en Teléfono fijo: a un fijo no se le puede enviar un SMS.',
+        'Cada SMS se resta de los que ha pedido (Perfil → SMS) y el mensaje dice cuántos quedan; el correo no cuesta nada. Si se acaban a mitad, el resto se queda sin enviar y VetPal lo dice.',
+        'Todavía no sale ningún mensaje de verdad: VetPal lo cuenta y marca la fila con la hora. Cuando el servicio esté conectado, los mismos botones lo enviarán.',
+      ],
+      shots: [
+        { name: 'notify', caption: 'Avisar a los propietarios, y los ✓ en las filas ya avisadas.' },
+        { name: 'notify-off', caption: 'Anular una cita: avisar al propietario de que se anula.' },
+      ],
+    },
+    {
       id: 'materials', title: 'Materiales, stock y lotes',
       intro: 'Vacunas, medicamentos, consumibles y alimentos, con su stock y sus lotes.',
       steps: [
@@ -664,14 +784,38 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       ],
     },
     {
+      id: 'account', title: 'Su cuenta: plan, espacio y SMS',
+      intro: 'Su nombre arriba a la derecha abre el Perfil: sus datos, su contraseña, el idioma con el que abre VetPal y lo que tiene su cuenta.',
+      steps: [
+        'Sus datos: su nombre o el de la clínica. El correo con el que entra no se cambia aquí — escríbanos y lo cambiamos nosotros.',
+        'Contraseña: la actual y luego la nueva dos veces. Al menos 10 caracteres con mayúsculas, minúsculas y un número, y nunca una contraseña aparecida en una filtración conocida. Cambiarla le desconecta de cualquier otro dispositivo.',
+        'Idioma: el idioma con el que VetPal abre en cualquier dispositivo en el que entre.',
+        'Espacio: cuánto ocupan sus archivos de lo que tiene. Arrastre Espacio para sus archivos para asumir más, en bloques de 50 GB — el plan, el espacio adicional y la tarifa mensual siguen al deslizador, así el coste se ve antes de guardar, y se le pregunta una vez más.',
+        'SMS: cuántos le quedan por enviar y los paquetes que puede pedir (100, 500 o 1000). No forman parte del plan y los que no envíe no caducan nunca.',
+        'Lo que paga: a cuánto sale el periodo en curso si nada cambia. Ver todos los periodos → los abre todos, cada uno con su plan, su espacio y sus SMS.',
+      ],
+      tips: [
+        'Un periodo de facturación empieza el día en que se entra en un plan y dura un mes, no un mes natural. El plan se cobra entero, el espacio por el tiempo que lo tiene, y los SMS en el periodo en que los pide.',
+        'Los precios son sin IVA y no se cobra nada automáticamente: le contactamos primero.',
+        'El espacio que ha asumido y los SMS que ha pedido no se devuelven desde aquí — escríbanos y los retiramos.',
+        'Cuando el espacio se llena no se pueden subir más archivos; el panel avisa antes, con un enlace para pedir más.',
+      ],
+      shots: [
+        { name: 'account', caption: 'El espacio, con la tarifa mensual siguiendo al deslizador.' },
+        { name: 'bills', caption: 'Lo que paga: cada periodo de facturación.' },
+      ],
+    },
+    {
       id: 'tips', title: 'Conviene saber',
       intro: 'Algunas cosas funcionan igual en todas partes.',
       steps: [
         'Guardar le devuelve a donde estaba; Cancelar sale sin guardar.',
+        'Lo que VetPal acaba de hacer aparece en una barra bajo el menú, nombrando el registro («Cita A001 creada.»): verde cuando se hizo, roja cuando se rechazó. Desaparece sola, o al momento con su botón ×.',
         'Antes de eliminar algo, VetPal pregunta, nombrando el registro y lo que se elimina con él (un propietario con sus mascotas, una mascota con sus citas y archivos…).',
         '¿Una especie o raza registrada dos veces («Perro» y «Perrito»)? Abra la que sobra y en Fusionar elija la otra: sus pacientes (y las razas de una especie) pasan allí y después se elimina.',
         'Listas: haga clic en el título de una columna para ordenar y use la búsqueda para filtrar; los enlaces de la columna Relacionados abren las citas, visitas, etc. del registro.',
         'Cuando hay una versión nueva de VetPal aparece una barra arriba y se carga en el siguiente cambio de página.',
+        'Mientras se trabaja en VetPal verá una página de mantenimiento en lugar de sus registros; no se pierde nada y vuelve por sí solo.',
         'Las fechas en listas, panel, libro y archivos de importación se muestran como AAAA-MM-DD (2026-10-21). En los campos de fecha elija el día en el pequeño calendario o escríbalo (2026-10-21 o 21/10/2026).',
       ],
       shots: [],
@@ -703,6 +847,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       id: 'dashboard', title: 'Il pannello',
       intro: 'Un riepilogo di ciò che richiede attenzione oggi.',
       steps: [
+        'Avvisa i proprietari: due pulsanti che scrivono a ogni proprietario in scadenza non ancora avvisato — veda Avvisare i proprietari più sotto.',
         'Notifiche: promemoria dei prossimi 7 giorni (vaccini, sverminazioni, controlli). Rosso è oggi, ambra entro 2 giorni; 2/5 è la sua posizione nella serie.',
         'Scorte basse: materiali alla scorta minima o sotto. Faccia clic su uno per aggiornarlo.',
         'Lotti in scadenza: lotti con giacenza che scadono entro 60 giorni; quelli già scaduti sono in rosso.',
@@ -831,6 +976,29 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       ],
     },
     {
+      id: 'notify', title: 'Avvisare i proprietari',
+      intro: 'VetPal avvisa il proprietario dell\'animale di un appuntamento o di un promemoria via SMS o via email: uno per volta, o tutti quelli del giorno in una volta.',
+      steps: [
+        'Nel pannello ogni promemoria e ogni appuntamento in arrivo hanno due piccoli pulsanti, SMS ed email. Ne prema uno e quel proprietario viene avvisato solo di quello. Nel calendario gli stessi due pulsanti stanno sulla scheda dell\'appuntamento.',
+        'Una volta avvisato, il pulsante diventa un ✓ — l\'ora è nel suggerimento — con Rinvia accanto, così lo stesso messaggio non parte una seconda volta per sbaglio.',
+        'Un pulsante che non può raggiungere il proprietario è spento e dice perché: il giorno è passato, il proprietario non ha email, oppure non ha un cellulare.',
+        'Avvisa i proprietari, in cima al pannello, scrive a tutti in una volta: un messaggio per ogni proprietario non ancora avvisato — gli appuntamenti del giorno mostrato e i promemoria dei 5 giorni successivi. Ogni pulsante dice quanti messaggi sono prima di premerlo, e chiede ancora una volta.',
+        'Spunti Scrivi nell\'altro modo… e ai proprietari che quel canale non raggiunge si scrive nell\'altro; i numeri sui due pulsanti cambiano con la casella.',
+        'Annullando o eliminando un appuntamento, VetPal propone di avvisare il proprietario che è annullato — Via SMS, Via email o entrambi. Le caselle partono vuote e vengono offerti solo i modi che raggiungono ancora quel proprietario.',
+      ],
+      tips: [
+        'Si chiede solo per il proprietario già avvisato dell\'appuntamento: non ha senso dirgli che è annullato se non ha mai saputo che c\'era.',
+        'Non parte nulla per qualcosa già passato: un appuntamento quando arriva la sua ora, un promemoria dopo il suo giorno.',
+        'Gli SMS vanno a cellulari greci e ciprioti (69… e altre otto cifre, o 9… e altre sette, con o senza 30 / 357). Tenga il cellulare in Telefono e il fisso in Telefono fisso: a un fisso non si può inviare un SMS.',
+        'Ogni SMS viene scalato da quelli ordinati (Profilo → SMS) e il messaggio dice quanti restano; l\'email non costa nulla. Se finiscono a metà, il resto non viene inviato e VetPal lo dice.',
+        'Per ora nessun messaggio parte davvero: VetPal lo conta e segna la riga con l\'ora. Quando il servizio sarà collegato, gli stessi pulsanti lo invieranno.',
+      ],
+      shots: [
+        { name: 'notify', caption: 'Avvisa i proprietari, e i ✓ sulle righe già avvisate.' },
+        { name: 'notify-off', caption: 'Annullare un appuntamento: avvisare il proprietario.' },
+      ],
+    },
+    {
       id: 'materials', title: 'Materiali, scorte e lotti',
       intro: 'Vaccini, farmaci, materiali di consumo e alimenti, con scorte e lotti.',
       steps: [
@@ -882,14 +1050,38 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       ],
     },
     {
+      id: 'account', title: 'Il suo account: piano, spazio e SMS',
+      intro: 'Il suo nome in alto a destra apre il Profilo: i suoi dati, la password, la lingua con cui VetPal si apre e quello che il suo account ha.',
+      steps: [
+        'I suoi dati: il suo nome o quello della clinica. L\'email con cui accede non si cambia qui — ci scriva e la cambiamo noi.',
+        'Password: quella attuale e poi la nuova due volte. Almeno 10 caratteri con maiuscole, minuscole e un numero, e mai una password comparsa in una violazione nota. Cambiarla la disconnette da ogni altro dispositivo.',
+        'Lingua: la lingua con cui VetPal si apre su qualsiasi dispositivo da cui accede.',
+        'Spazio: quanto occupano i suoi file di quello che ha. Trascini Spazio per i suoi file per prenderne di più, a blocchi di 50 GB — il piano, lo spazio aggiuntivo e la tariffa mensile seguono il cursore, così il costo si vede prima di salvare, e le viene chiesto ancora una volta.',
+        'SMS: quanti le restano da inviare e i pacchetti che può ordinare (100, 500 o 1000). Non fanno parte del piano e quelli che non invia non scadono mai.',
+        'Quanto paga: a quanto arriva il periodo in corso se non cambia nulla. Vedi ogni periodo → li apre tutti, ognuno con il suo piano, il suo spazio e i suoi SMS.',
+      ],
+      tips: [
+        'Un periodo di fatturazione inizia il giorno in cui si entra in un piano e dura un mese, non un mese di calendario. Il piano si paga intero, lo spazio per il tempo in cui lo tiene, e gli SMS nel periodo in cui li ordina.',
+        'I prezzi sono IVA esclusa e non viene addebitato nulla automaticamente: la contattiamo prima.',
+        'Lo spazio che ha preso e gli SMS che ha ordinato non si restituiscono da qui — ci scriva e li togliamo noi.',
+        'Quando lo spazio è pieno non si caricano altri file; il pannello avvisa prima, con un link per chiederne di più.',
+      ],
+      shots: [
+        { name: 'account', caption: 'Lo spazio, con la tariffa mensile che segue il cursore.' },
+        { name: 'bills', caption: 'Quanto paga: ogni periodo di fatturazione.' },
+      ],
+    },
+    {
       id: 'tips', title: 'Buono a sapersi',
       intro: 'Alcune cose funzionano allo stesso modo ovunque.',
       steps: [
         'Salva la riporta dove si trovava; Annulla esce senza salvare.',
+        'Quello che VetPal ha appena fatto compare in una barra sotto il menu, con il tipo di record («Appuntamento A001 creato.»): verde quando è stato fatto, rossa quando è stato rifiutato. Va via da sola, o subito con il suo pulsante ×.',
         'Prima di eliminare qualcosa VetPal chiede conferma, indicando il record e cosa viene eliminato con esso (un proprietario con i suoi animali, un animale con appuntamenti e file…).',
         'Una specie o una razza inserita due volte («Cane» e «Cagnolino»)? Apra quella da togliere e in Unisci scelga l\'altra: i suoi pazienti (e le razze di una specie) passano lì, poi viene eliminata.',
         'Elenchi: faccia clic sul titolo di una colonna per ordinare e usi la ricerca per filtrare; i link nella colonna Collegati aprono appuntamenti, visite ecc. del record.',
         'Quando c\'è una nuova versione di VetPal compare una barra in alto e si carica al cambio di pagina successivo.',
+        'Mentre si lavora su VetPal vedrà una pagina di manutenzione invece dei suoi record; non si perde nulla e torna da sé.',
         'Le date in elenchi, pannello, registro e file di importazione sono mostrate come AAAA-MM-GG (2026-10-21). Nei campi data scelga il giorno sul piccolo calendario o lo scriva (2026-10-21 o 21/10/2026).',
       ],
       shots: [],

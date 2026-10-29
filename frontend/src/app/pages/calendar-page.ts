@@ -389,14 +389,24 @@ export class CalendarPage {
     return first * 60 + ((y - rect.top) / rect.height) * (last - first) * 60;
   }
 
-  /** Save a move or resize; the card changes at once and goes back if the server refuses. */
+  /**
+   * Save a move or resize; the card changes at once and goes back if the
+   * server refuses. An appointment moved to another time is no longer the one
+   * its owner was told of, so the question before it offers to write to them
+   * about the new time — and the stamps go, here and on the server
+   * (App\Listeners\ForgetNotified), whether or not anything is sent.
+   */
   private async move(a: Placed, g: Drag): Promise<void> {
     const start = `${g.date} ${hhmm(g.start)}:00`;
     const end = g.mode === 'resize' ? `${g.date} ${hhmm(g.start + g.duration)}:00` : undefined;
+    const retimed = start !== a.start_time; // a resize leaves the time they were told of alone
+    const retell = retimed ? await this.askMoved(a, start) : [];
+    if (retell === null) return; // the question itself was cancelled: nothing moves
     const shift = (x: Appointment): Appointment => (x.id !== a.id ? x : {
       ...x,
       start_time: start,
       end_time: end ?? (x.end_time ? `${g.date} ${hhmm(g.start + (minutes(x.end_time) - minutes(x.start_time)))}:00` : null),
+      ...(retimed ? { sms_sent_at: null, email_sent_at: null } : {}),
     });
     const before = this.loaded();
     if (!before) return;
@@ -404,7 +414,10 @@ export class CalendarPage {
     try {
       const r = await this.api.patch<{ message: string; data: Appointment }>(`calendar/appointments/${encodeURIComponent(a.id)}`,
         end ? { start_time: start, end_time: end } : { start_time: start });
-      this.flash.next(r.message);
+      // Only now that it really has moved: the owner is written to about the
+      // time it is at, and the card says so again.
+      const told = await this.off.tell('appointment', a.id, retell);
+      this.flash.next([r.message, ...told.said].join(' '), told.failed ? 'warning' : 'success');
       // Other cached weeks and vet filters may show it too: refetch those when visited.
       for (const key of [...this.cache.keys()]) {
         if (key !== before.key) {
@@ -415,6 +428,9 @@ export class CalendarPage {
       const shown = this.loaded()!;
       this.received.set(shown.key, shown.week);
       this.cache.set(shown.key, Promise.resolve(shown.week));
+      for (const [channel, at] of Object.entries(told.at)) {
+        this.notified(a, channel as 'sms' | 'email', at);
+      }
       this.meta.invalidate('appointments');
     } catch (e) {
       if (this.loaded()?.key === before.key) this.loaded.set(before);
@@ -439,6 +455,32 @@ export class CalendarPage {
     if (shown) {
       this.loaded.set({ key: shown.key, week: { ...shown.week, appointments: shown.week.appointments.map(mark) } });
     }
+  }
+
+  /**
+   * Moving an appointment the owner was told of: whether to write to them
+   * about the new time, in the same words as cancelling and deleting put it
+   * (core/notify-off.ts). Empty when there is nothing to ask — nobody was told,
+   * or no channel reaches them about the new time — and null when the question
+   * was cancelled, which leaves the appointment where it was.
+   *
+   * The card knows whether anything was ever sent, so a drag of an appointment
+   * nobody was told about asks nothing and waits for nothing; what may then be
+   * offered is the server's to say, of the time it is being moved to.
+   */
+  private async askMoved(a: Placed, start: string): Promise<string[] | null> {
+    if (!a.sms_sent_at && !a.email_sent_at) return [];
+    const choices = this.off.choices(await this.off.offer('appointments', a.id, 'appointment', start.slice(0, 16)));
+    if (!choices.length) return [];
+    const answer = await this.dialog.ask({
+      title: this.i18n.t('Move the appointment to %s?', `${start.slice(0, 10)} ${start.slice(11, 16)}`),
+      message: a.patient ?? undefined,
+      choices,
+      choicesTitle: this.off.movedTitle(),
+      confirm: this.i18n.t('Move'),
+    });
+
+    return answer.ok ? answer.picked : null;
   }
 
   /**

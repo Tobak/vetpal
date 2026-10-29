@@ -23,8 +23,11 @@ use LogicException;
  * moves_stock (saving or deleting one changes stock: the stored row is passed on
  * to App\Listeners\AdjustStock),
  * notify (the owner can be told about these rows: 'about' is what
- * App\Repositories\NotifyRepository calls them, and 'off' is the field and value that
- * mean one has been called off — a cancelled appointment).
+ * App\Repositories\NotifyRepository calls them, 'due' is the field holding the time
+ * they are told of (the very one that map names), 'off' is the field and value that
+ * mean one has been called off — a cancelled appointment — and 'retell' are the
+ * fields whose change makes "the owner was told" untrue, so the stamps saying so
+ * are dropped when one of them is saved differently: App\Listeners\ForgetNotified),
  *
  * Field keys:
  *   type        text | textarea | email | date | datetime | enum | fk
@@ -36,6 +39,8 @@ use LogicException;
  *   depends     fk: must belong to the record chosen in this other field (breed → species)
  *   show        smallest screen size the list column is shown on (md | lg | xl)
  *   show_parent fk: show this column of the chosen record under the field (a patient's owner)
+ *   show_contact fk: show the chosen record itself under the field — a link to it and
+ *               its own 'contact' columns (a patient's owner, to open or ring)
  *   label_with_parent  fk: in lists, the linked record's 'option_with' name follows its own
  *               ("Λούνα — Μαρία Παπαδοπούλου"), and the search box finds it by that name too
  *   hours, step datetime: the times the form offers ([from, to] hours, minutes between choices)
@@ -124,7 +129,9 @@ final class Registry
             'option_with' => 'owner_id', // dropdowns: "Λούνα — Μαρία Παπαδοπούλου"
             'fields' => [
                 'patient_id' => ['type' => 'text', 'required' => true],
-                'owner_id' => ['type' => 'fk', 'ref' => 'owners', 'required' => true, 'show' => 'md'],
+                // The owner under the field, as every patient dropdown shows theirs: a
+                // link to the owner and their phone and email, to open or to ring.
+                'owner_id' => ['type' => 'fk', 'ref' => 'owners', 'required' => true, 'show' => 'md', 'show_contact' => true],
                 'name' => ['type' => 'text', 'required' => true],
                 'species_id' => ['type' => 'fk', 'ref' => 'species', 'required' => true, 'label' => 'Species', 'alias' => 'species'],
                 'breed_id' => ['type' => 'fk', 'ref' => 'breeds', 'label' => 'Breed', 'alias' => 'breed', 'depends' => 'species_id', 'show' => 'lg'],
@@ -188,8 +195,9 @@ final class Registry
             // Past, completed, cancelled and no-show appointments are the clinic's record: kept.
             'deletable' => ['status' => 'scheduled', 'future' => 'start_time', 'message' => 'Only scheduled appointments that haven\'t started yet can be deleted.'],
             // The owner can be told about one — and told that it is off when it is
-            // cancelled or deleted (App\Services\NotifyService).
-            'notify' => ['about' => 'appointment', 'off' => ['status' => 'cancelled']],
+            // cancelled or deleted (App\Services\NotifyService). Moved to another time
+            // or another patient, it is not the thing they were told about any more.
+            'notify' => ['about' => 'appointment', 'due' => 'start_time', 'off' => ['status' => 'cancelled'], 'retell' => ['start_time', 'patient_id']],
             'fields' => [
                 'appointment_id' => ['type' => 'text', 'required' => true, 'show' => 'md'],
                 'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'show_parent' => 'owner_id'],

@@ -348,6 +348,10 @@ export class EditPage {
       // saves nothing at all.
       const tell = await this.askCalledOff();
       if (tell === null) return;
+      // Moved to another time, and not called off at the same moment: the owner
+      // heard the old time, so offer to write to them about the new one.
+      const retell = this.beingCalledOff() ? [] : await this.askMoved();
+      if (retell === null) return;
       // A visit goes with its materials (one transaction: a refused row saves nothing).
       const [path, body] = this.isVisit() ? ['visits', { ...this.values(), materials: this.materials() }] : [`records/${table}`, this.values()];
       const r = this.isNew()
@@ -358,7 +362,7 @@ export class EditPage {
         ['stock_usage', 'stock_batches', 'products'].forEach(t => this.meta.invalidate(t));
       }
       // Only now that it really is off: the record is still there to be marked.
-      const told = await this.off.tell(this.m().notify?.about, this.id()!, tell);
+      const told = await this.off.tell(this.m().notify?.about, this.id()!, [...tell, ...retell]);
       this.flash.next([r.message, ...told.said].join(' '), told.failed ? 'warning' : 'success');
       this.router.navigateByUrl(this.returnUrl());
     } catch (e) {
@@ -377,17 +381,52 @@ export class EditPage {
    * when the question itself was cancelled — then nothing is saved either.
    */
   private async askCalledOff(): Promise<string[] | null> {
-    const off = this.m().notify?.off;
-    const stored = this.stored();
-    if (!off || this.isNew() || !stored) return [];
-    const isOff = (v: Values): boolean => Object.entries(off).every(([field, value]) => v[field] === value);
-    if (!isOff(this.values()) || isOff(stored)) return []; // not being called off right now
+    if (!this.beingCalledOff()) return [];
     const choices = this.off.choices(await this.off.offer(this.table(), this.id()!, this.m().notify!.about));
     if (!choices.length) return [];
     const answer = await this.dialog.ask({
       title: this.i18n.t(`Cancel the ${this.m().singular.toLowerCase()} «%s»?`, this.describeStored()),
       choices,
       choicesTitle: this.off.title(),
+      confirm: this.i18n.t('Save'),
+    });
+
+    return answer.ok ? answer.picked : null;
+  }
+
+  /** Whether this save is the moment the record is called off (an appointment set to Cancelled). */
+  private beingCalledOff(): boolean {
+    const off = this.m().notify?.off;
+    const stored = this.stored();
+    if (!off || this.isNew() || !stored) return false;
+    const isOff = (v: Values): boolean => Object.entries(off).every(([field, value]) => v[field] === value);
+
+    return isOff(this.values()) && !isOff(stored);
+  }
+
+  /**
+   * A record being moved — an appointment saved at another time than the one
+   * its owner was told of: the channels the clinic picked for writing to them
+   * about the new time, in the same words the calendar uses for a drag. Empty
+   * when there is nothing to ask (not an appointment, the time unchanged, or an
+   * owner who was never told / can't be reached about the new time), and null
+   * when the question itself was cancelled — then nothing is saved either.
+   */
+  private async askMoved(): Promise<string[] | null> {
+    const notify = this.m().notify;
+    const stored = this.stored();
+    if (!notify || this.isNew() || !stored) return [];
+    // The form holds a date and time as "YYYY-MM-DDTHH:mm", the stored row to the second.
+    const at = (v: Values[string]): string => String(v ?? '').slice(0, 16).replace('T', ' ');
+    const moved = at(this.values()[notify.due]);
+    if (moved === '' || moved === at(stored[notify.due])) return [];
+    const choices = this.off.choices(await this.off.offer(this.table(), this.id()!, notify.about, moved));
+    if (!choices.length) return [];
+    const answer = await this.dialog.ask({
+      title: this.i18n.t('Move the appointment to %s?', moved),
+      message: this.describeStored(),
+      choices,
+      choicesTitle: this.off.movedTitle(),
       confirm: this.i18n.t('Save'),
     });
 

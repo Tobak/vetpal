@@ -25,8 +25,9 @@ use Illuminate\Http\Request;
  * channel can't reach, through the other one. How many that would be is in
  * the dashboard's own payload (`notify`), so the buttons say it beforehand.
  *
- * And what the question before calling something off may offer:
- *   GET /notify/offer/{table}/{id}  {sms, email}
+ * And what the question before calling something off — or moving it — may
+ * offer, `at` being the time it would be moved to:
+ *   GET /notify/offer/{table}/{id}?at=  {sms, email}
  */
 class NotifyController extends Controller
 {
@@ -73,14 +74,15 @@ class NotifyController extends Controller
     }
 
     /**
-     * Which channels the app may offer for telling the owner that this record
-     * is off, before it is cancelled or deleted: both false unless they have
-     * already been told about it, and then only the ones that still reach
-     * them. Nothing is sent and nothing is counted by asking.
+     * Which channels the app may offer for writing to the owner about a change
+     * to this record, before it is cancelled, deleted or moved: both false
+     * unless they have already been told about it, and then only the ones that
+     * still reach them — about `at`, the time it is being moved to, when the
+     * app names one. Nothing is sent and nothing is counted by asking.
      */
-    public function offer(string $table, string $id): JsonResponse
+    public function offer(Request $request, string $table, string $id): JsonResponse
     {
-        return response()->json($this->notify->offer($table, $id));
+        return response()->json($this->notify->offer($table, $id, $request->query('at')));
     }
 
     /** What the two have in common; what may be sent is checked by App\Services\NotifyService. */

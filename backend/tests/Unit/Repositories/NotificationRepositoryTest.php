@@ -18,7 +18,9 @@ class NotificationRepositoryTest extends TestCase
 
         // What the owner was already told, by date, is read before the rows go and
         // written back with the new ones: the dates that stay were still notified.
-        $this->assertSame('select `due_date`, `sms_sent_at`, `email_sent_at` from `notifications` where `notifications`.`user_id` = ? and `reminder_id` = ? and (`sms_sent_at` is not null or `email_sent_at` is not null)', $sql[0]);
+        // Narrowed by the pet as well, since the stamps belong to its owner.
+        $this->assertSame('select `due_date`, `sms_sent_at`, `email_sent_at` from `notifications` where `notifications`.`user_id` = ? and `reminder_id` = ? and `patient_id` = ? and (`sms_sent_at` is not null or `email_sent_at` is not null)', $sql[0]);
+        $this->assertSame([self::TENANT, "R001'--", 'P001'], $q[0]['bindings']);
         $this->assertSame('delete from `notifications` where `notifications`.`user_id` = ? and `reminder_id` = ?', $sql[1]);
         $this->assertCount(4, $sql); // what was sent + delete + 1000 + 201 rows
         $this->assertStringStartsWith('insert into `notifications` (`due_date`, `email_sent_at`, `patient_id`, `reminder_id`, `sms_sent_at`, `user_id`) values (?, ?, ?, ?, ?, ?)', $sql[2]);

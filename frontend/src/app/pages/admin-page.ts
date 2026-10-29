@@ -555,10 +555,12 @@ export class AdminPage {
   protected change(e: AccountEvent): string {
     // SMS are given in all, so the line is what the account had been given
     // before and after — with what that package costs, which is paid once and
-    // is not part of the monthly rate beside it.
+    // is not part of the monthly rate beside it. Only the clinic's own order
+    // is priced: what we gave it is a gift and is never invoiced (the server
+    // bills by the same test, BillingService::smsOrders).
     if (e.kind === 'sms') {
       const [from, to] = [Number(e.from ?? 0), Number(e.to ?? 0)];
-      const price = this.smsPackages().find(p => p.sms === to - from)?.price_eur;
+      const price = e.by_self ? this.smsPackages().find(p => p.sms === to - from)?.price_eur : undefined;
       return `${from} → ${to} SMS` + (price !== undefined ? ` · €${price}` : '');
     }
     const side = (v: string | null) => {

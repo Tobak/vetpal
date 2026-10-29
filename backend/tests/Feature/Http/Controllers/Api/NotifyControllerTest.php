@@ -137,6 +137,48 @@ class NotifyControllerTest extends TestCase
     }
 
     /**
+     * An appointment moved to another time — dragged on the calendar or saved
+     * from the form — is not the one the owner was told about any more, so
+     * what they were told is forgotten and both ends offer to tell them again.
+     * Moved to another pet it is another owner, who has heard nothing. Change
+     * anything else about it and it is still the appointment they know of
+     * (App\Listeners\ForgetNotified).
+     */
+    public function test_a_moved_appointment_forgets_that_the_owner_was_told(): void
+    {
+        $stored = fn () => (array) Tenant::table('appointments')->where('appointment_id', $this->appointment)->first();
+        $stamps = fn () => [$this->stamp('sms_sent_at'), $this->stamp('email_sent_at')];
+        $tell = function () {
+            Tenant::table('appointments')->where('appointment_id', $this->appointment)
+                ->update(['sms_sent_at' => '2026-01-01 08:00:00', 'email_sent_at' => '2026-01-01 08:00:00']);
+        };
+
+        // Saved with another reason, at the same time: they were told about this one.
+        $tell();
+        $this->api()->putJson("/api/records/appointments/{$this->appointment}",
+            ['reason' => 'Εμβόλιο και εξέταση'] + $stored())->assertOk();
+        $this->assertSame(['2026-01-01 08:00:00', '2026-01-01 08:00:00'], $stamps());
+
+        // Dragged to another hour on the calendar: both stamps go.
+        $this->api()->patchJson("/api/calendar/appointments/{$this->appointment}",
+            ['start_time' => $this->day.' 11:00'])->assertOk();
+        $this->assertSame([null, null], $stamps());
+
+        // And saved from the form with another time, the same way.
+        $tell();
+        $this->api()->putJson("/api/records/appointments/{$this->appointment}",
+            ['start_time' => $this->day.' 12:00:00'] + $stored())->assertOk();
+        $this->assertSame([null, null], $stamps());
+
+        // Moved to another pet: its owner has heard nothing about it.
+        $tell();
+        $other = $this->makePatient(['name' => 'Μαξ']);
+        $this->api()->putJson("/api/records/appointments/{$this->appointment}",
+            ['patient_id' => $other->patient_id] + $stored())->assertOk();
+        $this->assertSame([null, null], $stamps());
+    }
+
+    /**
      * Nothing is sent about something that has already passed, and nothing is
      * sent where the owner can't be reached that way: no email without an
      * email, no SMS without a Greek or Cypriot mobile (App\Support\Notifiable).
@@ -235,10 +277,15 @@ class NotifyControllerTest extends TestCase
         $this->postJson('/api/notify/email', ['about' => 'appointment', 'id' => $this->appointment])->assertUnauthorized();
     }
 
-    /** What the question before calling this appointment off may offer. */
-    private function offer(?string $id = null): array
+    /**
+     * What the question before calling this appointment off may offer — or
+     * before moving it, when $at is the time it would be moved to.
+     */
+    private function offer(?string $id = null, ?string $at = null): array
     {
-        return $this->api()->getJson('/api/notify/offer/appointments/'.($id ?? $this->appointment))->assertOk()->json();
+        $url = '/api/notify/offer/appointments/'.($id ?? $this->appointment);
+
+        return $this->api()->getJson($at === null ? $url : $url.'?at='.urlencode($at))->assertOk()->json();
     }
 
     /**
@@ -280,6 +327,44 @@ class NotifyControllerTest extends TestCase
         $this->assertSame($none, $this->offer('A999'));
         $this->api()->getJson('/api/notify/offer/nope/A001')->assertNotFound();
         // Asking costs nothing: no SMS was counted and no stamp was written.
+        $this->assertSame(0, (int) $this->user->fresh()->sms_used);
+    }
+
+    /**
+     * The question before a *move* is asked of the time it is being moved to,
+     * not of the one being left behind: an appointment whose hour has gone is
+     * past telling where it stands, and worth writing about the moment it is
+     * taken to a time that is still ahead.
+     */
+    public function test_a_move_is_offered_by_the_time_it_is_moved_to(): void
+    {
+        $both = ['sms' => true, 'email' => true];
+        $none = ['sms' => false, 'email' => false];
+        $told = now()->subDays(2)->format('Y-m-d H:i:s');
+        $past = $this->create('appointments', ['patient_id' => $this->patient->patient_id,
+            'start_time' => now()->subHour()->format('Y-m-d H:i:s'), 'status' => 'scheduled',
+            'sms_sent_at' => $told, 'email_sent_at' => $told])->appointment_id;
+
+        // Where it stands: gone, and nothing on offer.
+        $this->assertSame($none, $this->offer($past));
+
+        // Moved to tomorrow: both channels, in either way of writing the time.
+        $tomorrow = now()->addDay()->format('Y-m-d');
+        $this->assertSame($both, $this->offer($past, $tomorrow.' 09:00'));
+        $this->assertSame($both, $this->offer($past, $tomorrow.'T09:00'));
+        $this->assertSame($both, $this->offer($past, $tomorrow.' 09:00:00'));
+
+        // Moved further into the past: still nothing.
+        $this->assertSame($none, $this->offer($past, now()->subDays(3)->format('Y-m-d H:i')));
+
+        // An owner nobody told hears nothing about the new time either.
+        $this->assertSame($none, $this->offer($this->appointment, $tomorrow.' 09:00'));
+
+        // Anything that isn't a time is ignored, and the stored one answers.
+        foreach (['', 'tomorrow', '2026-02-30 09:00', '09:00', $tomorrow.' 25:00'] as $nonsense) {
+            $this->assertSame($none, $this->offer($past, $nonsense), $nonsense);
+        }
+        // And asking still costs nothing.
         $this->assertSame(0, (int) $this->user->fresh()->sms_used);
     }
 

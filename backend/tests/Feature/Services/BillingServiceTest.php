@@ -37,6 +37,29 @@ class BillingServiceTest extends TestCase
     }
 
     /**
+     * A month added to the 31st is the end of the month after, never the 3rd
+     * of the one past it: an account opened on the 31st of January is billed
+     * 31 Jan – 27 Feb, then 28 Feb – 27 Mar, and the chain stays on the day it
+     * started from instead of drifting a few days further every month.
+     */
+    public function test_a_period_from_the_end_of_a_month_doesnt_overflow_into_the_next(): void
+    {
+        Carbon::setTestNow('2026-01-31 00:00:00');
+        $user = User::factory()->create(['created_at' => '2026-01-31 00:00:00']);
+
+        Carbon::setTestNow('2026-04-10 09:00:00');
+        $periods = array_reverse($this->billing()->periods($user->fresh())); // oldest first, as they ran
+
+        $this->assertSame([
+            ['2026-01-31', '2026-02-27'], // February has no 31st: a month on is the 28th
+            ['2026-02-28', '2026-03-27'],
+            ['2026-03-28', '2026-04-27'],
+        ], array_map(fn (array $p) => [$p['from'], $p['to']], $periods));
+        // Each one the plan, whole: the length of a period never changes that.
+        $this->assertSame([15.0, 15.0, 15.0], array_column($periods, 'plan_eur'));
+    }
+
+    /**
      * A period is a month from the day a plan was entered, not a calendar
      * month: an account opened on the 10th of August is billed 10th to 9th.
      */

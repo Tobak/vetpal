@@ -32,4 +32,31 @@ class NotificationRepositoryTest extends TestCase
         $this->assertSame([[2, 2]], array_map(fn ($n) => [(int) $n->number, (int) $n->total], $repo->dueBetween('2026-01-09', '2026-01-09')));
         $this->assertSame(3, DB::table('notifications')->count());
     }
+
+    /**
+     * The occurrences are thrown away and made again on every save of the
+     * reminder, and what the owner was told is carried over by date *and* by
+     * pet: the stamps are their owner's, so a reminder pointed at another pet
+     * is a message to someone else, who has heard nothing about it.
+     */
+    public function test_what_the_owner_was_told_is_carried_over_by_date_and_pet(): void
+    {
+        $this->seedClinic();
+        $luna = $this->makePatient();
+        $max = $this->makePatient(['name' => 'Μαξ']); // another pet, and another owner
+        $reminder = $this->create('reminders', ['patient_id' => $luna->patient_id, 'title' => 'Εμβόλιο', 'start_date' => '2026-01-01']);
+        $repo = new NotificationRepository;
+        $told = fn () => DB::table('notifications')->orderBy('due_date')->pluck('sms_sent_at', 'due_date')->all();
+
+        $repo->replaceForReminder($reminder->reminder_id, $luna->patient_id, ['2026-01-02', '2026-01-09']);
+        DB::table('notifications')->where('due_date', '2026-01-02')->update(['sms_sent_at' => '2026-01-01 09:00:00']);
+
+        // Saved again for the same pet: the date that stays was still sent for.
+        $repo->replaceForReminder($reminder->reminder_id, $luna->patient_id, ['2026-01-02', '2026-02-02']);
+        $this->assertSame(['2026-01-02' => '2026-01-01 09:00:00', '2026-02-02' => null], $told());
+
+        // Pointed at the other pet: the same dates, and nobody has been told.
+        $repo->replaceForReminder($reminder->reminder_id, $max->patient_id, ['2026-01-02', '2026-02-02']);
+        $this->assertSame(['2026-01-02' => null, '2026-02-02' => null], $told());
+    }
 }

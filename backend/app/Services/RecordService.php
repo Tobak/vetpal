@@ -256,7 +256,10 @@ class RecordService
         } catch (QueryException $e) {
             throw new RecordException([DbErrors::message($e)]);
         }
-        RecordSaved::dispatch($table, $id, empty($m['moves_stock']) ? [] : $stored);
+        // The stored row goes to the listeners that compare against it: stock
+        // movements, and a changed time or patient that makes a told owner untold.
+        $compared = ! empty($m['moves_stock']) || ! empty($m['notify']['retell']);
+        RecordSaved::dispatch($table, $id, $compared ? $stored : []);
 
         return $this->records->find($table, $id);
     }
@@ -391,12 +394,15 @@ class RecordService
     /**
      * Options for a dropdown of $table: [{id, label, parent?, info?}].
      * 'parent' is set for dependent lists (a breed's species); 'info' carries
-     * the record behind a 'show_parent' field (a patient's owner + contact).
+     * the record shown under the field — the one behind a 'show_parent' field
+     * (a patient's owner + contact), or the option itself where the field asks
+     * for 'show_contact' (the owner under a patient's own owner field).
      */
     public function options(string $table): array
     {
         $parentCols = [];
         $infoCols = [];
+        $itself = false;
         foreach (Registry::tables() as $m) {
             foreach ($m['fields'] as $f) {
                 if (($f['ref'] ?? null) === $table && isset($f['depends'])) {
@@ -405,8 +411,10 @@ class RecordService
                 if (($f['ref'] ?? null) === $table && isset($f['show_parent'])) {
                     $infoCols[$f['show_parent']] = true;
                 }
+                $itself = $itself || (($f['ref'] ?? null) === $table && ! empty($f['show_contact']));
             }
         }
+        $own = $itself ? $this->ownDetails($table) : [];
         $parents = $parentCols ? $this->records->columnsById($table, array_keys($parentCols)) : [];
         $details = [];
         foreach (array_keys($infoCols) as $col) {
@@ -429,7 +437,37 @@ class RecordService
             foreach (array_keys($infoCols) as $col) {
                 $o['info'] = $details[$col][$id] ?? null;
             }
+            // A field showing the option itself fills the same slot; no table is
+            // asked for both, and a parent named for it would be the one meant.
+            if ($own && ! isset($o['info'])) {
+                $o['info'] = $own[$id] ?? null;
+            }
             $out[] = $o;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Each row of $table as the block under a field shows it — itself, rather
+     * than something it links to: [id, table, label, contact[]]. The name is
+     * the plain one (the contact details follow it, and tell namesakes apart
+     * on their own), and a row with nothing to show is left out.
+     *
+     * @return array<string, array{id: string, table: string, label: string, contact: list<string>}>
+     */
+    public function ownDetails(string $table): array
+    {
+        $m = Registry::get($table);
+        $contact = $m['contact'] ?? [];
+        $out = [];
+        foreach ($this->records->columnsById($table, array_merge([$m['display']], $contact)) as $id => $row) {
+            $out[(string) $id] = [
+                'id' => (string) $id,
+                'table' => $table,
+                'label' => (string) ($row[$m['display']] ?? ''),
+                'contact' => array_values(array_filter(array_map(fn ($c) => (string) ($row[$c] ?? ''), $contact), fn (string $c) => $c !== '')),
+            ];
         }
 
         return $out;

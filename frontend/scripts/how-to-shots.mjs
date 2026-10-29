@@ -7,6 +7,9 @@
 // HOW_TO_SHOTS_VERSION in src/app/core/how-to.ts and run npm run build.
 // <dicomIds> '-' leaves the viewer out; ONLY=import,import-matching retakes just those shots
 // (new shots need no version bump: their names are new).
+// The notify shots mark one appointment and one reminder occurrence of the demo data as
+// notified by email (nothing is sent; the row only gets the time), and the account shots
+// drag the space slider without saving — nothing else is written.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -72,6 +75,29 @@ const setAccountLocale = locale => evaluate(`(() => {
 })()`);
 const heading = text =>`[...document.querySelectorAll('h2')].find(h => h.textContent.trim().startsWith(${JSON.stringify(text)}))`;
 
+/**
+ * Tell the first owner one of the dashboard's lists can still reach by email,
+ * and give back that record's id. Email is the right channel for a shot: it
+ * costs the clinic nothing (and nothing actually leaves yet — the row is only
+ * marked with the time), so the ✓ and «Resend» can be shown. An owner already
+ * told is left alone. `kind` is the table its rows link to: appointments for
+ * the upcoming ones, reminders for the notifications.
+ */
+const tellOwner = kind => evaluate(`(() => {
+  const link = 'a[href*="/records/${kind}/"]';
+  const rows = [...document.querySelectorAll('.data-table tbody tr')].filter(r => r.querySelector(link));
+  const id = tr => tr.querySelector(link).getAttribute('href').split('/records/${kind}/')[1].split('?')[0];
+  const email = tr => { const b = tr.querySelectorAll('app-notify-button'); return b[b.length - 1]; }; // SMS, then email
+  const reachable = tr => email(tr) && email(tr).querySelector('button:not([disabled])');
+  // One already told, and still within reach: nothing to send for the shot.
+  const told = rows.find(tr => reachable(tr) && email(tr).querySelector('.notify-sent'));
+  if (told) return id(told);
+  const next = rows.find(tr => reachable(tr));
+  if (!next) return null;
+  reachable(next).click();
+  return id(next);
+})()`);
+
 /** A clients and a pets file as another program would export them (made-up people), in the shot's language. */
 function sampleExports(lang) {
   const el = lang === 'el';
@@ -135,6 +161,26 @@ try {
     await go('/records/medications/new?patient_id=P024'); await shot(name('medication-new'));
     await go('/records/reminders'); await shot(name('reminders'));
     await go('/records/reminders/new?patient_id=P024'); await shot(name('reminder-new'));
+    // Telling the owners: one email per dashboard list, so the ✓ and «Resend» are
+    // in the shot, then the card and the lists under it.
+    await go('/');
+    const toldAbout = await tellOwner('appointments');
+    await tellOwner('reminders');
+    await sleep(1200);
+    await scrollTo(heading(lang === 'el' ? 'Ενημέρωση ιδιοκτητών' : 'Tell the owners')); await sleep(400);
+    await shot(name('notify'));
+    // Calling one off: the delete question, which offers to tell the owner it is
+    // off — and is cancelled, so nothing is deleted.
+    if (toldAbout) {
+      await go(`/records/appointments/${toldAbout}`);
+      await evaluate(`document.querySelector('main .btn-outline-danger:not([disabled])')?.click()`);
+      await waitFor(`!!document.querySelector('.dialog-choices')`, 8000)
+        .catch(() => console.log('    (no channel on offer for this appointment)'));
+      await sleep(400); await shot(name('notify-off'));
+      await evaluate(`document.querySelector('.dialog-actions .btn-outline-secondary')?.click()`); await sleep(300);
+    } else {
+      console.log('    (no owner to tell: notify, notify-off left out)');
+    }
     await go('/records/products'); await shot(name('materials'));
     await evaluate(`document.querySelector('.nav-dropdown > .nav-link').click()`); await sleep(400);
     await shot(name('menu-materials'), { x: 0, y: 0, width: 1366, height: 330 });
@@ -149,6 +195,21 @@ try {
     await waitFor(`document.querySelectorAll('main .card').length === 2`, 20000);
     await evaluate(`document.querySelector('main .card .btn-outline-secondary').click()`); await sleep(500);
     await shot(name('import-matching'));
+    // The account: the space slider one block up (shown, never saved) so the
+    // rate under it follows, then every charging period over the page.
+    await go('/profile');
+    await waitFor(`!!document.querySelector('#profile-space')`, 10000); // the cards come with their own answers
+    await evaluate(`(() => { const r = document.querySelector('#profile-space');
+      if (!r || +r.value + +r.step > +r.max) return false;
+      r.value = +r.value + +r.step; r.dispatchEvent(new Event('input')); return true; })()`);
+    await scrollTo(`document.querySelector('#space')`); await sleep(400); await shot(name('account'));
+    if (await evaluate(`!!document.querySelector('#bills a[href="#bills"]')`)) {
+      await evaluate(`document.querySelector('#bills a[href="#bills"]').click()`);
+      await waitFor(`!!document.querySelector('.bill-panel')`, 8000);
+      await sleep(400); await shot(name('bills'));
+    } else {
+      console.log('    (this account has no charging periods: bills left out)');
+    }
     if (dicomIds === '-') continue;
     await go(`/viewer?files=${dicomIds}&return=/records/patients/P024`);
     await waitFor(`!document.querySelector('.dv-message')`, 20000); await sleep(800);

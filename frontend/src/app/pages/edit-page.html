@@ -61,6 +61,14 @@
                     @for (c of info.contact; track $index) { · {{ c }} }
                   </div>
                 }
+                <!-- The chosen record itself (a patient's owner): the same block without
+                     a heading, the field above it being its name already. -->
+                @if (fd.f.show_contact && infoFor(fd.name); as info) {
+                  <div class="form-text parent-info">
+                    <a [routerLink]="['/records', info.table, info.id]">{{ info.label }}</a>
+                    @for (c of info.contact; track $index) { · {{ c }} }
+                  </div>
+                }
               }
               @case ('date') {
                 <!-- Kept on its side of a related date: sterilized not before birth, born not after sterilization. -->

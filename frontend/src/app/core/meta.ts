@@ -15,6 +15,8 @@ export interface FieldMeta {
   depends?: string;
   show?: 'md' | 'lg' | 'xl';
   show_parent?: string;
+  /** fk: show the chosen record itself under the field — a link to it and its own contact details. */
+  show_contact?: boolean;
   /** datetime: times offered — [from, to] hours and minutes between choices. */
   hours?: [number, number];
   step?: number;
@@ -56,11 +58,13 @@ export interface TableMeta {
   deletable?: { status: string; future: string; message: string };
   /**
    * The owner can be told about these records: `about` is what the notify API
-   * calls them, `off` the field and value that mean one has been called off
-   * (an appointment set to Cancelled). Both the cancel and the delete then ask
-   * whether to tell the owner — see core/notify-off.ts.
+   * calls them, `due` the field holding the time they are told of, `off` the
+   * field and value that mean one has been called off (an appointment set to
+   * Cancelled), and `retell` the fields whose change makes what they were told
+   * untrue. Cancelling, deleting and changing `due` each ask whether to write
+   * to the owner — see core/notify-off.ts.
    */
-  notify?: { about: string; off: Record<string, string> };
+  notify?: { about: string; due: string; off: Record<string, string>; retell: string[] };
   fields: Record<string, FieldMeta>;
   children: Record<string, string>; // child table => its column pointing here
 }

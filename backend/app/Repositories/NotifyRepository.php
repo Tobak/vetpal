@@ -74,6 +74,19 @@ class NotifyRepository
     }
 
     /**
+     * Forget that the owner was ever told about it, both channels at once: for
+     * when the row has changed into something they were never told about (a
+     * moved appointment — App\Listeners\ForgetNotified). Nothing is returned,
+     * as for stamp(): a row already blank changes nothing.
+     */
+    public function forget(string $about, string $id): void
+    {
+        [$table, $key] = self::ABOUT[$about];
+
+        Tenant::table($table)->where($key, $id)->update(array_fill_keys(array_values(self::CHANNELS), null));
+    }
+
+    /**
      * Mark it as notified at $at through $channel, leaving the other channel
      * as it was. Nothing is returned: the row is looked up before this
      * (find), and a count of changed rows would be 0 for a stamp that is the

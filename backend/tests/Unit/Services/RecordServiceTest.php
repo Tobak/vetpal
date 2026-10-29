@@ -174,6 +174,32 @@ class RecordServiceTest extends TestCase
             'info' => ['id' => 'O001', 'table' => 'owners', 'label' => 'Μαρία', 'contact' => ['30690']]]], $this->service->options('patients'));
     }
 
+    /**
+     * A field asking for 'show_contact' (a patient's own owner field) gets the
+     * option itself under it: a link to the owner and their contact details,
+     * the plain name without the namesake detail the label carries.
+     */
+    public function test_owner_options_carry_the_owner_itself(): void
+    {
+        // Two namesakes, so the labels carry the phone that tells them apart.
+        $this->repo->shouldReceive('labelRows')->with('owners')->andReturn([
+            (object) ['id' => 'O001', 'label' => 'Μαρία', 'detail' => '30690'],
+            (object) ['id' => 'O002', 'label' => 'Μαρία', 'detail' => '30691'],
+        ]);
+        $this->repo->shouldReceive('columnsById')->with('owners', ['name', 'phone', 'email'])->andReturn([
+            'O001' => ['owner_id' => 'O001', 'name' => 'Μαρία', 'phone' => '30690', 'email' => 'maria@example.com'],
+            'O002' => ['owner_id' => 'O002', 'name' => 'Μαρία', 'phone' => '30691', 'email' => ''],
+        ]);
+
+        $this->assertSame([
+            ['id' => 'O001', 'label' => 'Μαρία (30690)',
+                'info' => ['id' => 'O001', 'table' => 'owners', 'label' => 'Μαρία', 'contact' => ['30690', 'maria@example.com']]],
+            // Nothing written in the email: the line is just the name and the phone.
+            ['id' => 'O002', 'label' => 'Μαρία (30691)',
+                'info' => ['id' => 'O002', 'table' => 'owners', 'label' => 'Μαρία', 'contact' => ['30691']]],
+        ], $this->service->options('owners'));
+    }
+
     public function test_breed_options_carry_their_species(): void
     {
         $this->repo->shouldReceive('labelRows')->with('breeds')->andReturn([(object) ['id' => 'B001', 'label' => 'Ημίαιμο']]);
