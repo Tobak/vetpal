@@ -11,10 +11,11 @@ export type NotifyAbout = 'appointment' | 'notification';
  * Telling an animal's owner about an appointment or a reminder's occurrence,
  * by SMS or by email — on the calendar's cards and in both dashboard lists.
  *
- * A channel that couldn't reach the owner is shown, but not offered: the button
- * is disabled and its tooltip says why — the day has passed, or the owner has
- * no email, or no Greek or Cypriot mobile number (the server refuses the same
- * three, App\Support\Notifiable).
+ * A channel that can never reach this owner is not drawn at all: no SMS icon
+ * where the owner has no Greek or Cypriot mobile number, no email icon where
+ * they have no email (`reach`). One that could reach them but not about this —
+ * the day has passed — is drawn and disabled, its tooltip saying why. The
+ * server refuses all three the same way (App\Support\Notifiable).
  *
  * Not told yet: one small icon button. Already told: a tick with the time in
  * its tooltip and a "Resend" button, so sending the same thing twice is
@@ -27,25 +28,31 @@ export type NotifyAbout = 'appointment' | 'notification';
   selector: 'app-notify-button',
   imports: [Icon],
   template: `
-    @if (look() === 'row') {
-      @if (stamp()) {
-        <!-- Told already: when (in the tooltip), and telling them again is its own button. -->
-        <span class="notify-sent" [title]="title()"><app-icon name="check" /></span>
-        <button type="button" class="btn btn-sm btn-link notify-again" [disabled]="busy() || !can()"
-                [title]="title()" [attr.aria-label]="title()" (click)="send()">{{ i18n.t('Resend') }}</button>
+    <!-- Nothing at all where this channel can't reach the owner — unless they
+         were told this way before (their number may have changed since). -->
+    @if (reach() || stamp()) {
+      @if (look() === 'row') {
+        @if (stamp()) {
+          <!-- Told already: when (in the tooltip), and telling them again is its own button. -->
+          <span class="notify-sent" [title]="title()"><app-icon name="check" /></span>
+          @if (can()) {
+            <button type="button" class="btn btn-sm btn-link notify-again" [disabled]="busy()"
+                    [title]="title()" [attr.aria-label]="title()" (click)="send()">{{ i18n.t('Resend') }}</button>
+          }
+        } @else {
+          <button type="button" class="btn btn-sm btn-outline-secondary notify-row" [disabled]="busy() || !can()"
+                  [title]="title()" [attr.aria-label]="title()" (click)="send()">
+            <app-icon [name]="channel()" />
+          </button>
+        }
       } @else {
-        <button type="button" class="btn btn-sm btn-outline-secondary notify-row" [disabled]="busy() || !can()"
+        <!-- On a calendar card there is no room for words: the button itself is
+             lit once the owner has been told, and its tooltip says when. -->
+        <button type="button" class="notify-card" [class.sent]="!!stamp()" [disabled]="busy() || !can()"
                 [title]="title()" [attr.aria-label]="title()" (click)="send()">
           <app-icon [name]="channel()" />
         </button>
       }
-    } @else {
-      <!-- On a calendar card there is no room for words: the button itself is
-           lit once the owner has been told, and its tooltip says when. -->
-      <button type="button" class="notify-card" [class.sent]="!!stamp()" [disabled]="busy() || !can()"
-              [title]="title()" [attr.aria-label]="title()" (click)="send()">
-        <app-icon [name]="channel()" />
-      </button>
     }
   `,
 })
@@ -71,6 +78,14 @@ export class NotifyButton {
    */
   readonly can = input(true);
 
+  /**
+   * Whether this channel reaches the owner at all, whatever the time — the
+   * server's `reach_sms` / `reach_email`: false without an email, or without a
+   * Greek or Cypriot mobile number. Then there is no button to disable: an
+   * icon that could never do anything for this owner isn't drawn.
+   */
+  readonly reach = input(true);
+
   /** The stamp the server wrote, for a page that keeps its own copy of the row. */
   readonly sent = output<string>();
 
@@ -83,16 +98,18 @@ export class NotifyButton {
   protected title = computed(() => {
     const at = this.stamp();
     const sms = this.channel() === 'sms';
+    if (at) {
+      // Told already: when — and whether telling them again is on offer.
+      return [this.i18n.t(sms ? 'SMS sent %s' : 'Email sent %s', at), this.label(),
+        this.can() ? this.i18n.t('Send again') : ''].filter(part => !!part).join(' · ');
+    }
     if (!this.can()) {
       // Nothing to offer: the one thing worth saying is why.
       return [this.i18n.t(sms ? 'No SMS can be sent for this' : 'No email can be sent for this'), this.label()]
         .filter(part => !!part).join(' · ');
     }
-    const what = at
-      ? this.i18n.t(sms ? 'SMS sent %s' : 'Email sent %s', at)
-      : this.i18n.t(sms ? 'Send an SMS' : 'Send an email');
 
-    return [what, this.label(), at ? this.i18n.t('Send again') : ''].filter(part => !!part).join(' · ');
+    return [this.i18n.t(sms ? 'Send an SMS' : 'Send an email'), this.label()].filter(part => !!part).join(' · ');
   });
 
   private justSent = signal<string | null>(null);

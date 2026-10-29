@@ -27,6 +27,9 @@ interface Appointment {
   /** Whether either could reach the owner at all (past, or no email / no mobile number). */
   can_sms: boolean;
   can_email: boolean;
+  /** Whether either reaches the owner whatever the time (an email, a Greek or Cypriot mobile). */
+  reach_sms: boolean;
+  reach_email: boolean;
 }
 
 interface Week {
@@ -47,6 +50,10 @@ interface Placed extends Appointment {
   deletable: boolean; // upcoming and scheduled (Meta.canDelete)
   movable: boolean; // scheduled: can be dragged to another time
   href: string; // the appointment's page, relative to <base href>
+  // Whether the SMS icon is drawn at all (shared/notify-button hides it where it
+  // could never send): the corner buttons sit in a row, so the email one moves
+  // up into its place for an owner with no mobile number.
+  smsIcon: boolean;
 }
 
 /** A drag in progress: the appointment and where it would land. */
@@ -164,6 +171,7 @@ export class CalendarPage {
         ...a, start, end, time, top: 0, height: 0, left: 0, width: 100, short: end - start < 20,
         deletable: this.meta.canDelete('appointments', { ...a }),
         movable: a.status === 'scheduled',
+        smsIcon: a.reach_sms || !!a.sms_sent_at,
         href: this.router.serializeUrl(this.router.createUrlTree(['/records/appointments', a.id], { queryParams: this.returnParams() })).slice(1),
         tooltip: `${time} ${a.patient ?? ''} — ${a.reason ?? ''} (${this.statusLabel(a.status)}${a.vet ? ', ' + a.vet : ''})`,
       });

@@ -17,7 +17,9 @@ interface Dashboard {
   counts: Partial<Record<string, number>>;
   /** `sms_sent_at` / `email_sent_at`: when the owner was last told about it ('Y-m-d H:i'), null until then. */
   upcoming: { id: string; start_time: string; patient_id: string | null; patient: string | null; reason: string | null; vet: string | null;
-    sms_sent_at: string | null; email_sent_at: string | null; can_sms: boolean; can_email: boolean }[];
+    sms_sent_at: string | null; email_sent_at: string | null; can_sms: boolean; can_email: boolean;
+    /** Whether either reaches the owner whatever the time (an email, a Greek or Cypriot mobile). */
+    reach_sms: boolean; reach_email: boolean }[];
   /**
    * What the two «tell everyone» buttons would send from this date, counted
    * by the very rules that would send it (the backend's NotifyService): for
@@ -38,6 +40,8 @@ interface Dashboard {
     sms_sent_at: string | null; email_sent_at: string | null;
     /** Whether either could reach the owner at all (the day gone, or no email / no mobile number). */
     can_sms: boolean; can_email: boolean;
+    /** Whether either reaches the owner whatever the day (an email, a Greek or Cypriot mobile). */
+    reach_sms: boolean; reach_email: boolean;
   }[];
   /** How full the clinic's file space is; `warn` from 80% on, `full` when nothing more can be uploaded. */
   storage?: { used: number; limit: number; percent: number; warn: boolean; full: boolean };
@@ -155,11 +159,11 @@ type Channel = 'sms' | 'email';
                 <!-- Telling the owner about this occurrence: a tick and «Resend» once they have been told. -->
                 <td class="text-nowrap">
                   <app-notify-button channel="sms" about="notification" [id]="n.id" (sent)="recount()"
-                                     [sentAt]="n.sms_sent_at" [can]="n.can_sms" [label]="n.patient + ' · ' + n.title" />
+                                     [sentAt]="n.sms_sent_at" [can]="n.can_sms" [reach]="n.reach_sms" [label]="n.patient + ' · ' + n.title" />
                 </td>
                 <td class="text-nowrap">
                   <app-notify-button channel="email" about="notification" [id]="n.id" (sent)="recount()"
-                                     [sentAt]="n.email_sent_at" [can]="n.can_email" [label]="n.patient + ' · ' + n.title" />
+                                     [sentAt]="n.email_sent_at" [can]="n.can_email" [reach]="n.reach_email" [label]="n.patient + ' · ' + n.title" />
                 </td>
               </tr>
             } @empty {
@@ -272,11 +276,11 @@ type Channel = 'sms' | 'email';
                 <!-- Telling the owner about this appointment: a tick and «Resend» once they have been told. -->
                 <td class="text-nowrap">
                   <app-notify-button channel="sms" about="appointment" [id]="a.id" (sent)="recount()"
-                                     [sentAt]="a.sms_sent_at" [can]="a.can_sms" [label]="(a.patient ?? '') + ' · ' + a.start_time" />
+                                     [sentAt]="a.sms_sent_at" [can]="a.can_sms" [reach]="a.reach_sms" [label]="(a.patient ?? '') + ' · ' + a.start_time" />
                 </td>
                 <td class="text-nowrap">
                   <app-notify-button channel="email" about="appointment" [id]="a.id" (sent)="recount()"
-                                     [sentAt]="a.email_sent_at" [can]="a.can_email" [label]="(a.patient ?? '') + ' · ' + a.start_time" />
+                                     [sentAt]="a.email_sent_at" [can]="a.can_email" [reach]="a.reach_email" [label]="(a.patient ?? '') + ' · ' + a.start_time" />
                 </td>
               </tr>
             } @empty {

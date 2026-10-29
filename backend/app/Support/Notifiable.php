@@ -33,6 +33,21 @@ final class Notifiable
             return false;
         }
 
+        return self::reaches($channel, $email, $phone);
+    }
+
+    /**
+     * Whether this channel reaches the owner at all, whatever the time: the
+     * half of can() that is about the owner rather than about the clock. The
+     * calendar and the dashboard send it as well (`reach_sms`, `reach_email`),
+     * because the two halves are shown differently — a button for a time that
+     * has gone is drawn and disabled, saying so, while a channel that can
+     * never reach this owner is not drawn at all: there is no SMS icon on an
+     * owner without a Greek or Cypriot mobile, and no email icon without an
+     * email.
+     */
+    public static function reaches(string $channel, ?string $email, ?string $phone): bool
+    {
         return $channel === 'sms' ? self::bySms($phone) : self::byEmail($email);
     }
 

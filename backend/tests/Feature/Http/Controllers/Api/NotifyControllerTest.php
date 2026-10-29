@@ -225,6 +225,10 @@ class NotifyControllerTest extends TestCase
         // The lists say so before a click: that past appointment offers neither channel.
         $upcoming = $this->api()->getJson('/api/dashboard?date='.now()->subDay()->format('Y-m-d'))->assertOk()->json('upcoming');
         $this->assertSame([false, false], [$upcoming[0]['can_sms'], $upcoming[0]['can_email']]);
+        // Whether a channel reaches this owner at all is a separate answer, because the
+        // two are shown differently: the SMS icon is still drawn and disabled (they do
+        // have a mobile, the time is what has gone), the email one isn't drawn at all.
+        $this->assertSame([true, false], [$upcoming[0]['reach_sms'], $upcoming[0]['reach_email']]);
     }
 
     /** Only this clinic's own rows, only the two things we can send about, and only with a login. */

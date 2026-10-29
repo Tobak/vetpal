@@ -134,10 +134,12 @@ class NotificationServiceTest extends TestCase
         // mobile and an email (App\Support\Notifiable).
         $this->assertSame(['id' => 5, 'due_date' => '2026-10-21', 'days_left' => 0, 'number' => 2, 'total' => 3, 'reminder_id' => 'R001', 'title' => 'Εμβόλιο', 'notes' => null,
             'patient_id' => 'P001', 'patient' => 'Λούνα', 'owner_id' => 'O001', 'owner' => 'Μαρία', 'owner_phone' => '6900000001',
-            'can_sms' => true, 'can_email' => true,
+            'can_sms' => true, 'can_email' => true, 'reach_sms' => true, 'reach_email' => true,
             'sms_sent_at' => '2026-10-20 18:04', 'email_sent_at' => null], $shown[0]);
         $this->assertSame([null, null], [$shown[1]['sms_sent_at'], $shown[1]['email_sent_at']]);
-        // The second is still ahead, but that owner has neither a number nor an email.
+        // The second is still ahead, but that owner has neither a number nor an email:
+        // no channel reaches them at all, so the dashboard draws neither icon.
         $this->assertSame([false, false], [$shown[1]['can_sms'], $shown[1]['can_email']]);
+        $this->assertSame([false, false], [$shown[1]['reach_sms'], $shown[1]['reach_email']]);
     }
 }

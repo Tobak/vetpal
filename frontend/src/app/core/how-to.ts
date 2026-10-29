@@ -183,7 +183,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'On the dashboard every notification and every upcoming appointment has two small buttons, SMS and email. Click one and that owner is told about that one thing. On the calendar the same two buttons sit on the appointment\'s card.',
         'Once an owner has been told, the button becomes a ✓ — the time is in its tooltip — with Resend beside it, so the same message is never sent again by accident.',
-        'A button that can\'t reach the owner is greyed out and says why: the day has passed, the owner has no email, or no mobile number.',
+        'A way that can never reach the owner has no button at all: no SMS button for an owner with no Greek or Cypriot mobile number, no email button for one with no email. A button held back only by the clock — the day has passed — is greyed out and says so.',
         'Tell the owners, at the top of the dashboard, writes to everyone at once: one message per owner not told yet — the appointments of the day shown and the reminders due in the next 5 days. Each button says how many messages that is before you press it, and asks once more.',
         'Tick Write the other way… and the owners that channel can\'t reach are written to the other way; the numbers on the two buttons change with the box.',
         'Cancelling an appointment, or deleting one, offers to tell the owner that it is off — By SMS, By email, or both. The boxes start empty and only the ways that can still reach that owner are offered.',
@@ -449,7 +449,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'Στον πίνακα ελέγχου κάθε υπενθύμιση και κάθε επόμενο ραντεβού έχουν δύο μικρά κουμπιά, SMS και email. Πατήστε ένα και ο ιδιοκτήτης ενημερώνεται γι’ αυτό και μόνο. Στο ημερολόγιο τα ίδια δύο κουμπιά βρίσκονται πάνω στην κάρτα του ραντεβού.',
         'Μόλις ο ιδιοκτήτης ενημερωθεί, το κουμπί γίνεται ✓ — η ώρα φαίνεται στη βοήθεια — με το Ξανά δίπλα του, ώστε το ίδιο μήνυμα να μη σταλεί δεύτερη φορά κατά λάθος.',
-        'Ένα κουμπί που δεν μπορεί να φτάσει τον ιδιοκτήτη είναι ανενεργό και λέει γιατί: η ημέρα πέρασε, ο ιδιοκτήτης δεν έχει email, ή δεν έχει κινητό.',
+        'Όταν ένας τρόπος δεν φτάνει ποτέ στον ιδιοκτήτη, δεν εμφανίζεται καθόλου κουμπί: χωρίς ελληνικό ή κυπριακό κινητό δεν υπάρχει κουμπί SMS, χωρίς email δεν υπάρχει κουμπί email. Το κουμπί που το εμποδίζει μόνο η ώρα — η ημέρα πέρασε — είναι ανενεργό και το λέει.',
         'Η Ενημέρωση ιδιοκτητών, στην κορυφή του πίνακα ελέγχου, γράφει σε όλους μαζί: ένα μήνυμα για κάθε ιδιοκτήτη που δεν έχει ενημερωθεί — τα ραντεβού της ημέρας που βλέπετε και οι υπενθυμίσεις των επόμενων 5 ημερών. Κάθε κουμπί λέει πόσα μηνύματα είναι αυτά πριν το πατήσετε, και ρωτά μία φορά ακόμα.',
         'Τσεκάρετε το Με τον άλλο τρόπο… και σε όσους ιδιοκτήτες δεν φτάνει αυτός ο τρόπος γράφουμε με τον άλλο· οι αριθμοί στα δύο κουμπιά αλλάζουν μαζί με το κουτάκι.',
         'Όταν ακυρώνετε ή διαγράφετε ένα ραντεβού, το VetPal προτείνει να ενημερωθεί ο ιδιοκτήτης ότι ακυρώνεται — Με SMS, Με email ή και τα δύο. Τα κουτάκια είναι αρχικά κενά και προσφέρονται μόνο οι τρόποι που φτάνουν ακόμα σ’ αυτόν.',
@@ -715,7 +715,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'En el panel cada recordatorio y cada cita próxima llevan dos botones pequeños, SMS y correo. Pulse uno y ese propietario queda avisado solo de eso. En el calendario los mismos dos botones están en la tarjeta de la cita.',
         'Una vez avisado, el botón pasa a ser un ✓ — la hora está en la ayuda — con Reenviar al lado, para que el mismo mensaje no se envíe otra vez sin querer.',
-        'Un botón que no puede llegar al propietario queda apagado y dice por qué: el día ya pasó, el propietario no tiene correo, o no tiene móvil.',
+        'Un modo que nunca puede llegar al propietario no tiene botón: sin móvil griego o chipriota no hay botón de SMS, sin correo no hay botón de correo. El botón que solo detiene el reloj — el día ya pasó — queda apagado y lo dice.',
         'Avisar a los propietarios, arriba en el panel, escribe a todos a la vez: un mensaje por propietario no avisado todavía — las citas del día que ve y los recordatorios de los próximos 5 días. Cada botón dice cuántos mensajes son antes de pulsarlo, y pregunta una vez más.',
         'Marque Escribir del otro modo… y a los propietarios a los que ese canal no llega se les escribe del otro; los números de los dos botones cambian con la casilla.',
         'Al anular o borrar una cita, VetPal ofrece avisar al propietario de que se anula — Por SMS, Por correo o ambos. Las casillas empiezan vacías y solo se ofrecen los modos que aún llegan a ese propietario.',
@@ -981,7 +981,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'Nel pannello ogni promemoria e ogni appuntamento in arrivo hanno due piccoli pulsanti, SMS ed email. Ne prema uno e quel proprietario viene avvisato solo di quello. Nel calendario gli stessi due pulsanti stanno sulla scheda dell\'appuntamento.',
         'Una volta avvisato, il pulsante diventa un ✓ — l\'ora è nel suggerimento — con Rinvia accanto, così lo stesso messaggio non parte una seconda volta per sbaglio.',
-        'Un pulsante che non può raggiungere il proprietario è spento e dice perché: il giorno è passato, il proprietario non ha email, oppure non ha un cellulare.',
+        'Un modo che non può mai raggiungere il proprietario non ha alcun pulsante: senza cellulare greco o cipriota non c\'è il pulsante SMS, senza email non c\'è quello email. Il pulsante fermato solo dall\'orologio — il giorno è passato — è spento e lo dice.',
         'Avvisa i proprietari, in cima al pannello, scrive a tutti in una volta: un messaggio per ogni proprietario non ancora avvisato — gli appuntamenti del giorno mostrato e i promemoria dei 5 giorni successivi. Ogni pulsante dice quanti messaggi sono prima di premerlo, e chiede ancora una volta.',
         'Spunti Scrivi nell\'altro modo… e ai proprietari che quel canale non raggiunge si scrive nell\'altro; i numeri sui due pulsanti cambiano con la casella.',
         'Annullando o eliminando un appuntamento, VetPal propone di avvisare il proprietario che è annullato — Via SMS, Via email o entrambi. Le caselle partono vuote e vengono offerti solo i modi che raggiungono ancora quel proprietario.',

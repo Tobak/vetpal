@@ -56,6 +56,9 @@ class DashboardService
                 // and not without an email or a mobile number to reach them on.
                 'can_sms' => Notifiable::can('sms', $a->start_time->format('Y-m-d H:i'), $a->patient?->owner?->email, $a->patient?->owner?->phone),
                 'can_email' => Notifiable::can('email', $a->start_time->format('Y-m-d H:i'), $a->patient?->owner?->email, $a->patient?->owner?->phone),
+                // Whether the channel reaches this owner at all: no mobile, no SMS icon.
+                'reach_sms' => Notifiable::reaches('sms', $a->patient?->owner?->email, $a->patient?->owner?->phone),
+                'reach_email' => Notifiable::reaches('email', $a->patient?->owner?->email, $a->patient?->owner?->phone),
                 // When the owner was told about it, per channel (null: not yet).
                 'sms_sent_at' => $a->sms_sent_at?->format('Y-m-d H:i'),
                 'email_sent_at' => $a->email_sent_at?->format('Y-m-d H:i'),

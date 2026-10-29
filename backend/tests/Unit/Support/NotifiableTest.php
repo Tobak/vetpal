@@ -80,4 +80,25 @@ class NotifiableTest extends TestCase
         $this->assertFalse(Notifiable::can('sms', $ahead, 'maria@example.com', '2109876543'));
         $this->assertFalse(Notifiable::can('email', $ahead, null, '6900000001'));
     }
+
+    /**
+     * The owner's half on its own: what the lists send as reach_sms / reach_email,
+     * because a channel that can never reach them draws no icon, while one kept
+     * from sending only by the clock draws a disabled one.
+     */
+    public function test_reaching_the_owner_is_asked_without_the_clock(): void
+    {
+        Carbon::setTestNow('2026-10-29 14:30:00');
+        $gone = '2026-10-28 09:00:00';
+
+        $this->assertTrue(Notifiable::reaches('sms', null, '6900000001'));
+        $this->assertTrue(Notifiable::reaches('email', 'maria@example.com', null));
+        $this->assertFalse(Notifiable::reaches('sms', 'maria@example.com', '2109876543'));
+        $this->assertFalse(Notifiable::reaches('email', null, '6900000001'));
+
+        // The time it is about doesn't come into it: can() says no about something
+        // gone, reaches() still says the owner could be told about something else.
+        $this->assertFalse(Notifiable::can('sms', $gone, null, '6900000001'));
+        $this->assertTrue(Notifiable::reaches('sms', null, '6900000001'));
+    }
 }
