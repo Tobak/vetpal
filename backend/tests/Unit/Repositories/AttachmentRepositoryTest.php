@@ -21,6 +21,16 @@ class AttachmentRepositoryTest extends TestCase
         $this->assertSame([self::TENANT, "P1' OR 1=1", 'photo', 'H001'], $this->bindingsOf($q));
     }
 
+    public function test_the_sync_reads_every_clinic_s_files_with_their_size_and_checksum(): void
+    {
+        $q = $this->captureQueries(fn () => (new AttachmentRepository)->everyFile());
+        $sql = $this->sqlOf($q);
+        $this->assertStringContainsString('select `id`, `path`, `size`, `sha256` from `attachments` order by `id` asc', $sql);
+        // Site-wide maintenance: the one attachments query that is not a clinic's.
+        $this->assertStringNotContainsString('user_id', $sql);
+        $this->assertSame([], $this->bindingsOf($q));
+    }
+
     public function test_photo_and_visit_checks(): void
     {
         $q = $this->captureQueries(fn () => [(new AttachmentRepository)->photo('P001'), (new AttachmentRepository)->visitBelongsTo('H001', 'P001')]);

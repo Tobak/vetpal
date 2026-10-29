@@ -78,6 +78,20 @@ class AttachmentRepository
         return (int) Tenant::table('attachments')->sum('size');
     }
 
+    /**
+     * Every stored file, oldest first, whatever clinic it belongs to. Moving
+     * the files between disks is site-wide maintenance rather than one
+     * clinic's work, so this is one of the few queries outside the tenant —
+     * and it is only ever reached from the command line.
+     *
+     * @return array<int, object{id: int, path: string, size: int, sha256: ?string}>
+     */
+    public function everyFile(): array
+    {
+        /** @var array<int, object{id: int, path: string, size: int, sha256: ?string}> */
+        return DB::table('attachments')->orderBy('id')->select('id', 'path', 'size', 'sha256')->get()->all();
+    }
+
     public function delete(int $id): int
     {
         return Tenant::table('attachments')->where('id', $id)->delete();

@@ -76,6 +76,34 @@ class AttachmentServiceTest extends TestCase
             [$row['patient_id'], $row['record_id'], $row['kind'], $row['title'], $row['document_date'], $row['original_name'], $row['mime'], $row['size'], $row['sha256'], $row['uploaded_by']]);
     }
 
+    public function test_files_are_stored_and_served_from_the_disk_the_config_names(): void
+    {
+        // On the server that disk is the S3 bucket; the paths are the same on both.
+        Storage::fake('s3');
+        config(['filesystems.attachments' => 's3']);
+        $row = null;
+        $this->repo->shouldReceive('insert')->once()->andReturnUsing(function (array $r) use (&$row) {
+            $row = $r;
+
+            return 8;
+        });
+        $this->repo->shouldReceive('findPublic')->with(8)->andReturn((object) ['id' => 8]);
+        $this->service->upload('P001', $this->pdf(), 'lab');
+
+        $this->assertTrue(Storage::disk('s3')->exists($row['path']));
+        $this->assertSame([], Storage::disk('local')->allFiles());
+
+        $this->repo->shouldReceive('find')->with(8)->andReturn((object) ['id' => 8, 'path' => $row['path'],
+            'mime' => 'application/pdf', 'original_name' => 'lab.pdf', 'size' => $row['size']]);
+        $file = $this->service->file(8);
+        $this->assertSame([$row['path'], $row['size']], [$file['path'], $file['size']]);
+        $this->assertSame(Storage::disk('s3')->get($row['path']), $file['disk']->get($file['path']));
+
+        $this->repo->shouldReceive('delete')->once()->with(8)->andReturn(1);
+        $this->service->delete(8);
+        $this->assertSame([], Storage::disk('s3')->allFiles());
+    }
+
     public function test_upload_checks_content_size_kind_title_date_and_visit(): void
     {
         $this->repo->shouldReceive('visitBelongsTo')->andReturn(false);
@@ -192,7 +220,9 @@ class AttachmentServiceTest extends TestCase
 
         $file = $this->service->file(1);
         $this->assertSame(['application/pdf', 'a.pdf'], [$file['mime'], $file['name']]);
-        $this->assertFileExists($file['path']);
+        // The path is a key on the disk that is handed back with it, not a local file.
+        $this->assertSame('attachments/a.pdf', $file['path']);
+        $this->assertSame('%PDF', $file['disk']->get($file['path']));
         foreach ([2, 3] as $id) {
             try {
                 $this->service->file($id);

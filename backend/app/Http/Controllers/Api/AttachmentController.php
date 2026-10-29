@@ -4,11 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\AttachmentService;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\HeaderUtils;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * A patient's files and photo:
@@ -52,7 +53,7 @@ class AttachmentController extends Controller
         return response()->json(['message' => __('File «:name» attached.', ['name' => $data['original_name']]), 'data' => $data], 201);
     }
 
-    public function show(Request $request, AttachmentService $attachments, int $id): BinaryFileResponse
+    public function show(Request $request, AttachmentService $attachments, int $id): StreamedResponse
     {
         return $this->send($attachments->file($id), $request->boolean('download'), immutable: true);
     }
@@ -65,7 +66,7 @@ class AttachmentController extends Controller
     }
 
     /** ?v=… (the photo's attachment ID, as the app links it) names one photo; without it, whichever is current. */
-    public function photo(Request $request, AttachmentService $attachments, string $id): BinaryFileResponse
+    public function photo(Request $request, AttachmentService $attachments, string $id): StreamedResponse
     {
         return $this->send($attachments->photo($id), immutable: $request->query('v') !== null);
     }
@@ -86,19 +87,25 @@ class AttachmentController extends Controller
 
     /**
      * Shown in the browser (inline) or saved (attachment) under its original
-     * name; the type is the checked one, never sniffed.
+     * name; the type is the checked one, never sniffed. Streamed off whichever
+     * disk holds it (AttachmentService::file), so the file never has to be a
+     * local one and nothing is read into memory whole.
      * $immutable: the address always means this file (an attachment's ID never gets
      * other content), so the user's browser may keep it a year instead of loading it
      * on every view — private, so no shared cache (proxy, CDN) ever stores it.
      * Otherwise SecurityHeaders makes it no-store, like all API data.
+     *
+     * @param  array{disk: FilesystemAdapter, path: string, mime: string, name: string, size: int}  $file
      */
-    private function send(array $file, bool $download = false, bool $immutable = false): BinaryFileResponse
+    private function send(array $file, bool $download = false, bool $immutable = false): StreamedResponse
     {
-        $response = response()->file($file['path'], [
+        $response = $file['disk']->response($file['path'], $file['name'], [
             'Content-Type' => $file['mime'],
             // The plain-ASCII fallback name may not contain % / \ or quotes.
             'Content-Disposition' => HeaderUtils::makeDisposition($download ? 'attachment' : 'inline', str_replace(['/', '\\'], '_', $file['name']),
                 preg_replace('/[^\x20-\x7E]|[%\/\\\\"]/', '_', Str::ascii($file['name'])) ?: 'file'),
+            // The size is in the row already: on S3 it spares the bucket a HEAD per view.
+            ...($file['size'] > 0 ? ['Content-Length' => (string) $file['size']] : []),
         ]);
         if ($immutable) {
             // Set after construction: a file response makes itself public by default.

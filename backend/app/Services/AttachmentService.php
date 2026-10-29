@@ -8,16 +8,18 @@ use App\Support\DicomHeader;
 use App\Support\Registry;
 use DateTime;
 use GdImage;
-use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
  * Patients' files: lab results, imaging, letters (optionally tied to a
- * visit) and the patient's photo. Files are stored under
- * storage/app/private/attachments with random names — never in a public
- * folder — and only served through the logged-in API.
+ * visit) and the patient's photo. Files are stored under attachments/ with
+ * random names on the disk config/filesystems.php names as 'attachments'
+ * (storage/app/private locally, an S3 bucket on the server) — never in a
+ * public folder, and only served through the logged-in API, so an S3 bucket
+ * stays private too and no file is ever reachable by its address alone.
  */
 class AttachmentService
 {
@@ -232,9 +234,10 @@ class AttachmentService
     }
 
     /**
-     * Where an attachment's file is, to send it.
+     * Where an attachment's file is, to send it: the disk holding it and its
+     * path on that disk — not a local file name, since the disk may be S3.
      *
-     * @return array{path: string, mime: string, name: string}
+     * @return array{disk: FilesystemAdapter, path: string, mime: string, name: string, size: int}
      *
      * @throws RecordException 404 if unknown or the file is missing
      */
@@ -249,13 +252,15 @@ class AttachmentService
         return $this->located($this->attachments->photo($patientId));
     }
 
+    /** @return array{disk: FilesystemAdapter, path: string, mime: string, name: string, size: int} */
     private function located(?object $row): array
     {
         if (! $row || ! $this->disk()->exists($row->path)) {
             throw RecordException::notFound();
         }
 
-        return ['path' => $this->disk()->path($row->path), 'mime' => $row->mime, 'name' => $row->original_name];
+        return ['disk' => $this->disk(), 'path' => $row->path, 'mime' => $row->mime,
+            'name' => $row->original_name, 'size' => (int) ($row->size ?? 0)];
     }
 
     /** @param  array<string, string|int>|null  $dicom  a DICOM image's details (DicomHeader) */
@@ -376,8 +381,12 @@ class AttachmentService
         }
     }
 
-    private function disk(): Filesystem
+    /** The disk patients' files are kept on: storage/app/private, or S3 (config/filesystems.php). */
+    private function disk(): FilesystemAdapter
     {
-        return Storage::disk('local');
+        /** @var FilesystemAdapter $disk */
+        $disk = Storage::disk(config('filesystems.attachments'));
+
+        return $disk;
     }
 }

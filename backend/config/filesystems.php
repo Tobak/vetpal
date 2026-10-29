@@ -17,6 +17,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Patients' Files
+    |--------------------------------------------------------------------------
+    |
+    | The disk AttachmentService keeps patients' files on: "local"
+    | (storage/app/private/attachments) or "s3" (the same paths as keys in the
+    | bucket, so the two can be synced either way with vetpal:sync-attachments
+    | and switching back is one line). Whichever it is, files are only ever
+    | served by the logged-in API, never by a public address of their own.
+    |
+    */
+
+    'attachments' => env('ATTACHMENTS_DISK', 'local'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Filesystem Disks
     |--------------------------------------------------------------------------
     |
@@ -56,7 +71,11 @@ return [
             'url' => env('AWS_URL'),
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-            'throw' => false,
+            // Over the network a write can fail for reasons a local one can't
+            // (credentials, the bucket, the network itself). Say so instead of
+            // returning false: a quietly lost upload would leave the clinic a
+            // row pointing at a file that was never written.
+            'throw' => true,
             'report' => false,
         ],
 
