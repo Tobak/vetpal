@@ -71,7 +71,7 @@ class NotificationRepository
      *
      * @return array<int, object>
      */
-    public function dueBetween(string $from, string $to): array
+    public function dueBetween(string $from, string $to, ?string $vetId = null): array
     {
         return Tenant::table('notifications as n')
             ->join('reminders as r', fn ($j) => Tenant::on($j, 'r.reminder_id', 'n.reminder_id'))
@@ -79,6 +79,8 @@ class NotificationRepository
             ->join('owners as o', fn ($j) => Tenant::on($j, 'o.owner_id', 'p.owner_id'))
             ->leftJoin('veterinarians as v', fn ($j) => Tenant::on($j, 'v.veterinarian_id', 'r.veterinarian_id'))
             ->whereBetween('n.due_date', [$from, $to])
+            // The vet lives on the reminder, not on its occurrences.
+            ->when($vetId !== null, fn ($q) => $q->where('r.veterinarian_id', $vetId))
             ->orderBy('n.due_date')->orderBy('p.name')->orderBy('n.id')
             ->select('n.id', 'n.due_date', 'n.reminder_id', 'r.title', 'r.notes', 'v.name as vet', 'n.patient_id',
                 'p.name as patient', 'o.owner_id', 'o.name as owner', 'o.phone as owner_phone', 'o.email as owner_email',

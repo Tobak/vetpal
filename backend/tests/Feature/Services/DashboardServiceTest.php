@@ -3,6 +3,7 @@
 namespace Tests\Feature\Services;
 
 use App\Services\DashboardService;
+use App\Services\NotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesClinicRecords;
 use Tests\TestCase;
@@ -31,5 +32,50 @@ class DashboardServiceTest extends TestCase
         $fromDay5 = $service->summary(now()->addDays(5)->format('Y-m-d'));
         $this->assertCount(8, $fromDay5['upcoming']); // days 5..12
         $this->assertSame(now()->addDays(5)->format('Y-m-d 09:00'), $fromDay5['upcoming'][0]['start_time']);
+    }
+
+    /**
+     * Filtered to one vet: their scheduled appointments and the occurrences of
+     * the reminders that name them — and the two buttons counted the same way,
+     * so neither promises a message to another doctor's owners. The record
+     * counts are the clinic's own and stay whole.
+     */
+    public function test_one_vets_dashboard_holds_only_their_appointments_and_reminders(): void
+    {
+        $this->travelTo(now()->startOfDay()->addHours(8)); // today's are only ever listed while still ahead
+        $this->seedClinic();
+        $patient = $this->makePatient();
+        $mine = $this->create('veterinarians', ['name' => 'Σοφία Νικολάου', 'status' => 'active'])->veterinarian_id;
+        $theirs = $this->create('veterinarians', ['name' => 'Στέλιος Βλάχος', 'status' => 'active'])->veterinarian_id;
+        $day = now()->format('Y-m-d');
+        foreach ([$mine, $theirs, null] as $i => $vet) {
+            $this->create('appointments', ['patient_id' => $patient->patient_id, 'veterinarian_id' => $vet,
+                'start_time' => $day.' 1'.$i.':00:00', 'status' => 'scheduled']);
+        }
+        // A reminder of each vet's, due today, plus one nobody is named on.
+        foreach ([$mine, $theirs, null] as $vet) {
+            $reminder = $this->create('reminders', ['patient_id' => $patient->patient_id, 'veterinarian_id' => $vet,
+                'title' => 'Εμβόλιο', 'start_date' => $day]);
+            app(NotificationService::class)->regenerate($reminder->reminder_id);
+        }
+        $service = app(DashboardService::class);
+
+        $all = $service->summary($day);
+        $this->assertNull($all['vet']);
+        $this->assertCount(3, $all['upcoming']);
+        $this->assertCount(3, $all['notifications']);
+        $this->assertSame(6, $all['notify']['email']['messages']);
+
+        $ours = $service->summary($day, null, $mine);
+        $this->assertSame($mine, $ours['vet']);
+        $this->assertSame([$day.' 10:00'], array_column($ours['upcoming'], 'start_time'));
+        $this->assertSame(['Σοφία Νικολάου'], array_column($ours['notifications'], 'vet'));
+        // One appointment and one occurrence: the two buttons say two, not six.
+        $this->assertSame(2, $ours['notify']['email']['messages']);
+        // The clinic's own figures are nobody's in particular.
+        $this->assertSame($all['counts'], $ours['counts']);
+
+        // An empty vet is every vet, as the dropdown's «All vets» sends it.
+        $this->assertCount(3, $service->summary($day, null, '')['upcoming']);
     }
 }

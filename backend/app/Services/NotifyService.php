@@ -217,14 +217,15 @@ class NotifyService
      * would go by it, and how many would go by the other channel for the
      * owners it can't reach — the two numbers the dashboard's buttons and
      * their checkbox are drawn from, so each says what it will do before it
-     * is pressed.
+     * is pressed. With $vetId only that vet's, as the dashboard filtered to
+     * one doctor shows and sends only theirs.
      *
      * @return array{date: string, until: string, days: int, sms: array{messages: int, fallback: int}, email: array{messages: int, fallback: int}}
      */
-    public function pending(string $date = ''): array
+    public function pending(string $date = '', ?string $vetId = null): array
     {
         $day = self::day($date);
-        $rows = $this->dueFrom($day);
+        $rows = $this->dueFrom($day, $vetId);
         $counts = [];
         foreach (array_keys(NotifyRepository::CHANNELS) as $channel) {
             $alone = count(array_filter($rows, fn (object $r) => $this->through($r, $channel, false) !== null));
@@ -251,7 +252,7 @@ class NotifyService
      *
      * @throws RecordException 422 for anything that is not one of our channels
      */
-    public function sendAll(User $user, string $channel, mixed $date, mixed $fallback): array
+    public function sendAll(User $user, string $channel, mixed $date, mixed $fallback, ?string $vetId = null): array
     {
         if (! isset(NotifyRepository::CHANNELS[$channel])) {
             throw new RecordException([__('Nothing to send: this is not an appointment or a reminder we know.')]);
@@ -261,7 +262,7 @@ class NotifyService
         $at = now()->format('Y-m-d H:i:s');
         $sent = ['sms' => 0, 'email' => 0];
         $unpaid = 0;
-        foreach ($this->dueFrom($day) as $row) {
+        foreach ($this->dueFrom($day, $vetId) as $row) {
             $by = $this->through($row, $channel, $orTheOther);
             if ($by === null) {
                 continue;
@@ -310,12 +311,12 @@ class NotifyService
      *
      * @return array<int, object>
      */
-    private function dueFrom(string $day): array
+    private function dueFrom(string $day, ?string $vetId = null): array
     {
         $rows = [];
         $windows = [['appointment', "$day 00:00:00", "$day 23:59:59"], ['notification', $day, self::until($day)]];
         foreach ($windows as [$about, $from, $to]) {
-            foreach ($this->rows->due($about, $from, $to) as $row) {
+            foreach ($this->rows->due($about, $from, $to, $vetId) as $row) {
                 $row->about = $about;
                 $rows[] = $row;
             }

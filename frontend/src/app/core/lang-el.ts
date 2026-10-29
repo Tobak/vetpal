@@ -4,6 +4,7 @@
  * original app’s lang_el.php, plus strings added in the Angular version.
  */
 export const LANG_EL: Record<string, string> = {
+  "Only for %s.": "Μόνο για %s.",
   "Details": "Στοιχεία",
   "Health": "Υγεία",
   "Registry details": "Στοιχεία μητρώου",

@@ -4,6 +4,7 @@
  * English string.
  */
 export const LANG_ES: Record<string, string> = {
+  "Only for %s.": "Solo para %s.",
   "Details": "Datos",
   "Health": "Salud",
   "Registry details": "Datos del registro",

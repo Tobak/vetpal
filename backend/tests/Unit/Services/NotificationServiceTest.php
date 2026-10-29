@@ -116,7 +116,7 @@ class NotificationServiceTest extends TestCase
     {
         // The day it is read on decides what can still be sent, so hold it still.
         Carbon::setTestNow('2026-10-21 09:00:00');
-        $this->notifications->shouldReceive('dueBetween')->once()->with('2026-10-21', '2026-10-28')->andReturn([
+        $this->notifications->shouldReceive('dueBetween')->once()->with('2026-10-21', '2026-10-28', null)->andReturn([
             (object) ['id' => '5', 'due_date' => '2026-10-21', 'reminder_id' => 'R001', 'title' => 'Εμβόλιο', 'notes' => null, 'vet' => 'Δρ. Νίκος',
                 'patient_id' => 'P001', 'patient' => 'Λούνα', 'owner_id' => 'O001', 'owner' => 'Μαρία', 'owner_phone' => '6900000001',
                 'owner_email' => 'maria@example.com', 'number' => '2', 'total' => '3',
@@ -141,5 +141,14 @@ class NotificationServiceTest extends TestCase
         // no channel reaches them at all, so the dashboard draws neither icon.
         $this->assertSame([false, false], [$shown[1]['can_sms'], $shown[1]['can_email']]);
         $this->assertSame([false, false], [$shown[1]['reach_sms'], $shown[1]['reach_email']]);
+    }
+
+    /** The dashboard filtered to one doctor: the vet goes straight to the query. */
+    public function test_shown_on_can_ask_for_one_vets_reminders(): void
+    {
+        Carbon::setTestNow('2026-10-21 09:00:00');
+        $this->notifications->shouldReceive('dueBetween')->once()->with('2026-10-21', '2026-10-28', 'V001')->andReturn([]);
+
+        $this->assertSame([], $this->service->shownOn(CarbonImmutable::parse('2026-10-21'), 'V001'));
     }
 }

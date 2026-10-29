@@ -425,10 +425,10 @@ class NotifyControllerTest extends TestCase
         return now()->format('Y-m-d');
     }
 
-    /** What the dashboard says the two buttons would send from $date. */
-    private function pending(string $date): array
+    /** What the dashboard says the two buttons would send from $date, for one vet or for all. */
+    private function pending(string $date, string $vet = ''): array
     {
-        return $this->api()->getJson('/api/dashboard?date='.$date)->assertOk()->json('notify');
+        return $this->api()->getJson('/api/dashboard?date='.$date.'&vet='.$vet)->assertOk()->json('notify');
     }
 
     private function sendAll(string $channel, array $body): TestResponse
@@ -493,6 +493,39 @@ class NotifyControllerTest extends TestCase
             ]);
         }
         $this->assertNull(Tenant::table('notifications')->where('due_date', now()->addDays(5)->format('Y-m-d'))->value('sms_sent_at'));
+    }
+
+    /**
+     * The dashboard filtered to one doctor sends only that doctor's: the two
+     * buttons count theirs alone, and a day's sending reaches no further — so
+     * no owner is written to behind the clinic's back about an appointment it
+     * was not even looking at.
+     */
+    public function test_a_days_sending_follows_the_dashboards_vet_filter(): void
+    {
+        $today = $this->thisMorning();
+        $this->api()->postJson('/api/user/sms', ['sms' => 100])->assertOk();
+        $mine = $this->create('veterinarians', ['name' => 'Σοφία Νικολάου', 'status' => 'active'])->veterinarian_id;
+        $theirs = $this->create('veterinarians', ['name' => 'Στέλιος Βλάχος', 'status' => 'active'])->veterinarian_id;
+        $ours = $this->create('appointments', ['patient_id' => $this->patient->patient_id, 'veterinarian_id' => $mine,
+            'start_time' => "$today 10:00:00", 'status' => 'scheduled'])->appointment_id;
+        $others = $this->create('appointments', ['patient_id' => $this->patient->patient_id, 'veterinarian_id' => $theirs,
+            'start_time' => "$today 11:00:00", 'status' => 'scheduled'])->appointment_id;
+
+        // Everyone's: two messages. One doctor's: one.
+        $this->assertSame(2, $this->pending($today)['sms']['messages']);
+        $this->assertSame(1, $this->pending($today, $mine)['sms']['messages']);
+
+        $this->sendAll('sms', ['date' => $today, 'vet' => $mine])->assertOk()
+            ->assertJsonPath('sms', 1)->assertJsonPath('unpaid', 0);
+        $this->assertNotNull(Tenant::table('appointments')->where('appointment_id', $ours)->value('sms_sent_at'));
+        $this->assertNull(Tenant::table('appointments')->where('appointment_id', $others)->value('sms_sent_at'));
+        $this->assertSame(1, (int) $this->user->fresh()->sms_used);
+
+        // The other doctor's owner is still waiting, and all of them is still two
+        // minus the one already told.
+        $this->assertSame(1, $this->pending($today)['sms']['messages']);
+        $this->assertSame(0, $this->pending($today, $mine)['sms']['messages']);
     }
 
     /**

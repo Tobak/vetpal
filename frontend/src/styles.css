@@ -93,6 +93,8 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 .toolbar { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin-bottom: 1rem; }
 .toolbar h1, .toolbar h2 { margin: 0; flex: 1 1 auto; }
 .toolbar .search { flex: 0 1 16rem; }
+/* The dashboard's vet filter: as wide as the names need, not the whole row. */
+.dash-vet { width: auto; min-width: 9rem; max-width: 16rem; }
 .section { margin-top: 2rem; margin-bottom: .5rem; }
 
 /* The folding parts of a record's card (shared/section.ts): the headline is a

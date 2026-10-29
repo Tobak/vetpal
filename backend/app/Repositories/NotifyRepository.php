@@ -19,13 +19,18 @@ class NotifyRepository
 {
     /**
      * What can be notified: its table, the column its key is in, the column
-     * saying when it is due, and what a row must be for a whole day of them
-     * to go out at once (a cancelled appointment is not reminded of; every
-     * occurrence of a reminder is one).
+     * saying when it is due, what a row must be for a whole day of them to go
+     * out at once (a cancelled appointment is not reminded of; every
+     * occurrence of a reminder is one), and where its vet is — the
+     * appointment's own column, or, for an occurrence, its reminder's, which
+     * is reached through the join named in 'through'. Identifiers only ever
+     * come from here, never from a request.
      */
     public const ABOUT = [
-        'appointment' => ['appointments', 'appointment_id', 'start_time', ['status' => 'scheduled']],
-        'notification' => ['notifications', 'id', 'due_date', []],
+        'appointment' => ['appointments', 'appointment_id', 'start_time', ['status' => 'scheduled'],
+            ['column' => 'r.veterinarian_id']],
+        'notification' => ['notifications', 'id', 'due_date', [],
+            ['column' => 'rem.veterinarian_id', 'through' => ['reminders as rem', 'rem.reminder_id', 'r.reminder_id']]],
     ];
 
     /** How the owner was told, and the column that remembers it. */
@@ -54,14 +59,15 @@ class NotifyRepository
      * the rules need, in the order the dashboard shows it. This is what a
      * whole day's worth goes out from (App\Services\NotifyService::sendAll):
      * a day of appointments, the next few days of reminders' occurrences.
+     * With $vetId, only what is that vet's — the dashboard filtered to one
+     * doctor tells that doctor's owners and nobody else's.
      *
      * @return array<int, object>
      */
-    public function due(string $about, string $from, string $to): array
+    public function due(string $about, string $from, string $to, ?string $vetId = null): array
     {
-        [$table, $key, $due, $only] = self::ABOUT[$about];
-
-        return Tenant::table("$table as r")
+        [$table, $key, $due, $only, $vet] = self::ABOUT[$about];
+        $query = Tenant::table("$table as r")
             ->join('patients as p', fn ($j) => Tenant::on($j, 'p.patient_id', 'r.patient_id'))
             ->join('owners as o', fn ($j) => Tenant::on($j, 'o.owner_id', 'p.owner_id'))
             ->whereBetween("r.$due", [$from, $to])
@@ -69,8 +75,16 @@ class NotifyRepository
             ->where(array_combine(array_map(fn (string $c) => "r.$c", array_keys($only)), $only))
             ->orderBy("r.$due")->orderBy("r.$key")
             ->select("r.$key as id", 'r.sms_sent_at', 'r.email_sent_at', "r.$due as due_at",
-                'o.name as owner', 'o.email as owner_email', 'o.phone as owner_phone')
-            ->get()->all();
+                'o.name as owner', 'o.email as owner_email', 'o.phone as owner_phone');
+        if ($vetId !== null) {
+            if (isset($vet['through'])) {
+                [$join, $left, $right] = $vet['through']; // an occurrence's vet is on its reminder
+                $query->join($join, fn ($j) => Tenant::on($j, $left, $right));
+            }
+            $query->where($vet['column'], $vetId);
+        }
+
+        return $query->get()->all();
     }
 
     /**

@@ -5,7 +5,7 @@ import { Api, apiErrors } from '../core/api';
 import { Dialog } from '../core/dialog';
 import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
-import { Meta } from '../core/meta';
+import { Meta, Option } from '../core/meta';
 import { DatePicker } from '../shared/date-picker';
 import { Icon } from '../shared/icons';
 import { NotifyButton } from '../shared/notify-button';
@@ -14,6 +14,8 @@ import { fileSize } from '../shared/sizes';
 
 interface Dashboard {
   date: string;
+  /** The vet both lists are filtered to, as the server read it; null: all of them. */
+  vet: string | null;
   counts: Partial<Record<string, number>>;
   /** `sms_sent_at` / `email_sent_at`: when the owner was last told about it ('Y-m-d H:i'), null until then. */
   upcoming: { id: string; start_time: string; patient_id: string | null; patient: string | null; reason: string | null; vet: string | null;
@@ -69,7 +71,30 @@ type Channel = 'sms' | 'email';
   selector: 'app-dashboard-page',
   imports: [RouterLink, DatePicker, TableEmblem, NotifyButton, Icon],
   template: `
-    <h1 class="h3">{{ i18n.t('Dashboard') }}</h1>
+    <!-- What the whole dashboard is read for: the day it starts from and whose it is.
+         Above everything it drives — the two «tell everyone» buttons included. -->
+    <div class="toolbar">
+      <h1 class="h3">{{ i18n.t('Dashboard') }}</h1>
+      @if (data(); as d) {
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <!-- The day both lists start from; today by default. -->
+          <app-date-picker [small]="true" [required]="true" [value]="d.date" [ariaLabel]="i18n.t('From date')"
+                           (valueChange)="setDate($event ?? '')" />
+          <!-- One doctor's dashboard, or the whole clinic's: it filters the notifications
+               and the appointments below, and the two buttons with them. -->
+          <select class="form-select form-select-sm dash-vet" [attr.aria-label]="i18n.t('Vet')"
+                  (change)="setVet($any($event.target).value)">
+            <option value="">{{ i18n.t('All vets') }}</option>
+            @for (v of vets(); track v.id) {
+              <option [value]="v.id" [selected]="v.id === d.vet">{{ v.label }}</option>
+            }
+          </select>
+          @if (d.date !== today) {
+            <a class="btn btn-outline-secondary btn-sm" [routerLink]="['/']" [queryParams]="{ vet: d.vet }">{{ i18n.t('Today') }}</a>
+          }
+        </div>
+      }
+    </div>
     @if (data(); as d) {
       <!-- Said once the space is nearly gone, so nobody meets the limit only when an upload is refused. -->
       @if (d.storage?.warn) {
@@ -118,14 +143,6 @@ type Channel = 'sms' | 'email';
       </div>
       <div class="toolbar section">
         <h2 class="h5">{{ i18n.t('Notifications') }} <small class="muted">({{ i18n.t('%d days', notificationDays) }})</small></h2>
-        <div class="d-flex flex-wrap align-items-center gap-2">
-          <!-- The day both lists start from; today by default. -->
-          <app-date-picker [small]="true" [required]="true" [value]="d.date" [ariaLabel]="i18n.t('From date')"
-                           (valueChange)="setDate($event ?? '')" />
-          @if (d.date !== today) {
-            <a class="btn btn-outline-secondary btn-sm" routerLink="/">{{ i18n.t('Today') }}</a>
-          }
-        </div>
       </div>
       <div class="data-table table-responsive">
         <table class="table table-sm table-hover align-middle">
@@ -252,7 +269,7 @@ type Channel = 'sms' | 'email';
         <h2 class="h5">{{ i18n.t('Upcoming appointments') }}</h2>
         <!-- The list first, as the other sections link to theirs; the calendar beside it, on the week shown. -->
         <a routerLink="/records/appointments" [queryParams]="{ sort: 'start_time', dir: 'desc' }">{{ i18n.t('Appointments') }} →</a>
-        <a [routerLink]="['/calendar']" [queryParams]="{ week: d.date }">{{ i18n.t('Open calendar') }} →</a>
+        <a [routerLink]="['/calendar']" [queryParams]="calendarParams()">{{ i18n.t('Open calendar') }} →</a>
       </div>
       <div class="data-table table-responsive">
         <table class="table table-sm table-hover align-middle">
@@ -308,6 +325,8 @@ export class DashboardPage {
   private query = toSignal(this.route.queryParamMap, { requireSync: true });
 
   protected data = signal<Dashboard | null>(null);
+  /** The vets to choose between (the dropdown's own list; «All vets» is no vet at all). */
+  protected vets = signal<Option[]>([]);
   /** Also write the other way to the owners one channel can't reach: off until asked for. */
   protected fallback = signal(false);
   /** The channel being sent, while it is: both buttons wait for it. */
@@ -321,23 +340,39 @@ export class DashboardPage {
   /** How far ahead expiring batches show (the backend's StockService::EXPIRY_DAYS). */
   protected readonly expiryDays = 60;
   private date = computed(() => this.query().get('date') ?? '');
-  /** Editing an appointment or reminder returns to this dashboard date. */
-  protected returnParams = computed(() => ({ return: this.date() ? `/?date=${this.date()}` : '/' }));
-  /** The week the appointments card opens the calendar on: the date the dashboard shows. */
-  protected calendarParams = computed(() => ({ week: this.data()?.date ?? this.today }));
+  /** The vet both lists are filtered to; empty: the whole clinic's. */
+  private vet = computed(() => this.query().get('vet') ?? '');
+  /** The vet by name, for the sentence over the two buttons; empty when all are shown. */
+  protected vetName = computed(() => this.vets().find(v => v.id === this.data()?.vet)?.label ?? '');
+  /** Editing an appointment or reminder returns to this dashboard: its date and its vet. */
+  protected returnParams = computed(() => {
+    const q = new URLSearchParams();
+    if (this.date()) q.set('date', this.date());
+    if (this.vet()) q.set('vet', this.vet());
+
+    return { return: q.toString() ? `/?${q}` : '/' };
+  });
+  /** What the appointments card and Open calendar carry over: the week shown, and the same vet. */
+  protected calendarParams = computed(() => ({ week: this.data()?.date ?? this.today, vet: this.data()?.vet ?? null }));
 
   /** What the two buttons would do, and what each says it will send. */
   protected sms = computed(() => this.plan('sms'));
   protected email = computed(() => this.plan('email'));
   /** The same sentence over the buttons and in the question they ask. */
-  protected caption = computed(() => this.i18n.t(
-    'One message per owner who hasn’t been told yet: the appointments of %s, and the reminders due up to %s.',
-    this.data()?.notify.date ?? '', this.data()?.notify.until ?? ''));
+  protected caption = computed(() => {
+    const said = this.i18n.t(
+      'One message per owner who hasn’t been told yet: the appointments of %s, and the reminders due up to %s.',
+      this.data()?.notify.date ?? '', this.data()?.notify.until ?? '');
+
+    // Filtered to one doctor, the buttons send only theirs: say so, since they say how many.
+    return this.vetName() ? `${said} ${this.i18n.t('Only for %s.', this.vetName())}` : said;
+  });
 
   constructor() {
+    this.meta.optionsFor('veterinarians').then(v => this.vets.set(v));
     effect(() => {
-      const date = this.date();
-      untracked(() => this.load(date));
+      const [date, vet] = [this.date(), this.vet()];
+      untracked(() => this.load(date, vet));
     });
   }
 
@@ -361,7 +396,7 @@ export class DashboardPage {
     this.busy.set(channel);
     try {
       const sent = await this.api.post<{ message: string }>(`notify/all/${channel}`,
-        { date: this.data()?.notify.date, fallback: this.fallback() });
+        { date: this.data()?.notify.date, fallback: this.fallback(), vet: this.vet() });
       this.flash.next(sent.message);
       await this.recount();
     } catch (e) {
@@ -386,8 +421,8 @@ export class DashboardPage {
     return { total: counts.messages + other, label };
   }
 
-  private async load(date: string): Promise<void> {
-    this.data.set(await this.api.get<Dashboard>('dashboard', { date }));
+  private async load(date: string, vet: string): Promise<void> {
+    this.data.set(await this.api.get<Dashboard>('dashboard', { date, vet }));
   }
 
   /**
@@ -398,7 +433,7 @@ export class DashboardPage {
    * move.
    */
   protected async recount(): Promise<void> {
-    this.data.set(await this.api.get<Dashboard>('dashboard', { date: this.date() }, true));
+    this.data.set(await this.api.get<Dashboard>('dashboard', { date: this.date(), vet: this.vet() }, true));
   }
 
   /**
@@ -412,7 +447,12 @@ export class DashboardPage {
 
   protected setDate(date: string): void {
     if (!date) return; // cleared or half-typed
-    this.router.navigate([], { relativeTo: this.route, queryParams: { date: date === this.today ? null : date } });
+    this.router.navigate([], { relativeTo: this.route, queryParams: { date: date === this.today ? null : date }, queryParamsHandling: 'merge' });
+  }
+
+  /** Both lists to one vet, or back to the whole clinic's («All vets»: no vet at all). */
+  protected setVet(id: string): void {
+    this.router.navigate([], { relativeTo: this.route, queryParams: { vet: id || null }, queryParamsHandling: 'merge' });
   }
 }
 

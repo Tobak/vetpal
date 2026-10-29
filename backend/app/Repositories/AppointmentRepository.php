@@ -25,15 +25,16 @@ class AppointmentRepository
     }
 
     /**
-     * The next scheduled appointments from $from on.
+     * The next scheduled appointments from $from on, optionally for one vet.
      *
      * @return Collection<int, Appointment>
      */
-    public function upcoming(DateTimeInterface $from, int $limit): Collection
+    public function upcoming(DateTimeInterface $from, int $limit, ?string $vetId = null): Collection
     {
         return $this->withNames()
             ->where('status', 'scheduled')
             ->where('start_time', '>=', $from->format('Y-m-d H:i:s'))
+            ->when($vetId !== null, fn ($q) => $q->where('veterinarian_id', $vetId))
             ->orderBy('start_time')
             ->limit($limit)
             ->get();

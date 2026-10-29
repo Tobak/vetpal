@@ -53,7 +53,11 @@ class NotifyController extends Controller
      */
     public function all(Request $request, string $channel): JsonResponse
     {
-        $sent = $this->notify->sendAll($request->user(), $channel, $request->input('date'), $request->input('fallback'));
+        // The vet the dashboard was filtered to, so a day's sending covers exactly
+        // the two lists the clinic was looking at and nobody else's owners.
+        $vet = $request->input('vet');
+        $sent = $this->notify->sendAll($request->user(), $channel, $request->input('date'), $request->input('fallback'),
+            is_string($vet) && $vet !== '' ? $vet : null);
         $said = [];
         if ($sent['sms'] > 0) {
             $said[] = __('SMS sent: :count.', ['count' => $sent['sms']]);

@@ -121,9 +121,10 @@ class NotificationService
     /**
      * Notifications shown on the dashboard for $date: due from that day up to
      * a week later, each with how many days are left and its place in its
-     * reminder's series (number of total: 2/3).
+     * reminder's series (number of total: 2/3). With $vetId only the
+     * reminders that name that vet, for a dashboard filtered to one doctor.
      */
-    public function shownOn(CarbonImmutable $date): array
+    public function shownOn(CarbonImmutable $date, ?string $vetId = null): array
     {
         $to = $date->addDays(self::SHOW_DAYS_BEFORE);
 
@@ -154,7 +155,7 @@ class NotificationService
             // When the owner was told about this occurrence, per channel (null: not yet).
             'sms_sent_at' => $n->sms_sent_at === null ? null : substr((string) $n->sms_sent_at, 0, 16),
             'email_sent_at' => $n->email_sent_at === null ? null : substr((string) $n->email_sent_at, 0, 16),
-        ], $this->notifications->dueBetween($date->format('Y-m-d'), $to->format('Y-m-d')));
+        ], $this->notifications->dueBetween($date->format('Y-m-d'), $to->format('Y-m-d'), $vetId));
     }
 
     private function repeats(array $interval): bool

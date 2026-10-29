@@ -33,5 +33,10 @@ class AppointmentRepositoryTest extends TestCase
         $sql = $this->sqlOf($q);
         $this->assertStringContainsString('where `status` = ? and `start_time` >= ? and `appointments`.`user_id` = ? order by `start_time` asc limit 10', $sql);
         $this->assertSame(['scheduled', '2026-10-21 00:00:00', self::TENANT], $this->bindingsOf($q));
+
+        // The dashboard filtered to one doctor: their scheduled ones only.
+        $oneVet = $this->captureQueries(fn () => (new AppointmentRepository)->upcoming(new DateTimeImmutable('2026-10-21'), 10, "V001' OR '1'='1"));
+        $this->assertStringContainsString('and `veterinarian_id` = ?', $this->sqlOf($oneVet));
+        $this->assertContains("V001' OR '1'='1", $this->bindingsOf($oneVet));
     }
 }

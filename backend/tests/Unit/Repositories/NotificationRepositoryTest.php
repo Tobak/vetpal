@@ -43,4 +43,12 @@ class NotificationRepositoryTest extends TestCase
         $this->assertStringContainsString('(select count(*) from `notifications` as `t` where `t`.`user_id` = `n`.`user_id` and `t`.`reminder_id` = `n`.`reminder_id`) as `total`', $sql);
         $this->assertSame([self::TENANT, '2026-10-21', '2026-10-28'], $this->bindingsOf($q));
     }
+
+    /** One doctor's dashboard: the vet is on the reminder, not on its occurrences. */
+    public function test_due_between_can_ask_for_one_vets_reminders(): void
+    {
+        $q = $this->captureQueries(fn () => (new NotificationRepository)->dueBetween('2026-10-21', '2026-10-28', "V001' OR '1'='1"));
+        $this->assertStringContainsString('and `r`.`veterinarian_id` = ?', $this->sqlOf($q));
+        $this->assertContains("V001' OR '1'='1", $this->bindingsOf($q));
+    }
 }

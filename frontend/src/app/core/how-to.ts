@@ -51,6 +51,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'Tell the owners: two buttons that write to every owner due and not told yet — see Telling the owners below.',
         'Notifications: reminders due in the next 7 days (vaccines, deworming, check-ups). Red is today, amber within 2 days; 2/5 is the reminder\'s place in its series. The Vet column is the vet the reminder names.',
+        'All vets, beside the date: choose a doctor and the notifications, the upcoming appointments and the two Tell the owners buttons hold only theirs — that doctor\'s appointments and the reminders that name them. All vets brings the whole clinic back. The record counts, the stock and the space are the clinic\'s and never change with it.',
         'Low stock: materials at or below their minimum stock. Click one to update it.',
         'Expiring batches: lots with stock left that expire within 60 days; already expired lots are red.',
         'Upcoming appointments: the next scheduled ones. Choose another date at the top right to see what was due then.',
@@ -318,6 +319,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'Ενημέρωση ιδιοκτητών: δύο κουμπιά που γράφουν σε κάθε ιδιοκτήτη που δεν έχει ενημερωθεί — δείτε την Ενημέρωση ιδιοκτητών παρακάτω.',
         'Ειδοποιήσεις: υπενθυμίσεις των επόμενων 7 ημερών (εμβόλια, αποπαρασιτώσεις, επανέλεγχοι). Κόκκινο είναι σήμερα, πορτοκαλί μέσα σε 2 μέρες· το 2/5 δείχνει τη σειρά της στις επαναλήψεις. Η στήλη Κτηνίατρος δείχνει τον κτηνίατρο της υπενθύμισης.',
+        'Όλοι οι κτηνίατροι, δίπλα στην ημερομηνία: επιλέξτε έναν κτηνίατρο και οι ειδοποιήσεις, τα επερχόμενα ραντεβού και τα δύο κουμπιά Ενημέρωση ιδιοκτητών δείχνουν μόνο τα δικά του — τα ραντεβού του και τις υπενθυμίσεις που τον ορίζουν. Το Όλοι οι κτηνίατροι επαναφέρει όλο το ιατρείο. Τα πλήθη των εγγραφών, το απόθεμα και ο χώρος είναι του ιατρείου και δεν αλλάζουν με αυτό.',
         'Χαμηλό απόθεμα: υλικά στο ελάχιστο απόθεμα ή κάτω από αυτό. Κάντε κλικ για να το ενημερώσετε.',
         'Παρτίδες που λήγουν: παρτίδες με υπόλοιπο που λήγουν μέσα σε 60 ημέρες· όσες έχουν ήδη λήξει είναι κόκκινες.',
         'Επερχόμενα ραντεβού: τα επόμενα προγραμματισμένα. Επιλέξτε άλλη ημερομηνία επάνω δεξιά για να δείτε τι ίσχυε τότε.',
@@ -585,6 +587,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'Avisar a los propietarios: dos botones que escriben a cada propietario pendiente y no avisado todavía — vea Avisar a los propietarios más abajo.',
         'Notificaciones: recordatorios de los próximos 7 días (vacunas, desparasitaciones, revisiones). Rojo es hoy, ámbar en 2 días; 2/5 es su lugar en la serie. La columna Veterinario muestra el veterinario del recordatorio.',
+        'Todos los veterinarios, junto a la fecha: elija un doctor y las notificaciones, las próximas citas y los dos botones Avisar a los propietarios muestran solo lo suyo — sus citas y los recordatorios que lo nombran. Todos los veterinarios devuelve toda la clínica. Los recuentos, el stock y el espacio son de la clínica y no cambian con ello.',
         'Stock bajo: materiales en su stock mínimo o por debajo. Haga clic en uno para actualizarlo.',
         'Lotes que caducan: lotes con existencias que caducan en 60 días; los ya caducados están en rojo.',
         'Próximas citas: las siguientes programadas. Elija otra fecha arriba a la derecha para ver lo que había entonces.',
@@ -852,6 +855,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'Avvisa i proprietari: due pulsanti che scrivono a ogni proprietario in scadenza non ancora avvisato — veda Avvisare i proprietari più sotto.',
         'Notifiche: promemoria dei prossimi 7 giorni (vaccini, sverminazioni, controlli). Rosso è oggi, ambra entro 2 giorni; 2/5 è la sua posizione nella serie. La colonna Veterinario mostra il veterinario del promemoria.',
+        'Tutti i veterinari, accanto alla data: scelga un dottore e le notifiche, i prossimi appuntamenti e i due pulsanti Avvisa i proprietari mostrano solo i suoi — i suoi appuntamenti e i promemoria che lo nominano. Tutti i veterinari riporta l\'intera clinica. I conteggi, le scorte e lo spazio sono della clinica e non cambiano con questo.',
         'Scorte basse: materiali alla scorta minima o sotto. Faccia clic su uno per aggiornarlo.',
         'Lotti in scadenza: lotti con giacenza che scadono entro 60 giorni; quelli già scaduti sono in rosso.',
         'Prossimi appuntamenti: i successivi in programma. Scelga un\'altra data in alto a destra per vedere cosa c\'era allora.',

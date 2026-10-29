@@ -19,6 +19,12 @@ use DateTimeInterface;
  *
  * It also carries what the dashboard's two «tell everyone» buttons would send
  * from that day (`notify`), counted by the very rules that would send it.
+ *
+ * Filtered to one vet (the dashboard's «All vets» dropdown), the two lists —
+ * and the two buttons with them — hold only that doctor's: their scheduled
+ * appointments and the occurrences of the reminders that name them. The record
+ * counts, the space and the materials are the clinic's own and never one
+ * doctor's, so they stay as they are.
  */
 class DashboardService
 {
@@ -31,10 +37,12 @@ class DashboardService
     /**
      * @param  string  $date  Y-m-d: list scheduled appointments from that day on; today from the current hour on if empty or invalid
      * @param  ?User  $user  the signed-in account, for how full its space is; left out when there is none
-     * @return array{date: string, counts: array<string, int>, upcoming: array, notifications: array, stock: array, notify: array, storage?: array}
+     * @param  ?string  $vetId  only this vet's appointments and reminders; all of them when empty
+     * @return array{date: string, counts: array<string, int>, upcoming: array, notifications: array, stock: array, notify: array, vet: string|null, storage?: array}
      */
-    public function summary(string $date = '', ?User $user = null): array
+    public function summary(string $date = '', ?User $user = null, ?string $vetId = null): array
     {
+        $vet = $vetId ?: null;
         $from = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
         if (! $from || $from->format('Y-m-d') !== $date) {
             $from = CarbonImmutable::now()->startOfDay()->toDateTimeImmutable();
@@ -43,7 +51,7 @@ class DashboardService
         foreach (array_keys(Registry::TABLES) as $table) {
             $counts[$table] = $this->records->count($table);
         }
-        $upcoming = $this->appointments->upcoming($this->listFrom($from), self::UPCOMING)
+        $upcoming = $this->appointments->upcoming($this->listFrom($from), self::UPCOMING, $vet)
             ->map(fn (Appointment $a) => [
                 'id' => $a->appointment_id,
                 'start_time' => $a->start_time->format('Y-m-d H:i'),
@@ -66,10 +74,13 @@ class DashboardService
 
         return [
             'date' => $from->format('Y-m-d'), 'counts' => $counts, 'upcoming' => $upcoming,
-            'notifications' => $this->notifications->shownOn(CarbonImmutable::instance($from)),
+            // The vet the lists are filtered to, as the server read it: the dropdown
+            // then shows what is actually listed, not what was asked for.
+            'vet' => $vet,
+            'notifications' => $this->notifications->shownOn(CarbonImmutable::instance($from), $vet),
             // What the two «tell everyone» buttons would send from this day, so each
             // says so before it is pressed (App\Services\NotifyService::pending).
-            'notify' => $this->notify->pending($from->format('Y-m-d')),
+            'notify' => $this->notify->pending($from->format('Y-m-d'), $vet),
             'stock' => $this->stock->alerts(CarbonImmutable::instance($from)),
             ...($user === null ? [] : ['storage' => $this->storage->summary($user)]),
         ];
