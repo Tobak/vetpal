@@ -104,11 +104,12 @@
   </div>
 }
 @if (flash.message(); as f) {
-  <!-- What was just saved, deleted or refused: green for done, red for refused,
-       and it stays under the header until it is closed or the page changes. -->
-  <div class="flash flash-{{ f.kind }}" role="status" aria-live="polite">
+  <!-- What was just saved, deleted or refused: green for done, red for refused.
+       It sits under the header and fades out by itself after a few seconds
+       (core/flash.ts), or goes at once on the close button or a page change. -->
+  <div class="flash flash-{{ f.kind }}" [class.flash-leaving]="flash.leaving()" role="status" aria-live="polite">
     <span>{{ i18n.t(f.text) }}</span>
-    <button type="button" class="btn-close" [attr.aria-label]="i18n.t('Close')" (click)="flash.message.set(null)"></button>
+    <button type="button" class="btn-close" [attr.aria-label]="i18n.t('Close')" (click)="flash.close()"></button>
   </div>
 }
 </div>

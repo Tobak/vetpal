@@ -3,6 +3,7 @@
 namespace Tests;
 
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use RuntimeException;
 
@@ -10,9 +11,43 @@ abstract class TestCase extends BaseTestCase
 {
     protected function setUp(): void
     {
-        parent::setUp();
+        $this->migratingAlone(fn () => parent::setUp());
         $this->guardTestDatabases();
         $this->dontAskAboutBreaches();
+    }
+
+    /**
+     * The first test of a process builds its schema (RefreshDatabase runs
+     * migrate:fresh once). Under `--parallel` every worker does that at the
+     * same moment, and MariaDB deadlocks on its own dictionary while several
+     * `alter table ... add constraint ... foreign key` statements run at once
+     * (error 1213, a different table each run). The workers have a database
+     * each, so only the building has to take turns: the first one through
+     * holds a lock file until its schema is up, the rest wait their turn and
+     * then run free.
+     */
+    private function migratingAlone(callable $setUp): void
+    {
+        if (RefreshDatabaseState::$migrated) {
+            $setUp();
+
+            return;
+        }
+
+        $lock = fopen(sys_get_temp_dir().'/vetpal-test-migrate.lock', 'c');
+        if ($lock === false) {
+            $setUp();
+
+            return;
+        }
+
+        try {
+            flock($lock, LOCK_EX);
+            $setUp();
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
     }
 
     /**

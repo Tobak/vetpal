@@ -396,15 +396,18 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .cal-filter input[type="date"] { width: auto; }
 
 /* What the app has just done, under the header and staying there (app.html):
-   a box whose border is a darker shade of its own background, green when
+   a bar edge to edge like the ones above it, square and flush under the
+   navbar, its bottom edge a darker shade of its own background: green when
    something was saved and red when it was refused. */
 .app-top { position: sticky; top: 0; z-index: 1030; background: var(--bg); }
-.flash { display: flex; align-items: center; gap: .75rem; margin: .5rem .75rem; padding: .5rem .9rem; border: 1px solid; border-radius: 8px; font-weight: 600; }
+.flash { display: flex; align-items: center; gap: .75rem; margin: 0; padding: .5rem 1rem; border: 0; border-bottom: 1px solid; border-radius: 0; font-weight: 600; }
 .flash > span { flex: 1 1 auto; }
+.flash-leaving { opacity: 0; transition: opacity .4s ease-in; }
+@media (prefers-reduced-motion: reduce) { .flash-leaving { transition: none; } }
 .flash .btn-close { flex: none; padding: .35rem; }
-.flash-success { background: #e4f3e9; border-color: #1e7a46; color: #14562f; }
-.flash-danger { background: #fdecea; border-color: #c0392b; color: #96231a; }
-.flash-warning { background: #fff6e0; border-color: #b07d12; color: #7a5200; }
+.flash-success { background: #c4e5d2; border-color: #156037; color: #0d4022; }
+.flash-danger { background: #f8d2cd; border-color: #a32e22; color: #7a1a12; }
+.flash-warning { background: #ffe9b8; border-color: #8f6409; color: #5c3d00; }
 
 /* Login page */
 .login-box { max-width: 380px; margin: 3rem auto; }
