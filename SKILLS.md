@@ -1,9 +1,11 @@
 # VetPal — coding skills and conventions
 
 How this project is built and the rules it follows, gathered from the whole
-development history in this folder (60 requests: from a small PHP CRUD app to
+development history in this folder (102 requests: from a small PHP CRUD app to
 the current Laravel 12 + Angular 20 app). Use it as the checklist for any new
-change. Request numbers in brackets (e.g. [52]) refer to the history at the end.
+change, and **keep it in step with the code** — see §8, "Keep these skills
+current". Request numbers in brackets (e.g. [52]) refer to the history at the
+end.
 
 ---
 
@@ -172,6 +174,7 @@ vendor/bin/phpstan analyse  # level 5 + Larastan + Mockery extension (phpstan.ne
 
 ## 8. Working method
 
+- **Keep these skills current**: this file is part of the work, not a report written afterwards. A change that teaches something another person (or the next session) would otherwise have to rediscover gets a line here **in the same piece of work**, before the change is called done — a new rule or convention, a figure the code depends on, a trap that cost time, a feature with its own vocabulary. Where it goes: layers and the Registry way → §1; backend rules, the data model, money → §2; Angular and the shared pieces → §3; anything learned from the user's own feedback → §4; security → §5; testing (including the suite count, which goes stale fastest) → §6; tooling and static-analysis traps → §7; how to work → §8; and the request itself, in the user's own terms, appended to §9 with the next number. Keep the voice: terse bullets, bold lead-in, *why* rather than *what*, classes and files by path. When a rule **changes**, rewrite its bullet rather than adding a second one beside it — two bullets that disagree are worse than none; the numbered history below keeps the record of what it used to be. Prices and plan figures live in `plans.txt`: repeat one here only where the code leans on it, and point at the source. Not everything earns a line — a one-off fix with no rule behind it doesn't.
 - **Verify for real**: after backend changes run the test suite; after frontend changes run `cd frontend && npm run build` (never `npx ng build` — see §CSP and static files); check behaviour end-to-end with curl against Apache (`http://localhost/vetpal/backend/public/api/...`, CSRF cookie + `X-XSRF-TOKEN` + `Referer`). Say plainly what was and wasn't checked (e.g. UI not seen in a browser).
 - **Changes stay local** unless the user asks for a deploy: edit and verify in the local checkout (`C:/xampp/htdocs/vetpal`) and leave the server (`ubuntu@tobak.gr`, `/var/www/html/vetpal`) alone. Deploying means copying the changed files, rebuilding **both** bundles there (`npm run build` **and** `npm run build:root`, never `npx ng build`) and `php artisan optimize:clear`; a half-deploy (backend route gone, old bundle still linking to it) breaks the live site.
 - **Migrations**: new migration file per change; run `php artisan migrate --force` on `vetpal_next`; clean up any test records created on the live database.
