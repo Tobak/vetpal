@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\SetLocale;
 use App\Services\ProfileService;
+use App\Support\PasswordPolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -16,6 +17,12 @@ use Illuminate\Validation\Rule;
  *   PUT /user/locale    {locale}                                   en | el | es | it
  *   GET /user/storage                                               what its files take, and the room it can add
  *   PUT /user/storage   {gb}                                        at least its plan's space; nothing is charged yet
+ *   GET /user/sms                                                   how many SMS it has left, and what a package costs
+ *   POST /user/sms      {sms}                                       order one of the packages; nothing is charged yet
+ *   GET /user/bills                                                 what each month comes to, newest first
+ *
+ * Sending one is not here: that belongs to an appointment or a reminder, and
+ * is App\Http\Controllers\Api\NotifyController.
  */
 class ProfileController extends Controller
 {
@@ -41,11 +48,14 @@ class ProfileController extends Controller
 
     public function password(Request $request): JsonResponse
     {
+        $user = $request->user();
         $data = $request->validate([
             'current_password' => ['required', 'string', 'current_password:sanctum'],
-            'password' => ['required', 'string', 'min:8', 'max:255', 'confirmed'],
+            // What a password has to be: App\Support\PasswordPolicy, for every
+            // place one is set. 'confirmed' is the box it is typed into twice.
+            'password' => [...PasswordPolicy::rules((string) $user->email, (string) $user->name), 'confirmed'],
         ]);
-        $this->profile->changePassword($request, $request->user(), $data['password']);
+        $this->profile->changePassword($request, $user, $data['password']);
 
         return response()->json(['message' => __('Your password was changed. Other devices were signed out.')]);
     }
@@ -67,5 +77,24 @@ class ProfileController extends Controller
     {
         return response()->json(['message' => __('Your space was saved.'),
             'storage' => $this->profile->setStorage($request->user(), $request->input('gb'))]);
+    }
+
+    /** What the clinic's months come to, newest first; the first is the month that is running. */
+    public function bills(Request $request): JsonResponse
+    {
+        return response()->json(['data' => $this->profile->bills($request->user())]);
+    }
+
+    /** How many SMS the clinic has left — never how many it has sent. */
+    public function sms(Request $request): JsonResponse
+    {
+        return response()->json(['sms' => $this->profile->sms($request->user())]);
+    }
+
+    /** A package of SMS the clinic orders. Which packages exist is checked by App\Services\SmsService. */
+    public function orderSms(Request $request): JsonResponse
+    {
+        return response()->json(['message' => __('Your SMS were added.'),
+            'sms' => $this->profile->orderSms($request->user(), $request->input('sms'))]);
     }
 }

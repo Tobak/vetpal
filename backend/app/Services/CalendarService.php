@@ -36,6 +36,9 @@ class CalendarService
                 'reason' => $a->reason,
                 'patient' => $a->patient?->name,
                 'vet' => $a->veterinarian?->name,
+                // When the owner was told about it, per channel (null: not yet).
+                'sms_sent_at' => $a->sms_sent_at?->format('Y-m-d H:i'),
+                'email_sent_at' => $a->email_sent_at?->format('Y-m-d H:i'),
             ])->all();
 
         return ['monday' => $monday->format('Y-m-d'), 'date' => $d->format('Y-m-d'), 'appointments' => $appointments];

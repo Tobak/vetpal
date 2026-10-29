@@ -18,6 +18,18 @@ use App\Repositories\AccountRepository;
  * stays with it through a change of plan — so extra space can be sold without
  * moving the clinic to another plan.
  *
+ * Two things about the plans are fixed here. An administrator is permanently
+ * on the trial plan — we run VetPal rather than subscribe to it, and the trial
+ * carries what Clinic does (plans.txt) — so an administrator's plan is never
+ * changed. And a clinic may be put on the trial only at the start of its
+ * subscription: once it has changed plan at all, the trial is over for good.
+ *
+ * SMS to the animals' owners are not part of the plan at all (plans.txt):
+ * they are ordered in packages and counted in the account's own row. An
+ * administrator gives an account more of them (add_sms) or takes some back,
+ * and sees how many it has sent in all — which the clinic itself never does
+ * (App\Services\SmsService).
+ *
  * Two things are set here, apart: the space the account may use (its
  * allowance, charged for nothing) and the space it is charged for (whole
  * blocks above its plan, which make up its monthly rate). Charging for more
@@ -29,6 +41,9 @@ class AccountService
 {
     public const PLANS = ['trial', 'basic', 'clinic', 'pro'];
 
+    /** The plan a subscription may start on, once, and the one administrators stay on. */
+    public const TRIAL = 'trial';
+
     /** How long a note an administrator may keep about one account. */
     public const MAX_NOTES = 2000;
 
@@ -38,7 +53,8 @@ class AccountService
     /** Space is set in GB to this many decimals, so half a gigabyte or a quarter of one can be given. */
     public const STORAGE_DECIMALS = 2;
 
-    public function __construct(private AccountRepository $accounts, private AccountEventRepository $events) {}
+    public function __construct(private AccountRepository $accounts, private AccountEventRepository $events,
+        private SmsService $sms, private BillingService $billing) {}
 
     /**
      * The most blocks of space one account can be charged for: as many as fit
@@ -63,6 +79,9 @@ class AccountService
             return [
                 'id' => (int) $a->id, 'name' => $a->name, 'email' => $a->email, 'plan' => $a->plan,
                 'active' => (bool) $a->active, 'is_admin' => (bool) $a->is_admin, 'created_at' => $a->created_at,
+                // Whether it may still be put on a trial: only at the start of a
+                // subscription, and an administrator is on one for good anyway.
+                'can_trial' => ! (bool) $a->is_admin && (int) $a->plan_changes === 0,
                 'owners' => (int) $a->owners, 'patients' => (int) $a->patients, 'appointments' => (int) $a->appointments,
                 'storage_bytes' => (int) $a->storage_bytes, 'unread_messages' => (int) $a->unread_messages,
                 'storage_limit' => $limit,
@@ -76,6 +95,12 @@ class AccountService
                 'plan_price_eur' => StorageService::planPrice($plan),
                 'space_price_eur' => $blocks * StorageService::BLOCK_PRICE_EUR,
                 'monthly_rate_eur' => StorageService::monthlyRate($plan, $blocks),
+                // SMS to the owners, outside the plan (plans.txt): what the account
+                // was given, what it has sent, and what that leaves it. The clinic is
+                // only ever told the last of the three.
+                'sms_credits' => (int) $a->sms_credits,
+                'sms_used' => (int) $a->sms_used,
+                'sms_left' => SmsService::left((int) $a->sms_credits, (int) $a->sms_used),
                 // Only administrators ever see this.
                 'notes' => $a->notes,
                 'last_active' => $a->last_active ? date('Y-m-d H:i', (int) $a->last_active) : null,
@@ -90,6 +115,8 @@ class AccountService
      * space back; 0 leaves it no room for new files, while everything it
      * already has stays readable. paid_blocks is what it pays for: raising it
      * raises the allowance to the space sold, unless it is already higher.
+     * add_sms gives it that many more SMS to send (a negative number takes
+     * some back); it is not a total, and never touches what it has sent.
      */
     public function update(User $admin, int $id, array $input): array
     {
@@ -100,6 +127,15 @@ class AccountService
         if (array_key_exists('plan', $input)) {
             if (! in_array($input['plan'], self::PLANS, true)) {
                 throw new RecordException([__(':field: invalid value', ['field' => __('Plan')])]);
+            }
+            // An administrator stays on the trial: ours is not an account that subscribes.
+            if ($user->is_admin && $input['plan'] !== self::TRIAL) {
+                throw new RecordException([__('An administrator stays on the trial plan.')]);
+            }
+            // A trial belongs to the start of a subscription: an account that has
+            // moved plan once has had it, and can't be put back on one.
+            if ($input['plan'] === self::TRIAL && ! $user->is_admin && $this->events->hasChangedPlan($user->id)) {
+                throw new RecordException([__('A trial is only for the start of a subscription, and this account has already changed plan.')]);
             }
             $values['plan'] = $input['plan'];
         }
@@ -116,6 +152,9 @@ class AccountService
             $allowed = array_key_exists('storage_limit', $values) ? $values['storage_limit'] : $user->storage_limit;
             $values['storage_limit'] = max($allowed ?? StorageService::planLimit($plan), $sold);
         }
+        // Checked here with everything else, applied once the rest is saved: SMS
+        // are counted in the row itself, so they are not part of $values.
+        $addSms = array_key_exists('add_sms', $input) ? $this->addSms($input['add_sms']) : null;
         if (array_key_exists('notes', $input)) {
             if (! is_string($input['notes']) && $input['notes'] !== null) {
                 throw new RecordException([__(':field: invalid value', ['field' => __('Notes')])]);
@@ -140,8 +179,21 @@ class AccountService
             $this->accounts->endSessions($user->id);
         }
         $this->record($admin, $user->refresh(), $input, $before);
+        // Giving it more SMS writes its own line in the log, with who did it.
+        if ($addSms !== null) {
+            $this->sms->credit($user, $admin, $addSms);
+        }
 
         return collect($this->all())->firstWhere('id', $user->id);
+    }
+
+    /**
+     * What one account's charging periods come to, newest first: the same
+     * figures the clinic sees in its own settings (App\Services\BillingService).
+     */
+    public function bills(int $id): array
+    {
+        return $this->billing->periods($this->accounts->find($id) ?? throw RecordException::notFound());
     }
 
     /** One account's log, newest first: what was done to its plan and its space. */
@@ -199,6 +251,24 @@ class AccountService
         }
 
         return (int) round($value * 1024 * 1024 * 1024);
+    }
+
+    /**
+     * SMS from an administrator as a whole number: how many more the account
+     * may send, or a negative number to take some back. Never a total — the
+     * counters are only ever counted forward, in the row itself
+     * (App\Repositories\SmsRepository) — so 0 is nothing to do and refused
+     * along with anything that isn't a whole number.
+     */
+    private function addSms(mixed $sms): int
+    {
+        $value = is_numeric($sms) && (float) $sms === floor((float) $sms) ? (int) $sms : 0;
+        if ($value === 0 || abs($value) > SmsService::MAX_CREDITS) {
+            throw new RecordException([__(':field: a whole number of SMS between :min and :max',
+                ['field' => __('SMS'), 'min' => -SmsService::MAX_CREDITS, 'max' => SmsService::MAX_CREDITS])]);
+        }
+
+        return $value;
     }
 
     /**

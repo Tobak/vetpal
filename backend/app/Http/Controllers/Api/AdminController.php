@@ -7,6 +7,7 @@ use App\Services\AccountService;
 use App\Services\ImpersonationService;
 use App\Services\MessageService;
 use App\Services\SettingService;
+use App\Services\SmsService;
 use App\Services\StorageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,8 +15,9 @@ use Illuminate\Http\Request;
 /**
  * The administration pages (administrators only, App\Http\Middleware\EnsureAdmin):
  *   GET   /admin/accounts                                     every account, its plan, size and file space
- *   PATCH /admin/accounts/{id}        {plan?, storage_limit?, paid_blocks?, notes?, active?}  change its plan, its space (GB, null = the plan's), the space it is charged for (blocks) or the note kept about it, deactivate / activate it
- *   GET   /admin/accounts/{id}/log                            what was done to its plan and its space, newest first
+ *   PATCH /admin/accounts/{id}        {plan?, storage_limit?, paid_blocks?, notes?, active?, add_sms?}  change its plan, its space (GB, null = the plan's), the space it is charged for (blocks) or the note kept about it, give it SMS (or take some back), deactivate / activate it
+ *   GET   /admin/accounts/{id}/log                            what was done to its plan, its space and its SMS, newest first
+ *   GET   /admin/accounts/{id}/bills                          what each of its months comes to, newest first
  *   POST  /admin/accounts/{id}/impersonate                    a one-time token to open that account (log in as it)
  *   GET   /admin/messages?source=app|landing&status=          messages, newest first, with counts per status
  *   PATCH /admin/messages/{id}        {status?, reply?}       mark unread / read / answered; an answer marks it answered
@@ -36,16 +38,23 @@ class AdminController extends Controller
             'plan_storage_gb' => StorageService::PLAN_GB, 'max_storage_gb' => AccountService::MAX_STORAGE_GB,
             'max_notes' => AccountService::MAX_NOTES,
             'block_gb' => StorageService::BLOCK_GB, 'self_serve_blocks' => StorageService::SELF_SERVE_BLOCKS,
-            'block_price_eur' => StorageService::BLOCK_PRICE_EUR, 'max_paid_blocks' => AccountService::maxPaidBlocks()]);
+            'block_price_eur' => StorageService::BLOCK_PRICE_EUR, 'max_paid_blocks' => AccountService::maxPaidBlocks(),
+            'sms_packages' => SmsService::packages(), 'max_sms' => SmsService::MAX_CREDITS]);
     }
 
     public function updateAccount(Request $request, int $id): JsonResponse
     {
         return response()->json(['message' => __('Account updated.'),
-            'data' => $this->accounts->update($request->user(), $id, $request->only(['plan', 'storage_limit', 'paid_blocks', 'notes', 'active']))]);
+            'data' => $this->accounts->update($request->user(), $id, $request->only(['plan', 'storage_limit', 'paid_blocks', 'notes', 'active', 'add_sms']))]);
     }
 
-    /** What was done to ($id)'s plan and space, newest first: the log shown in the account's row. */
+    /** What ($id)'s months come to: the same figures the clinic sees in its own settings. */
+    public function accountBills(int $id): JsonResponse
+    {
+        return response()->json(['data' => $this->accounts->bills($id)]);
+    }
+
+    /** What was done to ($id)'s plan, space and SMS, newest first: the log shown in the account's row. */
     public function accountLog(int $id): JsonResponse
     {
         return response()->json(['data' => $this->accounts->log($id)]);

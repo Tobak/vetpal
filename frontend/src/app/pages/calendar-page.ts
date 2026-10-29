@@ -10,6 +10,7 @@ import { Meta, Option } from '../core/meta';
 import { DatePicker } from '../shared/date-picker';
 import { TopScroll } from '../shared/directives';
 import { Icon } from '../shared/icons';
+import { NotifyButton } from '../shared/notify-button';
 
 interface Appointment {
   id: string;
@@ -19,6 +20,9 @@ interface Appointment {
   reason: string | null;
   patient: string | null;
   vet: string | null;
+  /** When the owner was last told about it, per channel ('Y-m-d H:i'); null: not yet. */
+  sms_sent_at: string | null;
+  email_sent_at: string | null;
 }
 
 interface Week {
@@ -70,7 +74,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  */
 @Component({
   selector: 'app-calendar-page',
-  imports: [RouterLink, TopScroll, DatePicker, Icon],
+  imports: [RouterLink, TopScroll, DatePicker, Icon, NotifyButton],
   templateUrl: './calendar-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -410,6 +414,25 @@ export class CalendarPage {
     } catch (e) {
       if (this.loaded()?.key === before.key) this.loaded.set(before);
       this.flash.next(apiErrors(e)[0], 'danger');
+    }
+  }
+
+  /**
+   * The owner has been told about this appointment: remember it in the week on
+   * screen and in every cached one (weeks are kept for the session, so without
+   * this the tick would be gone on coming back to the week).
+   */
+  protected notified(a: Placed, channel: 'sms' | 'email', at: string): void {
+    const mark = (x: Appointment): Appointment =>
+      x.id === a.id ? { ...x, ...(channel === 'sms' ? { sms_sent_at: at } : { email_sent_at: at }) } : x;
+    for (const [key, week] of this.received) {
+      const marked = { ...week, appointments: week.appointments.map(mark) };
+      this.received.set(key, marked);
+      this.cache.set(key, Promise.resolve(marked));
+    }
+    const shown = this.loaded();
+    if (shown) {
+      this.loaded.set({ key: shown.key, week: { ...shown.week, appointments: shown.week.appointments.map(mark) } });
     }
   }
 

@@ -1,0 +1,98 @@
+import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Api, apiErrors } from '../core/api';
+import { Flash } from '../core/flash';
+import { I18n } from '../core/i18n';
+import { Icon } from './icons';
+
+/** What a message is about: an appointment, or one occurrence of a reminder. */
+export type NotifyAbout = 'appointment' | 'notification';
+
+/**
+ * Telling an animal's owner about an appointment or a reminder's occurrence,
+ * by SMS or by email — on the calendar's cards and in both dashboard lists.
+ *
+ * Not told yet: one small icon button. Already told: a tick with the time in
+ * its tooltip and a "Resend" button, so sending the same thing twice is
+ * always on purpose. An SMS comes off what the clinic has (the message says
+ * what is left); email costs nothing. Nothing actually leaves yet — no
+ * provider is connected — so the backend counts the SMS, marks the row with
+ * the time, and does nothing else (App\Services\NotifyService).
+ */
+@Component({
+  selector: 'app-notify-button',
+  imports: [Icon],
+  template: `
+    @if (look() === 'row') {
+      @if (stamp()) {
+        <!-- Told already: when (in the tooltip), and telling them again is its own button. -->
+        <span class="notify-sent" [title]="title()"><app-icon name="check" /></span>
+        <button type="button" class="btn btn-sm btn-link notify-again" [disabled]="busy()"
+                [title]="title()" [attr.aria-label]="title()" (click)="send()">{{ i18n.t('Resend') }}</button>
+      } @else {
+        <button type="button" class="btn btn-sm btn-outline-secondary notify-row" [disabled]="busy()"
+                [title]="title()" [attr.aria-label]="title()" (click)="send()">
+          <app-icon [name]="channel()" />
+        </button>
+      }
+    } @else {
+      <!-- On a calendar card there is no room for words: the button itself is
+           lit once the owner has been told, and its tooltip says when. -->
+      <button type="button" class="notify-card" [class.sent]="!!stamp()" [disabled]="busy()"
+              [title]="title()" [attr.aria-label]="title()" (click)="send()">
+        <app-icon [name]="channel()" />
+      </button>
+    }
+  `,
+})
+export class NotifyButton {
+  readonly channel = input.required<'sms' | 'email'>();
+  readonly about = input.required<NotifyAbout>();
+  readonly id = input.required<string | number>();
+
+  /** When the owner was last told this way ('Y-m-d H:i' from the server); null: not yet. */
+  readonly sentAt = input<string | null>(null);
+
+  /** Who it is about, so each button's tooltip says which row it belongs to. */
+  readonly label = input('');
+
+  /** Where it sits: a small square on a calendar card, or a button in a table row. */
+  readonly look = input<'card' | 'row'>('row');
+
+  /** The stamp the server wrote, for a page that keeps its own copy of the row. */
+  readonly sent = output<string>();
+
+  protected i18n = inject(I18n);
+  protected busy = signal(false);
+
+  /** What this button has sent itself, else what the page was given. */
+  protected stamp = computed(() => this.justSent() ?? this.sentAt());
+
+  protected title = computed(() => {
+    const at = this.stamp();
+    const sms = this.channel() === 'sms';
+    const what = at
+      ? this.i18n.t(sms ? 'SMS sent %s' : 'Email sent %s', at)
+      : this.i18n.t(sms ? 'Send an SMS' : 'Send an email');
+
+    return [what, this.label(), at ? this.i18n.t('Send again') : ''].filter(part => !!part).join(' · ');
+  });
+
+  private justSent = signal<string | null>(null);
+  private api = inject(Api);
+  private flash = inject(Flash);
+
+  protected async send(): Promise<void> {
+    this.busy.set(true);
+    try {
+      const r = await this.api.post<{ message: string; sent_at: string }>(`notify/${this.channel()}`,
+        { about: this.about(), id: this.id() });
+      this.justSent.set(r.sent_at);
+      this.sent.emit(r.sent_at);
+      this.flash.next(r.message);
+    } catch (e) {
+      this.flash.next(apiErrors(e)[0], 'danger');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

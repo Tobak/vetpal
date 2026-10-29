@@ -16,6 +16,13 @@ return [
     'min' => [
         'string' => 'Il campo :attribute deve avere almeno :min caratteri.',
     ],
+    'password' => [
+        'letters' => 'La :attribute deve contenere almeno una lettera.',
+        'mixed' => 'La :attribute deve contenere una lettera maiuscola e una minuscola.',
+        'numbers' => 'La :attribute deve contenere almeno un numero.',
+        'symbols' => 'La :attribute deve contenere almeno un simbolo.',
+        'uncompromised' => 'Questa :attribute è comparsa in una violazione di dati. Ne scelga un’altra.',
+    ],
     'required' => 'Il campo :attribute è obbligatorio.',
     'string' => 'Il campo :attribute deve essere un testo.',
     'unique' => 'Il campo :attribute è già in uso.',

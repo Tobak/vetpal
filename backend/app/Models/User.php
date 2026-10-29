@@ -58,6 +58,10 @@ class User extends Authenticatable
             'is_admin' => 'boolean',
             'storage_limit' => 'integer',
             'paid_blocks' => 'integer',
+            // SMS to the owners: given and sent. Moved in the row itself
+            // (App\Repositories\SmsRepository), never written from here.
+            'sms_credits' => 'integer',
+            'sms_used' => 'integer',
         ];
     }
 }

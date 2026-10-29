@@ -29,6 +29,16 @@ class AccountEventRepository
     }
 
     /**
+     * Whether this account has ever changed plan. A trial is only for the
+     * start of a subscription, so this is what says the start is over
+     * (App\Services\AccountService).
+     */
+    public function hasChangedPlan(int $userId): bool
+    {
+        return DB::table('account_events')->where('user_id', $userId)->where('kind', 'plan')->exists();
+    }
+
+    /**
      * One account's log, newest first.
      *
      * @return array<int, object>

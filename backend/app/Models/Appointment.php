@@ -23,7 +23,11 @@ class Appointment extends Model
 
     protected $guarded = []; // writable columns are whitelisted by App\Support\Registry
 
-    protected $casts = ['start_time' => 'datetime:Y-m-d H:i:s', 'end_time' => 'datetime:Y-m-d H:i:s'];
+    // sms_sent_at / email_sent_at: when the owner was told about it through each
+    // channel (App\Services\NotifyService). Not Registry fields, so the record
+    // forms neither show nor write them.
+    protected $casts = ['start_time' => 'datetime:Y-m-d H:i:s', 'end_time' => 'datetime:Y-m-d H:i:s',
+        'sms_sent_at' => 'datetime:Y-m-d H:i', 'email_sent_at' => 'datetime:Y-m-d H:i'];
 
     /** @return BelongsTo<Patient, $this> */
     public function patient(): BelongsTo

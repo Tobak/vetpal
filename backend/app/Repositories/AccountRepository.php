@@ -20,13 +20,17 @@ class AccountRepository
         $count = fn (string $table) => fn ($q) => $q->from($table)->selectRaw('COUNT(*)')->whereColumn("$table.user_id", 'u.id');
 
         return DB::table('users as u')
-            ->select('u.id', 'u.name', 'u.email', 'u.plan', 'u.storage_limit', 'u.paid_blocks', 'u.notes', 'u.active', 'u.is_admin', 'u.created_at')
+            ->select('u.id', 'u.name', 'u.email', 'u.plan', 'u.storage_limit', 'u.paid_blocks', 'u.notes', 'u.active', 'u.is_admin', 'u.created_at',
+                'u.sms_credits', 'u.sms_used')
             ->selectSub($count('owners'), 'owners')
             ->selectSub($count('patients'), 'patients')
             ->selectSub($count('appointments'), 'appointments')
             ->selectSub(fn ($q) => $q->from('attachments')->selectRaw('COALESCE(SUM(size), 0)')->whereColumn('attachments.user_id', 'u.id'), 'storage_bytes')
             ->selectSub(fn ($q) => $q->from('sessions')->selectRaw('MAX(last_activity)')->whereColumn('sessions.user_id', 'u.id'), 'last_active')
             ->selectSub(fn ($q) => $q->from('messages')->selectRaw('COUNT(*)')->whereColumn('messages.user_id', 'u.id')->where('messages.status', 'unread'), 'unread_messages')
+            // Whether it has ever changed plan: a trial is only for the start of a subscription.
+            ->selectSub(fn ($q) => $q->from('account_events')->selectRaw('COUNT(*)')
+                ->whereColumn('account_events.user_id', 'u.id')->where('account_events.kind', 'plan'), 'plan_changes')
             ->orderByDesc('u.created_at')->orderByDesc('u.id')
             ->get()->all();
     }

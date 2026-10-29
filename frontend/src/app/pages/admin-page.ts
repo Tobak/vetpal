@@ -6,6 +6,8 @@ import { Auth } from '../core/auth';
 import { Dialog } from '../core/dialog';
 import { I18n } from '../core/i18n';
 import { Maintenance } from '../core/maintenance';
+import { Bill, BillTable } from '../shared/bill-table';
+import { PLAN_NAMES } from '../shared/plans';
 import { fileSize, gigabytes } from '../shared/sizes';
 
 interface Account {
@@ -17,6 +19,10 @@ interface Account {
   plan_price_eur: number; space_price_eur: number; monthly_rate_eur: number;
   /** The space that rate buys, in GB: the plan's own plus the blocks the clinic bought. */
   plan_gb: number; bought_gb: number; paid_blocks: number;
+  /** SMS, outside the plan: given to it, sent by it, and what that leaves it. The clinic only sees the last. */
+  sms_credits: number; sms_used: number; sms_left: number;
+  /** Whether it may still be put on a trial: only at the start of a subscription. */
+  can_trial: boolean;
   /** What we want to remember about this account; the clinic never sees it. */
   notes: string | null;
 }
@@ -26,6 +32,9 @@ interface Message {
   status: 'unread' | 'read' | 'answered'; reply: string | null; replied_at: string | null; created_at: string;
   account_name: string | null; account_email: string | null; account_plan: string | null;
 }
+/** One of the packages of SMS we sell (plans.txt). */
+interface SmsPackage { sms: number; price_eur: number }
+
 /** One line of an account's log: what changed, and what it came to a month afterwards. */
 interface AccountEvent {
   id: number; kind: string; from: string | null; to: string | null;
@@ -33,7 +42,6 @@ interface AccountEvent {
 }
 type Tab = 'accounts' | 'app' | 'landing';
 const STATUSES = ['unread', 'read', 'answered'] as const;
-const PLANS: Partial<Record<string, string>> = { trial: 'Trial', basic: 'Basic', clinic: 'Clinic', pro: 'Pro' };
 const CATEGORIES: Partial<Record<string, string>> = { suggestion: 'Suggestion', problem: 'Problem', question: 'Question', account: 'Account / payment', other: 'Other' };
 
 /**
@@ -44,6 +52,7 @@ const CATEGORIES: Partial<Record<string, string>> = { suggestion: 'Suggestion', 
  */
 @Component({
   selector: 'app-admin-page',
+  imports: [BillTable],
   template: `
     <h1 class="h3">{{ i18n.t('Administration') }}</h1>
 
@@ -76,27 +85,27 @@ const CATEGORIES: Partial<Record<string, string>> = { suggestion: 'Suggestion', 
     @for (e of errors(); track $index) { <div class="alert alert-danger">{{ i18n.t(e) }}</div> }
 
     @if (tab() === 'accounts') {
+      <!-- One row per account, in as few columns as the work needs: what it is
+           (name, plan), how big it is (three counts in one narrow column), and the
+           three things we set for it (space, rate, SMS), which get the room. -->
       <div class="data-table table-responsive">
-        <table class="table table-sm table-hover align-middle">
+        <table class="table table-sm table-hover admin-accounts">
           <thead>
             <tr>
-              <th>{{ i18n.t('Account') }}</th>
-              <th>{{ i18n.t('Plan') }}</th>
-              <th>{{ i18n.t('Active') }}</th>
-              <th class="text-end">{{ i18n.t('Owners') }}</th>
-              <th class="text-end">{{ i18n.t('Patients') }}</th>
-              <th class="text-end d-none d-md-table-cell">{{ i18n.t('Appointments') }}</th>
-              <th class="d-none d-lg-table-cell">{{ i18n.t('Space') }}</th>
-              <th class="text-end d-none d-lg-table-cell">{{ i18n.t('Monthly rate') }}</th>
-              <th class="d-none d-xl-table-cell">{{ i18n.t('Notes') }}</th>
-              <th class="d-none d-lg-table-cell">{{ i18n.t('Last active') }}</th>
-              <th class="d-none d-xl-table-cell">{{ i18n.t('Signed up') }}</th>
+              <th class="c-account">{{ i18n.t('Account') }}</th>
+              <th class="c-plan">{{ i18n.t('Plan') }}</th>
+              <th class="c-counts text-end">{{ i18n.t('Records') }}</th>
+              <th class="c-space d-none d-lg-table-cell">{{ i18n.t('Space') }}</th>
+              <th class="c-rate d-none d-lg-table-cell">{{ i18n.t('Monthly rate') }}</th>
+              <th class="c-sms d-none d-lg-table-cell">SMS</th>
+              <th class="c-notes d-none d-xl-table-cell">{{ i18n.t('Notes') }}</th>
+              <th class="c-when d-none d-md-table-cell">{{ i18n.t('Last active') }}</th>
             </tr>
           </thead>
           <tbody>
             @for (a of accounts(); track a.id) {
               <tr [class.text-muted]="!a.active">
-                <td>
+                <td class="c-account">
                   <strong>{{ a.name }}</strong>
                   @if (a.is_admin) { <span class="badge text-bg-dark ms-1">{{ i18n.t('Administrator') }}</span> }
                   @if (a.unread_messages) { <span class="badge text-bg-danger ms-1" [title]="i18n.t('Unread messages')">✉ {{ a.unread_messages }}</span> }
@@ -109,24 +118,39 @@ const CATEGORIES: Partial<Record<string, string>> = { suggestion: 'Suggestion', 
                     }
                     <!-- What was done to its plan and its space, over the page. -->
                     <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openLog(a)">{{ i18n.t('Log') }}</button>
+                    <!-- What its periods come to, over the page: the clinic's own figures.
+                         An account of ours is not charged, so it has none. -->
+                    @if (!a.is_admin) {
+                      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openBills(a)">{{ i18n.t('Bills') }}</button>
+                    }
                   </div>
                 </td>
-                <td>
-                  <select class="form-select form-select-sm" [value]="a.plan" [disabled]="busy() === a.id" [attr.aria-label]="i18n.t('Plan') + ' ' + a.email"
+                <!-- What the account is: its plan, and whether it may sign in at all. An
+                     administrator stays on the trial; a clinic is only offered one while it
+                     is at the start of its subscription (App\Services\AccountService). -->
+                <td class="c-plan">
+                  <select class="form-select form-select-sm" [value]="a.plan" [disabled]="busy() === a.id || a.is_admin"
+                          [title]="a.is_admin ? i18n.t('An administrator stays on the trial plan.') : ''"
+                          [attr.aria-label]="i18n.t('Plan') + ' ' + a.email"
                           (change)="updateAccount(a, { plan: $any($event.target).value })">
-                    @for (p of planCodes; track p) { <option [value]="p" [selected]="p === a.plan">{{ plans[p] }}</option> }
+                    @for (p of plansFor(a); track p) { <option [value]="p" [selected]="p === a.plan">{{ plans[p] }}</option> }
                   </select>
-                </td>
-                <td>
-                  <div class="form-check form-switch mb-0">
-                    <input class="form-check-input" type="checkbox" role="switch" [checked]="a.active" [disabled]="busy() === a.id || a.id === auth.user()?.id"
+                  <div class="form-check form-switch mt-2 mb-0">
+                    <input class="form-check-input" type="checkbox" role="switch" [id]="'active-' + a.id"
+                           [checked]="a.active" [disabled]="busy() === a.id || a.id === auth.user()?.id"
                            [attr.aria-label]="i18n.t('Active') + ' ' + a.email" (change)="updateAccount(a, { active: $any($event.target).checked })">
+                    <label class="form-check-label small muted" [attr.for]="'active-' + a.id">{{ i18n.t('Active') }}</label>
                   </div>
                 </td>
-                <td class="text-end">{{ a.owners }}</td>
-                <td class="text-end">{{ a.patients }}</td>
-                <td class="text-end d-none d-md-table-cell">{{ a.appointments }}</td>
-                <td class="d-none d-lg-table-cell text-nowrap" style="min-width: 9rem">
+                <!-- How big the clinic is: three numbers that need no room of their own. -->
+                <td class="c-counts">
+                  <dl class="admin-counts">
+                    <dt>{{ a.owners }}</dt><dd>{{ i18n.t('Owners') }}</dd>
+                    <dt>{{ a.patients }}</dt><dd>{{ i18n.t('Patients') }}</dd>
+                    <dt>{{ a.appointments }}</dt><dd>{{ i18n.t('Appointments') }}</dd>
+                  </dl>
+                </td>
+                <td class="c-space d-none d-lg-table-cell">
                   <div class="small">{{ size(a.storage_bytes) }} / {{ gb(a.storage_limit) }} GB</div>
                   <div class="progress mb-1" style="height: .35rem" role="progressbar" [attr.aria-valuenow]="percent(a)"
                        aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="i18n.t('Space') + ' ' + a.email">
@@ -150,11 +174,11 @@ const CATEGORIES: Partial<Record<string, string>> = { suggestion: 'Suggestion', 
                   </div>
                 </td>
                 <!-- Plan plus the space above it, from plans.txt; without VAT. -->
-                <td class="text-end d-none d-lg-table-cell" style="min-width: 9rem">
-                  <strong>€{{ a.monthly_rate_eur }}</strong>
-                  <div class="small muted">{{ i18n.t('plan €%d + space €%d', a.plan_price_eur, a.space_price_eur) }}</div>
+                <td class="c-rate d-none d-lg-table-cell">
+                  <div class="admin-rate">€{{ a.monthly_rate_eur }}</div>
+                  <div class="admin-meta muted">{{ i18n.t('plan €%d + space €%d', a.plan_price_eur, a.space_price_eur) }}</div>
                   <!-- The space bought, which the allowance beside it does not change. -->
-                  <div class="small muted">{{ i18n.t('for %d GB (%d + %d bought)', a.plan_gb + a.bought_gb, a.plan_gb, a.bought_gb) }}</div>
+                  <div class="admin-meta muted">{{ i18n.t('for %d GB (%d + %d bought)', a.plan_gb + a.bought_gb, a.plan_gb, a.bought_gb) }}</div>
                   <!-- The space the account is charged for, in blocks: this is the rate.
                        Charging for more gives it the room it pays for; charging for less
                        only stops the charge — room is taken back with the allowance. -->
@@ -171,27 +195,74 @@ const CATEGORIES: Partial<Record<string, string>> = { suggestion: 'Suggestion', 
                            (change)="setPaidBlocks(a, $any($event.target).value)">
                     <span class="input-group-text">× {{ blockGb() }} GB</span>
                   </div>
-                  <div class="small muted">{{ i18n.t('charged for %d blocks of %d GB (€%d each)', a.paid_blocks, blockGb(), blockPriceEur()) }}</div>
-                  @if (a.storage_limit_own) {
-                    <div class="small muted">{{ i18n.t('allowed %d GB', gb(a.storage_limit)) }}</div>
-                  }
+                  <!-- What a block costs, and room given on top of what is charged for. -->
+                  <div class="admin-meta muted">{{ i18n.t('€%d a block', blockPriceEur()) }}@if (a.storage_limit_own) { · {{ i18n.t('allowed %d GB', gb(a.storage_limit)) }} }</div>
                 </td>
-                <td class="d-none d-xl-table-cell">
+                <!-- SMS are not part of the plan and not a monthly charge: a package is
+                     paid for once and never expires (plans.txt). What the account has
+                     sent is only ever counted forward, so it is read here, never set. -->
+                <td class="c-sms d-none d-lg-table-cell">
+                  <div><strong>{{ a.sms_left }}</strong> <span class="admin-meta muted">{{ i18n.t('left to send') }}</span></div>
+                  <div class="admin-meta muted">{{ i18n.t('%d sent · %d given', a.sms_used, a.sms_credits) }}</div>
+                  <!-- The packages we sell, given with one click. -->
+                  <div class="btn-group btn-group-sm mt-1" role="group" [attr.aria-label]="'SMS ' + a.email">
+                    @for (p of smsPackages(); track p.sms) {
+                      <button type="button" class="btn btn-outline-secondary" [disabled]="busy() === a.id"
+                              [title]="i18n.t('Give it %d SMS (€%d)', p.sms, p.price_eur)"
+                              (click)="addSms(a, p.sms)">+{{ p.sms }}</button>
+                    }
+                  </div>
+                  <!-- Any other number, and a negative one to take some back: never
+                       below what the account has already sent. -->
+                  <div class="input-group input-group-sm mt-1">
+                    <input #smsBox type="number" class="form-control" step="1" [min]="-maxSms()" [max]="maxSms()"
+                           [disabled]="busy() === a.id" [attr.placeholder]="i18n.t('± SMS')"
+                           [attr.aria-label]="'SMS ' + a.email">
+                    <button type="button" class="btn btn-outline-secondary" [disabled]="busy() === a.id"
+                            (click)="addSms(a, smsBox.value); smsBox.value = ''">{{ i18n.t('Add') }}</button>
+                  </div>
+                </td>
+                <td class="c-notes d-none d-xl-table-cell">
                   <textarea class="form-control form-control-sm admin-notes" rows="2" [value]="a.notes ?? ''"
                             [disabled]="busy() === a.id" [attr.aria-label]="i18n.t('Notes') + ' ' + a.email"
                             [attr.maxlength]="maxNotes()" [attr.placeholder]="i18n.t('Only we see this')"
                             (change)="updateAccount(a, { notes: $any($event.target).value })"></textarea>
                 </td>
-                <td class="d-none d-lg-table-cell text-nowrap">{{ a.last_active ?? '—' }}</td>
-                <td class="d-none d-xl-table-cell text-nowrap">{{ a.created_at.slice(0, 10) }}</td>
+                <!-- When it was last here, and since when it has been with us. -->
+                <td class="c-when d-none d-md-table-cell">
+                  <div class="small">{{ a.last_active ?? '—' }}</div>
+                  <div class="admin-meta muted">{{ i18n.t('Signed up') }} {{ a.created_at.slice(0, 10) }}</div>
+                </td>
               </tr>
             } @empty {
-              <tr><td colspan="11" class="muted">{{ i18n.t('Loading…') }}</td></tr>
+              <tr><td colspan="8" class="muted">{{ i18n.t('Loading…') }}</td></tr>
             }
           </tbody>
         </table>
       </div>
-      <p class="muted small">{{ i18n.t('A deactivated account is signed out at once and can’t sign in until it is activated again. Its records are kept.') }}</p>
+      <p class="muted small mb-1">{{ i18n.t('A deactivated account is signed out at once and can’t sign in until it is activated again. Its records are kept.') }}</p>
+      <!-- Every account's SMS together: what was sent in all, and what is still theirs to send. -->
+      <p class="muted small">{{ i18n.t('%d SMS sent in all · %d left with the accounts.', smsTotals().used, smsTotals().left) }}</p>
+
+      <!-- What one account's months come to, over the page: the same table the
+           clinic reads in its own settings. Esc or a click outside closes. -->
+      @if (billsFor(); as a) {
+        <div class="dialog-backdrop" (click)="closeBills()">
+          <div class="bill-panel" role="dialog" aria-modal="true" aria-labelledby="admin-bills-title" (click)="$event.stopPropagation()">
+            <div class="bill-head">
+              <h2 class="h5 mb-0" id="admin-bills-title">{{ i18n.t('Bills') }}
+                <span class="muted">· {{ a.name }}</span>
+              </h2>
+              <button type="button" class="btn-close" [attr.aria-label]="i18n.t('Close')" (click)="closeBills()"></button>
+            </div>
+            @if (billRows(); as rows) {
+              <app-bill-table [months]="rows" />
+            } @else {
+              <p class="muted mb-0">{{ i18n.t('Loading…') }}</p>
+            }
+          </div>
+        </div>
+      }
 
       <!-- One account's log, over the page: every change of its plan and its space,
            newest first, with the rate each one left behind. Esc or a click outside closes. -->
@@ -199,7 +270,7 @@ const CATEGORIES: Partial<Record<string, string>> = { suggestion: 'Suggestion', 
         <div class="dialog-backdrop" (click)="closeLog()">
           <div class="admin-log" role="dialog" aria-modal="true" aria-labelledby="admin-log-title" (click)="$event.stopPropagation()">
             <div class="admin-log-head">
-              <h2 class="h5" id="admin-log-title">{{ i18n.t('Plan and space log') }}
+              <h2 class="h5" id="admin-log-title">{{ i18n.t('Plan, space and SMS log') }}
                 <span class="muted">· {{ a.name }}</span>
               </h2>
               <button type="button" class="btn-close" [attr.aria-label]="i18n.t('Close')" (click)="closeLog()"></button>
@@ -312,8 +383,8 @@ export class AdminPage {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
 
-  protected readonly plans = PLANS;
-  protected readonly planCodes = Object.keys(PLANS);
+  protected readonly plans = PLAN_NAMES;
+  protected readonly planCodes = Object.keys(PLAN_NAMES);
   protected readonly categories = CATEGORIES;
   protected readonly statuses = STATUSES;
   protected readonly statusLabel: Record<string, string> = { unread: 'Unread', read: 'Read', answered: 'Answered' };
@@ -337,7 +408,16 @@ export class AdminPage {
   /** The account whose log is open, and its lines (null while they are on their way). */
   protected logFor = signal<Account | null>(null);
   protected logRows = signal<AccountEvent[] | null>(null);
-  protected readonly kindLabel: Partial<Record<string, string>> = { plan: 'Plan', space: 'Charged space', allowance: 'Allowance' };
+  /** The account whose months are open, and them (null while they are on their way). */
+  protected billsFor = signal<Account | null>(null);
+  protected billRows = signal<Bill[] | null>(null);
+  protected readonly kindLabel: Partial<Record<string, string>> = { plan: 'Plan', space: 'Charged space', allowance: 'Allowance', sms: 'SMS' };
+  /** The packages of SMS we sell, and the most one account can hold (from the server). */
+  protected smsPackages = signal<SmsPackage[]>([]);
+  protected maxSms = signal(1000000);
+  /** All the accounts' SMS together: sent in all, and left with them. */
+  protected smsTotals = computed(() => this.accounts().reduce(
+    (t, a) => ({ used: t.used + a.sms_used, left: t.left + a.sms_left }), { used: 0, left: 0 }));
   protected messages = signal<Message[]>([]);
   protected counts = signal<Partial<Record<string, number>>>({});
   protected unread = signal<{ app: number; landing: number }>({ app: 0, landing: 0 });
@@ -387,7 +467,7 @@ export class AdminPage {
       if (tab === 'accounts') {
         const accounts = await this.api.get<{ data: Account[]; plan_storage_gb: Partial<Record<string, number>>;
           max_storage_gb: number; max_notes: number; block_gb: number; self_serve_blocks: number;
-          block_price_eur: number; max_paid_blocks: number }>('admin/accounts');
+          block_price_eur: number; max_paid_blocks: number; sms_packages: SmsPackage[]; max_sms: number }>('admin/accounts');
         this.accounts.set(accounts.data);
         this.planStorageGb.set(accounts.plan_storage_gb);
         this.maxStorageGb.set(accounts.max_storage_gb);
@@ -396,6 +476,8 @@ export class AdminPage {
         this.selfServeBlocks.set(accounts.self_serve_blocks);
         this.blockPriceEur.set(accounts.block_price_eur);
         this.maxPaidBlocks.set(accounts.max_paid_blocks);
+        this.smsPackages.set(accounts.sms_packages);
+        this.maxSms.set(accounts.max_sms);
         this.unread.set((await this.api.get<{ unread: { app: number; landing: number } }>('admin/messages', { source: 'app' }, true)).unread);
       } else {
         const r = await this.api.get<{ data: Message[]; counts: Record<string, number>; unread: { app: number; landing: number } }>(
@@ -412,7 +494,7 @@ export class AdminPage {
   }
 
   protected async updateAccount(a: Account,
-    values: { plan?: string; active?: boolean; storage_limit?: number | null; paid_blocks?: number; notes?: string }): Promise<void> {
+    values: { plan?: string; active?: boolean; storage_limit?: number | null; paid_blocks?: number; notes?: string; add_sms?: number }): Promise<void> {
     this.busy.set(a.id);
     this.errors.set([]);
     try {
@@ -443,11 +525,27 @@ export class AdminPage {
     this.logRows.set(null);
   }
 
+  /** What the account's months come to, over the page. */
+  protected async openBills(a: Account): Promise<void> {
+    this.billsFor.set(a);
+    this.billRows.set(null);
+    try {
+      this.billRows.set((await this.api.get<{ data: Bill[] }>(`admin/accounts/${a.id}/bills`)).data);
+    } catch (e) {
+      this.closeBills();
+      this.errors.set(apiErrors(e));
+    }
+  }
+
+  protected closeBills(): void {
+    this.billsFor.set(null);
+    this.billRows.set(null);
+  }
+
   @HostListener('document:keydown.escape')
   protected escape(): void {
-    if (this.logFor()) {
-      this.closeLog();
-    }
+    this.closeLog();
+    this.closeBills();
   }
 
   /**
@@ -455,6 +553,14 @@ export class AdminPage {
    * by the GB the blocks come to, an allowance by its GB (empty: the plan's).
    */
   protected change(e: AccountEvent): string {
+    // SMS are given in all, so the line is what the account had been given
+    // before and after — with what that package costs, which is paid once and
+    // is not part of the monthly rate beside it.
+    if (e.kind === 'sms') {
+      const [from, to] = [Number(e.from ?? 0), Number(e.to ?? 0)];
+      const price = this.smsPackages().find(p => p.sms === to - from)?.price_eur;
+      return `${from} → ${to} SMS` + (price !== undefined ? ` · €${price}` : '');
+    }
     const side = (v: string | null) => {
       if (e.kind === 'plan') {
         return this.plans[v ?? ''] ?? v ?? '—';
@@ -506,6 +612,19 @@ export class AdminPage {
     return [m.page, m.app_version ? 'v' + m.app_version : null, m.user_agent].filter(x => !!x).join(' · ');
   }
 
+  /**
+   * The plans an account may be set to. An administrator stays on the trial,
+   * and a clinic is offered one only at the start of its subscription — once it
+   * has changed plan, the trial is over for good (the server says so too).
+   */
+  protected plansFor(a: Account): string[] {
+    if (a.is_admin) {
+      return ['trial'];
+    }
+
+    return this.planCodes.filter(p => p !== 'trial' || a.can_trial || a.plan === 'trial');
+  }
+
   /** The space the account may use, in GB; emptied, it gets its plan's own space back. */
   protected setSpace(a: Account, value: string): void {
     const gb = value.trim();
@@ -539,6 +658,19 @@ export class AdminPage {
    */
   protected blocksMax(a: Account): number {
     return Math.min(this.maxPaidBlocks(), Math.max(a.paid_blocks, this.selfServeBlocks()));
+  }
+
+  /**
+   * Give the account that many more SMS to send, or take some back with a
+   * negative number. Not a total: the server counts it onto what the account
+   * has, in the row itself, so two of us doing this at once both land. Nothing
+   * (an emptied box, a 0, anything that isn't a number) is left alone.
+   */
+  protected addSms(a: Account, sms: string | number): void {
+    const count = typeof sms === 'number' ? sms : Number(sms.trim());
+    if (Number.isInteger(count) && count !== 0) {
+      void this.updateAccount(a, { add_sms: count });
+    }
   }
 
   /** How full the account is, 0–100. */

@@ -139,6 +139,9 @@ class NotificationService
             'patient' => $n->patient,
             'owner' => $n->owner,
             'owner_phone' => $n->owner_phone,
+            // When the owner was told about this occurrence, per channel (null: not yet).
+            'sms_sent_at' => $n->sms_sent_at === null ? null : substr((string) $n->sms_sent_at, 0, 16),
+            'email_sent_at' => $n->email_sent_at === null ? null : substr((string) $n->email_sent_at, 0, 16),
         ], $this->notifications->dueBetween($date->format('Y-m-d'), $to->format('Y-m-d')));
     }
 

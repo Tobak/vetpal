@@ -64,6 +64,14 @@
             <button type="button" class="cal-delete" [style.top.%]="a.top" [style.left]="'calc(' + (a.left + a.width) + '% - 21px)'"
                     [title]="i18n.t('Delete')" [attr.aria-label]="i18n.t('Delete') + ': ' + a.tooltip"
                     (click)="remove(a)"><app-icon name="delete" /></button>
+            <!-- Beside it: telling the owner, by SMS and by email. Each is lit once
+                 they have been told, and clicking it again tells them again. -->
+            <app-notify-button class="cal-notify" look="card" channel="sms" about="appointment" [id]="a.id"
+                               [sentAt]="a.sms_sent_at" [label]="a.tooltip" (sent)="notified(a, 'sms', $event)"
+                               [style.top.%]="a.top" [style.left]="'calc(' + (a.left + a.width) + '% - 42px)'" />
+            <app-notify-button class="cal-notify" look="card" channel="email" about="appointment" [id]="a.id"
+                               [sentAt]="a.email_sent_at" [label]="a.tooltip" (sent)="notified(a, 'email', $event)"
+                               [style.top.%]="a.top" [style.left]="'calc(' + (a.left + a.width) + '% - 63px)'" />
           }
         }
         <!-- Where a dragged appointment would land: its new time, red where it can't go. -->

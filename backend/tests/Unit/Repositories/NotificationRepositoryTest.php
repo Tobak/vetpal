@@ -16,11 +16,14 @@ class NotificationRepositoryTest extends TestCase
         $q = $this->captureQueries(fn () => (new NotificationRepository)->replaceForReminder("R001'--", 'P001', $dates));
         $sql = array_column($q, 'query');
 
-        $this->assertSame('delete from `notifications` where `notifications`.`user_id` = ? and `reminder_id` = ?', $sql[0]);
-        $this->assertCount(3, $sql); // delete + 1000 + 201 rows
-        $this->assertStringStartsWith('insert into `notifications` (`due_date`, `patient_id`, `reminder_id`, `user_id`) values (?, ?, ?, ?)', $sql[1]);
-        $this->assertSame([self::TENANT, "R001'--"], $q[0]['bindings']);
-        $this->assertCount(201 * 4, $q[2]['bindings']);
+        // What the owner was already told, by date, is read before the rows go and
+        // written back with the new ones: the dates that stay were still notified.
+        $this->assertSame('select `due_date`, `sms_sent_at`, `email_sent_at` from `notifications` where `notifications`.`user_id` = ? and `reminder_id` = ? and (`sms_sent_at` is not null or `email_sent_at` is not null)', $sql[0]);
+        $this->assertSame('delete from `notifications` where `notifications`.`user_id` = ? and `reminder_id` = ?', $sql[1]);
+        $this->assertCount(4, $sql); // what was sent + delete + 1000 + 201 rows
+        $this->assertStringStartsWith('insert into `notifications` (`due_date`, `email_sent_at`, `patient_id`, `reminder_id`, `sms_sent_at`, `user_id`) values (?, ?, ?, ?, ?, ?)', $sql[2]);
+        $this->assertSame([self::TENANT, "R001'--"], $q[1]['bindings']);
+        $this->assertCount(201 * 6, $q[3]['bindings']);
     }
 
     public function test_due_between_joins_reminder_pet_and_owner(): void

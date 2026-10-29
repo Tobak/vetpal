@@ -16,6 +16,11 @@ import { Component, input } from '@angular/core';
         @case ('chart') { <path d="M4 4v16h16"/><path d="M7 15l4-4 3 3 5-6"/> }
         @case ('copy') { <rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/> }
         @case ('check') { <path d="M5 12l5 5 9-10"/> }
+        @case ('email') { <rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6 8.5-6"/> }
+        @case ('sms') {
+          <path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/>
+          <path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/>
+        }
         @case ('user') { <circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/> }
         @case ('close') { <path d="M6 6l12 12M18 6L6 18"/> }
         @case ('eye') {
@@ -31,7 +36,7 @@ import { Component, input } from '@angular/core';
   `,
 })
 export class Icon {
-  readonly name = input.required<'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'close' | 'chart' | 'user' | 'copy' | 'check'>();
+  readonly name = input.required<'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'close' | 'chart' | 'user' | 'copy' | 'check' | 'sms' | 'email'>();
 }
 
 /** Loading indicator: two circular arrows, spinning (animation in styles.css: .spin-arrows). */

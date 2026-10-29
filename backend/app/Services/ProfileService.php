@@ -9,8 +9,8 @@ use App\Repositories\UserRepository;
 use Illuminate\Http\Request;
 
 /**
- * A signed-in user's own settings: name, password, language, and how much
- * room its files may take. Not its email: that is what the account signs in
+ * A signed-in user's own settings: name, password, language, how much room
+ * its files may take, and the SMS it has left to send. Not its email: that is what the account signs in
  * with, set when it is created and changed by us in the database, never
  * through the app (App\Repositories\UserRepository::update drops it).
  * (Checking the current password is done by the request's validation,
@@ -19,7 +19,7 @@ use Illuminate\Http\Request;
 class ProfileService
 {
     public function __construct(private UserRepository $users, private AuthService $auth, private StorageService $storage,
-        private AccountEventRepository $events) {}
+        private AccountEventRepository $events, private SmsService $sms, private BillingService $billing) {}
 
     public function updateDetails(User $user, string $name): array
     {
@@ -44,6 +44,37 @@ class ProfileService
         $this->users->update($user, ['locale' => $locale]);
 
         return $this->auth->publicUser($user);
+    }
+
+    /**
+     * What the clinic's charging periods come to: the one that is running, as
+     * it is heading, and the ones before it — its plan whole, its space by the
+     * time it held it, plus the SMS it ordered (App\Services\BillingService).
+     */
+    public function bills(User $user): array
+    {
+        return $this->billing->periods($user);
+    }
+
+    /**
+     * How many SMS the clinic has left to send, and what a package costs. How
+     * many it has sent is not in there: it is told what it has, not what it
+     * has done (App\Services\SmsService).
+     */
+    public function sms(User $user): array
+    {
+        return $this->sms->settings($user);
+    }
+
+    /**
+     * A package of SMS the clinic orders for itself. They never expire, and
+     * nothing is charged yet — we get in touch first.
+     *
+     * @throws RecordException 422 if it is not one of the packages we sell
+     */
+    public function orderSms(User $user, mixed $sms): array
+    {
+        return $this->sms->order($user, $sms);
     }
 
     /** How full the clinic is and the room it can add itself. */

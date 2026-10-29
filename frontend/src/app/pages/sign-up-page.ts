@@ -39,7 +39,7 @@ import { Icon } from '../shared/icons';
                the start. The eye button switches them to text, and back. -->
           <div class="input-group">
             <input #password class="form-control" id="signup-password" name="password" type="password"
-                   autocomplete="new-password" autocapitalize="off" spellcheck="false" minlength="8" maxlength="255" required>
+                   autocomplete="new-password" autocapitalize="off" spellcheck="false" minlength="10" maxlength="72" required>
             <button type="button" class="btn btn-outline-secondary password-toggle" aria-controls="signup-password"
                     [attr.aria-pressed]="showPassword()"
                     [attr.aria-label]="showPassword() ? i18n.t('Hide password') : i18n.t('Show password')"
@@ -48,12 +48,12 @@ import { Icon } from '../shared/icons';
               <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" />
             </button>
           </div>
-          <div class="form-text">{{ i18n.t('At least 8 characters') }}</div>
+          <div class="form-text">{{ i18n.t('At least 10 characters, with upper and lower case and a number') }}</div>
         </div>
         <div class="mb-3">
           <label class="form-label" for="signup-confirm">{{ i18n.t('Password again') }}</label>
           <input #confirm class="form-control" id="signup-confirm" type="password"
-                 autocomplete="new-password" autocapitalize="off" spellcheck="false" minlength="8" maxlength="255" required>
+                 autocomplete="new-password" autocapitalize="off" spellcheck="false" minlength="10" maxlength="72" required>
         </div>
         <button class="btn btn-primary w-100" type="submit" [disabled]="busy()">{{ busy() ? i18n.t('Creating your account…') : i18n.t('Create account') }}</button>
       </form>

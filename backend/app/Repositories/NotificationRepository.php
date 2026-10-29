@@ -10,16 +10,41 @@ class NotificationRepository
 {
     private const INSERT_CHUNK = 1000;
 
-    /** Replace all notifications of a reminder with one per date (in one transaction). */
+    /**
+     * Replace all notifications of a reminder with one per date (in one
+     * transaction), keeping what the owner has already been told.
+     *
+     * The rows are thrown away and made again on every save of the reminder,
+     * so the stamps are carried over by due date: the occurrence on a day the
+     * reminder still falls on is the same occurrence, and the owner was told
+     * about that day. One whose date is gone takes its stamps with it.
+     */
     public function replaceForReminder(string $reminderId, string $patientId, array $dates): void
     {
         DB::transaction(function () use ($reminderId, $patientId, $dates) {
+            $told = $this->toldPerDate($reminderId);
             Tenant::table('notifications')->where('reminder_id', $reminderId)->delete();
             foreach (array_chunk($dates, self::INSERT_CHUNK) as $chunk) {
                 DB::table('notifications')->insert(array_map(
-                    fn ($date) => Tenant::row('notifications', ['reminder_id' => $reminderId, 'patient_id' => $patientId, 'due_date' => $date]), $chunk));
+                    fn ($date) => Tenant::row('notifications', ['reminder_id' => $reminderId, 'patient_id' => $patientId, 'due_date' => $date,
+                        'sms_sent_at' => $told[$date]->sms_sent_at ?? null, 'email_sent_at' => $told[$date]->email_sent_at ?? null]), $chunk));
             }
         });
+    }
+
+    /**
+     * When the owner was told about each of a reminder's dates, by date
+     * (Y-m-d). Only the dates something was sent for are in it.
+     *
+     * @return array<string, object>
+     */
+    private function toldPerDate(string $reminderId): array
+    {
+        $rows = Tenant::table('notifications')->where('reminder_id', $reminderId)
+            ->where(fn ($q) => $q->whereNotNull('sms_sent_at')->orWhereNotNull('email_sent_at'))
+            ->get(['due_date', 'sms_sent_at', 'email_sent_at']);
+
+        return $rows->keyBy('due_date')->all();
     }
 
     /** Due dates of a reminder's notifications, ascending. */
@@ -45,7 +70,8 @@ class NotificationRepository
             ->whereBetween('n.due_date', [$from, $to])
             ->orderBy('n.due_date')->orderBy('p.name')->orderBy('n.id')
             ->select('n.id', 'n.due_date', 'n.reminder_id', 'r.title', 'r.notes', 'n.patient_id',
-                'p.name as patient', 'o.name as owner', 'o.phone as owner_phone')
+                'p.name as patient', 'o.name as owner', 'o.phone as owner_phone',
+                'n.sms_sent_at', 'n.email_sent_at')
             ->selectSub(fn ($q) => $q->from('notifications as s')->selectRaw('count(*)')
                 ->whereColumn('s.user_id', 'n.user_id')->whereColumn('s.reminder_id', 'n.reminder_id')->whereColumn('s.due_date', '<=', 'n.due_date'), 'number')
             ->selectSub(fn ($q) => $q->from('notifications as t')->selectRaw('count(*)')

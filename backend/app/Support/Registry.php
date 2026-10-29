@@ -166,6 +166,9 @@ final class Registry
                 'status' => ['type' => 'enum', 'options' => ['active' => 'Active', 'inactive' => 'Inactive'], 'required' => true, 'show' => 'md'],
             ],
         ],
+        // The columns sms_sent_at and email_sent_at are not fields: they say when
+        // the owner was last told about the appointment, are set by sending
+        // (App\Services\NotifyService) and are never typed into a form.
         'appointments' => [
             'label' => 'Appointments', 'singular' => 'Appointment',
             'pk' => 'appointment_id', 'prefix' => 'A', 'display' => 'start_time',

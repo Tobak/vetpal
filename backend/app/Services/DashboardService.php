@@ -45,6 +45,9 @@ class DashboardService
                 'patient' => $a->patient?->name,
                 'reason' => $a->reason,
                 'vet' => $a->veterinarian?->name,
+                // When the owner was told about it, per channel (null: not yet).
+                'sms_sent_at' => $a->sms_sent_at?->format('Y-m-d H:i'),
+                'email_sent_at' => $a->email_sent_at?->format('Y-m-d H:i'),
             ])->all();
 
         return [

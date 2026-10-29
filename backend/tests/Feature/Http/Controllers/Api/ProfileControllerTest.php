@@ -4,13 +4,16 @@ namespace Tests\Feature\Http\Controllers\Api;
 
 use App\Models\User;
 use App\Repositories\UserRepository;
+use App\Services\SmsService;
+use App\Support\PasswordPolicy;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\Concerns\CreatesClinicRecords;
 use Tests\TestCase;
 
-/** /api/user/details, /api/user/password, /api/user/locale and /api/user/storage: the signed-in user's own settings. */
+/** /api/user/details, /api/user/password, /api/user/locale, /api/user/storage and /api/user/sms: the signed-in user's own settings. */
 class ProfileControllerTest extends TestCase
 {
     use CreatesClinicRecords, RefreshDatabase;
@@ -65,21 +68,70 @@ class ProfileControllerTest extends TestCase
 
     public function test_changing_the_password(): void
     {
+        $chosen = 'Thalassa-Petra-74'; // long, mixed case, a number, and about nothing of theirs
         $put = fn (array $data) => $this->putJson('/api/user/password', $data, $this->stateful);
-        $put(['current_password' => 'wrong', 'password' => 'brand-new-pass', 'password_confirmation' => 'brand-new-pass'])
+        $put(['current_password' => 'wrong', 'password' => $chosen, 'password_confirmation' => $chosen])
             ->assertUnprocessable()->assertJsonValidationErrors('current_password');
-        $put(['current_password' => 'secret-pass', 'password' => 'brand-new-pass', 'password_confirmation' => 'other'])
-            ->assertUnprocessable()->assertJsonValidationErrors('password');
-        $put(['current_password' => 'secret-pass', 'password' => 'short', 'password_confirmation' => 'short'])
+        $put(['current_password' => 'secret-pass', 'password' => $chosen, 'password_confirmation' => 'other'])
             ->assertUnprocessable()->assertJsonValidationErrors('password');
         $this->assertTrue(Hash::check('secret-pass', $this->user->fresh()->password));
 
-        $put(['current_password' => 'secret-pass', 'password' => 'brand-new-pass', 'password_confirmation' => 'brand-new-pass'])
+        $put(['current_password' => 'secret-pass', 'password' => $chosen, 'password_confirmation' => $chosen])
             ->assertOk()->assertJsonPath('message', 'Your password was changed. Other devices were signed out.');
         $this->getJson('/api/user', $this->stateful)->assertOk(); // this session goes on
         $this->postJson('/api/logout', [], $this->stateful)->assertNoContent();
         $this->postJson('/api/login', ['email' => 'vet@example.com', 'password' => 'secret-pass'], $this->stateful)->assertUnprocessable();
-        $this->postJson('/api/login', ['email' => 'vet@example.com', 'password' => 'brand-new-pass'], $this->stateful)->assertOk();
+        $this->postJson('/api/login', ['email' => 'vet@example.com', 'password' => $chosen], $this->stateful)->assertOk();
+    }
+
+    /**
+     * What a password has to be (App\Support\PasswordPolicy): long enough, of
+     * both cases with a number, not built out of the account's own name or
+     * email, and no longer than bcrypt itself reads.
+     */
+    public function test_a_password_has_to_measure_up(): void
+    {
+        $put = fn (string $password) => $this->putJson('/api/user/password',
+            ['current_password' => 'secret-pass', 'password' => $password, 'password_confirmation' => $password], $this->stateful);
+
+        $refused = [
+            'Short-1a',                          // under ten characters
+            'thalassa-petra-74',                 // no capital
+            'THALASSA-PETRA-74',                 // no small letter
+            'Thalassa-Petra-Vouno',              // no number
+            '1234567890123',                     // no letters at all
+            'Vetpal-Clinic-2026',                // the app's own name
+            'vet@example.com-2026A',             // the email it signs in with
+            str_repeat('Aa1', 25),               // 75 characters: past what bcrypt reads
+        ];
+        foreach ($refused as $password) {
+            $put($password)->assertUnprocessable()->assertJsonValidationErrors('password');
+        }
+        // A word of the account's own name is the first thing anyone would try.
+        $this->user->forceFill(['name' => 'Lefkos Clinic'])->save();
+        $this->app['auth']->forgetGuards(); // the test's app instance keeps the resolved user otherwise
+        $put('Lefkos-Horizon-71')->assertUnprocessable()->assertJsonValidationErrors('password');
+
+        // A password that has turned up in a breach is refused too. The check is
+        // faked for tests (Tests\TestCase), so here it is made to say the opposite.
+        $this->app->bind(UncompromisedVerifier::class, fn () => new class implements UncompromisedVerifier
+        {
+            public function verify($data): bool
+            {
+                return false; // as if every password had leaked
+            }
+        });
+        $put('Kymata-Sti-Stegi-91')->assertUnprocessable()->assertJsonValidationErrors('password');
+
+        // None of them went through: the old password still signs in.
+        $this->assertTrue(Hash::check('secret-pass', $this->user->fresh()->password));
+
+        // One that measures up (with the breach check back to saying yes), and the
+        // hint that says what was asked for.
+        $this->dontAskAboutBreaches();
+        $this->assertSame('At least 10 characters, with upper and lower case and a number', PasswordPolicy::hint());
+        $put('Kymata-Sti-Stegi-91')->assertOk();
+        $this->assertTrue(Hash::check('Kymata-Sti-Stegi-91', $this->user->fresh()->password));
     }
 
     public function test_other_sessions_end(): void
@@ -172,6 +224,67 @@ class ProfileControllerTest extends TestCase
         $this->assertSame(40, (int) $this->user->fresh()->paid_blocks);
     }
 
+    /**
+     * SMS are ordered in packages, they add up, they never expire — and the
+     * clinic is only ever told how many it has left, never how many it has
+     * sent (that is for the administration pages).
+     */
+    public function test_the_clinic_orders_sms_and_is_told_only_what_it_has_left(): void
+    {
+        $sms = fn () => $this->getJson('/api/user/sms')->assertOk();
+        $sms()->assertJsonPath('sms.left', 0)
+            // The packages from plans.txt, in the order they are sold.
+            ->assertJsonPath('sms.packages', [
+                ['sms' => 100, 'price_eur' => 6],
+                ['sms' => 500, 'price_eur' => 27],
+                ['sms' => 1000, 'price_eur' => 50],
+            ]);
+        $this->assertSame(['left', 'packages'], array_keys($sms()->json('sms')));
+
+        // A package ordered: nothing is charged yet, and they add up.
+        $this->postJson('/api/user/sms', ['sms' => 500])->assertOk()
+            ->assertJsonPath('message', 'Your SMS were added.')->assertJsonPath('sms.left', 500);
+        $this->postJson('/api/user/sms', ['sms' => 100])->assertOk()->assertJsonPath('sms.left', 600);
+        $this->assertSame([600, 0], [(int) $this->user->fresh()->sms_credits, (int) $this->user->fresh()->sms_used]);
+
+        // Only the packages we sell — nothing a clinic makes up for itself.
+        foreach ([0, 50, 600, 1001, -500, 'all of them', null] as $bad) {
+            $this->postJson('/api/user/sms', ['sms' => $bad])->assertUnprocessable();
+        }
+        $this->assertSame(600, (int) $this->user->fresh()->sms_credits);
+
+        // Messages sent come off what it has left; what it sent stays ours to see.
+        app(SmsService::class)->spend($this->user->id, 250);
+        $this->assertSame(['left' => 350], array_intersect_key($sms()->json('sms'), ['left' => 0]));
+        $this->assertSame(['left', 'packages'], array_keys($sms()->json('sms')));
+    }
+
+    /**
+     * What the clinic is told its charging periods come to: the one that is
+     * running first, as it is heading (the sums themselves are
+     * Tests\Feature\Services\BillingServiceTest).
+     */
+    public function test_the_clinic_sees_what_each_period_comes_to(): void
+    {
+        // Opened on the first of this month, so the whole month is its own.
+        $this->user->forceFill(['created_at' => date('Y-m-01 00:00:00')])->save();
+        $this->app['auth']->forgetGuards(); // the test's app instance keeps the resolved user otherwise
+        $money = fn (array $m) => array_map('floatval', [$m['plan_eur'], $m['space_eur'], $m['sms_eur'], $m['total_eur']]);
+
+        $bills = $this->getJson('/api/user/bills')->assertOk()->json('data');
+        $this->assertNotEmpty($bills);
+        // The period that is running: a month from the day it was opened, on Basic,
+        // with no space bought and no SMS ordered.
+        $this->assertSame(date('Y-m-01'), $bills[0]['from']);
+        $this->assertTrue($bills[0]['estimate']);
+        $this->assertSame('basic', $bills[0]['plan']);
+        $this->assertSame([15.0, 0.0, 0.0, 15.0], $money($bills[0]));
+
+        // A package it orders today counts in this period, at its own price.
+        $this->postJson('/api/user/sms', ['sms' => 100])->assertOk();
+        $this->assertSame([15.0, 0.0, 6.0, 21.0], $money($this->getJson('/api/user/bills')->assertOk()->json('data.0')));
+    }
+
     public function test_settings_need_a_login(): void
     {
         $this->postJson('/api/logout', [], $this->stateful)->assertNoContent();
@@ -181,5 +294,8 @@ class ProfileControllerTest extends TestCase
         $this->putJson('/api/user/locale', ['locale' => 'el'])->assertUnauthorized();
         $this->getJson('/api/user/storage')->assertUnauthorized();
         $this->putJson('/api/user/storage', ['gb' => 100])->assertUnauthorized();
+        $this->getJson('/api/user/sms')->assertUnauthorized();
+        $this->getJson('/api/user/bills')->assertUnauthorized();
+        $this->postJson('/api/user/sms', ['sms' => 100])->assertUnauthorized();
     }
 }

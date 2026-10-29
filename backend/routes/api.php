@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\ImportController;
 use App\Http\Controllers\Api\MergeController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\MetaController;
+use App\Http\Controllers\Api\NotifyController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\RecordController;
 use App\Http\Controllers\Api\StatusController;
@@ -50,6 +51,17 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     // The clinic's own file space: at least what its plan comes with, in blocks it adds itself (not charged yet).
     Route::get('/user/storage', [ProfileController::class, 'storage']);
     Route::put('/user/storage', [ProfileController::class, 'setStorage']);
+    // The clinic's own SMS: how many it has left (never how many it has sent), and a package it orders.
+    // What the clinic's months come to: the plan and the space by the time it had
+    // them, plus the SMS it ordered. Nothing is charged automatically.
+    Route::get('/user/bills', [ProfileController::class, 'bills']);
+    Route::get('/user/sms', [ProfileController::class, 'sms']);
+    Route::post('/user/sms', [ProfileController::class, 'orderSms']);
+
+    // Telling an owner about an appointment or a reminder's occurrence, from the
+    // calendar and the dashboard: an SMS off the clinic's own, or an email.
+    Route::post('/notify/sms', [NotifyController::class, 'sms']);
+    Route::post('/notify/email', [NotifyController::class, 'email']);
 
     // Messages to whoever runs VetPal (suggestions, problems…), and the answers.
     Route::get('/support', [MessageController::class, 'index']);
@@ -60,6 +72,7 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
         Route::get('/accounts', 'accounts');
         Route::patch('/accounts/{id}', 'updateAccount')->whereNumber('id');
         Route::get('/accounts/{id}/log', 'accountLog')->whereNumber('id');
+        Route::get('/accounts/{id}/bills', 'accountBills')->whereNumber('id');
         Route::post('/accounts/{id}/impersonate', 'impersonate')->whereNumber('id');
         Route::get('/messages', 'messages');
         Route::patch('/messages/{id}', 'updateMessage')->whereNumber('id');

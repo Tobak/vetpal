@@ -5,18 +5,23 @@ import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
 import { Meta } from '../core/meta';
 import { DatePicker } from '../shared/date-picker';
+import { NotifyButton } from '../shared/notify-button';
 import { TableEmblem } from '../shared/table-emblem';
 import { fileSize } from '../shared/sizes';
 
 interface Dashboard {
   date: string;
   counts: Partial<Record<string, number>>;
-  upcoming: { id: string; start_time: string; patient: string | null; reason: string | null; vet: string | null }[];
+  /** `sms_sent_at` / `email_sent_at`: when the owner was last told about it ('Y-m-d H:i'), null until then. */
+  upcoming: { id: string; start_time: string; patient: string | null; reason: string | null; vet: string | null;
+    sms_sent_at: string | null; email_sent_at: string | null }[];
   /** Reminders' notifications due from the date to a week later. */
   notifications: {
     /** number of total: its place in the reminder's series (2/3). */
     id: number; due_date: string; days_left: number; number: number; total: number; reminder_id: string; title: string; notes: string | null;
     patient_id: string; patient: string; owner: string; owner_phone: string | null;
+    /** When the owner was last told about this occurrence, per channel; null: not yet. */
+    sms_sent_at: string | null; email_sent_at: string | null;
   }[];
   /** How full the clinic's file space is; `warn` from 80% on, `full` when nothing more can be uploaded. */
   storage?: { used: number; limit: number; percent: number; warn: boolean; full: boolean };
@@ -37,7 +42,7 @@ interface Dashboard {
  */
 @Component({
   selector: 'app-dashboard-page',
-  imports: [RouterLink, DatePicker, TableEmblem],
+  imports: [RouterLink, DatePicker, TableEmblem, NotifyButton],
   template: `
     <h1 class="h3">{{ i18n.t('Dashboard') }}</h1>
     @if (data(); as d) {
@@ -82,6 +87,8 @@ interface Dashboard {
               <th>{{ i18n.t('Reminder') }}</th>
               <th>{{ i18n.t('Patient') }}</th>
               <th class="d-none d-md-table-cell">{{ i18n.t('Owner') }}</th>
+              <th class="text-nowrap">SMS</th>
+              <th class="text-nowrap">Email</th>
             </tr>
           </thead>
           <tbody>
@@ -100,9 +107,18 @@ interface Dashboard {
                 </td>
                 <td><a [routerLink]="['/records/patients', n.patient_id]">{{ n.patient }}</a></td>
                 <td class="d-none d-md-table-cell">{{ n.owner }}@if (n.owner_phone) { · {{ n.owner_phone }} }</td>
+                <!-- Telling the owner about this occurrence: a tick and «Resend» once they have been told. -->
+                <td class="text-nowrap">
+                  <app-notify-button channel="sms" about="notification" [id]="n.id"
+                                     [sentAt]="n.sms_sent_at" [label]="n.patient + ' · ' + n.title" />
+                </td>
+                <td class="text-nowrap">
+                  <app-notify-button channel="email" about="notification" [id]="n.id"
+                                     [sentAt]="n.email_sent_at" [label]="n.patient + ' · ' + n.title" />
+                </td>
               </tr>
             } @empty {
-              <tr><td colspan="4" class="muted">{{ i18n.t('Nothing due in the next 7 days.') }}</td></tr>
+              <tr><td colspan="6" class="muted">{{ i18n.t('Nothing due in the next 7 days.') }}</td></tr>
             }
           </tbody>
         </table>
@@ -192,6 +208,8 @@ interface Dashboard {
               <th>{{ i18n.t('Patient') }}</th>
               <th class="d-none d-md-table-cell">{{ i18n.t('Reason') }}</th>
               <th class="d-none d-sm-table-cell">{{ i18n.t('Vet') }}</th>
+              <th class="text-nowrap">SMS</th>
+              <th class="text-nowrap">Email</th>
             </tr>
           </thead>
           <tbody>
@@ -201,9 +219,18 @@ interface Dashboard {
                 <td>{{ a.patient }}</td>
                 <td class="d-none d-md-table-cell">{{ a.reason }}</td>
                 <td class="d-none d-sm-table-cell">{{ a.vet }}</td>
+                <!-- Telling the owner about this appointment: a tick and «Resend» once they have been told. -->
+                <td class="text-nowrap">
+                  <app-notify-button channel="sms" about="appointment" [id]="a.id"
+                                     [sentAt]="a.sms_sent_at" [label]="(a.patient ?? '') + ' · ' + a.start_time" />
+                </td>
+                <td class="text-nowrap">
+                  <app-notify-button channel="email" about="appointment" [id]="a.id"
+                                     [sentAt]="a.email_sent_at" [label]="(a.patient ?? '') + ' · ' + a.start_time" />
+                </td>
               </tr>
             } @empty {
-              <tr><td colspan="4" class="muted">{{ i18n.t('Nothing scheduled.') }}</td></tr>
+              <tr><td colspan="6" class="muted">{{ i18n.t('Nothing scheduled.') }}</td></tr>
             }
           </tbody>
         </table>

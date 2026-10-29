@@ -1,0 +1,225 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\User;
+use App\Repositories\AccountEventRepository;
+use Carbon\CarbonImmutable;
+
+/**
+ * What a clinic's charging periods come to.
+ *
+ * A period starts the day the clinic enters a plan and lasts a month — not a
+ * calendar month. The account's first period starts the day it was opened,
+ * and each one after that a month later. Entering another plan starts a
+ * period of its own, there and then: the period that was running ends at that
+ * moment, however many days it had left, and the next month is counted from
+ * the new plan's first day. So a period is always on one plan.
+ *
+ * What a period is charged:
+ *   the plan   whole, never by the day — a month of that plan (plans.txt) —
+ *              unless the clinic left the period early by entering another
+ *              plan: the one it left is charged for the share of the month it
+ *              used, so changing plan never pays for the same days twice
+ *   the space  by the time it was actually held: blocks ordered on the third
+ *              day of a period are charged for the rest of it and nothing for
+ *              the days before, at BLOCK_PRICE_EUR for a full month of them
+ *   SMS        the packages the clinic ordered inside the period, each at its
+ *              own price; they are paid once and never expire
+ *
+ * What the account had when is read backwards from where it stands now
+ * through its own log (App\Repositories\AccountEventRepository): every change
+ * says what it was before, so the whole history follows from the present.
+ * Before the oldest change we know of, what it was then is taken to have held
+ * since the account was opened.
+ *
+ * Only packages the clinic ordered itself are billed — SMS an administrator
+ * gives it are ours to give.
+ *
+ * The period that is running is charged whole, to its end, with what the
+ * account has now: that is where it is heading, not what it owes so far.
+ *
+ * An administrator's own account is never charged: we run VetPal, we don't buy
+ * it, so it has no periods at all.
+ *
+ * Nothing here charges anything — no money moves in VetPal yet. It is what we
+ * would invoice, so a clinic can see it coming.
+ */
+class BillingService
+{
+    /** How many periods a clinic is shown, the one that is running included. */
+    public const PERIODS = 12;
+
+    public function __construct(private AccountEventRepository $events) {}
+
+    /**
+     * The clinic's charging periods, the newest first: the one that is running
+     * (`estimate`: where it is heading if nothing changes) and the ones before
+     * it, at most PERIODS of them. None at all for an administrator's own
+     * account — we are not a customer of ours.
+     *
+     * @return array<int, array{from: string, to: string, plan: string, plan_eur: float, space_eur: float, sms_eur: float, total_eur: float, space_gb: float, estimate: bool}>
+     */
+    public function periods(User $user, int $limit = self::PERIODS): array
+    {
+        if ($user->is_admin) {
+            return []; // ours, not a clinic's: there is nothing to charge
+        }
+        $now = CarbonImmutable::now();
+        $opened = CarbonImmutable::parse((string) $user->created_at);
+        $steps = $this->steps($user, $opened);
+        $sms = $this->smsOrders($user);
+        $periods = [];
+        foreach ($this->spans($steps, $opened, $now) as $span) {
+            $periods[] = $this->bill($span['from'], $span['to'], $steps, $sms, $span['to'] > $now);
+        }
+
+        return array_slice(array_reverse($periods), 0, max(1, $limit));
+    }
+
+    /**
+     * The periods themselves, oldest first: a month from the day a plan was
+     * entered, cut short where another plan was entered inside it. The last
+     * one is the one that is running, and it reaches past now.
+     *
+     * @param  array<int, array{at: CarbonImmutable, plan: string, blocks: int}>  $steps
+     * @return array<int, array{from: CarbonImmutable, to: CarbonImmutable}>
+     */
+    private function spans(array $steps, CarbonImmutable $opened, CarbonImmutable $now): array
+    {
+        // The days a plan was entered on: the account's first one, and every change
+        // of it. The day, not the hour — a period starts the day a plan is entered,
+        // so periods meet at midnight and no day is in two of them.
+        $entered = [];
+        $plan = null;
+        foreach ($steps as $step) {
+            if ($step['plan'] !== $plan) {
+                $entered[] = $step['at']->startOfDay();
+                $plan = $step['plan'];
+            }
+        }
+        $spans = [];
+        $from = $opened->startOfDay();
+        $next = 1; // the next plan we haven't started a period for
+        while ($from <= $now && count($spans) < 1000) {
+            $to = $from->addMonth();
+            while (isset($entered[$next]) && $entered[$next] <= $from) {
+                $next++; // a plan entered at this very moment is this period's own
+            }
+            if (isset($entered[$next]) && $entered[$next] < $to) {
+                $to = $entered[$next]; // another plan ends this period there and then
+                $next++;
+            }
+            $spans[] = ['from' => $from, 'to' => $to];
+            $from = $to;
+        }
+
+        return $spans;
+    }
+
+    /**
+     * One period: its plan whole, the space for as long as it was held, and
+     * the SMS ordered inside it.
+     *
+     * @param  array<int, array{at: CarbonImmutable, plan: string, blocks: int}>  $steps
+     * @param  array<int, array{at: CarbonImmutable, cents: int}>  $sms
+     * @return array{from: string, to: string, plan: string, plan_eur: float, space_eur: float, sms_eur: float, total_eur: float, space_gb: float, estimate: bool}
+     */
+    private function bill(CarbonImmutable $from, CarbonImmutable $to, array $steps, array $sms, bool $running): array
+    {
+        // Space is priced by the month, so a month from this period's first day is
+        // what a block's price buys — not the period, which may have been cut short.
+        $month = $from->addMonth()->getTimestamp() - $from->getTimestamp();
+        $length = max(1, $to->getTimestamp() - $from->getTimestamp());
+        $spaceCents = $blocks = 0.0;
+        $plan = '';
+        foreach ($steps as $i => $step) {
+            $since = max($step['at']->getTimestamp(), $from->getTimestamp());
+            $until = isset($steps[$i + 1]) ? $steps[$i + 1]['at']->getTimestamp() : $to->getTimestamp();
+            $seconds = min($until, $to->getTimestamp()) - $since;
+            if ($seconds <= 0) {
+                continue; // outside this period, or a change on the heels of another
+            }
+            $spaceCents += $step['blocks'] * StorageService::BLOCK_PRICE_EUR * 100 * ($seconds / $month);
+            // What it held on average while the period lasted, for the clinic to check against.
+            $blocks += $step['blocks'] * ($seconds / $length);
+            $plan = $step['plan']; // a period is on one plan: entering another starts its own
+        }
+        // A plan is a month of that plan, not a tally of days — but a period the
+        // clinic left early, by entering another plan, is charged only for the
+        // share of the month it used. A period that ran its course, and the one
+        // running now (charged to its end), are whole.
+        $planCents = StorageService::planPrice($plan) * 100 * min(1.0, $length / $month);
+
+        $smsCents = 0;
+        foreach ($sms as $order) {
+            if ($order['at'] >= $from && $order['at'] < $to) {
+                $smsCents += $order['cents'];
+            }
+        }
+
+        return [
+            'from' => $from->format('Y-m-d'),
+            // The last day the period covers, so it reads as the clinic lived it.
+            'to' => $to->subSecond()->format('Y-m-d'),
+            'plan' => $plan,
+            'plan_eur' => round($planCents / 100, 2),
+            'space_eur' => round($spaceCents / 100, 2),
+            'sms_eur' => round($smsCents / 100, 2),
+            'total_eur' => round(($planCents + $spaceCents + $smsCents) / 100, 2),
+            'space_gb' => round($blocks * StorageService::BLOCK_GB, 1),
+            'estimate' => $running,
+        ];
+    }
+
+    /**
+     * What the account's plan and charged space were, over time: each step
+     * holds from its own moment until the next one, and the first is what the
+     * account was opened with. Read backwards from where it stands now
+     * through its log — each change says what it was before it.
+     *
+     * @return array<int, array{at: CarbonImmutable, plan: string, blocks: int}>
+     */
+    private function steps(User $user, CarbonImmutable $opened): array
+    {
+        $plan = (string) $user->plan;
+        $blocks = max(0, (int) $user->paid_blocks);
+        $steps = [];
+        foreach ($this->events->forUser($user->id) as $e) { // newest first
+            if ($e->kind !== 'plan' && $e->kind !== 'space') {
+                continue; // room given for nothing, or SMS: neither is the rate
+            }
+            // These values held from this change on; before it, what it says it was.
+            $steps[] = ['at' => CarbonImmutable::parse((string) $e->created_at), 'plan' => $plan, 'blocks' => $blocks];
+            if ($e->kind === 'plan') {
+                $plan = (string) $e->from;
+            } else {
+                $blocks = max(0, (int) $e->from);
+            }
+        }
+        $steps[] = ['at' => $opened, 'plan' => $plan, 'blocks' => $blocks];
+
+        return array_reverse($steps);
+    }
+
+    /**
+     * Every package the clinic ordered for itself, with when and what it cost
+     * in cents. SMS an administrator credited it with are a gift or a
+     * correction, not a sale, and are not in here.
+     *
+     * @return array<int, array{at: CarbonImmutable, cents: int}>
+     */
+    private function smsOrders(User $user): array
+    {
+        $orders = [];
+        foreach ($this->events->forUser($user->id) as $e) {
+            $ordered = (int) $e->to - (int) $e->from;
+            if ($e->kind !== 'sms' || (int) $e->by_user_id !== $user->id || $ordered <= 0) {
+                continue;
+            }
+            $orders[] = ['at' => CarbonImmutable::parse((string) $e->created_at), 'cents' => SmsService::priceCents($ordered)];
+        }
+
+        return $orders;
+    }
+}

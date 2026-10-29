@@ -109,14 +109,19 @@ class NotificationServiceTest extends TestCase
     {
         $this->notifications->shouldReceive('dueBetween')->once()->with('2026-10-21', '2026-10-28')->andReturn([
             (object) ['id' => '5', 'due_date' => '2026-10-21', 'reminder_id' => 'R001', 'title' => 'Εμβόλιο', 'notes' => null,
-                'patient_id' => 'P001', 'patient' => 'Λούνα', 'owner' => 'Μαρία', 'owner_phone' => '6900000001', 'number' => '2', 'total' => '3'],
+                'patient_id' => 'P001', 'patient' => 'Λούνα', 'owner' => 'Μαρία', 'owner_phone' => '6900000001', 'number' => '2', 'total' => '3',
+                'sms_sent_at' => '2026-10-20 18:04:11', 'email_sent_at' => null],
             (object) ['id' => '6', 'due_date' => '2026-10-28', 'reminder_id' => 'R002', 'title' => 'Αποπαρασίτωση', 'notes' => 'χάπι',
-                'patient_id' => 'P002', 'patient' => 'Μίλο', 'owner' => 'Νίκος', 'owner_phone' => null, 'number' => '1', 'total' => '1'],
+                'patient_id' => 'P002', 'patient' => 'Μίλο', 'owner' => 'Νίκος', 'owner_phone' => null, 'number' => '1', 'total' => '1',
+                'sms_sent_at' => null, 'email_sent_at' => null],
         ]);
 
         $shown = $this->service->shownOn(CarbonImmutable::parse('2026-10-21'));
         $this->assertSame([0, 7], array_column($shown, 'days_left'));
+        // With what the owner has been told about this occurrence, to the minute.
         $this->assertSame(['id' => 5, 'due_date' => '2026-10-21', 'days_left' => 0, 'number' => 2, 'total' => 3, 'reminder_id' => 'R001', 'title' => 'Εμβόλιο', 'notes' => null,
-            'patient_id' => 'P001', 'patient' => 'Λούνα', 'owner' => 'Μαρία', 'owner_phone' => '6900000001'], $shown[0]);
+            'patient_id' => 'P001', 'patient' => 'Λούνα', 'owner' => 'Μαρία', 'owner_phone' => '6900000001',
+            'sms_sent_at' => '2026-10-20 18:04', 'email_sent_at' => null], $shown[0]);
+        $this->assertSame([null, null], [$shown[1]['sms_sent_at'], $shown[1]['email_sent_at']]);
     }
 }

@@ -1,9 +1,10 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, HostListener, inject, signal } from '@angular/core';
 import { Api, apiErrors } from '../core/api';
 import { Auth } from '../core/auth';
 import { offerToSavePassword } from '../core/credentials';
 import { Dialog } from '../core/dialog';
 import { I18n, LANGS, Lang } from '../core/i18n';
+import { Bill, BillTable, money } from '../shared/bill-table';
 import { Icon } from '../shared/icons';
 import { fileSize, gigabytes } from '../shared/sizes';
 
@@ -18,19 +19,29 @@ interface Storage {
   plan_price_eur: number;
 }
 
+/** One of the packages of SMS we sell (plans.txt), as the server offers them. */
+interface SmsPackage { sms: number; price_eur: number }
+
+/**
+ * The clinic's SMS: how many it has left to send, and what a package costs.
+ * How many it has sent is not here — only we see that.
+ */
+interface Sms { left: number; packages: SmsPackage[] }
+
 /** What a section of the page says after saving: done, or what went wrong. */
 interface Outcome { ok?: string; errors?: string[] }
 
 /**
  * /profile — the signed-in user's settings: name and email (a new email
  * needs the current password), password (other devices are signed out),
- * the language, which the account keeps for every device, and the room its
- * files may take: the slider adds blocks on top of what the plan comes with
- * and never goes below it. Nothing is charged for the extra room yet.
+ * the language, which the account keeps for every device, the room its
+ * files may take — the slider adds blocks on top of what the plan comes with
+ * and never goes below it — and the SMS it has left to send, which it orders
+ * in packages. Nothing is charged for the extra room or the SMS yet.
  */
 @Component({
   selector: 'app-profile-page',
-  imports: [Icon],
+  imports: [Icon, BillTable],
   template: `
     <h1 class="h3">{{ i18n.t('Profile') }}</h1>
     <div class="profile">
@@ -72,7 +83,7 @@ interface Outcome { ok?: string; errors?: string[] }
           <label class="form-label" for="profile-new">{{ i18n.t('New password') }}</label>
           <div class="input-group">
             <input #next class="form-control" id="profile-new" type="password"
-                   autocomplete="new-password" autocapitalize="off" spellcheck="false" minlength="8" maxlength="255" required>
+                   autocomplete="new-password" autocapitalize="off" spellcheck="false" minlength="10" maxlength="72" required>
             <button type="button" class="btn btn-outline-secondary password-toggle" aria-controls="profile-new"
                     [attr.aria-pressed]="showPasswords()"
                     [attr.aria-label]="showPasswords() ? i18n.t('Hide password') : i18n.t('Show password')"
@@ -81,12 +92,12 @@ interface Outcome { ok?: string; errors?: string[] }
               <app-icon [name]="showPasswords() ? 'eye-off' : 'eye'" />
             </button>
           </div>
-          <div class="form-text">{{ i18n.t('At least 8 characters') }}</div>
+          <div class="form-text">{{ i18n.t('At least 10 characters, with upper and lower case and a number') }}</div>
         </div>
         <div class="mb-3">
           <label class="form-label" for="profile-again">{{ i18n.t('Password again') }}</label>
           <input #again class="form-control" id="profile-again" type="password"
-                 autocomplete="new-password" autocapitalize="off" spellcheck="false" minlength="8" maxlength="255" required>
+                 autocomplete="new-password" autocapitalize="off" spellcheck="false" minlength="10" maxlength="72" required>
         </div>
         <p class="form-text mt-0">{{ i18n.t('Changing it signs you out on every other device.') }}</p>
         <div><button class="btn btn-primary" type="submit" [disabled]="busy() === 'password'">{{ i18n.t('Change password') }}</button></div>
@@ -166,7 +177,70 @@ interface Outcome { ok?: string; errors?: string[] }
           </div>
         </div>
       }
+
+      <!-- SMS to the owners: outside the plan, ordered in packages that never
+           expire (plans.txt). The clinic is told how many it has left — never how
+           many it has sent, which is ours to see. -->
+      @if (sms(); as m) {
+        <div class="card card-body mb-3" id="sms">
+          <h2 class="h5">SMS</h2>
+          @if (smsSaved().ok) { <div class="alert alert-success">{{ i18n.t(smsSaved().ok!) }}</div> }
+          @for (e of smsSaved().errors ?? []; track $index) { <div class="alert alert-danger">{{ i18n.t(e) }}</div> }
+
+          <p class="mb-1"><strong>{{ i18n.t('You have %d SMS left to send.', m.left) }}</strong></p>
+          <p class="muted small mb-2">{{ i18n.t('SMS are not part of your plan. You pay only for the ones you order, and the ones you don’t send never expire.') }}</p>
+
+          <div class="sms-packages mb-2">
+            @for (p of m.packages; track p.sms) {
+              <button type="button" class="btn btn-outline-primary" [disabled]="busy() === 'sms'" (click)="orderSms(p)">
+                <span>{{ i18n.t('%d SMS', p.sms) }}</span>
+                <strong>€{{ p.price_eur }}</strong>
+                <small class="muted">{{ i18n.t('€%s each', perSms(p)) }}</small>
+              </button>
+            }
+          </div>
+          <p class="muted small mb-0">
+            {{ i18n.t('Prices without VAT.') }} {{ i18n.t('Nothing is charged yet — we will get in touch first.') }}
+          </p>
+        </div>
+      }
+
+      <!-- What the charging periods come to: the one running as it is heading, and
+           the ones before it over the page. A period is a month from the day a plan
+           was entered; the space in it counts for as long as it was held. -->
+      <!-- An account of ours is not charged, so it has no periods and no card. -->
+      @if (bills(); as months) {
+        @if (months.length || billsFailed().errors) {
+        <div class="card card-body mb-3" id="bills">
+          <h2 class="h5">{{ i18n.t('What you pay') }}</h2>
+          @for (e of billsFailed().errors ?? []; track $index) { <div class="alert alert-danger">{{ i18n.t(e) }}</div> }
+          @if (months.length) {
+            <p class="mb-1">
+              <strong class="bill-total">{{ money(months[0].total_eur) }}</strong>
+              <span class="muted">{{ i18n.t('this period, if nothing changes') }}</span>
+            </p>
+            <p class="muted small mb-2">{{ i18n.t('Your charging period starts the day you enter a plan and lasts a month. The plan is charged whole, or for the days you used it when you change plan during the period; your space counts for as long as you have it, and SMS in the period you order them.') }}</p>
+            <div>
+              <a href="#bills" (click)="$event.preventDefault(); showBills.set(true)">{{ i18n.t('See every period') }} →</a>
+            </div>
+          }
+        </div>
+        }
+      }
     </div>
+
+    <!-- Every month, over the page. Esc or a click outside closes. -->
+    @if (showBills()) {
+      <div class="dialog-backdrop" (click)="showBills.set(false)">
+        <div class="bill-panel" role="dialog" aria-modal="true" aria-labelledby="bills-title" (click)="$event.stopPropagation()">
+          <div class="bill-head">
+            <h2 class="h5 mb-0" id="bills-title">{{ i18n.t('What you pay') }}</h2>
+            <button type="button" class="btn-close" [attr.aria-label]="i18n.t('Close')" (click)="showBills.set(false)"></button>
+          </div>
+          <app-bill-table [months]="bills() ?? []" />
+        </div>
+      </div>
+    }
   `,
 })
 export class ProfilePage {
@@ -178,19 +252,87 @@ export class ProfilePage {
   protected password = signal<Outcome>({});
   protected language = signal<Outcome>({});
   protected space = signal<Outcome>({});
-  protected busy = signal<'details' | 'password' | 'space' | null>(null);
+  protected smsSaved = signal<Outcome>({});
+  protected busy = signal<'details' | 'password' | 'space' | 'sms' | null>(null);
 
   private api = inject(Api);
   private dialog = inject(Dialog);
   protected storage = signal<Storage | null>(null);
   /** The GB the slider is on, while it differs from what is saved. */
   protected chosen = signal<number | null>(null);
+  /** How many SMS are left, and the packages on offer. */
+  protected sms = signal<Sms | null>(null);
+  /** The months, newest first (null while they are on their way), and the panel over the page. */
+  protected bills = signal<Bill[] | null>(null);
+  protected billsFailed = signal<Outcome>({});
+  protected showBills = signal(false);
   protected size = fileSize;
   protected gb = gigabytes;
   protected showPasswords = signal(false);
 
   constructor() {
     void this.loadStorage();
+    void this.loadSms();
+    void this.loadBills();
+  }
+
+  private async loadBills(): Promise<void> {
+    try {
+      this.bills.set((await this.api.get<{ data: Bill[] }>('user/bills')).data);
+    } catch (e) {
+      this.bills.set([]);
+      this.billsFailed.set({ errors: apiErrors(e) });
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  protected escape(): void {
+    this.showBills.set(false);
+  }
+
+  /** The month's figure in the card's own line. */
+  protected money(eur: number): string {
+    return money(eur, this.i18n.lang());
+  }
+
+  private async loadSms(): Promise<void> {
+    try {
+      this.sms.set((await this.api.get<{ sms: Sms }>('user/sms')).sms);
+    } catch (e) {
+      this.smsSaved.set({ errors: apiErrors(e) });
+    }
+  }
+
+  /** What one message in the package comes to, to three decimals (plans.txt's own figures). */
+  protected perSms(p: SmsPackage): string {
+    return (p.price_eur / p.sms).toFixed(3);
+  }
+
+  /**
+   * Order a package. Asked once more first: SMS ordered are not the clinic's
+   * to give back — only we can take them off — so the question says so while
+   * there is still nothing to undo.
+   */
+  protected async orderSms(p: SmsPackage): Promise<void> {
+    const ok = await this.dialog.confirm({
+      title: this.i18n.t('Order %d SMS for €%d?', p.sms, p.price_eur),
+      message: this.i18n.t('SMS you order can’t be given back here. Write to us and we will take them off for you.'),
+      confirm: this.i18n.t('Order the SMS'),
+    });
+    if (!ok) {
+      return;
+    }
+    this.busy.set('sms');
+    this.smsSaved.set({});
+    try {
+      const saved = await this.api.post<{ message: string; sms: Sms }>('user/sms', { sms: p.sms });
+      this.sms.set(saved.sms);
+      this.smsSaved.set({ ok: saved.message });
+    } catch (e) {
+      this.smsSaved.set({ errors: apiErrors(e) });
+    } finally {
+      this.busy.set(null);
+    }
   }
 
   private async loadStorage(): Promise<void> {

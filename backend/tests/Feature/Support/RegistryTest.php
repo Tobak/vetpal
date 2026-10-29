@@ -18,12 +18,21 @@ class RegistryTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * Columns the app keeps itself, beside the fields: nothing types them into
+     * a form, so they are not Registry fields on purpose (here, when the
+     * owner was last told about an appointment — App\Services\NotifyService).
+     * Every other column of a Registry table must be a field.
+     */
+    private const APP_COLUMNS = ['appointments' => ['sms_sent_at', 'email_sent_at']];
+
     public function test_every_table_and_field_exists_in_the_database(): void
     {
         foreach (Registry::TABLES as $table => $m) {
             $this->assertTrue(Schema::hasTable($table), "table $table");
             $userColumns = ['user_id', ...array_map([Tenant::class, 'linkUser'], array_keys(Tenant::CLEARED_LINKS[$table] ?? []))];
-            $this->assertEqualsCanonicalizing([...array_keys($m['fields']), ...$userColumns], Schema::getColumnListing($table), "columns of $table");
+            $this->assertEqualsCanonicalizing([...array_keys($m['fields']), ...$userColumns, ...self::APP_COLUMNS[$table] ?? []],
+                Schema::getColumnListing($table), "columns of $table");
         }
     }
 

@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use RuntimeException;
 
@@ -11,6 +12,25 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
         $this->guardTestDatabases();
+        $this->dontAskAboutBreaches();
+    }
+
+    /**
+     * App\Support\PasswordPolicy refuses a password that has turned up in a
+     * known breach, which means asking haveibeenpwned.com. Tests answer that
+     * every password is fine instead, so none of them reaches the network and
+     * none depends on it; the refusal itself is checked by binding a verifier
+     * that says the opposite (ProfileControllerTest).
+     */
+    protected function dontAskAboutBreaches(): void
+    {
+        $this->app->bind(UncompromisedVerifier::class, fn () => new class implements UncompromisedVerifier
+        {
+            public function verify($data): bool
+            {
+                return true;
+            }
+        });
     }
 
     /**

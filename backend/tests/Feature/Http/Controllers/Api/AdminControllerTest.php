@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers\Api;
 
 use App\Models\User;
+use App\Services\SmsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -22,8 +23,8 @@ class AdminControllerTest extends TestCase
         app()->setLocale('en');
         $this->seedClinic(); // vet@example.com: a clinic
         $this->admin = User::factory()->create(['email' => 'admin@example.com']);
-        $this->admin->is_admin = true;
-        $this->admin->save();
+        // As App\Console\Commands\MakeAdmin leaves one: an administrator, on the trial.
+        $this->admin->forceFill(['is_admin' => true, 'plan' => 'trial'])->save();
     }
 
     /** A question from the server, answered right (the answer read from its token, as only the server can). */
@@ -109,7 +110,9 @@ class AdminControllerTest extends TestCase
         $this->assertSame([1, 1, 'basic', true, false], [$clinic['owners'], $clinic['patients'], $clinic['plan'], $clinic['active'], $clinic['is_admin']]);
 
         $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['plan' => 'clinic'])->assertOk()->assertJsonPath('data.plan', 'clinic');
-        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['plan' => 'trial'])->assertOk()->assertJsonPath('data.plan', 'trial');
+        // Any paid plan, both ways; a trial is not one of them once it has changed
+        // plan (test_a_trial_is_only_for_the_start_of_a_subscription).
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['plan' => 'pro'])->assertOk()->assertJsonPath('data.plan', 'pro');
         $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['plan' => 'gold'])->assertUnprocessable();
         $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->admin->id}", ['active' => false])->assertUnprocessable(); // not oneself
 
@@ -123,6 +126,44 @@ class AdminControllerTest extends TestCase
         $this->postJson('/api/login', ['email' => 'vet@example.com', 'password' => 'secret-pass'], ['Referer' => 'http://localhost/'])
             ->assertForbidden()->assertJsonPath('message', 'This account is deactivated. Contact us to activate it.');
         $this->assertSame(1, DB::table('patients')->where('user_id', $this->user->id)->count());
+    }
+
+    /**
+     * The trial belongs to the start of a subscription: an account can be put on
+     * one while it has never changed plan, and never again afterwards. An
+     * administrator is on it permanently and is not moved off it at all.
+     */
+    public function test_a_trial_is_only_for_the_start_of_a_subscription(): void
+    {
+        $patch = fn (User $account, array $values) => $this->actingAs($this->admin)
+            ->patchJson("/api/admin/accounts/{$account->id}", $values);
+        $clinic = fn () => collect($this->actingAs($this->admin)->getJson('/api/admin/accounts')->assertOk()->json('data'))
+            ->firstWhere('email', 'vet@example.com');
+
+        // A new account has never changed plan, so the trial is still open to it.
+        $this->assertTrue($clinic()['can_trial']);
+        $patch($this->user, ['plan' => 'trial'])->assertOk()->assertJsonPath('data.plan', 'trial');
+        // Having been given one, it has changed plan: that was its trial.
+        $this->assertFalse($clinic()['can_trial']);
+
+        // It subscribes, and from then on the trial is over for good.
+        $patch($this->user, ['plan' => 'clinic'])->assertOk()->assertJsonPath('data.plan', 'clinic');
+        $patch($this->user, ['plan' => 'trial'])->assertUnprocessable()
+            ->assertJsonPath('message', 'A trial is only for the start of a subscription, and this account has already changed plan.');
+        $patch($this->user, ['plan' => 'pro'])->assertOk(); // any paid plan still goes
+        $patch($this->user, ['plan' => 'trial'])->assertUnprocessable();
+        $this->assertSame('pro', $this->user->fresh()->plan);
+
+        // An administrator is on the trial and is never moved off it.
+        $this->assertSame('trial', $this->admin->fresh()->plan);
+        $this->assertFalse(collect($this->actingAs($this->admin)->getJson('/api/admin/accounts')->json('data'))
+            ->firstWhere('email', 'admin@example.com')['can_trial']);
+        foreach (['basic', 'clinic', 'pro'] as $plan) {
+            $patch($this->admin, ['plan' => $plan])->assertUnprocessable()
+                ->assertJsonPath('message', 'An administrator stays on the trial plan.');
+        }
+        $patch($this->admin, ['plan' => 'trial'])->assertOk(); // where it already is
+        $this->assertSame('trial', $this->admin->fresh()->plan);
     }
 
     /** What each clinic's files take, against what it may take, and giving one account more room. */
@@ -238,6 +279,84 @@ class AdminControllerTest extends TestCase
             $patch(['paid_blocks' => $bad])->assertUnprocessable();
         }
         $this->assertSame(2, $this->user->fresh()->paid_blocks);
+    }
+
+    /**
+     * The SMS an account was given and has sent. We see all three numbers, give
+     * it more and take some back; the clinic never sees what it has sent, and
+     * what it has sent is never rewritten.
+     */
+    public function test_the_sms_an_account_was_given_and_has_sent(): void
+    {
+        $patch = fn (array $values) => $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", $values);
+        $clinic = fn () => collect($this->actingAs($this->admin)->getJson('/api/admin/accounts')->assertOk()->json('data'))
+            ->firstWhere('email', 'vet@example.com');
+        $this->actingAs($this->admin)->getJson('/api/admin/accounts')->assertOk()
+            ->assertJsonPath('sms_packages.1', ['sms' => 500, 'price_eur' => 27])
+            ->assertJsonPath('max_sms', 1000000);
+
+        // Nothing given, nothing sent.
+        $this->assertSame([0, 0, 0], [$clinic()['sms_credits'], $clinic()['sms_used'], $clinic()['sms_left']]);
+
+        // A package given. SMS are paid for once, so the monthly rate doesn't move.
+        $patch(['add_sms' => 500])->assertOk()
+            ->assertJsonPath('data.sms_credits', 500)->assertJsonPath('data.sms_left', 500)
+            ->assertJsonPath('data.monthly_rate_eur', 15);
+        $patch(['add_sms' => 100])->assertOk()->assertJsonPath('data.sms_left', 600);
+
+        // What it has sent is ours to see, and what it has left follows it.
+        app(SmsService::class)->spend($this->user->id, 420);
+        $this->assertSame([600, 420, 180], [$clinic()['sms_credits'], $clinic()['sms_used'], $clinic()['sms_left']]);
+
+        // Taking some back stops at what it has already sent.
+        $patch(['add_sms' => -1000])->assertOk()
+            ->assertJsonPath('data.sms_credits', 420)->assertJsonPath('data.sms_used', 420)->assertJsonPath('data.sms_left', 0);
+
+        // Not a total, and not nothing: anything that isn't a whole number to add is refused.
+        foreach ([0, 2.5, 'some', null, 1000001, -1000001] as $bad) {
+            $patch(['add_sms' => $bad])->assertUnprocessable();
+        }
+        $this->assertSame([420, 420], [(int) $this->user->fresh()->sms_credits, (int) $this->user->fresh()->sms_used]);
+
+        // A clinic can't give itself any.
+        $this->api()->patchJson("/api/admin/accounts/{$this->user->id}", ['add_sms' => 1000])->assertForbidden();
+        $this->assertSame(420, (int) $this->user->fresh()->sms_credits);
+
+        // Every change of them is a line in the account's log, newest first.
+        $rows = $this->actingAs($this->admin)->getJson("/api/admin/accounts/{$this->user->id}/log")->assertOk()->json('data');
+        $this->assertSame(['sms', 'sms', 'sms'], array_column($rows, 'kind'));
+        $this->assertSame([['600', '420'], ['500', '600'], ['0', '500']], array_map(fn ($r) => [$r['from'], $r['to']], $rows));
+        $this->assertSame([15, 15, 15], array_column($rows, 'monthly_rate_eur'));
+        $this->assertSame([false, false, false], array_column($rows, 'by_self'));
+        $this->assertSame($this->admin->name, $rows[0]['by']);
+    }
+
+    /**
+     * The charging periods an administrator reads for one account: the same
+     * figures the clinic sees in its own settings (the sums themselves are
+     * Tests\Feature\Services\BillingServiceTest).
+     */
+    public function test_an_administrator_reads_an_accounts_periods(): void
+    {
+        // Something to bill: Clinic, with two blocks of space sold to it.
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}",
+            ['plan' => 'clinic', 'paid_blocks' => 2])->assertOk();
+
+        $bills = $this->actingAs($this->admin)->getJson("/api/admin/accounts/{$this->user->id}/bills")->assertOk()->json('data');
+        $this->assertNotEmpty($bills);
+        // The period that is running comes first, from the day it entered Clinic.
+        $this->assertSame(date('Y-m-d'), $bills[0]['from']);
+        $this->assertTrue($bills[0]['estimate']);
+        $this->assertSame('clinic', $bills[0]['plan']);
+        // The parts add up to the total, and there is something to pay.
+        $month = $bills[0];
+        $this->assertSame((float) $month['total_eur'],
+            round((float) $month['plan_eur'] + (float) $month['space_eur'] + (float) $month['sms_eur'], 2));
+        $this->assertGreaterThan(0, (float) $month['total_eur']);
+
+        // Administrators only, and only an account we have.
+        $this->api()->getJson("/api/admin/accounts/{$this->user->id}/bills")->assertForbidden();
+        $this->actingAs($this->admin)->getJson('/api/admin/accounts/99999/bills')->assertNotFound();
     }
 
     /** The log an administrator reads per account: plan and space changes, newest first. */

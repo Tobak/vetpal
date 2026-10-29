@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\AuthService;
 use App\Services\ImpersonationService;
+use App\Support\PasswordPolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -37,7 +38,8 @@ class AuthController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'string', 'email', 'max:255'],
-            'password' => ['required', 'string', 'min:8', 'max:255', 'confirmed'],
+            // The same policy as everywhere else (App\Support\PasswordPolicy).
+            'password' => [...PasswordPolicy::rules(mb_strtolower(trim((string) $request->input('email'))), (string) $request->input('name')), 'confirmed'],
         ]);
         $user = $this->auth->register($request, trim($data['name']), mb_strtolower(trim($data['email'])), $data['password']);
         if (! $user) {
