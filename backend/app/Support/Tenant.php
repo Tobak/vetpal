@@ -33,6 +33,7 @@ final class Tenant
      */
     public const CLEARED_LINKS = [
         'clinical_history' => ['appointment_id' => 'appointments'],
+        'reminders' => ['veterinarian_id' => 'veterinarians'],
         'medications' => ['record_id' => 'clinical_history'],
         'stock_usage' => ['batch_id' => 'stock_batches'],
         'attachments' => ['record_id' => 'clinical_history'],

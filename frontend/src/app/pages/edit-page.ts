@@ -16,6 +16,7 @@ import { WeightChart } from '../shared/weight-chart';
 import { Attachments } from '../shared/attachments';
 import { PatientPhoto } from '../shared/patient-photo';
 import { RecordTable } from '../shared/record-table';
+import { Section } from '../shared/section';
 import { MaterialRow, VisitMaterials } from '../shared/visit-materials';
 
 type Values = Record<string, string | null>;
@@ -31,7 +32,8 @@ type Values = Record<string, string | null>;
  */
 @Component({
   selector: 'app-edit-page',
-  imports: [RouterLink, Combobox, DatePicker, RecordTable, Attachments, PatientPhoto, VisitMaterials, CurrentMedications, PetGovSummary, WeightChart],
+  imports: [RouterLink, Combobox, DatePicker, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
+    PetGovSummary, WeightChart],
   templateUrl: './edit-page.html',
 })
 export class EditPage {
@@ -57,6 +59,26 @@ export class EditPage {
     .filter(([, f]) => !f.only_if || Object.entries(f.only_if)
       .every(([other, wanted]) => ([] as (string | null | undefined)[]).concat(wanted).includes(this.values()[other])))
     .map(([name, f]) => ({ name, f })));
+  /**
+   * The form in parts: the record's own fields first (under Details), then one
+   * folding section per `section` the fields name, in the order those first
+   * appear. All of them start folded, so each says how many of its fields are
+   * filled in — a folded part still tells whether there is anything in it. One
+   * holding a required field that is still empty (a new record's Details) stays
+   * open: hidden, the browser refuses to save without saying why.
+   */
+  protected groups = computed(() => {
+    const sections = [...new Set(this.fields().map(fd => fd.f.section ?? ''))].sort((a, b) => (a ? 1 : 0) - (b ? 1 : 0));
+    return sections.map(section => {
+      const fields = this.fields().filter(fd => (fd.f.section ?? '') === section);
+      return {
+        section,
+        fields,
+        filled: fields.filter(fd => (this.values()[fd.name] ?? '') !== '').length,
+        mustFill: fields.some(fd => fd.f.required && !this.values()[fd.name]),
+      };
+    });
+  });
   protected returnUrl = computed(() => safeReturn(this.query().get('return'), `/records/${this.table()}`));
   /**
    * The same address as a parsed tree, for Cancel's link: a routerLink given

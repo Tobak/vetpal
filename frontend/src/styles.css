@@ -95,6 +95,18 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 .toolbar .search { flex: 0 1 16rem; }
 .section { margin-top: 2rem; margin-bottom: .5rem; }
 
+/* The folding parts of a record's card (shared/section.ts): the headline is a
+   button with a ▾ / ▸ arrow, and what it holds is hidden while folded. */
+app-section { display: block; }
+.card-section { margin-top: 2rem; }
+.section-head { margin: 1.5rem 0 .75rem; }
+.card-section > .section-head { margin-top: 0; }
+.section-head > button { display: flex; align-items: center; gap: .4rem; width: 100%; padding: 0 0 .35rem; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: inherit; text-align: left; }
+.section-head > button:hover, .section-head > button:focus-visible { color: var(--accent); }
+.section-head .fold-arrow { width: .9em; color: var(--muted); font-size: .85em; }
+.section-head > button:hover .fold-arrow, .section-head > button:focus-visible .fold-arrow { color: var(--accent); }
+.section-head small { font-weight: 400; font-size: .85rem; }
+
 /* Data tables fit the page width: text wraps onto new lines inside its
    column, and long unbroken values (emails, microchips) may break anywhere,
    so columns can shrink as far as needed. Low-priority columns are hidden on

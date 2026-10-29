@@ -28,13 +28,16 @@ class NotificationRepositoryTest extends TestCase
         $this->assertCount(201 * 6, $q[3]['bindings']);
     }
 
-    public function test_due_between_joins_reminder_pet_and_owner(): void
+    public function test_due_between_joins_reminder_vet_pet_and_owner(): void
     {
         $q = $this->captureQueries(fn () => (new NotificationRepository)->dueBetween('2026-10-21', '2026-10-28'));
         $sql = $this->sqlOf($q);
         // Joined on the code and the user: codes repeat between users.
         $this->assertStringContainsString('inner join `reminders` as `r` on `r`.`reminder_id` = `n`.`reminder_id` and `r`.`user_id` = `n`.`user_id`', $sql);
         $this->assertStringContainsString('inner join `owners` as `o` on `o`.`owner_id` = `p`.`owner_id` and `o`.`user_id` = `p`.`user_id`', $sql);
+        // The vet is optional, so a reminder without one still shows.
+        $this->assertStringContainsString('left join `veterinarians` as `v` on `v`.`veterinarian_id` = `r`.`veterinarian_id` and `v`.`user_id` = `r`.`user_id`', $sql);
+        $this->assertStringContainsString('`v`.`name` as `vet`', $sql);
         $this->assertStringContainsString('where `n`.`user_id` = ? and `n`.`due_date` between ? and ? order by `n`.`due_date` asc', $sql);
         $this->assertStringContainsString('(select count(*) from `notifications` as `s` where `s`.`user_id` = `n`.`user_id` and `s`.`reminder_id` = `n`.`reminder_id` and `s`.`due_date` <= `n`.`due_date`) as `number`', $sql);
         $this->assertStringContainsString('(select count(*) from `notifications` as `t` where `t`.`user_id` = `n`.`user_id` and `t`.`reminder_id` = `n`.`reminder_id`) as `total`', $sql);

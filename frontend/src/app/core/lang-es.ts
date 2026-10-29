@@ -4,6 +4,9 @@
  * English string.
  */
 export const LANG_ES: Record<string, string> = {
+  "Details": "Datos",
+  "Health": "Salud",
+  "Registry details": "Datos del registro",
   "What happens:": "Qué pasará:",
   "Merge": "Fusionar",
   "Merge into": "Fusionar con",

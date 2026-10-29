@@ -23,7 +23,6 @@ export interface MaterialRow {
   imports: [Combobox, Icon],
   template: `
     <div class="visit-materials">
-      <h2 class="h6">{{ meta.tableLabel('stock_usage') }}</h2>
       @if (rows().length) {
         <div class="material-rows">
           <div class="material-row material-head d-none d-md-grid">

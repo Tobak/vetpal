@@ -58,6 +58,10 @@ use LogicException;
  *   only_if     [field => value or [values]]: only while that other field has (one of) those values
  *               (shown in the form, kept when saved); otherwise it is emptied (a sterilization date
  *               once "sterilized" is No)
+ *   section     the form puts it under this folding headline instead of the fields a card
+ *               always shows (English; translated in the UI). The sections come in the order
+ *               they first appear, each holding every field that names it, wherever it sits
+ *               here — so a field keeps its place among the list columns.
  *   past        date: can't be in the future (a sterilization date, a date of death)
  *   future      enum: ['when' => a datetime field, 'options' => codes] — the only
  *               options allowed while that time is still ahead
@@ -99,9 +103,9 @@ final class Registry
                 // What pet.gov.gr also asks for: a landline beside the mobile, the municipality and postal code.
                 'landline' => ['type' => 'phone', 'label' => 'Landline', 'list' => false],
                 'vat_number' => ['type' => 'vat', 'label' => 'VAT number', 'show' => 'md'],
-                'address' => ['type' => 'text', 'show' => 'xl', 'hint' => 'Street and number'],
-                'municipality' => ['type' => 'text', 'label' => 'Municipality', 'list' => false],
-                'postal_code' => ['type' => 'text', 'label' => 'Postal code', 'list' => false],
+                'address' => ['type' => 'text', 'show' => 'xl', 'hint' => 'Street and number', 'section' => 'Address'],
+                'municipality' => ['type' => 'text', 'label' => 'Municipality', 'list' => false, 'section' => 'Address'],
+                'postal_code' => ['type' => 'text', 'label' => 'Postal code', 'list' => false, 'section' => 'Address'],
             ],
         ],
         'species' => [
@@ -151,26 +155,33 @@ final class Registry
                 'date_of_birth' => ['type' => 'date', 'show' => 'xl', 'past' => true],
                 'color' => ['type' => 'text', 'label' => 'Colour', 'show' => 'xl'],
                 'microchip' => ['type' => 'text', 'show' => 'xl'],
-                'passport_number' => ['type' => 'text', 'label' => 'Passport number', 'list' => false],
-                'mother_microchip' => ['type' => 'text', 'label' => 'Mother\'s microchip', 'list' => false],
                 'rabies_vaccinated_on' => ['type' => 'date', 'label' => 'Last rabies vaccination', 'list' => false,
-                    'not_before' => 'date_of_birth', 'past' => true],
+                    'not_before' => 'date_of_birth', 'past' => true, 'section' => 'Health'],
                 // A carrier of a serious disease; empty: none.
                 'serious_disease' => ['type' => 'enum', 'options' => ['rabies' => 'Rabies', 'leishmaniasis' => 'Leishmaniasis', 'other' => 'Other disease'],
-                    'label' => 'Serious disease', 'list' => false, 'hint' => 'Empty: not a carrier'],
-                'serious_disease_other' => ['type' => 'text', 'label' => 'Which disease', 'list' => false, 'only_if' => ['serious_disease' => 'other']],
+                    'label' => 'Serious disease', 'list' => false, 'hint' => 'Empty: not a carrier', 'section' => 'Health'],
+                'serious_disease_other' => ['type' => 'text', 'label' => 'Which disease', 'list' => false, 'only_if' => ['serious_disease' => 'other'],
+                    'section' => 'Health'],
                 'disease_tested_on' => ['type' => 'date', 'label' => 'Last test', 'list' => false,
-                    'only_if' => ['serious_disease' => ['rabies', 'leishmaniasis', 'other']], 'not_before' => 'date_of_birth', 'past' => true],
-                'antibody_titer' => ['type' => 'text', 'label' => 'Antibody titre', 'list' => false, 'only_if' => ['serious_disease' => 'leishmaniasis']],
+                    'only_if' => ['serious_disease' => ['rabies', 'leishmaniasis', 'other']], 'not_before' => 'date_of_birth', 'past' => true,
+                    'section' => 'Health'],
+                'antibody_titer' => ['type' => 'text', 'label' => 'Antibody titre', 'list' => false, 'only_if' => ['serious_disease' => 'leishmaniasis'],
+                    'section' => 'Health'],
                 'hereditary_conditions' => ['type' => 'text', 'label' => 'Hereditary conditions', 'list' => false,
-                    'hint' => 'That make breeding dangerous; empty: none'],
-                'mutilated' => ['type' => 'enum', 'options' => ['yes' => 'Yes', 'no' => 'No'], 'label' => 'Mutilated', 'list' => false],
-                'special_features' => ['type' => 'textarea', 'label' => 'Special features', 'list' => false,
+                    'hint' => 'That make breeding dangerous; empty: none', 'section' => 'Health'],
+                'died_on' => ['type' => 'date', 'label' => 'Date of death', 'list' => false, 'not_before' => 'date_of_birth', 'past' => true,
+                    'section' => 'Health'],
+                'passport_number' => ['type' => 'text', 'label' => 'Passport number', 'list' => false, 'section' => 'Registry details'],
+                'mother_microchip' => ['type' => 'text', 'label' => 'Mother\'s microchip', 'list' => false, 'section' => 'Registry details'],
+                'mutilated' => ['type' => 'enum', 'options' => ['yes' => 'Yes', 'no' => 'No'], 'label' => 'Mutilated', 'list' => false,
+                    'section' => 'Registry details'],
+                'special_features' => ['type' => 'textarea', 'label' => 'Special features', 'list' => false, 'section' => 'Registry details',
                     'hint' => 'Hereditary or acquired features that identify the animal'],
                 'special_role' => ['type' => 'enum', 'options' => ['breeding' => 'Breeding animal', 'assistance' => 'Assistance animal',
-                    'working' => 'Working dog', 'therapy' => 'Therapy animal'], 'label' => 'Special status', 'list' => false],
-                'breeding_approval' => ['type' => 'text', 'label' => 'Breeding approval number', 'list' => false, 'only_if' => ['special_role' => 'breeding']],
-                'died_on' => ['type' => 'date', 'label' => 'Date of death', 'list' => false, 'not_before' => 'date_of_birth', 'past' => true],
+                    'working' => 'Working dog', 'therapy' => 'Therapy animal'], 'label' => 'Special status', 'list' => false,
+                    'section' => 'Registry details'],
+                'breeding_approval' => ['type' => 'text', 'label' => 'Breeding approval number', 'list' => false, 'only_if' => ['special_role' => 'breeding'],
+                    'section' => 'Registry details'],
             ],
         ],
         'veterinarians' => [
@@ -237,6 +248,9 @@ final class Registry
                 'reminder_id' => ['type' => 'text', 'required' => true, 'show' => 'md'],
                 'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'show_parent' => 'owner_id'],
                 'title' => ['type' => 'text', 'required' => true],
+                // The vet it is for; shown with every occurrence on the dashboard. A
+                // deleted vet only loses the link: the pet is still due its reminder.
+                'veterinarian_id' => ['type' => 'fk', 'ref' => 'veterinarians', 'label' => 'Vet', 'on_delete' => 'set null', 'show' => 'lg'],
                 'start_date' => ['type' => 'date', 'required' => true, 'label' => 'First date'],
                 'every_days' => ['type' => 'integer', 'min' => 0, 'max' => NotificationService::MAX_DAYS, 'default' => 0, 'label' => 'Every (days)', 'show' => 'md'],
                 'every_months' => ['type' => 'integer', 'min' => 0, 'max' => NotificationService::MAX_MONTHS, 'default' => 0, 'label' => 'Every (months)', 'show' => 'md'],

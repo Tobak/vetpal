@@ -117,11 +117,11 @@ class NotificationServiceTest extends TestCase
         // The day it is read on decides what can still be sent, so hold it still.
         Carbon::setTestNow('2026-10-21 09:00:00');
         $this->notifications->shouldReceive('dueBetween')->once()->with('2026-10-21', '2026-10-28')->andReturn([
-            (object) ['id' => '5', 'due_date' => '2026-10-21', 'reminder_id' => 'R001', 'title' => 'Εμβόλιο', 'notes' => null,
+            (object) ['id' => '5', 'due_date' => '2026-10-21', 'reminder_id' => 'R001', 'title' => 'Εμβόλιο', 'notes' => null, 'vet' => 'Δρ. Νίκος',
                 'patient_id' => 'P001', 'patient' => 'Λούνα', 'owner_id' => 'O001', 'owner' => 'Μαρία', 'owner_phone' => '6900000001',
                 'owner_email' => 'maria@example.com', 'number' => '2', 'total' => '3',
                 'sms_sent_at' => '2026-10-20 18:04:11', 'email_sent_at' => null],
-            (object) ['id' => '6', 'due_date' => '2026-10-28', 'reminder_id' => 'R002', 'title' => 'Αποπαρασίτωση', 'notes' => 'χάπι',
+            (object) ['id' => '6', 'due_date' => '2026-10-28', 'reminder_id' => 'R002', 'title' => 'Αποπαρασίτωση', 'notes' => 'χάπι', 'vet' => null,
                 'patient_id' => 'P002', 'patient' => 'Μίλο', 'owner_id' => 'O002', 'owner' => 'Νίκος', 'owner_phone' => null,
                 'owner_email' => null, 'number' => '1', 'total' => '1',
                 'sms_sent_at' => null, 'email_sent_at' => null],
@@ -132,7 +132,7 @@ class NotificationServiceTest extends TestCase
         // With what the owner has been told about this occurrence, to the minute, and
         // whether more can be sent: this one is due today and its owner has both a
         // mobile and an email (App\Support\Notifiable).
-        $this->assertSame(['id' => 5, 'due_date' => '2026-10-21', 'days_left' => 0, 'number' => 2, 'total' => 3, 'reminder_id' => 'R001', 'title' => 'Εμβόλιο', 'notes' => null,
+        $this->assertSame(['id' => 5, 'due_date' => '2026-10-21', 'days_left' => 0, 'number' => 2, 'total' => 3, 'reminder_id' => 'R001', 'title' => 'Εμβόλιο', 'notes' => null, 'vet' => 'Δρ. Νίκος',
             'patient_id' => 'P001', 'patient' => 'Λούνα', 'owner_id' => 'O001', 'owner' => 'Μαρία', 'owner_phone' => '6900000001',
             'can_sms' => true, 'can_email' => true, 'reach_sms' => true, 'reach_email' => true,
             'sms_sent_at' => '2026-10-20 18:04', 'email_sent_at' => null], $shown[0]);

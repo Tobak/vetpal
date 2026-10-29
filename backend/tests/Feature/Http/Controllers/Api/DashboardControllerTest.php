@@ -65,13 +65,17 @@ class DashboardControllerTest extends TestCase
     public function test_notifications_due_within_a_week_of_the_date(): void
     {
         $patient = $this->makePatient();
-        $this->api()->postJson('/api/records/reminders', ['patient_id' => $patient->patient_id, 'title' => 'Εμβόλιο', 'start_date' => '2026-11-10', 'every_years' => '1'])->assertCreated();
+        $vet = $this->create('veterinarians', ['name' => 'Δρ. Νίκος Ιωάννου', 'status' => 'active']);
+        $this->api()->postJson('/api/records/reminders', ['patient_id' => $patient->patient_id, 'title' => 'Εμβόλιο', 'start_date' => '2026-11-10',
+            'every_years' => '1', 'veterinarian_id' => $vet->veterinarian_id])->assertCreated();
 
         $this->api()->getJson('/api/dashboard?date=2026-11-02')->assertJsonCount(0, 'notifications');
         $this->api()->getJson('/api/dashboard?date=2026-11-03')->assertJsonCount(1, 'notifications')
             ->assertJsonPath('notifications.0.due_date', '2026-11-10')->assertJsonPath('notifications.0.days_left', 7)
             ->assertJsonPath('notifications.0.title', 'Εμβόλιο')->assertJsonPath('notifications.0.patient', 'Λούνα')
             ->assertJsonPath('notifications.0.owner_phone', '306900000001')
+            // The vet the reminder is for, shown with every one of its occurrences.
+            ->assertJsonPath('notifications.0.vet', 'Δρ. Νίκος Ιωάννου')
             ->assertJsonPath('notifications.0.number', 1)->assertJsonPath('notifications.0.total', 51);
         $this->api()->getJson('/api/dashboard?date=2026-11-11')->assertJsonCount(0, 'notifications'); // expired
         $this->api()->getJson('/api/dashboard?date=2027-11-10')->assertJsonPath('notifications.0.days_left', 0) // next year's

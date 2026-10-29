@@ -136,6 +136,8 @@ class NotificationService
             'reminder_id' => $n->reminder_id,
             'title' => $n->title,
             'notes' => $n->notes,
+            // The vet the reminder is for, by name (null: none chosen, or the vet is gone).
+            'vet' => $n->vet,
             'patient_id' => $n->patient_id,
             'patient' => $n->patient,
             // The owner by code as well as by name: the dashboard links to their card.

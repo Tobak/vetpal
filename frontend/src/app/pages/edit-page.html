@@ -22,8 +22,14 @@
     @if (photoFor(); as patient) {
       <app-patient-photo [patientId]="patient" />
     }
-    <div class="row g-3">
-      @for (fd of fields(); track fd.name) {
+    <div class="form-fields">
+    @for (g of groups(); track g.section) {
+      <!-- The record's own fields under Details, the rest under their own headline; all folded
+           to begin with, except one still holding an empty required field (a new record). -->
+      <app-section [key]="table() + '.' + (g.section || 'details')" [heading]="i18n.t(g.section || 'Details')"
+                   [count]="g.filled || null" [keepOpen]="g.mustFill">
+      <div class="row g-3">
+      @for (fd of g.fields; track fd.name) {
         <div [class]="fd.f.type === 'textarea' ? 'col-12' : 'col-md-6'">
           <label class="form-label" [for]="'f-' + fd.name">
             {{ meta.fieldLabel(table(), fd.name) }}
@@ -130,10 +136,16 @@
           }
         </div>
       }
+      </div>
+      </app-section>
+    }
     </div>
     </div>
     @if (isVisit()) {
-      <app-visit-materials [recordId]="id()" [(rows)]="materials" />
+      <!-- The materials used, saved with the visit: a folding part of its card like the rest. -->
+      <app-section [key]="'clinical_history.materials'" [heading]="meta.tableLabel('stock_usage')" [count]="materials().length">
+        <app-visit-materials [recordId]="id()" [(rows)]="materials" />
+      </app-section>
     }
     <div class="d-flex gap-2 mt-3">
       <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? i18n.t('Saving…') : i18n.t('Save') }}</button>
@@ -180,26 +192,29 @@
 
   <!-- Lab results, imaging, letters: all of a patient's, or one visit's. -->
   @if (filesFor(); as f) {
-    <div class="toolbar section">
-      <h2 class="h5">{{ i18n.t('Files') }}</h2>
-    </div>
-    <app-attachments [patientId]="f.patient" [recordId]="f.record" />
+    <app-section class="card-section" [key]="table() + '.files'" [heading]="i18n.t('Files')">
+      <app-attachments [patientId]="f.patient" [recordId]="f.record" />
+    </app-section>
   }
 
+  <!-- Each list of related records folds away; its table stays in the page, so the
+       number in the headline is right whether it is open or not. -->
   @for (ch of children(); track ch.table) {
-    <div class="toolbar section">
-      <h2 class="h5">{{ meta.tableLabel(ch.table) }} <small class="muted">({{ childTotals()[ch.table] ?? 0 }})</small></h2>
-      @if ((childTotals()[ch.table] ?? 0) > 0) {
-        <a [routerLink]="['/records', ch.table]" [queryParams]="viewAllParams(ch.fk)">
-          {{ (childTotals()[ch.table] ?? 0) > meta.pageSize ? i18n.t('View all %d', childTotals()[ch.table] ?? 0) : i18n.t('Open list') }} →
-        </a>
-      }
-      @if (ch.table === 'clinical_history' && photoFor(); as patient) {
-        <app-weight-chart [patientId]="patient" [patientName]="stored()?.['name'] ?? ''" />
-      }
-      <a class="btn btn-primary btn-sm" [routerLink]="['/records', ch.table, 'new']" [queryParams]="childParams(ch.table, ch.fk)">+ {{ i18n.t('Add') }}</a>
-    </div>
-    <app-record-table [table]="ch.table" [filters]="childFilters()[ch.table]" [sortable]="false" [lazy]="false"
-                      (totalChange)="setChildTotal(ch.table, $event.total)" />
+    <app-section class="card-section" [key]="table() + '.' + ch.table" [heading]="meta.tableLabel(ch.table)"
+                 [count]="childTotals()[ch.table] ?? 0">
+      <div class="toolbar">
+        @if ((childTotals()[ch.table] ?? 0) > 0) {
+          <a [routerLink]="['/records', ch.table]" [queryParams]="viewAllParams(ch.fk)">
+            {{ (childTotals()[ch.table] ?? 0) > meta.pageSize ? i18n.t('View all %d', childTotals()[ch.table] ?? 0) : i18n.t('Open list') }} →
+          </a>
+        }
+        @if (ch.table === 'clinical_history' && photoFor(); as patient) {
+          <app-weight-chart [patientId]="patient" [patientName]="stored()?.['name'] ?? ''" />
+        }
+        <a class="btn btn-primary btn-sm ms-auto" [routerLink]="['/records', ch.table, 'new']" [queryParams]="childParams(ch.table, ch.fk)">+ {{ i18n.t('Add') }}</a>
+      </div>
+      <app-record-table [table]="ch.table" [filters]="childFilters()[ch.table]" [sortable]="false" [lazy]="false"
+                        (totalChange)="setChildTotal(ch.table, $event.total)" />
+    </app-section>
   }
 }

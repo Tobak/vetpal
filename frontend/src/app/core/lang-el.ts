@@ -4,6 +4,9 @@
  * original app’s lang_el.php, plus strings added in the Angular version.
  */
 export const LANG_EL: Record<string, string> = {
+  "Details": "Στοιχεία",
+  "Health": "Υγεία",
+  "Registry details": "Στοιχεία μητρώου",
   "What happens:": "Τι θα γίνει:",
   "Merge": "Συγχώνευση",
   "Merge into": "Συγχώνευση με",

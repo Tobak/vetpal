@@ -16,7 +16,9 @@ class NotificationRepositoryTest extends TestCase
     {
         $this->seedClinic();
         $patient = $this->makePatient();
-        $r1 = $this->create('reminders', ['patient_id' => $patient->patient_id, 'title' => 'Β', 'start_date' => '2026-01-01']);
+        $vet = $this->create('veterinarians', ['name' => 'Δρ. Νίκος Ιωάννου', 'status' => 'active']);
+        $r1 = $this->create('reminders', ['patient_id' => $patient->patient_id, 'title' => 'Β', 'start_date' => '2026-01-01',
+            'veterinarian_id' => $vet->veterinarian_id]);
         $r2 = $this->create('reminders', ['patient_id' => $patient->patient_id, 'title' => 'Α', 'start_date' => '2026-01-01']);
         $repo = new NotificationRepository;
 
@@ -28,6 +30,8 @@ class NotificationRepositoryTest extends TestCase
         $due = $repo->dueBetween('2026-01-01', '2026-01-08');
         $this->assertSame([['2026-01-02', 'Β'], ['2026-01-03', 'Α']], array_map(fn ($n) => [$n->due_date, $n->title], $due));
         $this->assertSame(['Λούνα', 'Μαρία Παπαδοπούλου'], [$due[0]->patient, $due[0]->owner]);
+        // The vet by name, and nothing where the reminder names none: the left join keeps the row.
+        $this->assertSame(['Δρ. Νίκος Ιωάννου', null], [$due[0]->vet, $due[1]->vet]);
         $this->assertSame([[1, 2], [1, 1]], array_map(fn ($n) => [(int) $n->number, (int) $n->total], $due));
         $this->assertSame([[2, 2]], array_map(fn ($n) => [(int) $n->number, (int) $n->total], $repo->dueBetween('2026-01-09', '2026-01-09')));
         $this->assertSame(3, DB::table('notifications')->count());

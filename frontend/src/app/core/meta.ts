@@ -32,6 +32,8 @@ export interface FieldMeta {
   decimals?: number;
   /** A note under the field, in English (translated). */
   hint?: string;
+  /** The form puts it under this folding headline (English, translated) instead of the fields a card always shows. */
+  section?: string;
   /** date: can't be earlier than this other date field (sterilized after birth). */
   not_before?: string;
   /** false: in the form only, not a column of the list. */

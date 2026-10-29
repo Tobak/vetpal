@@ -62,9 +62,12 @@ class NotificationRepository
 
     /**
      * Notifications due between two dates (inclusive), with the reminder's
-     * title and notes, the pet and its owner, by due date. `number` is the
-     * notification's place among its reminder's (1 = the first date) and
+     * title, notes and vet, the pet and its owner, by due date. `number` is
+     * the notification's place among its reminder's (1 = the first date) and
      * `total` how many the reminder has.
+     *
+     * The vet is optional, so it is joined on the left; on the reminder's own
+     * user, which Tenant keeps equal to the link's copy of it.
      *
      * @return array<int, object>
      */
@@ -74,9 +77,10 @@ class NotificationRepository
             ->join('reminders as r', fn ($j) => Tenant::on($j, 'r.reminder_id', 'n.reminder_id'))
             ->join('patients as p', fn ($j) => Tenant::on($j, 'p.patient_id', 'n.patient_id'))
             ->join('owners as o', fn ($j) => Tenant::on($j, 'o.owner_id', 'p.owner_id'))
+            ->leftJoin('veterinarians as v', fn ($j) => Tenant::on($j, 'v.veterinarian_id', 'r.veterinarian_id'))
             ->whereBetween('n.due_date', [$from, $to])
             ->orderBy('n.due_date')->orderBy('p.name')->orderBy('n.id')
-            ->select('n.id', 'n.due_date', 'n.reminder_id', 'r.title', 'r.notes', 'n.patient_id',
+            ->select('n.id', 'n.due_date', 'n.reminder_id', 'r.title', 'r.notes', 'v.name as vet', 'n.patient_id',
                 'p.name as patient', 'o.owner_id', 'o.name as owner', 'o.phone as owner_phone', 'o.email as owner_email',
                 'n.sms_sent_at', 'n.email_sent_at')
             ->selectSub(fn ($q) => $q->from('notifications as s')->selectRaw('count(*)')

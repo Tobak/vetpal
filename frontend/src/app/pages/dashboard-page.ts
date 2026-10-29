@@ -35,6 +35,8 @@ interface Dashboard {
   notifications: {
     /** number of total: its place in the reminder's series (2/3). */
     id: number; due_date: string; days_left: number; number: number; total: number; reminder_id: string; title: string; notes: string | null;
+    /** The vet the reminder is for; null when none was chosen. */
+    vet: string | null;
     patient_id: string; patient: string; owner_id: string; owner: string; owner_phone: string | null;
     /** When the owner was last told about this occurrence, per channel; null: not yet. */
     sms_sent_at: string | null; email_sent_at: string | null;
@@ -133,6 +135,7 @@ type Channel = 'sms' | 'email';
               <th>{{ i18n.t('Reminder') }}</th>
               <th>{{ i18n.t('Patient') }}</th>
               <th class="d-none d-md-table-cell">{{ i18n.t('Owner') }}</th>
+              <th class="d-none d-lg-table-cell">{{ i18n.t('Vet') }}</th>
               <th class="text-nowrap">SMS</th>
               <th class="text-nowrap">Email</th>
             </tr>
@@ -156,6 +159,8 @@ type Channel = 'sms' | 'email';
                 <td class="d-none d-md-table-cell">
                   <a [routerLink]="['/records/owners', n.owner_id]" [queryParams]="returnParams()">{{ n.owner }}</a>@if (n.owner_phone) { · {{ n.owner_phone }} }
                 </td>
+                <!-- The vet the reminder is for, as the appointments list below shows one. -->
+                <td class="d-none d-lg-table-cell">{{ n.vet }}</td>
                 <!-- Telling the owner about this occurrence: a tick and «Resend» once they have been told. -->
                 <td class="text-nowrap">
                   <app-notify-button channel="sms" about="notification" [id]="n.id" (sent)="recount()"
@@ -167,7 +172,7 @@ type Channel = 'sms' | 'email';
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="6" class="muted">{{ i18n.t('Nothing due in the next 7 days.') }}</td></tr>
+              <tr><td colspan="7" class="muted">{{ i18n.t('Nothing due in the next 7 days.') }}</td></tr>
             }
           </tbody>
         </table>
