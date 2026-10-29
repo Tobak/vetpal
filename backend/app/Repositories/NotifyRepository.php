@@ -6,37 +6,78 @@ use App\Support\Tenant;
 
 /**
  * Whether the owner has been told about an appointment or about one
- * occurrence of a reminder, by SMS and by email (sms_sent_at, email_sent_at).
+ * occurrence of a reminder, by SMS and by email (sms_sent_at, email_sent_at),
+ * and whether they could be told at all: when it is due, and how the owner
+ * can be reached (App\Support\Notifiable).
  *
  * The two things that can be notified, and the two channels, are the constant
  * maps below: a caller names one of their keys, never a table or a column, so
  * nothing from a request can reach the SQL as an identifier. Rows are found
- * through Tenant, so one clinic can never mark another's.
+ * through Tenant, so one clinic can never read or mark another's.
  */
 class NotifyRepository
 {
-    /** What can be notified: its table and the column its key is in. */
+    /**
+     * What can be notified: its table, the column its key is in, the column
+     * saying when it is due, and what a row must be for a whole day of them
+     * to go out at once (a cancelled appointment is not reminded of; every
+     * occurrence of a reminder is one).
+     */
     public const ABOUT = [
-        'appointment' => ['appointments', 'appointment_id'],
-        'notification' => ['notifications', 'id'],
+        'appointment' => ['appointments', 'appointment_id', 'start_time', ['status' => 'scheduled']],
+        'notification' => ['notifications', 'id', 'due_date', []],
     ];
 
     /** How the owner was told, and the column that remembers it. */
     public const CHANNELS = ['sms' => 'sms_sent_at', 'email' => 'email_sent_at'];
 
-    /** When this one was notified through each channel; null when there is no such row in this clinic. */
-    public function sentAt(string $about, string $id): ?object
+    /**
+     * One thing to notify about, with what the rules need: when it is due, the
+     * owner's email and phone, and when they were last told either way. Null
+     * when this clinic has no such row.
+     */
+    public function find(string $about, string $id): ?object
     {
-        [$table, $key] = self::ABOUT[$about];
+        [$table, $key, $due] = self::ABOUT[$about];
 
-        return Tenant::table($table)->where($key, $id)->first(array_values(self::CHANNELS));
+        return Tenant::table("$table as r")
+            ->join('patients as p', fn ($j) => Tenant::on($j, 'p.patient_id', 'r.patient_id'))
+            ->join('owners as o', fn ($j) => Tenant::on($j, 'o.owner_id', 'p.owner_id'))
+            ->where("r.$key", $id)
+            ->select('r.sms_sent_at', 'r.email_sent_at', "r.$due as due_at",
+                'o.name as owner', 'o.email as owner_email', 'o.phone as owner_phone')
+            ->first();
+    }
+
+    /**
+     * Everything of one kind due between $from and $to (inclusive), with what
+     * the rules need, in the order the dashboard shows it. This is what a
+     * whole day's worth goes out from (App\Services\NotifyService::sendAll):
+     * a day of appointments, the next few days of reminders' occurrences.
+     *
+     * @return array<int, object>
+     */
+    public function due(string $about, string $from, string $to): array
+    {
+        [$table, $key, $due, $only] = self::ABOUT[$about];
+
+        return Tenant::table("$table as r")
+            ->join('patients as p', fn ($j) => Tenant::on($j, 'p.patient_id', 'r.patient_id'))
+            ->join('owners as o', fn ($j) => Tenant::on($j, 'o.owner_id', 'p.owner_id'))
+            ->whereBetween("r.$due", [$from, $to])
+            // The columns come from ABOUT above, never from a request; the values are bound.
+            ->where(array_combine(array_map(fn (string $c) => "r.$c", array_keys($only)), $only))
+            ->orderBy("r.$due")->orderBy("r.$key")
+            ->select("r.$key as id", 'r.sms_sent_at', 'r.email_sent_at', "r.$due as due_at",
+                'o.name as owner', 'o.email as owner_email', 'o.phone as owner_phone')
+            ->get()->all();
     }
 
     /**
      * Mark it as notified at $at through $channel, leaving the other channel
      * as it was. Nothing is returned: the row is looked up before this
-     * (sentAt), and a count of changed rows would be 0 for a stamp that is
-     * the same to the second as the one already there.
+     * (find), and a count of changed rows would be 0 for a stamp that is the
+     * same to the second as the one already there.
      */
     public function stamp(string $about, string $id, string $channel, string $at): void
     {

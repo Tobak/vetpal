@@ -6,7 +6,8 @@ import { Icon } from './icons';
 /**
  * The app's confirmation dialog (see core/dialog.ts). Cancel has the focus
  * when it opens, so Enter alone never deletes; Esc or a click outside
- * cancels; Tab stays inside. Focus returns where it was afterwards.
+ * cancels; Tab stays inside — over the boxes a question may carry as well as
+ * its buttons. Focus returns where it was afterwards.
  */
 @Component({
   selector: 'app-confirm-dialog',
@@ -32,6 +33,21 @@ import { Icon } from './icons';
                       <li>{{ line }}</li>
                     }
                   </ul>
+                </div>
+              }
+              <!-- Boxes to tick with the answer: telling the owner it is off. -->
+              @if (d.choices?.length) {
+                <div class="dialog-choices">
+                  @if (d.choicesTitle) {
+                    <strong>{{ d.choicesTitle }}</strong>
+                  }
+                  @for (c of d.choices; track c.key) {
+                    <label class="form-check">
+                      <input class="form-check-input" type="checkbox"
+                             [checked]="dialog.picked().includes(c.key)" (change)="dialog.toggle(c.key)">
+                      <span class="form-check-label">{{ c.label }}</span>
+                    </label>
+                  }
                 </div>
               }
             </div>
@@ -72,9 +88,9 @@ export class ConfirmDialog {
     if (this.dialog.open()) this.dialog.close(false);
   }
 
-  /** Keep Tab between the dialog's buttons. */
+  /** Keep Tab inside the dialog: its boxes, then its buttons. */
   protected trap(event: Event): void {
-    const buttons = [...(this.box()?.nativeElement.querySelectorAll<HTMLElement>('button') ?? [])];
+    const buttons = [...(this.box()?.nativeElement.querySelectorAll<HTMLElement>('input, button') ?? [])];
     if (!buttons.length) return;
     const back = (event as KeyboardEvent).shiftKey;
     const at = buttons.indexOf(document.activeElement as HTMLElement);

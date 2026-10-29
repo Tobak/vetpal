@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Repositories\NotificationRepository;
 use App\Repositories\RecordRepository;
+use App\Support\Notifiable;
 use App\Support\Registry;
 use Carbon\CarbonImmutable;
 
@@ -137,8 +138,14 @@ class NotificationService
             'notes' => $n->notes,
             'patient_id' => $n->patient_id,
             'patient' => $n->patient,
+            // The owner by code as well as by name: the dashboard links to their card.
+            'owner_id' => $n->owner_id,
             'owner' => $n->owner,
             'owner_phone' => $n->owner_phone,
+            // Whether the owner can be told about it at all: not once the day is gone,
+            // and not without an email or a mobile number to reach them on.
+            'can_sms' => Notifiable::can('sms', $n->due_date, $n->owner_email, $n->owner_phone),
+            'can_email' => Notifiable::can('email', $n->due_date, $n->owner_email, $n->owner_phone),
             // When the owner was told about this occurrence, per channel (null: not yet).
             'sms_sent_at' => $n->sms_sent_at === null ? null : substr((string) $n->sms_sent_at, 0, 16),
             'email_sent_at' => $n->email_sent_at === null ? null : substr((string) $n->email_sent_at, 0, 16),

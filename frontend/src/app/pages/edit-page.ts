@@ -7,6 +7,7 @@ import { Dialog } from '../core/dialog';
 import { RecordDelete } from '../core/record-delete';
 import { I18n } from '../core/i18n';
 import { FieldMeta, Meta, Option } from '../core/meta';
+import { NotifyOff } from '../core/notify-off';
 import { Combobox } from '../shared/combobox';
 import { CurrentMedications } from '../shared/current-medications';
 import { DatePicker } from '../shared/date-picker';
@@ -42,6 +43,7 @@ export class EditPage {
   private flash = inject(Flash);
   private deleter = inject(RecordDelete);
   private dialog = inject(Dialog);
+  private off = inject(NotifyOff);
 
   private params = toSignal(this.route.paramMap, { requireSync: true });
   private query = toSignal(this.route.queryParamMap, { requireSync: true });
@@ -341,6 +343,11 @@ export class EditPage {
     this.errors.set([]);
     const table = this.table();
     try {
+      // Calling it off (an appointment set to Cancelled): ask about telling the
+      // owner while there is still a chance to say no. Cancelling the question
+      // saves nothing at all.
+      const tell = await this.askCalledOff();
+      if (tell === null) return;
       // A visit goes with its materials (one transaction: a refused row saves nothing).
       const [path, body] = this.isVisit() ? ['visits', { ...this.values(), materials: this.materials() }] : [`records/${table}`, this.values()];
       const r = this.isNew()
@@ -350,7 +357,9 @@ export class EditPage {
       if (this.isVisit()) {
         ['stock_usage', 'stock_batches', 'products'].forEach(t => this.meta.invalidate(t));
       }
-      this.flash.next(r.message);
+      // Only now that it really is off: the record is still there to be marked.
+      const told = await this.off.tell(this.m().notify?.about, this.id()!, tell);
+      this.flash.next([r.message, ...told.said].join(' '), told.failed ? 'warning' : 'success');
       this.router.navigateByUrl(this.returnUrl());
     } catch (e) {
       this.errors.set(apiErrors(e));
@@ -358,6 +367,31 @@ export class EditPage {
     } finally {
       this.saving.set(false);
     }
+  }
+
+  /**
+   * A record being called off — an appointment whose status is being set to
+   * Cancelled: the channels the clinic picked for telling the owner. Empty
+   * when there is nothing to ask (not an appointment, cancelled already, or an
+   * owner who was never told about it / can't be reached any more), and null
+   * when the question itself was cancelled — then nothing is saved either.
+   */
+  private async askCalledOff(): Promise<string[] | null> {
+    const off = this.m().notify?.off;
+    const stored = this.stored();
+    if (!off || this.isNew() || !stored) return [];
+    const isOff = (v: Values): boolean => Object.entries(off).every(([field, value]) => v[field] === value);
+    if (!isOff(this.values()) || isOff(stored)) return []; // not being called off right now
+    const choices = this.off.choices(await this.off.offer(this.table(), this.id()!, this.m().notify!.about));
+    if (!choices.length) return [];
+    const answer = await this.dialog.ask({
+      title: this.i18n.t(`Cancel the ${this.m().singular.toLowerCase()} «%s»?`, this.describeStored()),
+      choices,
+      choicesTitle: this.off.title(),
+      confirm: this.i18n.t('Save'),
+    });
+
+    return answer.ok ? answer.picked : null;
   }
 
   /** A new related record: linked here — and to this record's patient when it has one too (a visit's medication). */

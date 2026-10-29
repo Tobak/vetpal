@@ -8,6 +8,7 @@ use App\Repositories\AppointmentRepository;
 use App\Repositories\RecordRepository;
 use App\Services\DashboardService;
 use App\Services\NotificationService;
+use App\Services\NotifyService;
 use App\Services\StockService;
 use App\Services\StorageService;
 use App\Support\Registry;
@@ -43,23 +44,31 @@ class DashboardServiceTest extends TestCase
         $stock->shouldReceive('alerts')->once()
             ->withArgs(fn (CarbonImmutable $d) => $d->format('Y-m-d') === $from)->andReturn(['low' => [], 'expiring' => [['batch_id' => 'L001']]]);
 
-        return new DashboardService($records, $repo, $notifications, $stock, Mockery::mock(StorageService::class));
+        // What the two «tell everyone» buttons would send from the same day.
+        $notify = Mockery::mock(NotifyService::class);
+        $notify->shouldReceive('pending')->once()->with($from)->andReturn(['date' => $from, 'days' => 5]);
+
+        return new DashboardService($records, $repo, $notifications, $stock, Mockery::mock(StorageService::class), $notify);
     }
 
     public function test_counts_every_table_and_lists_the_next_ten_from_today_by_default(): void
     {
         $a = new Appointment(['appointment_id' => 'A001', 'start_time' => '2026-10-22 10:15:00', 'reason' => 'Έλεγχος',
             'email_sent_at' => '2026-10-21 08:30:00']);
-        $a->setRelation('patient', new Patient(['name' => 'Λούνα']));
+        $a->setRelation('patient', new Patient(['patient_id' => 'P001', 'name' => 'Λούνα']));
         $a->setRelation('veterinarian', null);
 
         $summary = $this->serviceListingFrom(now()->format('Y-m-d'), [$a])->summary();
         $this->assertSame(now()->format('Y-m-d'), $summary['date']);
         $this->assertSame(array_flip(array_keys(Registry::TABLES)), $summary['counts']);
-        // With what the owner has been told about it: by email, not by SMS.
-        $this->assertSame([['id' => 'A001', 'start_time' => '2026-10-22 10:15', 'patient' => 'Λούνα', 'reason' => 'Έλεγχος',
-            'vet' => null, 'sms_sent_at' => null, 'email_sent_at' => '2026-10-21 08:30']], $summary['upcoming']);
+        // With what the owner has been told about it (by email, not by SMS) and
+        // whether anything more can be: not with that time behind us and no owner
+        // to reach (App\Support\Notifiable).
+        $this->assertSame([['id' => 'A001', 'start_time' => '2026-10-22 10:15', 'patient_id' => 'P001', 'patient' => 'Λούνα', 'reason' => 'Έλεγχος',
+            'vet' => null, 'can_sms' => false, 'can_email' => false,
+            'sms_sent_at' => null, 'email_sent_at' => '2026-10-21 08:30']], $summary['upcoming']);
         $this->assertSame([['id' => 1]], $summary['notifications']);
+        $this->assertSame(['date' => now()->format('Y-m-d'), 'days' => 5], $summary['notify']);
         $this->assertSame(['low' => [], 'expiring' => [['batch_id' => 'L001']]], $summary['stock']);
     }
 

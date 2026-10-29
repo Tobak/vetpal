@@ -30,7 +30,8 @@ class RecordControllerTest extends TestCase
             'appointment_id' => 'A999', // ignored: IDs are generated
             'patient_id' => $patient->patient_id, 'start_time' => '2026-10-21T10:00', 'status' => 'scheduled',
         ])->assertCreated()->assertJsonPath('data.appointment_id', 'A001')->assertJsonPath('data.start_time', '2026-10-21 10:00:00')
-            ->assertJsonPath('message', 'Record A001 created.');
+            // The message names the kind of record, not just "record".
+            ->assertJsonPath('message', 'Appointment A001 created.');
         $this->assertDatabaseMissing('appointments', ['appointment_id' => 'A999']);
     }
 
@@ -293,7 +294,7 @@ class RecordControllerTest extends TestCase
         $this->api()->getJson("/api/records/owners/$patient->owner_id/delete-preview")->assertOk()
             ->assertJsonPath('counts', ['patients' => 1, 'appointments' => 1, 'clinical_history' => 1, 'reminders' => 1])
             ->assertJsonPath('files', 1);
-        $this->api()->deleteJson("/api/records/owners/$patient->owner_id")->assertOk()->assertJsonPath('message', 'Record deleted.');
+        $this->api()->deleteJson("/api/records/owners/$patient->owner_id")->assertOk()->assertJsonPath('message', 'Owner O001 deleted.');
 
         foreach (['owners', 'patients', 'appointments', 'clinical_history', 'reminders', 'notifications', 'attachments'] as $table) {
             $this->assertDatabaseCount($table, 0);

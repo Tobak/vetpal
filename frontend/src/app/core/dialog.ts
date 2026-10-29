@@ -13,29 +13,62 @@ export interface ConfirmOptions {
   confirm: string;
   /** A destructive action: red button and icon. */
   danger?: boolean;
+  /** Boxes to tick along with the answer (telling the owner an appointment is off). */
+  choices?: ConfirmChoice[];
+  /** The heading over them. */
+  choicesTitle?: string;
+}
+
+/** One box in the question; `checked` opens it ticked. */
+export interface ConfirmChoice {
+  key: string;
+  label: string;
+  checked?: boolean;
+}
+
+/** Confirmed or not, and which boxes were ticked (none when it was cancelled). */
+export interface ConfirmAnswer {
+  ok: boolean;
+  picked: string[];
 }
 
 interface OpenDialog extends ConfirmOptions {
-  resolve: (ok: boolean) => void;
+  resolve: (answer: ConfirmAnswer) => void;
 }
 
 /**
  * Confirmations in the app's own dialog (shared/confirm-dialog.ts, placed
  * once in app.html) instead of the browser's confirm(): `await
  * dialog.confirm({...})` is true when confirmed, false when cancelled.
+ *
+ * A question can carry boxes to tick as well (`choices`): `await
+ * dialog.ask({...})` then says both what was answered and what was ticked —
+ * whether the owner is to be told that their appointment is off.
  */
 @Injectable({ providedIn: 'root' })
 export class Dialog {
   readonly open = signal<OpenDialog | null>(null);
+  /** The keys ticked in the question on screen. */
+  readonly picked = signal<string[]>([]);
 
   confirm(options: ConfirmOptions): Promise<boolean> {
-    this.open()?.resolve(false); // a newer question replaces an unanswered one
+    return this.ask(options).then(answer => answer.ok);
+  }
+
+  ask(options: ConfirmOptions): Promise<ConfirmAnswer> {
+    this.open()?.resolve({ ok: false, picked: [] }); // a newer question replaces an unanswered one
+    this.picked.set((options.choices ?? []).filter(c => c.checked).map(c => c.key));
     return new Promise(resolve => this.open.set({ ...options, resolve }));
+  }
+
+  /** Tick or untick one of the boxes. */
+  toggle(key: string): void {
+    this.picked.update(picked => (picked.includes(key) ? picked.filter(k => k !== key) : [...picked, key]));
   }
 
   close(ok: boolean): void {
     const dialog = this.open();
     this.open.set(null);
-    dialog?.resolve(ok);
+    dialog?.resolve({ ok, picked: ok ? this.picked() : [] });
   }
 }

@@ -17,6 +17,16 @@ use Illuminate\Http\Request;
  * (A001…, or an occurrence's number). Sending again is allowed on purpose —
  * the stamp is the last time the owner was told — and is what the "Resend"
  * button does. Nothing actually leaves yet: see App\Services\NotifyService.
+ *
+ * And a whole day at once, from the dashboard's two buttons:
+ *   POST /notify/all/{sms|email}  {date, fallback}
+ * everyone not yet told about that day's appointments and the reminders due
+ * over the five days from it; `fallback` also writes to the owners that
+ * channel can't reach, through the other one. How many that would be is in
+ * the dashboard's own payload (`notify`), so the buttons say it beforehand.
+ *
+ * And what the question before calling something off may offer:
+ *   GET /notify/offer/{table}/{id}  {sms, email}
  */
 class NotifyController extends Controller
 {
@@ -32,6 +42,45 @@ class NotifyController extends Controller
     public function email(Request $request): JsonResponse
     {
         return response()->json(['message' => __('Email sent.'), ...$this->send($request, 'email')]);
+    }
+
+    /**
+     * A whole day at once. The reply says what went — by each channel, since
+     * the fallback sends some of both — and what the clinic has left; what
+     * couldn't be paid for is named rather than passed over, so nobody
+     * believes an owner was written to who wasn't.
+     */
+    public function all(Request $request, string $channel): JsonResponse
+    {
+        $sent = $this->notify->sendAll($request->user(), $channel, $request->input('date'), $request->input('fallback'));
+        $said = [];
+        if ($sent['sms'] > 0) {
+            $said[] = __('SMS sent: :count.', ['count' => $sent['sms']]);
+        }
+        if ($sent['email'] > 0) {
+            $said[] = __('Emails sent: :count.', ['count' => $sent['email']]);
+        }
+        if ($said === []) {
+            $said[] = __('Nothing to send: every owner has already been told.');
+        }
+        if ($sent['unpaid'] > 0) {
+            $said[] = __('No SMS left: :count were not sent.', ['count' => $sent['unpaid']]);
+        } elseif ($sent['sms_left'] !== null) {
+            $said[] = __(':count SMS left.', ['count' => $sent['sms_left']]);
+        }
+
+        return response()->json(['message' => implode(' ', $said), ...$sent]);
+    }
+
+    /**
+     * Which channels the app may offer for telling the owner that this record
+     * is off, before it is cancelled or deleted: both false unless they have
+     * already been told about it, and then only the ones that still reach
+     * them. Nothing is sent and nothing is counted by asking.
+     */
+    public function offer(string $table, string $id): JsonResponse
+    {
+        return response()->json($this->notify->offer($table, $id));
     }
 
     /** What the two have in common; what may be sent is checked by App\Services\NotifyService. */

@@ -1,10 +1,13 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Api } from '../core/api';
+import { Api, apiErrors } from '../core/api';
+import { Dialog } from '../core/dialog';
+import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Meta } from '../core/meta';
 import { DatePicker } from '../shared/date-picker';
+import { Icon } from '../shared/icons';
 import { NotifyButton } from '../shared/notify-button';
 import { TableEmblem } from '../shared/table-emblem';
 import { fileSize } from '../shared/sizes';
@@ -13,15 +16,28 @@ interface Dashboard {
   date: string;
   counts: Partial<Record<string, number>>;
   /** `sms_sent_at` / `email_sent_at`: when the owner was last told about it ('Y-m-d H:i'), null until then. */
-  upcoming: { id: string; start_time: string; patient: string | null; reason: string | null; vet: string | null;
-    sms_sent_at: string | null; email_sent_at: string | null }[];
+  upcoming: { id: string; start_time: string; patient_id: string | null; patient: string | null; reason: string | null; vet: string | null;
+    sms_sent_at: string | null; email_sent_at: string | null; can_sms: boolean; can_email: boolean }[];
+  /**
+   * What the two «tell everyone» buttons would send from this date, counted
+   * by the very rules that would send it (the backend's NotifyService): for
+   * each channel, `messages` go by it, and `fallback` is what the other
+   * channel would add for the owners it can't reach.
+   */
+  notify: {
+    date: string; until: string; days: number;
+    sms: { messages: number; fallback: number };
+    email: { messages: number; fallback: number };
+  };
   /** Reminders' notifications due from the date to a week later. */
   notifications: {
     /** number of total: its place in the reminder's series (2/3). */
     id: number; due_date: string; days_left: number; number: number; total: number; reminder_id: string; title: string; notes: string | null;
-    patient_id: string; patient: string; owner: string; owner_phone: string | null;
+    patient_id: string; patient: string; owner_id: string; owner: string; owner_phone: string | null;
     /** When the owner was last told about this occurrence, per channel; null: not yet. */
     sms_sent_at: string | null; email_sent_at: string | null;
+    /** Whether either could reach the owner at all (the day gone, or no email / no mobile number). */
+    can_sms: boolean; can_email: boolean;
   }[];
   /** How full the clinic's file space is; `warn` from 80% on, `full` when nothing more can be uploaded. */
   storage?: { used: number; limit: number; percent: number; warn: boolean; full: boolean };
@@ -31,6 +47,9 @@ interface Dashboard {
     expiring: { batch_id: string; lot_number: string; expiry_date: string; quantity: number; product_id: string; name: string; unit: string | null; days_left: number }[];
   };
 }
+
+/** The two ways an owner is told, here as on the buttons themselves. */
+type Channel = 'sms' | 'email';
 
 /**
  * / and /?date=YYYY-MM-DD — record counts and the next scheduled appointments
@@ -42,7 +61,7 @@ interface Dashboard {
  */
 @Component({
   selector: 'app-dashboard-page',
-  imports: [RouterLink, DatePicker, TableEmblem, NotifyButton],
+  imports: [RouterLink, DatePicker, TableEmblem, NotifyButton, Icon],
   template: `
     <h1 class="h3">{{ i18n.t('Dashboard') }}</h1>
     @if (data(); as d) {
@@ -67,6 +86,29 @@ interface Dashboard {
             </a>
           </div>
         }
+      </div>
+      <!-- Telling everyone at once, about both lists below: the day's appointments
+           and the reminders of the days ahead. The buttons say how many messages
+           that is before they are pressed, and the box adds the owners that
+           channel can't reach through the other one, number and all. -->
+      <div class="card card-body mb-4">
+        <h2 class="h5">{{ i18n.t('Tell the owners') }}</h2>
+        <p class="mb-2">{{ caption() }}</p>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" id="notify-fallback"
+                 [checked]="fallback()" (change)="fallback.set($any($event.target).checked)">
+          <label class="form-check-label" for="notify-fallback">
+            {{ i18n.t('Write the other way to an owner this one can’t reach (no mobile number, or no email).') }}
+          </label>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-outline-primary" [disabled]="!!busy() || !sms().total" (click)="sendAll('sms')">
+            <app-icon name="sms" /> {{ sms().label }}
+          </button>
+          <button type="button" class="btn btn-outline-primary" [disabled]="!!busy() || !email().total" (click)="sendAll('email')">
+            <app-icon name="email" /> {{ email().label }}
+          </button>
+        </div>
       </div>
       <div class="toolbar section">
         <h2 class="h5">{{ i18n.t('Notifications') }} <small class="muted">({{ i18n.t('%d days', notificationDays) }})</small></h2>
@@ -106,15 +148,18 @@ interface Dashboard {
                   @if (n.notes) { <div class="form-text">{{ n.notes }}</div> }
                 </td>
                 <td><a [routerLink]="['/records/patients', n.patient_id]">{{ n.patient }}</a></td>
-                <td class="d-none d-md-table-cell">{{ n.owner }}@if (n.owner_phone) { · {{ n.owner_phone }} }</td>
+                <!-- The owner by name, opening their card; their phone follows it. -->
+                <td class="d-none d-md-table-cell">
+                  <a [routerLink]="['/records/owners', n.owner_id]" [queryParams]="returnParams()">{{ n.owner }}</a>@if (n.owner_phone) { · {{ n.owner_phone }} }
+                </td>
                 <!-- Telling the owner about this occurrence: a tick and «Resend» once they have been told. -->
                 <td class="text-nowrap">
-                  <app-notify-button channel="sms" about="notification" [id]="n.id"
-                                     [sentAt]="n.sms_sent_at" [label]="n.patient + ' · ' + n.title" />
+                  <app-notify-button channel="sms" about="notification" [id]="n.id" (sent)="recount()"
+                                     [sentAt]="n.sms_sent_at" [can]="n.can_sms" [label]="n.patient + ' · ' + n.title" />
                 </td>
                 <td class="text-nowrap">
-                  <app-notify-button channel="email" about="notification" [id]="n.id"
-                                     [sentAt]="n.email_sent_at" [label]="n.patient + ' · ' + n.title" />
+                  <app-notify-button channel="email" about="notification" [id]="n.id" (sent)="recount()"
+                                     [sentAt]="n.email_sent_at" [can]="n.can_email" [label]="n.patient + ' · ' + n.title" />
                 </td>
               </tr>
             } @empty {
@@ -216,17 +261,22 @@ interface Dashboard {
             @for (a of d.upcoming; track a.id) {
               <tr>
                 <td><a [routerLink]="['/records/appointments', a.id]" [queryParams]="returnParams()">{{ a.start_time }}</a></td>
-                <td>{{ a.patient }}</td>
+                <!-- The patient by name, opening their card. -->
+                <td>
+                  @if (a.patient_id) {
+                    <a [routerLink]="['/records/patients', a.patient_id]" [queryParams]="returnParams()">{{ a.patient }}</a>
+                  } @else { {{ a.patient }} }
+                </td>
                 <td class="d-none d-md-table-cell">{{ a.reason }}</td>
                 <td class="d-none d-sm-table-cell">{{ a.vet }}</td>
                 <!-- Telling the owner about this appointment: a tick and «Resend» once they have been told. -->
                 <td class="text-nowrap">
-                  <app-notify-button channel="sms" about="appointment" [id]="a.id"
-                                     [sentAt]="a.sms_sent_at" [label]="(a.patient ?? '') + ' · ' + a.start_time" />
+                  <app-notify-button channel="sms" about="appointment" [id]="a.id" (sent)="recount()"
+                                     [sentAt]="a.sms_sent_at" [can]="a.can_sms" [label]="(a.patient ?? '') + ' · ' + a.start_time" />
                 </td>
                 <td class="text-nowrap">
-                  <app-notify-button channel="email" about="appointment" [id]="a.id"
-                                     [sentAt]="a.email_sent_at" [label]="(a.patient ?? '') + ' · ' + a.start_time" />
+                  <app-notify-button channel="email" about="appointment" [id]="a.id" (sent)="recount()"
+                                     [sentAt]="a.email_sent_at" [can]="a.can_email" [label]="(a.patient ?? '') + ' · ' + a.start_time" />
                 </td>
               </tr>
             } @empty {
@@ -242,11 +292,17 @@ export class DashboardPage {
   protected i18n = inject(I18n);
   protected meta = inject(Meta);
   private api = inject(Api);
+  private dialog = inject(Dialog);
+  private flash = inject(Flash);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private query = toSignal(this.route.queryParamMap, { requireSync: true });
 
   protected data = signal<Dashboard | null>(null);
+  /** Also write the other way to the owners one channel can't reach: off until asked for. */
+  protected fallback = signal(false);
+  /** The channel being sent, while it is: both buttons wait for it. */
+  protected busy = signal<Channel | null>(null);
   protected tables = [...this.meta.names(false), ...this.meta.names(true)];
   protected readonly today = ymd(new Date());
   /** For the space warning. */
@@ -261,11 +317,79 @@ export class DashboardPage {
   /** The week the appointments card opens the calendar on: the date the dashboard shows. */
   protected calendarParams = computed(() => ({ week: this.data()?.date ?? this.today }));
 
+  /** What the two buttons would do, and what each says it will send. */
+  protected sms = computed(() => this.plan('sms'));
+  protected email = computed(() => this.plan('email'));
+  /** The same sentence over the buttons and in the question they ask. */
+  protected caption = computed(() => this.i18n.t(
+    'One message per owner who hasn’t been told yet: the appointments of %s, and the reminders due up to %s.',
+    this.data()?.notify.date ?? '', this.data()?.notify.until ?? ''));
+
   constructor() {
     effect(() => {
       const date = this.date();
-      untracked(() => this.api.get<Dashboard>('dashboard', { date }).then(d => this.data.set(d)));
+      untracked(() => this.load(date));
     });
+  }
+
+  /**
+   * Tell every owner at once through one channel. Asked once more first: it
+   * writes to people and spends the clinic's SMS, and a message is not taken
+   * back. Afterwards the dashboard is read again in the background, so the
+   * ticks, the times and the two numbers all come from one answer — and change
+   * where they stand, without the page being loaded over again.
+   */
+  protected async sendAll(channel: Channel): Promise<void> {
+    const plan = channel === 'sms' ? this.sms() : this.email();
+    const ok = await this.dialog.confirm({
+      title: this.i18n.t('Send %d messages?', plan.total),
+      message: this.caption(),
+      confirm: this.i18n.t('Send them'),
+    });
+    if (!ok) {
+      return;
+    }
+    this.busy.set(channel);
+    try {
+      const sent = await this.api.post<{ message: string }>(`notify/all/${channel}`,
+        { date: this.data()?.notify.date, fallback: this.fallback() });
+      this.flash.next(sent.message);
+      await this.recount();
+    } catch (e) {
+      this.flash.next(apiErrors(e)[0], 'danger');
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  /**
+   * What a channel's button would send: its own messages as the server
+   * counted them, and the other channel's on top when the box is ticked —
+   * which is what makes the number change with it.
+   */
+  private plan(channel: Channel): { total: number; label: string } {
+    const counts = this.data()?.notify[channel] ?? { messages: 0, fallback: 0 };
+    const other = this.fallback() ? counts.fallback : 0;
+    const label = channel === 'sms'
+      ? (other ? this.i18n.t('Send %d SMS and %d emails', counts.messages, other) : this.i18n.t('Send %d SMS', counts.messages))
+      : (other ? this.i18n.t('Send %d emails and %d SMS', counts.messages, other) : this.i18n.t('Send %d emails', counts.messages));
+
+    return { total: counts.messages + other, label };
+  }
+
+  private async load(date: string): Promise<void> {
+    this.data.set(await this.api.get<Dashboard>('dashboard', { date }));
+  }
+
+  /**
+   * One message sent changes what the two buttons would still send, so the
+   * dashboard is read again — the server counts those numbers by the very
+   * rules that send them, and nothing else may. In the background: no loading
+   * screen, so the lists stay where they are and only the numbers and ticks
+   * move.
+   */
+  protected async recount(): Promise<void> {
+    this.data.set(await this.api.get<Dashboard>('dashboard', { date: this.date() }, true));
   }
 
   /**

@@ -41,6 +41,12 @@ class AppointmentRepository
 
     private function withNames()
     {
-        return Appointment::query()->with(['patient:patient_id,name', 'veterinarian:veterinarian_id,name']);
+        // The owner comes along for the notify buttons: whether an SMS or an email
+        // could reach them at all (App\Support\Notifiable).
+        return Appointment::query()->with([
+            'patient:user_id,patient_id,name,owner_id',
+            'patient.owner:user_id,owner_id,email,phone',
+            'veterinarian:veterinarian_id,name',
+        ]);
     }
 }

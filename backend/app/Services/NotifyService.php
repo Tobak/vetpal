@@ -5,6 +5,10 @@ namespace App\Services;
 use App\Exceptions\RecordException;
 use App\Models\User;
 use App\Repositories\NotifyRepository;
+use App\Support\Notifiable;
+use App\Support\Registry;
+use Carbon\CarbonImmutable;
+use DateTimeImmutable;
 
 /**
  * Telling an animal's owner about an appointment, or about one occurrence of
@@ -15,16 +19,39 @@ use App\Repositories\NotifyRepository;
  * purpose rather than by accident. Sending again overwrites the stamp: it is
  * the last time we told them, not the first.
  *
+ * Nothing goes out about something that has already passed, and nothing goes
+ * out where the owner can't be reached that way — no email means no email, and
+ * no Greek or Cypriot mobile number means no SMS (App\Support\Notifiable, which
+ * the calendar and the dashboard ask as well, so a button that would be refused
+ * is never offered in the first place).
+ *
  * An SMS is counted against what the clinic has (App\Services\SmsService);
  * email is in every plan and costs nothing (plans.txt). Neither actually
  * leaves yet — there is no SMS provider and MAIL_MAILER=log — so this counts
  * the SMS, marks the row, and does nothing else. When either is connected,
  * this is where the message is handed over.
+ *
+ * A whole day's worth goes out at once from the dashboard's two buttons
+ * (sendAll), and pending() is what they say they will do before they are
+ * pressed: the same rules, counted rather than sent.
+ *
+ * And when something is called off — an appointment cancelled or deleted —
+ * the owner can be told that too, but only one who has already been told
+ * about it some way: offer() is what the question before it may put, and
+ * calledOff() what it does once the record is gone (nothing left to mark).
  */
 class NotifyService
 {
     /** Record IDs are at most this long (App\Support\Registry::ID_LENGTH); a notification's is a number. */
     private const MAX_ID = 30;
+
+    /**
+     * How far a day's sending reaches into the reminders: that day and the
+     * four after it — the appointments are that one day's only, since an
+     * owner is reminded of an appointment the day it happens, while a
+     * reminder is a thing to book, which wants a few days' notice.
+     */
+    public const DAYS = 5;
 
     public function __construct(private NotifyRepository $rows, private SmsService $sms) {}
 
@@ -34,7 +61,7 @@ class NotifyService
      *
      * @return array{about: string, id: string, channel: string, sent_at: string, sms_left: int|null}
      *
-     * @throws RecordException 404 an appointment or occurrence this clinic doesn't have, 422 anything else
+     * @throws RecordException 404 an appointment or occurrence this clinic doesn't have, 422 past, out of reach, or malformed
      */
     public function send(User $user, mixed $channel, mixed $about, mixed $id): array
     {
@@ -44,9 +71,17 @@ class NotifyService
             || $key === '' || mb_strlen($key) > self::MAX_ID) {
             throw new RecordException([__('Nothing to send: this is not an appointment or a reminder we know.')]);
         }
-        // It has to be one of this clinic's, and it is looked up before anything is spent.
-        if ($this->rows->sentAt($about, $key) === null) {
-            throw RecordException::notFound();
+        // It has to be one of this clinic's, and it is read before anything is spent:
+        // when it is due and how the owner can be reached decide whether it goes at all.
+        $row = $this->rows->find($about, $key) ?? throw RecordException::notFound();
+        if (Notifiable::hasPassed($row->due_at)) {
+            throw new RecordException([__('That has already passed: nothing is sent about it now.')]);
+        }
+        if ($channel === 'sms' && ! Notifiable::bySms($row->owner_phone)) {
+            throw new RecordException([__('This owner has no Greek or Cypriot mobile number, so no SMS can be sent.')]);
+        }
+        if ($channel === 'email' && ! Notifiable::byEmail($row->owner_email)) {
+            throw new RecordException([__('This owner has no email, so nothing can be sent by email.')]);
         }
         // The SMS is counted first: one the clinic can't pay for is not sent, and
         // nothing is then marked as told to the owner.
@@ -58,5 +93,219 @@ class NotifyService
             'about' => $about, 'id' => $key, 'channel' => $channel,
             'sent_at' => substr($at, 0, 16), 'sms_left' => $left,
         ];
+    }
+
+    /**
+     * Which channels the question before calling something off may offer —
+     * before an appointment is cancelled or deleted: none at all unless the
+     * owner has already been told about it some way, since there is no point
+     * telling them it is off if they never heard it was on, and then only the
+     * ones that can still reach them (App\Support\Notifiable, as everywhere
+     * else). The app asks this to draw the question; it decides nothing, and
+     * calledOff() holds a message to the same rules.
+     *
+     * @return array{sms: bool, email: bool}
+     */
+    public function offer(string $table, mixed $id): array
+    {
+        return self::channels($this->before($table, $id));
+    }
+
+    /**
+     * The row the rules are asked about, read while it is still there: once an
+     * appointment is deleted there is no owner left to find it by, so a delete
+     * reads it first and tells them afterwards. Null for a table nothing is
+     * ever sent about, or a row this clinic hasn't got.
+     */
+    public function before(string $table, mixed $id): ?object
+    {
+        $about = Registry::get($table)['notify']['about'] ?? null;
+        $key = is_string($id) || is_int($id) ? trim((string) $id) : '';
+
+        return $about !== null && $key !== '' && mb_strlen($key) <= self::MAX_ID
+            ? $this->rows->find($about, $key)
+            : null;
+    }
+
+    /**
+     * Tell the owner that it is off, through each of $channels that may be
+     * offered for it. $row is the record as it was read before it was deleted
+     * (before()), so there is nothing left to mark — a cancelled appointment
+     * is still there and is told about through send() like anything else.
+     *
+     * Nothing is refused here: it is off whatever becomes of the message, so a
+     * channel that was never on offer is passed over, and an SMS there is
+     * nothing left to pay for is reported rather than thrown — the record is
+     * already deleted by then, and a thrown error would claim otherwise.
+     *
+     * @return array{sent: list<string>, unpaid: bool, sms_left: int|null}
+     */
+    public function calledOff(User $user, ?object $row, mixed $channels): array
+    {
+        $can = self::channels($row);
+        $wanted = is_string($channels) ? explode(',', $channels) : [];
+        $sent = [];
+        $unpaid = false;
+        foreach (array_keys(NotifyRepository::CHANNELS) as $channel) {
+            if (! $can[$channel] || ! in_array($channel, $wanted, true)) {
+                continue;
+            }
+            // Counted in the row's own numbers, one message at a time, exactly as
+            // a single one is: what can't be paid for is not sent.
+            if ($channel === 'sms' && ! $this->sms->spend($user->id)) {
+                $unpaid = true;
+
+                continue;
+            }
+            $sent[] = $channel;
+        }
+
+        return ['sent' => $sent, 'unpaid' => $unpaid,
+            'sms_left' => in_array('sms', $sent, true) || $unpaid ? $this->sms->settings($user)['left'] : null];
+    }
+
+    /**
+     * The two channels, each true only where the owner may be told that this
+     * is off: they have heard about it before (either way), it hasn't passed,
+     * and that channel reaches them.
+     *
+     * @return array{sms: bool, email: bool}
+     */
+    private static function channels(?object $row): array
+    {
+        if ($row === null || ($row->sms_sent_at === null && $row->email_sent_at === null)) {
+            return ['sms' => false, 'email' => false];
+        }
+
+        return [
+            'sms' => Notifiable::can('sms', $row->due_at, $row->owner_email, $row->owner_phone),
+            'email' => Notifiable::can('email', $row->due_at, $row->owner_email, $row->owner_phone),
+        ];
+    }
+
+    /**
+     * What a day's sending would come to, per channel: how many messages
+     * would go by it, and how many would go by the other channel for the
+     * owners it can't reach — the two numbers the dashboard's buttons and
+     * their checkbox are drawn from, so each says what it will do before it
+     * is pressed.
+     *
+     * @return array{date: string, until: string, days: int, sms: array{messages: int, fallback: int}, email: array{messages: int, fallback: int}}
+     */
+    public function pending(string $date = ''): array
+    {
+        $day = self::day($date);
+        $rows = $this->dueFrom($day);
+        $counts = [];
+        foreach (array_keys(NotifyRepository::CHANNELS) as $channel) {
+            $alone = count(array_filter($rows, fn (object $r) => $this->through($r, $channel, false) !== null));
+            $both = count(array_filter($rows, fn (object $r) => $this->through($r, $channel, true) !== null));
+            // What the other channel adds, so ticking the box adds it to the number shown.
+            $counts[$channel] = ['messages' => $alone, 'fallback' => $both - $alone];
+        }
+
+        return ['date' => $day, 'until' => self::until($day), 'days' => self::DAYS, ...$counts];
+    }
+
+    /**
+     * Tell every owner who hasn't been told yet: about the appointments of
+     * $date, and about the reminders due from that day to four days later —
+     * through $channel, and through the other one for the owners $channel
+     * can't reach, when $fallback is on.
+     *
+     * Each message is paid for and marked on its own, exactly as a single one
+     * is (send()), so what has gone out stands whatever happens to the rest:
+     * when the SMS run out the remaining ones are simply left unsent — and
+     * said so — rather than the whole thing failing.
+     *
+     * @return array{sms: int, email: int, unpaid: int, date: string, sms_left: int|null}
+     *
+     * @throws RecordException 422 for anything that is not one of our channels
+     */
+    public function sendAll(User $user, string $channel, mixed $date, mixed $fallback): array
+    {
+        if (! isset(NotifyRepository::CHANNELS[$channel])) {
+            throw new RecordException([__('Nothing to send: this is not an appointment or a reminder we know.')]);
+        }
+        $day = self::day(is_string($date) ? $date : '');
+        $orTheOther = filter_var($fallback, FILTER_VALIDATE_BOOL);
+        $at = now()->format('Y-m-d H:i:s');
+        $sent = ['sms' => 0, 'email' => 0];
+        $unpaid = 0;
+        foreach ($this->dueFrom($day) as $row) {
+            $by = $this->through($row, $channel, $orTheOther);
+            if ($by === null) {
+                continue;
+            }
+            // Every SMS is counted before it is marked, one at a time in the row's
+            // own numbers: the ones there is nothing left to pay for are not sent,
+            // not marked, and not silently forgotten either.
+            if ($by === 'sms' && ! $this->sms->spend($user->id)) {
+                $unpaid++;
+
+                continue;
+            }
+            $this->rows->stamp($row->about, (string) $row->id, $by, $at);
+            $sent[$by]++;
+        }
+
+        return [...$sent, 'unpaid' => $unpaid, 'date' => $day,
+            'sms_left' => $sent['sms'] || $unpaid ? $this->sms->settings($user)['left'] : null];
+    }
+
+    /**
+     * Which channel a thing would actually go out by: $channel where it can
+     * reach the owner, the other one where it can't and $fallback allows it,
+     * and nothing at all where the owner has already been told that way or
+     * where neither can reach them any more (App\Support\Notifiable — the
+     * same rules a single message is held to).
+     */
+    private function through(object $row, string $channel, bool $fallback): ?string
+    {
+        $other = $channel === 'sms' ? 'email' : 'sms';
+        $can = fn (string $by) => Notifiable::can($by, $row->due_at, $row->owner_email, $row->owner_phone);
+        $told = fn (string $by) => $row->{NotifyRepository::CHANNELS[$by]} !== null;
+
+        if ($can($channel)) {
+            return $told($channel) ? null : $channel;
+        }
+
+        return $fallback && $can($other) && ! $told($other) ? $other : null;
+    }
+
+    /**
+     * Everything a day's sending looks at: that day's appointments — the
+     * hours of it already gone fall away on their own (Notifiable) — and the
+     * occurrences due from it to four days later. Each row carries what it is
+     * about, so it can be marked once it has gone.
+     *
+     * @return array<int, object>
+     */
+    private function dueFrom(string $day): array
+    {
+        $rows = [];
+        $windows = [['appointment', "$day 00:00:00", "$day 23:59:59"], ['notification', $day, self::until($day)]];
+        foreach ($windows as [$about, $from, $to]) {
+            foreach ($this->rows->due($about, $from, $to) as $row) {
+                $row->about = $about;
+                $rows[] = $row;
+            }
+        }
+
+        return $rows;
+    }
+
+    /** The last day of reminders a day's sending reaches. */
+    private static function until(string $day): string
+    {
+        return CarbonImmutable::parse($day)->addDays(self::DAYS - 1)->format('Y-m-d');
+    }
+
+    /** The day asked for, or today when it is missing or not a date — as the dashboard reads it. */
+    private static function day(string $date): string
+    {
+        $day = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+
+        return $day && $day->format('Y-m-d') === $date ? $date : CarbonImmutable::today()->format('Y-m-d');
     }
 }

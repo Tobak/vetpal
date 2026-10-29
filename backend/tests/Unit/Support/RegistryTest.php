@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Support;
 
+use App\Repositories\NotifyRepository;
 use App\Support\Registry;
 use Tests\TestCase;
 
@@ -46,6 +47,27 @@ class RegistryTest extends TestCase
         $this->assertSame(['medications' => 'record_id', 'stock_usage' => 'record_id'], Registry::children('clinical_history'));
         $this->assertSame(['stock_batches' => 'product_id', 'stock_usage' => 'product_id'], Registry::children('products'));
         $this->assertSame([], Registry::children('stock_usage'));
+    }
+
+    /**
+     * A table whose owner can be told about its rows names what the notify
+     * side calls them, and that name points back at this very table — the two
+     * maps are the only bridge between the Registry and NotifyRepository, so
+     * neither may name a thing the other doesn't know. 'off' is a rule over
+     * this table's own fields, as every other Registry rule is.
+     */
+    public function test_a_notifiable_table_and_the_notify_map_agree(): void
+    {
+        $notifiable = array_filter(Registry::TABLES, fn (array $m) => isset($m['notify']));
+        $this->assertSame(['appointments'], array_keys($notifiable));
+        foreach ($notifiable as $table => $m) {
+            $this->assertArrayHasKey($m['notify']['about'], NotifyRepository::ABOUT, $table);
+            $this->assertSame($table, NotifyRepository::ABOUT[$m['notify']['about']][0]);
+            foreach ($m['notify']['off'] as $field => $value) {
+                $this->assertArrayHasKey($field, $m['fields'], $table);
+                $this->assertArrayHasKey($value, $m['fields'][$field]['options'], "$table.$field");
+            }
+        }
     }
 
     public function test_field_label_names_linked_columns_after_the_record_and_is_translated(): void

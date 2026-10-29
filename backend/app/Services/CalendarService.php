@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\RecordException;
 use App\Models\Appointment;
 use App\Repositories\AppointmentRepository;
+use App\Support\Notifiable;
 use App\Support\Registry;
 use DateTimeImmutable;
 
@@ -36,6 +37,10 @@ class CalendarService
                 'reason' => $a->reason,
                 'patient' => $a->patient?->name,
                 'vet' => $a->veterinarian?->name,
+                // Whether the owner can be told at all: not about a time that has gone,
+                // and not without an email or a mobile number to reach them on.
+                'can_sms' => Notifiable::can('sms', $a->start_time->format('Y-m-d H:i:s'), $a->patient?->owner?->email, $a->patient?->owner?->phone),
+                'can_email' => Notifiable::can('email', $a->start_time->format('Y-m-d H:i:s'), $a->patient?->owner?->email, $a->patient?->owner?->phone),
                 // When the owner was told about it, per channel (null: not yet).
                 'sms_sent_at' => $a->sms_sent_at?->format('Y-m-d H:i'),
                 'email_sent_at' => $a->email_sent_at?->format('Y-m-d H:i'),

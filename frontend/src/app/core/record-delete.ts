@@ -4,12 +4,18 @@ import { Dialog } from './dialog';
 import { Flash } from './flash';
 import { I18n } from './i18n';
 import { Meta } from './meta';
+import { NotifyOff } from './notify-off';
 
 /**
  * Deleting a record, from a list row or its own card: ask in the app's
  * dialog — naming it, and listing what goes with it, since deletes cascade
  * (an owner's pets, their appointments, files…) — then delete and show the
  * server's reply.
+ *
+ * The same question offers to tell the owner that it is off, where that is
+ * on offer (an appointment they have already been told about: core/notify-off.ts);
+ * what is ticked goes with the delete, so the message is sent by the server
+ * once the row is really gone.
  */
 @Injectable({ providedIn: 'root' })
 export class RecordDelete {
@@ -18,6 +24,7 @@ export class RecordDelete {
   private flash = inject(Flash);
   private i18n = inject(I18n);
   private meta = inject(Meta);
+  private off = inject(NotifyOff);
 
   /**
    * True once deleted, false if cancelled; a refusal from the server
@@ -25,23 +32,27 @@ export class RecordDelete {
    */
   async confirmAndDelete(table: string, id: string, label: string): Promise<boolean> {
     const url = `records/${table}/${encodeURIComponent(id)}`;
-    let also: { counts: Record<string, number>; files: number } = { counts: {}, files: 0 };
-    try {
-      also = await this.api.get(`${url}/delete-preview`, {}, true);
-    } catch {
-      // no preview: the question without the list
-    }
+    // What else goes, and whether the owner may be told it is off: the
+    // question waits for both anyway, so they are asked for together.
+    const [also, offer] = await Promise.all([
+      this.api.get<{ counts: Record<string, number>; files: number }>(`${url}/delete-preview`, {}, true)
+        .catch(() => ({ counts: {}, files: 0 })), // no preview: the question without the list
+      this.off.offer(table, id, this.meta.table(table)?.notify?.about),
+    ]);
     const parts = Object.entries(also.counts).map(([t, n]) => `${n} ${n === 1 ? this.meta.singular(t) : this.meta.tableLabel(t)}`);
     if (also.files) parts.push(also.files === 1 ? this.i18n.t('1 file') : this.i18n.t('%d files', also.files));
-    const ok = await this.dialog.confirm({
+    const choices = this.off.choices(offer);
+    const answer = await this.dialog.ask({
       // What it is and which one: «Delete the patient «Λούνα»?»
       title: this.i18n.t(`Delete the ${(this.meta.table(table)?.singular ?? table).toLowerCase()} «%s»?`, label || id),
       details: parts,
+      choices,
+      choicesTitle: choices.length ? this.off.title() : undefined,
       confirm: this.i18n.t('Delete'),
       danger: true,
     });
-    if (!ok) return false;
-    const r = await this.api.delete<{ message: string }>(url);
+    if (!answer.ok) return false;
+    const r = await this.api.delete<{ message: string }>(url, answer.picked.length ? { notify: answer.picked.join(',') } : {});
     this.flash.next(r.message);
     for (const t of [table, ...Object.keys(also.counts)]) this.meta.invalidate(t);
     return true;

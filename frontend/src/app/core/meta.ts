@@ -54,6 +54,13 @@ export interface TableMeta {
   group?: 'stock';
   /** Only records with this status and a `future` time still ahead can be deleted. */
   deletable?: { status: string; future: string; message: string };
+  /**
+   * The owner can be told about these records: `about` is what the notify API
+   * calls them, `off` the field and value that mean one has been called off
+   * (an appointment set to Cancelled). Both the cancel and the delete then ask
+   * whether to tell the owner — see core/notify-off.ts.
+   */
+  notify?: { about: string; off: Record<string, string> };
   fields: Record<string, FieldMeta>;
   children: Record<string, string>; // child table => its column pointing here
 }

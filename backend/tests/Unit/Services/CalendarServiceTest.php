@@ -123,11 +123,15 @@ class CalendarServiceTest extends TestCase
 
         $week = $this->serviceExpecting('2026-10-19', '2026-10-26', null, [$a, $b])->week('2026-10-21', null);
         $this->assertSame([
-            // The owner was told about the first one by SMS, to the minute, and not by email.
+            // The owner was told about the first one by SMS, to the minute, and not by
+            // email. Neither can be told anything now: both times are behind us, and
+            // these patients have no owner to reach (App\Support\Notifiable).
             ['id' => 'A001', 'start_time' => '2026-10-20 09:00:00', 'end_time' => null, 'status' => 'completed', 'reason' => 'Εμβόλιο',
-                'patient' => 'Λούνα', 'vet' => 'Δρ. Κ', 'sms_sent_at' => '2026-10-19 18:04', 'email_sent_at' => null],
+                'patient' => 'Λούνα', 'vet' => 'Δρ. Κ', 'can_sms' => false, 'can_email' => false,
+                'sms_sent_at' => '2026-10-19 18:04', 'email_sent_at' => null],
             ['id' => 'A002', 'start_time' => '2026-10-21 10:00:00', 'end_time' => '2026-10-21 10:30:00', 'status' => 'scheduled', 'reason' => null,
-                'patient' => 'Μίλο', 'vet' => null, 'sms_sent_at' => null, 'email_sent_at' => null],
+                'patient' => 'Μίλο', 'vet' => null, 'can_sms' => false, 'can_email' => false,
+                'sms_sent_at' => null, 'email_sent_at' => null],
         ], $week['appointments']);
     }
 }

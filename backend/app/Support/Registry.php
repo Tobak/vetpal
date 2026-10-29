@@ -21,7 +21,10 @@ use LogicException;
  * deletable (only records with this status and a 'future' time still ahead can be
  * deleted; 'message' explains it), menu (false: not in the main menu), group (the menu group: 'stock' for materials),
  * moves_stock (saving or deleting one changes stock: the stored row is passed on
- * to App\Listeners\AdjustStock).
+ * to App\Listeners\AdjustStock),
+ * notify (the owner can be told about these rows: 'about' is what
+ * App\Repositories\NotifyRepository calls them, and 'off' is the field and value that
+ * mean one has been called off — a cancelled appointment).
  *
  * Field keys:
  *   type        text | textarea | email | date | datetime | enum | fk
@@ -64,6 +67,16 @@ use LogicException;
  */
 final class Registry
 {
+    /**
+     * What one record of $table is called, in the language of the request
+     * («Ασθενής», «Patient»): what a message about saving or deleting one says
+     * it was, instead of calling everything a record.
+     */
+    public static function kind(string $table): string
+    {
+        return __(self::get($table)['singular']);
+    }
+
     /** Longest record ID (VARCHAR(30) columns), for primary keys and the links to them. */
     public const ID_LENGTH = 30;
 
@@ -174,6 +187,9 @@ final class Registry
             'pk' => 'appointment_id', 'prefix' => 'A', 'display' => 'start_time',
             // Past, completed, cancelled and no-show appointments are the clinic's record: kept.
             'deletable' => ['status' => 'scheduled', 'future' => 'start_time', 'message' => 'Only scheduled appointments that haven\'t started yet can be deleted.'],
+            // The owner can be told about one — and told that it is off when it is
+            // cancelled or deleted (App\Services\NotifyService).
+            'notify' => ['about' => 'appointment', 'off' => ['status' => 'cancelled']],
             'fields' => [
                 'appointment_id' => ['type' => 'text', 'required' => true, 'show' => 'md'],
                 'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'show_parent' => 'owner_id'],
@@ -193,7 +209,7 @@ final class Registry
             'pk' => 'record_id', 'prefix' => 'H', 'display' => 'visit_date',
             'fields' => [
                 'record_id' => ['type' => 'text', 'required' => true, 'show' => 'md'],
-                'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'label_with_parent' => true],
+                'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'label_with_parent' => true, 'show_parent' => 'owner_id'],
                 'appointment_id' => ['type' => 'fk', 'ref' => 'appointments', 'show' => 'xl', 'on_delete' => 'set null'],
                 'visit_date' => ['type' => 'date', 'required' => true],
                 'weight_kg' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => 9999.99, 'label' => 'Weight (kg)', 'show' => 'lg'],
@@ -232,7 +248,7 @@ final class Registry
             'validator' => MedicationService::class, // it must end after it starts
             'fields' => [
                 'medication_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
-                'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'label_with_parent' => true],
+                'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'label_with_parent' => true, 'show_parent' => 'owner_id'],
                 'drug' => ['type' => 'text', 'required' => true, 'label' => 'Medicine'],
                 'dose' => ['type' => 'text', 'show' => 'md', 'hint' => 'e.g. 0.5 ml, ½ tablet'],
                 'frequency' => ['type' => 'text', 'show' => 'md', 'hint' => 'e.g. twice a day, every 8 hours'],

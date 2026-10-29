@@ -62,6 +62,13 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     // calendar and the dashboard: an SMS off the clinic's own, or an email.
     Route::post('/notify/sms', [NotifyController::class, 'sms']);
     Route::post('/notify/email', [NotifyController::class, 'email']);
+    // A whole day of them at once, from the dashboard's two buttons: everyone not
+    // yet told about that day's appointments and the reminders due within five days.
+    Route::post('/notify/all/{channel}', [NotifyController::class, 'all'])->whereIn('channel', ['sms', 'email']);
+    // What the question before cancelling or deleting a record may offer: the
+    // channels the owner may be told through that it is off (both false for a
+    // record nothing is sent about, or an owner never told about it).
+    Route::get('/notify/offer/{table}/{id}', [NotifyController::class, 'offer'])->whereIn('table', array_keys(Registry::TABLES));
 
     // Messages to whoever runs VetPal (suggestions, problems…), and the answers.
     Route::get('/support', [MessageController::class, 'index']);

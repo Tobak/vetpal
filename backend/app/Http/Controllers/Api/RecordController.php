@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\NotifyService;
 use App\Services\RecordService;
+use App\Support\Registry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -38,27 +40,49 @@ class RecordController extends Controller
     {
         $created = $records->create($table, $request->all());
 
-        return response()->json(['message' => __('Record :id created.', ['id' => $created['id']]), 'data' => $created['data']], 201);
+        return response()->json(['message' => __(':kind :id created.', ['kind' => Registry::kind($table), 'id' => $created['id']]),
+            'data' => $created['data']], 201);
     }
 
     /** PUT /records/{table}/{id} — the ID itself can't change. */
     public function update(Request $request, RecordService $records, string $table, string $id): JsonResponse
     {
-        return response()->json(['message' => __('Record updated.'), 'data' => $records->update($table, $id, $request->all())]);
+        return response()->json(['message' => __(':kind :id updated.', ['kind' => Registry::kind($table), 'id' => $id]),
+            'data' => $records->update($table, $id, $request->all())]);
     }
 
-    /** DELETE /records/{table}/{id} — refused (409) while other records refer to it. */
     /** GET /records/{table}/{id}/delete-preview — what deleting it would also delete (for the confirmation). */
     public function deletePreview(RecordService $records, string $table, string $id): JsonResponse
     {
         return response()->json($records->deletePreview($table, $id));
     }
 
-    public function destroy(RecordService $records, string $table, string $id): JsonResponse
+    /**
+     * DELETE /records/{table}/{id}?notify=sms,email — refused (409) while other
+     * records refer to it. `notify` also tells the owner that it is off, where
+     * the question was allowed to offer that (an appointment they have already
+     * been told about): the row is read while it is still there, and the
+     * message goes only once the delete has gone through — so nobody is ever
+     * told about a delete that was refused.
+     */
+    public function destroy(Request $request, RecordService $records, NotifyService $notify, string $table, string $id): JsonResponse
     {
+        $channels = $request->query('notify');
+        $row = $channels ? $notify->before($table, $id) : null;
         $records->delete($table, $id);
+        $told = $notify->calledOff($request->user(), $row, $channels);
+        $said = [__(':kind :id deleted.', ['kind' => Registry::kind($table), 'id' => $id])];
+        if (in_array('sms', $told['sent'], true)) {
+            $said[] = __('SMS sent. :left left.', ['left' => $told['sms_left']]);
+        }
+        if (in_array('email', $told['sent'], true)) {
+            $said[] = __('Email sent.');
+        }
+        if ($told['unpaid']) {
+            $said[] = __('No SMS left to send. Order a package in your settings.');
+        }
 
-        return response()->json(['message' => __('Record deleted.')]);
+        return response()->json(['message' => implode(' ', $said), ...$told]);
     }
 
     /** GET /records/{table}/options — dropdown choices for fields that link to this table. */

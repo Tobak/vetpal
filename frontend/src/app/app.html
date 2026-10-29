@@ -1,4 +1,7 @@
-<nav class="navbar navbar-expand-xl bg-body border-bottom sticky-top">
+<!-- The header and anything that belongs under it (the bars, and what the app has
+     just saved or refused) scroll as one block and stay at the top of the page. -->
+<div class="app-top">
+<nav class="navbar navbar-expand-xl bg-body border-bottom">
   <div class="container-fluid">
     <a class="navbar-brand fw-bold" routerLink="/"><img class="logo" src="favicon.svg?v=2" alt="" width="28" height="28">VetPal</a>
     <!-- Language: the current one's flag; opens the list (one button whatever the number of languages). -->
@@ -100,13 +103,16 @@
     <button type="button" class="btn btn-light btn-sm" (click)="updates.reload()">{{ i18n.t('Reload') }}</button>
   </div>
 }
+@if (flash.message(); as f) {
+  <!-- What was just saved, deleted or refused: green for done, red for refused,
+       and it stays under the header until it is closed or the page changes. -->
+  <div class="flash flash-{{ f.kind }}" role="status" aria-live="polite">
+    <span>{{ i18n.t(f.text) }}</span>
+    <button type="button" class="btn-close" [attr.aria-label]="i18n.t('Close')" (click)="flash.message.set(null)"></button>
+  </div>
+}
+</div>
 <main class="app-main container-xxl py-3 px-3">
-  @if (flash.message(); as f) {
-    <div class="alert alert-{{ f.kind }} alert-dismissible">
-      {{ i18n.t(f.text) }}
-      <button type="button" class="btn-close" [attr.aria-label]="i18n.t('Close')" (click)="flash.message.set(null)"></button>
-    </div>
-  }
   <router-outlet />
   <!-- Covers the page content (not the menu) while it or its data loads. -->
   @if (booting() || loading.visible()) {

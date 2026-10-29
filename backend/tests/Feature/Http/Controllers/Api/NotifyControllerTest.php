@@ -5,6 +5,7 @@ namespace Tests\Feature\Http\Controllers\Api;
 use App\Repositories\NotificationRepository;
 use App\Support\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\CreatesClinicRecords;
 use Tests\TestCase;
@@ -14,6 +15,10 @@ use Tests\TestCase;
  * appointment or about one occurrence of a reminder, from the calendar and
  * the dashboard. Each channel is remembered on the row on its own, an SMS is
  * counted against what the clinic has, and an email costs nothing.
+ *
+ * And telling them that it is off: /api/notify/offer/{table}/{id} is what the
+ * question before cancelling or deleting one may put, and
+ * DELETE /api/records/… ?notify= what it does.
  */
 class NotifyControllerTest extends TestCase
 {
@@ -131,6 +136,55 @@ class NotifyControllerTest extends TestCase
         $this->assertSame(['2026-12-01', null], [$moved[0]->due_date, $moved[0]->email_sent_at]);
     }
 
+    /**
+     * Nothing is sent about something that has already passed, and nothing is
+     * sent where the owner can't be reached that way: no email without an
+     * email, no SMS without a Greek or Cypriot mobile (App\Support\Notifiable).
+     */
+    public function test_nothing_is_sent_into_the_past_or_at_an_owner_we_cant_reach(): void
+    {
+        $this->api()->postJson('/api/user/sms', ['sms' => 100])->assertOk();
+
+        // Yesterday's appointment: there is nothing to tell them about now.
+        $past = $this->create('appointments', ['patient_id' => $this->patient->patient_id,
+            'start_time' => now()->subDay()->format('Y-m-d H:i:s'), 'status' => 'scheduled'])->appointment_id;
+        foreach (['sms', 'email'] as $channel) {
+            $this->notify($channel, ['about' => 'appointment', 'id' => $past])->assertUnprocessable()
+                ->assertJsonPath('message', 'That has already passed: nothing is sent about it now.');
+        }
+
+        // A reminder's day counts until it is over, and yesterday's is gone.
+        $this->api()->postJson('/api/records/reminders', ['patient_id' => $this->patient->patient_id,
+            'title' => 'Αποπαρασίτωση', 'start_date' => now()->subDay()->format('Y-m-d')])->assertCreated();
+        $yesterday = (int) Tenant::table('notifications')->orderBy('due_date')->value('id');
+        $this->notify('email', ['about' => 'notification', 'id' => $yesterday])->assertUnprocessable()
+            ->assertJsonPath('message', 'That has already passed: nothing is sent about it now.');
+
+        // The owner keeps only a landline: no SMS, while the email still goes.
+        Tenant::table('owners')->update(['phone' => '2109876543']);
+        $this->notify('sms', ['about' => 'appointment', 'id' => $this->appointment])->assertUnprocessable()
+            ->assertJsonPath('message', 'This owner has no Greek or Cypriot mobile number, so no SMS can be sent.');
+        $this->notify('email', ['about' => 'appointment', 'id' => $this->appointment])->assertOk();
+
+        // And with no email at all, no email either — while a Cypriot mobile texts fine.
+        Tenant::table('owners')->update(['email' => null, 'phone' => '35799123456']);
+        $this->notify('email', ['about' => 'appointment', 'id' => $this->appointment])->assertUnprocessable()
+            ->assertJsonPath('message', 'This owner has no email, so nothing can be sent by email.');
+        $this->notify('sms', ['about' => 'appointment', 'id' => $this->appointment])->assertOk()
+            ->assertJsonPath('sms_left', 99);
+
+        // Nothing refused was counted or marked: one SMS and one email went, no more.
+        $this->assertSame(1, (int) $this->user->fresh()->sms_used);
+        $this->assertNotNull($this->stamp('sms_sent_at'));
+        $this->assertNotNull($this->stamp('email_sent_at'));
+        $this->assertNull(Tenant::table('appointments')->where('appointment_id', $past)->value('sms_sent_at'));
+        $this->assertNull(Tenant::table('notifications')->where('id', $yesterday)->value('email_sent_at'));
+
+        // The lists say so before a click: that past appointment offers neither channel.
+        $upcoming = $this->api()->getJson('/api/dashboard?date='.now()->subDay()->format('Y-m-d'))->assertOk()->json('upcoming');
+        $this->assertSame([false, false], [$upcoming[0]['can_sms'], $upcoming[0]['can_email']]);
+    }
+
     /** Only this clinic's own rows, only the two things we can send about, and only with a login. */
     public function test_nothing_else_can_be_notified(): void
     {
@@ -179,5 +233,272 @@ class NotifyControllerTest extends TestCase
         $this->app['auth']->forgetGuards(); // the test's app instance keeps the resolved user otherwise
         $this->postJson('/api/notify/sms', ['about' => 'appointment', 'id' => $this->appointment])->assertUnauthorized();
         $this->postJson('/api/notify/email', ['about' => 'appointment', 'id' => $this->appointment])->assertUnauthorized();
+    }
+
+    /** What the question before calling this appointment off may offer. */
+    private function offer(?string $id = null): array
+    {
+        return $this->api()->getJson('/api/notify/offer/appointments/'.($id ?? $this->appointment))->assertOk()->json();
+    }
+
+    /**
+     * Calling an appointment off. The question is only put where the owner has
+     * already been told about it some way — there is no point telling them it
+     * is off if they never heard it was on — and only for the channels that can
+     * still reach them.
+     */
+    public function test_only_an_owner_already_told_is_offered_and_only_where_we_reach_them(): void
+    {
+        $none = ['sms' => false, 'email' => false];
+
+        // Never told about it: nothing on offer, reachable owner or not.
+        $this->assertSame($none, $this->offer());
+
+        // Told by email: both channels are on offer now, as both reach this owner.
+        $this->notify('email', ['about' => 'appointment', 'id' => $this->appointment])->assertOk();
+        $this->assertSame(['sms' => true, 'email' => true], $this->offer());
+
+        // A landline is not textable, and without an email there is no email.
+        Tenant::table('owners')->update(['phone' => '2109876543']);
+        $this->assertSame(['sms' => false, 'email' => true], $this->offer());
+        Tenant::table('owners')->update(['phone' => '6941234567', 'email' => null]);
+        $this->assertSame(['sms' => true, 'email' => false], $this->offer());
+        Tenant::table('owners')->update(['email' => 'maria@example.com']);
+
+        // Cancelled, and still offered: that is the moment the owner is told.
+        Tenant::table('appointments')->where('appointment_id', $this->appointment)->update(['status' => 'cancelled']);
+        $this->assertSame(['sms' => true, 'email' => true], $this->offer());
+
+        // What has passed is past telling, however well the owner was told.
+        $past = $this->create('appointments', ['patient_id' => $this->patient->patient_id,
+            'start_time' => now()->subDay()->format('Y-m-d H:i:s'), 'status' => 'scheduled',
+            'sms_sent_at' => now()->subDays(2)->format('Y-m-d H:i:s')])->appointment_id;
+        $this->assertSame($none, $this->offer($past));
+
+        // Nothing is ever sent about the other tables, or about another clinic's rows.
+        $this->assertSame($none, $this->api()->getJson('/api/notify/offer/patients/'.$this->patient->patient_id)->assertOk()->json());
+        $this->assertSame($none, $this->offer('A999'));
+        $this->api()->getJson('/api/notify/offer/nope/A001')->assertNotFound();
+        // Asking costs nothing: no SMS was counted and no stamp was written.
+        $this->assertSame(0, (int) $this->user->fresh()->sms_used);
+    }
+
+    /**
+     * Deleting an appointment tells the owner it is off — once it is really
+     * gone, and only through the channels the question was allowed to offer.
+     */
+    public function test_deleting_an_appointment_tells_the_owner_once_it_is_gone(): void
+    {
+        $this->api()->postJson('/api/user/sms', ['sms' => 100])->assertOk();
+        $delete = fn (string $id, string $notify = '') => $this->api()
+            ->deleteJson("/api/records/appointments/$id".($notify === '' ? '' : "?notify=$notify"));
+
+        // A channel that was never on offer sends nothing: this owner has not
+        // been told about this appointment at all.
+        $untold = $this->create('appointments', ['patient_id' => $this->patient->patient_id,
+            'start_time' => $this->day.' 08:00:00', 'status' => 'scheduled'])->appointment_id;
+        $delete($untold, 'sms,email')->assertOk()
+            ->assertJsonPath('message', "Appointment $untold deleted.")
+            ->assertJsonPath('sent', [])->assertJsonPath('sms_left', null);
+        $this->assertSame(0, (int) $this->user->fresh()->sms_used);
+
+        // A refused delete tells nobody: the appointment has started, so it is
+        // the clinic's record and stays — and the owner hears nothing of it.
+        $started = $this->create('appointments', ['patient_id' => $this->patient->patient_id,
+            'start_time' => now()->subHour()->format('Y-m-d H:i:s'), 'status' => 'scheduled',
+            'sms_sent_at' => now()->subDay()->format('Y-m-d H:i:s')])->appointment_id;
+        $delete($started, 'sms')->assertStatus(409);
+        $this->assertSame(1, Tenant::table('appointments')->where('appointment_id', $started)->count());
+        $this->assertSame(0, (int) $this->user->fresh()->sms_used);
+
+        // The owner was told about this one, so both channels go out with the delete.
+        $this->notify('sms', ['about' => 'appointment', 'id' => $this->appointment])->assertOk();
+        $delete($this->appointment, 'sms,email')->assertOk()
+            ->assertJsonPath('message', "Appointment {$this->appointment} deleted. SMS sent. 98 left. Email sent.")
+            ->assertJsonPath('sent', ['sms', 'email'])->assertJsonPath('unpaid', false)->assertJsonPath('sms_left', 98);
+        $this->assertSame(0, Tenant::table('appointments')->where('appointment_id', $this->appointment)->count());
+        $this->assertSame(2, (int) $this->user->fresh()->sms_used);
+    }
+
+    /** An owner reachable this way or that, with a pet of their own, for a day's sending. */
+    private function owner(string $name, string $phone, ?string $email): string
+    {
+        $owner = $this->create('owners', ['name' => $name, 'phone' => $phone, 'email' => $email])->owner_id;
+
+        return $this->create('patients', ['owner_id' => $owner, 'name' => "Ζώο $name", 'species_id' => $this->speciesId('Dog')])->patient_id;
+    }
+
+    /** Morning, so the day's own appointments are still ahead of us whenever the suite is run. */
+    private function thisMorning(): string
+    {
+        $this->travelTo(now()->startOfDay()->addHours(8));
+
+        return now()->format('Y-m-d');
+    }
+
+    /** What the dashboard says the two buttons would send from $date. */
+    private function pending(string $date): array
+    {
+        return $this->api()->getJson('/api/dashboard?date='.$date)->assertOk()->json('notify');
+    }
+
+    private function sendAll(string $channel, array $body): TestResponse
+    {
+        return $this->api()->postJson("/api/notify/all/$channel", $body);
+    }
+
+    /**
+     * A whole day at once: everyone not told yet about that day's appointments
+     * and about the reminders due over the five days from it — counted on the
+     * dashboard before a button is pressed, and sent by the same rules.
+     */
+    public function test_a_whole_days_messages_go_out_at_once(): void
+    {
+        $today = $this->thisMorning();
+        $this->api()->postJson('/api/user/sms', ['sms' => 100])->assertOk();
+        // Two of today's (the one from setUp is tomorrow's), and one two days off.
+        foreach (['09:00:00', '11:00:00'] as $time) {
+            $this->create('appointments', ['patient_id' => $this->patient->patient_id,
+                'start_time' => "$today $time", 'status' => 'scheduled']);
+        }
+        $later = $this->create('appointments', ['patient_id' => $this->patient->patient_id,
+            'start_time' => now()->addDays(2)->format('Y-m-d').' 09:00:00', 'status' => 'scheduled'])->appointment_id;
+        // A cancelled one is not reminded of, however near it is.
+        $cancelled = $this->create('appointments', ['patient_id' => $this->patient->patient_id,
+            'start_time' => "$today 12:00:00", 'status' => 'cancelled'])->appointment_id;
+        // A reminder on the last of the five days, and one the day after them.
+        $this->api()->postJson('/api/records/reminders', ['patient_id' => $this->patient->patient_id,
+            'title' => 'Εμβόλιο', 'start_date' => now()->addDays(4)->format('Y-m-d')])->assertCreated();
+        $this->api()->postJson('/api/records/reminders', ['patient_id' => $this->patient->patient_id,
+            'title' => 'Αποπαρασίτωση', 'start_date' => now()->addDays(5)->format('Y-m-d')])->assertCreated();
+
+        // Two appointments and one reminder, and this owner is reachable either way.
+        $this->assertSame(['date' => $today, 'until' => now()->addDays(4)->format('Y-m-d'), 'days' => 5,
+            'sms' => ['messages' => 3, 'fallback' => 0], 'email' => ['messages' => 3, 'fallback' => 0]], $this->pending($today));
+
+        $this->sendAll('sms', ['date' => $today])->assertOk()
+            ->assertJsonPath('message', 'SMS sent: 3. 97 SMS left.')
+            ->assertJsonPath('sms', 3)->assertJsonPath('email', 0)->assertJsonPath('unpaid', 0);
+        $this->assertSame(3, (int) $this->user->fresh()->sms_used);
+
+        // Nobody is written to twice: the same button again has nothing to send.
+        $this->assertSame(['messages' => 0, 'fallback' => 0], $this->pending($today)['sms']);
+        $this->sendAll('sms', ['date' => $today])->assertOk()
+            ->assertJsonPath('message', 'Nothing to send: every owner has already been told.')
+            ->assertJsonPath('sms', 0);
+        $this->assertSame(3, (int) $this->user->fresh()->sms_used);
+
+        // Email is its own channel, and costs nothing.
+        $this->assertSame(['messages' => 3, 'fallback' => 0], $this->pending($today)['email']);
+        $this->sendAll('email', ['date' => $today])->assertOk()
+            ->assertJsonPath('message', 'Emails sent: 3.')
+            ->assertJsonPath('email', 3)->assertJsonPath('sms_left', null);
+        $this->assertSame(3, (int) $this->user->fresh()->sms_used);
+
+        // What the day doesn't cover is untouched: another day's appointments,
+        // the cancelled one, and the reminder a day past the five.
+        foreach ([$later, $cancelled, $this->appointment] as $untouched) {
+            $this->assertSame([null, null], [
+                Tenant::table('appointments')->where('appointment_id', $untouched)->value('sms_sent_at'),
+                Tenant::table('appointments')->where('appointment_id', $untouched)->value('email_sent_at'),
+            ]);
+        }
+        $this->assertNull(Tenant::table('notifications')->where('due_date', now()->addDays(5)->format('Y-m-d'))->value('sms_sent_at'));
+    }
+
+    /**
+     * The box that writes the other way: an owner one channel can't reach is
+     * told through the other, which is both what the button says beforehand
+     * and what it does.
+     */
+    public function test_the_other_channel_steps_in_for_owners_this_one_cant_reach(): void
+    {
+        $today = $this->thisMorning();
+        $this->api()->postJson('/api/user/sms', ['sms' => 100])->assertOk();
+        // Three owners: a mobile only, an email only (a landline is not textable), and neither.
+        $byPhone = $this->owner('Κινητό', '6941234567', null);
+        $byEmail = $this->owner('Email', '2109876543', 'owner@example.com');
+        $neither = $this->owner('Τίποτα', '2101234567', null);
+        foreach ([$byPhone, $byEmail, $neither] as $patient) {
+            $this->create('appointments', ['patient_id' => $patient, 'start_time' => "$today 15:00:00", 'status' => 'scheduled']);
+        }
+        // The one from setUp is tomorrow's, so today's are these three alone.
+        $this->assertSame(['sms' => ['messages' => 1, 'fallback' => 1], 'email' => ['messages' => 1, 'fallback' => 1]],
+            array_intersect_key($this->pending($today), ['sms' => 1, 'email' => 1]));
+
+        // Ticking the box sends both: one SMS, and an email to the owner with no mobile.
+        $this->sendAll('sms', ['date' => $today, 'fallback' => true])->assertOk()
+            ->assertJsonPath('message', 'SMS sent: 1. Emails sent: 1. 99 SMS left.')
+            ->assertJsonPath('sms', 1)->assertJsonPath('email', 1);
+        $sent = fn (string $patient, string $column) => Tenant::table('appointments')->where('patient_id', $patient)->value($column);
+        $this->assertNotNull($sent($byPhone, 'sms_sent_at'));
+        $this->assertNull($sent($byPhone, 'email_sent_at'));
+        $this->assertNotNull($sent($byEmail, 'email_sent_at')); // no mobile: written to by email instead
+        $this->assertNull($sent($byEmail, 'sms_sent_at'));
+        // The owner with neither is left alone, and nothing was counted for them.
+        $this->assertSame([null, null], [$sent($neither, 'sms_sent_at'), $sent($neither, 'email_sent_at')]);
+        $this->assertSame(1, (int) $this->user->fresh()->sms_used);
+
+        // Everyone who could be told has been, either way round.
+        $this->assertSame(['messages' => 0, 'fallback' => 0], $this->pending($today)['email']);
+    }
+
+    /**
+     * The SMS run out rather than the sending fail: what there was nothing to
+     * pay with is named, the rest stands, and nothing is marked for a message
+     * that didn't go.
+     */
+    public function test_what_cant_be_paid_for_is_left_unsent_and_said_so(): void
+    {
+        $today = $this->thisMorning();
+        foreach (['Α', 'Β', 'Γ'] as $name) {
+            $this->create('appointments', ['patient_id' => $this->owner($name, '6941234567', null),
+                'start_time' => "$today 16:00:00", 'status' => 'scheduled']);
+        }
+        $this->api()->postJson('/api/user/sms', ['sms' => 100])->assertOk();
+        DB::table('users')->where('id', $this->user->id)->update(['sms_credits' => 2]);
+        $this->app['auth']->forgetGuards(); // the test's app instance keeps the resolved user otherwise
+
+        $this->sendAll('sms', ['date' => $today])->assertOk()
+            ->assertJsonPath('message', 'SMS sent: 2. No SMS left: 1 were not sent.')
+            ->assertJsonPath('sms', 2)->assertJsonPath('unpaid', 1);
+        $this->assertSame(2, (int) $this->user->fresh()->sms_used);
+        $this->assertSame(2, Tenant::table('appointments')->whereNotNull('sms_sent_at')->count());
+        // The one that didn't go is still there to send, once there is something to send it with.
+        $this->assertSame(1, $this->pending($today)['sms']['messages']);
+    }
+
+    /** A day's sending reaches no further than its own day, its own clinic and its two channels. */
+    public function test_a_days_sending_reaches_no_further_than_it_should(): void
+    {
+        $today = $this->thisMorning();
+        $this->api()->postJson('/api/user/sms', ['sms' => 100])->assertOk();
+        // Yesterday is gone, so a day of it has nothing to send at all.
+        $yesterday = now()->subDay()->format('Y-m-d');
+        $this->create('appointments', ['patient_id' => $this->patient->patient_id,
+            'start_time' => "$yesterday 09:00:00", 'status' => 'scheduled']);
+        $this->assertSame(['messages' => 0, 'fallback' => 0], $this->pending($yesterday)['sms']);
+        $this->sendAll('sms', ['date' => $yesterday])->assertOk()->assertJsonPath('sms', 0);
+        $this->assertSame(0, (int) $this->user->fresh()->sms_used);
+
+        // A date that is not one means today, as everywhere else on the dashboard.
+        $this->assertSame($today, $this->sendAll('email', ['date' => '2026-02-30'])->assertOk()->json('date'));
+
+        // Another clinic's day is never touched by ours.
+        $other = $this->otherClinic();
+        $theirs = Tenant::act($other->id, function () use ($today) {
+            $patient = $this->create('patients', ['owner_id' => $this->create('owners', ['name' => 'Άλλος', 'phone' => '6941112222'])->owner_id,
+                'name' => 'Ρεξ', 'species_id' => $this->speciesId('Dog')])->patient_id;
+
+            return $this->create('appointments', ['patient_id' => $patient,
+                'start_time' => "$today 17:00:00", 'status' => 'scheduled'])->appointment_id;
+        });
+        $this->sendAll('sms', ['date' => $today])->assertOk();
+        $this->assertNull(Tenant::act($other->id, fn () => Tenant::table('appointments')->where('appointment_id', $theirs)->value('sms_sent_at')));
+
+        // There are two channels, and nothing else is a route.
+        $this->api()->postJson('/api/notify/all/viber', ['date' => $today])->assertNotFound();
+        $this->app['auth']->forgetGuards(); // the test's app instance keeps the resolved user otherwise
+        $this->postJson('/api/notify/all/sms', [])->assertUnauthorized();
     }
 }

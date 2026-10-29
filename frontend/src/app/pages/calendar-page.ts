@@ -7,6 +7,7 @@ import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Loading } from '../core/loading';
 import { Meta, Option } from '../core/meta';
+import { NotifyOff } from '../core/notify-off';
 import { DatePicker } from '../shared/date-picker';
 import { TopScroll } from '../shared/directives';
 import { Icon } from '../shared/icons';
@@ -23,6 +24,9 @@ interface Appointment {
   /** When the owner was last told about it, per channel ('Y-m-d H:i'); null: not yet. */
   sms_sent_at: string | null;
   email_sent_at: string | null;
+  /** Whether either could reach the owner at all (past, or no email / no mobile number). */
+  can_sms: boolean;
+  can_email: boolean;
 }
 
 interface Week {
@@ -86,6 +90,7 @@ export class CalendarPage {
   private router = inject(Router);
   private flash = inject(Flash);
   private dialog = inject(Dialog);
+  private off = inject(NotifyOff);
   private query = toSignal(this.route.queryParamMap, { requireSync: true });
 
   protected vet = computed(() => this.query().get('vet') ?? '');
@@ -436,17 +441,27 @@ export class CalendarPage {
     }
   }
 
-  /** Delete an appointment from its card, after confirming; the week updates in place. */
+  /**
+   * Delete an appointment from its card, after confirming; the week updates in
+   * place. The card already knows whether the owner has been told about it and
+   * which channel can still reach them, so the question offers to tell them it
+   * is off without asking the server first (which checks it again anyway).
+   */
   protected async remove(a: Placed): Promise<void> {
-    const ok = await this.dialog.confirm({
+    const told = !!a.sms_sent_at || !!a.email_sent_at;
+    const choices = this.off.choices({ sms: told && a.can_sms, email: told && a.can_email });
+    const answer = await this.dialog.ask({
       title: this.i18n.t('Delete appointment: %s, %s?', a.patient ?? a.id, `${a.start_time.slice(0, 10)} ${a.time}`),
       message: a.reason ?? undefined,
+      choices,
+      choicesTitle: choices.length ? this.off.title() : undefined,
       confirm: this.i18n.t('Delete'),
       danger: true,
     });
-    if (!ok) return;
+    if (!answer.ok) return;
     try {
-      const r = await this.api.delete<{ message: string }>(`records/appointments/${encodeURIComponent(a.id)}`);
+      const r = await this.api.delete<{ message: string }>(`records/appointments/${encodeURIComponent(a.id)}`,
+        answer.picked.length ? { notify: answer.picked.join(',') } : {});
       this.flash.next(r.message);
     } catch (e) {
       this.flash.next(apiErrors(e)[0], 'danger');
