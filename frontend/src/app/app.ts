@@ -7,6 +7,7 @@ import { I18n, LANGS, Lang } from './core/i18n';
 import { Loading } from './core/loading';
 import { Meta } from './core/meta';
 import { PET_GOV_URL } from './core/pet-gov';
+import { ScrollMemory } from './core/scroll-memory';
 import { Updates } from './core/updates';
 import { ConfirmDialog } from './shared/confirm-dialog';
 import { Lightbox } from './shared/lightbox';
@@ -25,6 +26,7 @@ export class App {
   protected flash = inject(Flash);
   protected loading = inject(Loading);
   protected updates = inject(Updates);
+  private scroll = inject(ScrollMemory);
   private router = inject(Router);
   protected readonly langs = LANGS;
   protected readonly petGovUrl = PET_GOV_URL;
@@ -43,6 +45,7 @@ export class App {
 
   constructor() {
     this.updates.start(); // a new build while this tab is open
+    this.scroll.start(); // coming back to a page comes back to where it was read
     // Close the mobile menu after choosing a page.
     this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(e => {
       this.menuOpen.set(false);
