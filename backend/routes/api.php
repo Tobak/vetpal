@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\MergeController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\MetaController;
 use App\Http\Controllers\Api\NotifyController;
+use App\Http\Controllers\Api\OwnerEmailController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\RecordController;
 use App\Http\Controllers\Api\StatusController;
@@ -34,6 +35,15 @@ Route::get('/status', [StatusController::class, '__invoke']);
 // The landing page's contact form: no account, with an "are you human?" question.
 Route::get('/contact/check', [MessageController::class, 'check']);
 Route::post('/contact', [MessageController::class, 'contact']);
+// An animal's owner confirming their email address, out of the message we sent
+// them: no account, and no clinic — the token is the whole of it (codes repeat
+// between clinics). Reading what the link is for and spending it are apart, so
+// that a mail scanner following the link can't answer for the owner; both are
+// throttled, there being no session to hold a guess down.
+Route::middleware('throttle:30,1')->group(function () {
+    Route::get('/owner-email/{token}', [OwnerEmailController::class, 'show'])->where('token', '[0-9a-f]{64}');
+    Route::post('/owner-email/{token}/confirm', [OwnerEmailController::class, 'confirm'])->where('token', '[0-9a-f]{64}');
+});
 
 // Everything else needs a login, and reads and writes only that user's clinic.
 Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMaintenance::class, UseTenant::class])->group(function () {
@@ -69,6 +79,9 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     // channels the owner may be told through that it is off (both false for a
     // record nothing is sent about, or an owner never told about it).
     Route::get('/notify/offer/{table}/{id}', [NotifyController::class, 'offer'])->whereIn('table', array_keys(Registry::TABLES));
+
+    // Sending an owner the link that confirms their email address again (their card's own button).
+    Route::post('/owners/{id}/email-confirmation', [OwnerEmailController::class, 'send']);
 
     // Messages to whoever runs VetPal (suggestions, problems…), and the answers.
     Route::get('/support', [MessageController::class, 'index']);

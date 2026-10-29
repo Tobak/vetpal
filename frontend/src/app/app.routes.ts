@@ -17,6 +17,10 @@ export const routes: Routes = [
   // To reopen, restore this route (component: SignUpPage) and the API route.
   // The public contact form (for the landing page; no account).
   { path: 'contact', loadComponent: () => import('./pages/contact-page').then(m => m.ContactPage), title: 'VetPal' },
+  // An animal's owner confirming their email address, out of the message their
+  // vet sent them: public, since they have no account here, and the token in the
+  // address is the whole of it.
+  { path: 'confirm-email/:token', loadComponent: () => import('./pages/confirm-email-page').then(m => m.ConfirmEmailPage), title: 'VetPal' },
   {
     // Everything else needs a signed-in user and the table definitions.
     path: '',

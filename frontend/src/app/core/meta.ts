@@ -44,6 +44,13 @@ export interface FieldMeta {
   only_if?: Record<string, string | string[]>;
   /** date: can't be in the future. */
   past?: boolean;
+  /**
+   * email: nothing is sent to the address until the owner has confirmed it by
+   * following a one-time link. Every row of such a table carries the answer —
+   * `<field>_confirmed` — worked out by the server, so the list, the card and
+   * the sending can't disagree.
+   */
+  confirm?: boolean;
 }
 
 export interface TableMeta {
@@ -145,6 +152,17 @@ export class Meta {
 
   colClass(f: FieldMeta): string {
     return f.show ? `d-none d-${f.show}-table-cell` : '';
+  }
+
+  /**
+   * An address in this row that the owner has not confirmed: there is one, and
+   * it is not the one they said was theirs (the server works that out and sends
+   * it as `<field>_confirmed`). Nothing is emailed to it until they do, so the
+   * list and the card both mark it — and a row with no address at all is not
+   * marked, there being nothing to confirm.
+   */
+  unconfirmed(table: string, field: string, row: Record<string, unknown>): boolean {
+    return !!this.table(table)?.fields[field]?.confirm && !!row[field] && row[`${field}_confirmed`] === false;
   }
 
   /** Dropdown choices for fields linking to `table` (cached until that table changes). */

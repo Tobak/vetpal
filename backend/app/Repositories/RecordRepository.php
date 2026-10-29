@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Support\Notifiable;
 use App\Support\Registry;
 use App\Support\Tenant;
 use Closure;
@@ -99,12 +100,26 @@ class RecordRepository
         return $row ? self::strip($table, (array) $row) : null;
     }
 
-    /** A row as the app knows it: without its user and the user copies of its links. */
+    /**
+     * A row as the app knows it: without its user and the user copies of its
+     * links, without the hash of a pending confirmation link (the one secret
+     * among these columns, and of no use to the app), and — for a table with
+     * an address to confirm (owners.email) — with the plain answer to whether
+     * the address in the row is confirmed, worked out in the one place that
+     * rule lives (App\Support\Notifiable), so a list, a card and the decision
+     * to send all read it the same way.
+     */
     private static function strip(string $table, array $row): array
     {
-        unset($row['user_id']);
+        unset($row['user_id'], $row['email_token']);
         foreach (array_keys(Tenant::CLEARED_LINKS[$table] ?? []) as $column) {
             unset($row[Tenant::linkUser($column)]);
+        }
+        $confirm = Registry::confirmField($table);
+        if ($confirm !== null) {
+            $email = $row[$confirm] ?? null;
+            $row[$confirm.'_confirmed'] = Notifiable::byEmail(is_string($email) ? $email : null,
+                is_string($as = $row[$confirm.'_confirmed_as'] ?? null) ? $as : null);
         }
 
         return $row;

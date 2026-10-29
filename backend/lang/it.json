@@ -302,5 +302,19 @@
     "Kind regards,": "Cordiali saluti,",
     "You are receiving this message because :clinic has you as the owner of :patient.": "Riceve questo messaggio perché :clinic la registra come proprietaria di :patient.",
     "The email could not be sent. Please try again.": "Impossibile inviare l'email. Riprovi.",
-    "Emails not sent: :count.": "Email non inviate: :count."
+    "Emails not sent: :count.": "Email non inviate: :count.",
+    "Is this your email address?": "È questo il suo indirizzo email?",
+    ":clinic would like to write to you about your animals — appointment reminders and the like.": ":clinic desidera scriverle a proposito dei suoi animali: promemoria di appuntamenti e simili.",
+    "Please confirm that :email is your address. Until you do, nothing is sent to it.": "Confermi che :email è il suo indirizzo. Fino ad allora non le viene inviato nulla.",
+    "Confirm my email address": "Confermo il mio indirizzo email",
+    "The link works once, and only for the next :days days; ask the clinic for a new one if it no longer works. Were you not expecting this message? Then ignore it: nothing is sent to an address nobody has confirmed.": "Il collegamento funziona una sola volta e solo per i prossimi :days giorni; ne chieda uno nuovo alla clinica se non funziona più. Non si aspettava questo messaggio? Lo ignori: non viene inviato nulla a un indirizzo che nessuno ha confermato.",
+    "This owner has no email address, so there is nothing to confirm.": "Questo proprietario non ha un indirizzo email, quindi non c'è nulla da confermare.",
+    "This address is confirmed already.": "Questo indirizzo è già confermato.",
+    "The confirmation message could not be sent. Please try again.": "Non è stato possibile inviare il messaggio di conferma. Riprovi.",
+    "The address has been changed since this link was sent. Ask the clinic for a new one.": "L'indirizzo è cambiato da quando è stato inviato questo collegamento. Ne chieda uno nuovo alla clinica.",
+    "This link has already been used, or there is no such link. Ask the clinic for a new one.": "Questo collegamento è già stato usato, o non esiste. Ne chieda uno nuovo alla clinica.",
+    "This link is older than :days days. Ask the clinic for a new one.": "Questo collegamento ha più di :days giorni. Ne chieda uno nuovo alla clinica.",
+    "A confirmation message was sent to :email.": "È stato inviato un messaggio di conferma a :email.",
+    "Thank you! Your email address is confirmed.": "Grazie! Il suo indirizzo email è confermato.",
+    "This owner has not confirmed their email address yet, so nothing can be sent to it.": "Questo proprietario non ha ancora confermato il suo indirizzo email, quindi non si può inviare nulla."
 }

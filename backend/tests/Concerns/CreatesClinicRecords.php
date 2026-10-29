@@ -62,13 +62,18 @@ trait CreatesClinicRecords
     }
 
     /**
-     * A dog called Λούνα, owned by Μαρία Παπαδοπούλου.
+     * A dog called Λούνα, owned by Μαρία Παπαδοπούλου — an owner who can be
+     * reached both ways: a Greek mobile, and an email address she has
+     * confirmed, since nothing is sent to one she hasn't
+     * (App\Services\OwnerEmailService). A test about the unconfirmed state
+     * takes the address out of email_confirmed_as itself.
      *
      * @return \stdClass
      */
     protected function makePatient(array $overrides = []): object
     {
-        $owner = $this->create('owners', ['name' => 'Μαρία Παπαδοπούλου', 'phone' => '306900000001', 'email' => 'maria@example.com']);
+        $owner = $this->create('owners', ['name' => 'Μαρία Παπαδοπούλου', 'phone' => '306900000001', 'email' => 'maria@example.com',
+            'email_confirmed_as' => 'maria@example.com', 'email_confirmed_at' => now()->format('Y-m-d H:i:s')]);
 
         return $this->create('patients', $overrides + ['owner_id' => $owner->owner_id, 'name' => 'Λούνα', 'species_id' => $this->speciesId('Dog')]);
     }

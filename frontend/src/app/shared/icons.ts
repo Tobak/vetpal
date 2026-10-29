@@ -16,6 +16,7 @@ import { Component, input } from '@angular/core';
         @case ('chart') { <path d="M4 4v16h16"/><path d="M7 15l4-4 3 3 5-6"/> }
         @case ('copy') { <rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/> }
         @case ('check') { <path d="M5 12l5 5 9-10"/> }
+        @case ('alert') { <circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01"/> }
         @case ('email') { <rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6 8.5-6"/> }
         @case ('sms') {
           <path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/>
@@ -36,7 +37,7 @@ import { Component, input } from '@angular/core';
   `,
 })
 export class Icon {
-  readonly name = input.required<'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'close' | 'chart' | 'user' | 'copy' | 'check' | 'sms' | 'email'>();
+  readonly name = input.required<'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'close' | 'chart' | 'user' | 'copy' | 'check' | 'alert' | 'sms' | 'email'>();
 }
 
 /** Loading indicator: two circular arrows, spinning (animation in styles.css: .spin-arrows). */

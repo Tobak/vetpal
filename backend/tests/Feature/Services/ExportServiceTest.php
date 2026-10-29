@@ -4,6 +4,7 @@ namespace Tests\Feature\Services;
 
 use App\Services\ExportService;
 use App\Services\ImportService;
+use App\Support\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -43,12 +44,28 @@ class ExportServiceTest extends TestCase
         $this->create('medications', ['patient_id' => $luna->patient_id, 'drug' => 'Αμοξικιλλίνη', 'route' => 'oral', 'start_date' => '2026-10-02', 'end_date' => '2026-10-09']);
     }
 
-    /** Every exportable table's rows, for comparing before and after. */
+    /** Columns a round trip can't bring back, and shouldn't: see snapshot(). */
+    private const CONFIRMATION = ['email_confirmed_as', 'email_confirmed_at', 'email_token', 'email_token_for', 'email_token_at'];
+
+    /**
+     * Every exportable table's rows, for comparing before and after — without
+     * whether an owner has confirmed their email address.
+     *
+     * The export carries the Registry's fields, and that is not one of them on
+     * purpose: it is the owner's own answer, not something a clinic types, and
+     * a column in a spreadsheet anybody can edit would make "confirmed" mean
+     * nothing at all. So an export read back into an **empty** VetPal brings
+     * the addresses without the answers, which is right — this clinic has been
+     * told nothing yet. Read back onto the clinic's own records it changes
+     * nothing either way, the address being the same one.
+     * The test below says both outright.
+     */
     private function snapshot(): array
     {
         $out = [];
         foreach (self::TABLES as $t) {
-            $out[$t] = DB::table($t)->orderBy(DB::raw('1'))->get()->map(fn ($r) => (array) $r)->all();
+            $out[$t] = DB::table($t)->orderBy(DB::raw('1'))->get()
+                ->map(fn ($r) => array_diff_key((array) $r, array_flip(self::CONFIRMATION)))->all();
         }
 
         return $out;
@@ -148,6 +165,38 @@ class ExportServiceTest extends TestCase
             $this->assertSame([], $import->run($a['token'], $a['suggestion']['table'], $a['suggestion']['mapping'])['errors'], $a['file']);
         }
         $this->assertEquals($before, $this->snapshot());
+    }
+
+    /**
+     * What a round trip does to an owner's confirmed address, which the export
+     * itself says nothing about (see snapshot()): read back onto the clinic's
+     * own records it is left as it was — every row is found by its code and
+     * the address hasn't changed — while into an empty VetPal the address
+     * comes back and the answer doesn't, nobody having confirmed anything to
+     * that one.
+     */
+    public function test_a_confirmed_address_survives_a_round_trip_but_not_an_empty_vetpal(): void
+    {
+        $this->clinic(); // makePatient's owner has confirmed hers
+        $maria = fn (string $column) => Tenant::table('owners')->where('name', 'Μαρία Παπαδοπούλου')->value($column);
+        // Each read into its own variable: two identical calls are one value to PHPStan.
+        $atFirst = $maria('email_confirmed_as');
+        $this->assertSame('maria@example.com', $atFirst);
+        $files = $this->unzip(app(ExportService::class)->zip()['path']);
+
+        $this->importAll($files);
+        $afterReadingItBack = $maria('email_confirmed_as');
+        $this->assertSame('maria@example.com', $afterReadingItBack);
+
+        foreach (array_reverse(self::TABLES) as $t) {
+            DB::table($t)->delete();
+        }
+        $this->importAll($files);
+
+        $address = $maria('email');
+        $intoAnEmptyOne = $maria('email_confirmed_as');
+        $this->assertSame('maria@example.com', $address);
+        $this->assertNull($intoAnEmptyOne);
     }
 
     public function test_an_empty_vetpal_exports_the_column_titles_only(): void

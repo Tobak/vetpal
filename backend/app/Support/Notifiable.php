@@ -15,6 +15,18 @@ use Carbon\CarbonImmutable;
  *     counts: a reminder due today is for today)
  *   nothing is sent where the owner can't be reached that way — no email
  *     means no email, and no Greek or Cypriot mobile number means no SMS
+ *   nothing is sent to an email address the owner hasn't confirmed — the
+ *     clinic types an address in, the owner is the one who can say it is
+ *     theirs (App\Services\OwnerEmailService)
+ *
+ * That last one is why byEmail() asks about two addresses: the one in the row
+ * and the one the owner confirmed. The row keeps the address that was
+ * confirmed rather than a yes/no, so the email in it counts only while it is
+ * still that same address — change it and it is unconfirmed again, by itself.
+ * hasEmail(), the address on its own whatever its state, is what decides
+ * whether an email button is drawn at all: an owner whose address is waiting
+ * to be confirmed gets the button, disabled, because it is about to become
+ * something worth pressing; one with no address at all gets nothing.
  *
  * Mobile numbers: Greek are 69 and eight digits more, Cypriot 9 and seven,
  * each with or without its country code (30, 357) — those are the two
@@ -26,14 +38,20 @@ final class Notifiable
     /** [country code, the local number that can be texted] */
     private const MOBILES = [['30', '/^69\d{8}$/'], ['357', '/^9\d{7}$/']];
 
-    /** Whether this channel could reach the owner about something due then. */
-    public static function can(string $channel, ?string $dueAt, ?string $email, ?string $phone): bool
+    /**
+     * Whether this channel could reach the owner about something due then.
+     * $confirmedAs is the address the owner confirmed (owners.email_confirmed_as),
+     * which the email channel is held to; it is asked for rather than defaulted,
+     * so no caller can leave it out and quietly write to an address nobody has
+     * confirmed.
+     */
+    public static function can(string $channel, ?string $dueAt, ?string $email, ?string $confirmedAs, ?string $phone): bool
     {
         if (self::hasPassed($dueAt)) {
             return false;
         }
 
-        return self::reaches($channel, $email, $phone);
+        return $channel === 'sms' ? self::bySms($phone) : self::byEmail($email, $confirmedAs);
     }
 
     /**
@@ -44,11 +62,12 @@ final class Notifiable
      * has gone is drawn and disabled, saying so, while a channel that can
      * never reach this owner is not drawn at all: there is no SMS icon on an
      * owner without a Greek or Cypriot mobile, and no email icon without an
-     * email.
+     * email. An address waiting to be confirmed is still an address: the
+     * button is drawn for it, and can() is what greys it out.
      */
     public static function reaches(string $channel, ?string $email, ?string $phone): bool
     {
-        return $channel === 'sms' ? self::bySms($phone) : self::byEmail($email);
+        return $channel === 'sms' ? self::bySms($phone) : self::hasEmail($email);
     }
 
     /**
@@ -65,8 +84,21 @@ final class Notifiable
         return mb_strlen(trim($dueAt)) <= 10 ? $when->isBefore(CarbonImmutable::today()) : $when->isPast();
     }
 
-    /** An owner with an email can be emailed. */
-    public static function byEmail(?string $email): bool
+    /**
+     * An owner with an email address they have confirmed can be emailed.
+     * $confirmedAs is the address they confirmed: the one in the row counts
+     * only while it is still that address, so changing it — in the form, by
+     * an import, any way at all — stops anything going there until the new
+     * one has been confirmed too. Compared as addresses are read, case aside.
+     */
+    public static function byEmail(?string $email, ?string $confirmedAs): bool
+    {
+        return self::hasEmail($email)
+            && mb_strtolower(trim((string) $email)) === mb_strtolower(trim((string) $confirmedAs));
+    }
+
+    /** An address that could be written to at all, confirmed or not. */
+    public static function hasEmail(?string $email): bool
     {
         return $email !== null && filter_var(trim($email), FILTER_VALIDATE_EMAIL) !== false;
     }

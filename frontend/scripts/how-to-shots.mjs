@@ -7,9 +7,12 @@
 // HOW_TO_SHOTS_VERSION in src/app/core/how-to.ts and run npm run build.
 // <dicomIds> '-' leaves the viewer out; ONLY=import,import-matching retakes just those shots
 // (new shots need no version bump: their names are new).
-// The notify shots mark one appointment and one reminder occurrence of the demo data as
-// notified by email (nothing is sent; the row only gets the time), and the account shots
-// drag the space slider without saving — nothing else is written.
+// The notify shots tell the owner of one appointment and one reminder occurrence of the
+// demo data by email, so the ✓ and «Resend» are in the shot, and the account shots drag
+// the space slider without saving — nothing else is written.
+// Those emails REALLY GO OUT now (SES SMTP), to whatever MAIL_TO_ADDRESS says while that
+// is set — two per language, and none at all for a row already told. Set MAIL_MAILER=log
+// in backend/.env first if you would rather they didn't leave at all.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -73,15 +76,22 @@ const setAccountLocale = locale => evaluate(`(() => {
   return fetch('${API}user/locale', { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': xsrf },
     body: JSON.stringify({ locale: ${JSON.stringify(locale)} }) }).then(r => r.status);
 })()`);
+/** Open a folded part of a card by its headline (every part starts folded). */
+const openSection = text => evaluate(`(() => {
+  const head = [...document.querySelectorAll('.section-head button')].find(b => b.textContent.trim().startsWith(${'${JSON.stringify(text)}'}));
+  if (!head || head.getAttribute('aria-expanded') === 'true') return !!head;
+  head.click();
+  return true;
+})()`);
 const heading = text =>`[...document.querySelectorAll('h2')].find(h => h.textContent.trim().startsWith(${JSON.stringify(text)}))`;
 
 /**
  * Tell the first owner one of the dashboard's lists can still reach by email,
  * and give back that record's id. Email is the right channel for a shot: it
- * costs the clinic nothing (and nothing actually leaves yet — the row is only
- * marked with the time), so the ✓ and «Resend» can be shown. An owner already
- * told is left alone. `kind` is the table its rows link to: appointments for
- * the upcoming ones, reminders for the notifications.
+ * costs the clinic nothing, so the ✓ and «Resend» can be shown. The message
+ * does go out (see the note at the top), and an owner already told is left
+ * alone — so a second run of this sends nothing. `kind` is the table its rows
+ * link to: appointments for the upcoming ones, reminders for the notifications.
  */
 const tellOwner = kind => evaluate(`(() => {
   const link = 'a[href*="/records/${kind}/"]';
@@ -96,6 +106,23 @@ const tellOwner = kind => evaluate(`(() => {
   if (!next) return null;
   reachable(next).click();
   return id(next);
+})()`);
+
+/**
+ * A visit of this clinic to show, found rather than written down: one that has
+ * materials on it, so the materials shot has something in it. A record code
+ * written in here rots the moment the demo data changes — and the shot then
+ * quietly becomes a picture of "record not found".
+ */
+const aVisit = () => evaluate(`(async () => {
+  const get = async (table, params) => {
+    const r = await fetch('${API}records/' + table + params, { headers: { Accept: 'application/json' } });
+    return r.ok ? (await r.json()).data ?? [] : [];
+  };
+  const used = await get('stock_usage', '?limit=1');
+  if (used[0]?.record_id) return used[0].record_id;
+  const visits = await get('clinical_history', '?limit=1&sort=visit_date&dir=desc');
+  return visits[0]?.record_id ?? null;
 })()`);
 
 /** A clients and a pets file as another program would export them (made-up people), in the shot's language. */
@@ -152,12 +179,27 @@ try {
     await scrollTo(heading(lang === 'el' ? 'Χαμηλό απόθεμα' : 'Low stock')); await sleep(300); await shot(name('dashboard-stock'));
     await go('/calendar?week=2026-10-21'); await shot(name('calendar'));
     await go('/records/appointments/new?start_time=2026-10-27T10:00'); await shot(name('appointment-new'));
+    // An owner's card, open on its details: where their email address stands with
+    // them (confirmed, or waiting with the link to send again). Nothing is written.
+    await go('/records/owners/O001');
+    if (await openSection(lang === 'el' ? 'Στοιχεία' : 'Details')) {
+      await sleep(400);
+      await scrollTo(`document.querySelector('.form-text.confirmed, .unconfirmed-note') ?? document.querySelector('#f-email')`);
+      await sleep(300); await shot(name('owner-email'));
+    } else {
+      console.log('    (no owner O001 in this clinic: owner-email left out)');
+    }
     await go('/records/patients'); await shot(name('patients'));
     await go('/records/patients/P024'); await shot(name('patient'));
     await scrollTo(`document.querySelector('app-current-medications')`); await sleep(300); await shot(name('patient-files'));
     await scrollTo(heading(lang === 'el' ? 'Ραντεβού' : 'Appointments')); await sleep(300); await shot(name('patient-related'));
-    await go('/records/clinical_history/H004'); await scrollTo(`document.querySelector('app-visit-materials')`); await sleep(300); await shot(name('visit-materials'));
-    await go('/records/clinical_history/H004'); await shot(name('visit'));
+    const visit = await aVisit();
+    if (visit) {
+      await go(`/records/clinical_history/${visit}`); await scrollTo(`document.querySelector('app-visit-materials')`); await sleep(300); await shot(name('visit-materials'));
+      await go(`/records/clinical_history/${visit}`); await shot(name('visit'));
+    } else {
+      console.log('    (no visit in this clinic: visit, visit-materials left out)');
+    }
     await go('/records/medications/new?patient_id=P024'); await shot(name('medication-new'));
     await go('/records/reminders'); await shot(name('reminders'));
     await go('/records/reminders/new?patient_id=P024'); await shot(name('reminder-new'));

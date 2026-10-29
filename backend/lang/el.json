@@ -302,5 +302,19 @@
     "Kind regards,": "Με εκτίμηση,",
     "You are receiving this message because :clinic has you as the owner of :patient.": "Λαμβάνετε αυτό το μήνυμα επειδή το :clinic σας έχει καταχωρίσει ως ιδιοκτήτη για :patient.",
     "The email could not be sent. Please try again.": "Το email δεν στάλθηκε. Δοκιμάστε ξανά.",
-    "Emails not sent: :count.": "Email που δεν στάλθηκαν: :count."
+    "Emails not sent: :count.": "Email που δεν στάλθηκαν: :count.",
+    "Is this your email address?": "Είναι αυτό το email σας;",
+    ":clinic would like to write to you about your animals — appointment reminders and the like.": "Το :clinic θα ήθελε να σας ενημερώνει για τα ζώα σας — υπενθυμίσεις ραντεβού και παρόμοια.",
+    "Please confirm that :email is your address. Until you do, nothing is sent to it.": "Επιβεβαιώστε ότι η διεύθυνση :email είναι δική σας. Μέχρι τότε δεν στέλνεται τίποτα σε αυτήν.",
+    "Confirm my email address": "Επιβεβαίωση του email μου",
+    "The link works once, and only for the next :days days; ask the clinic for a new one if it no longer works. Were you not expecting this message? Then ignore it: nothing is sent to an address nobody has confirmed.": "Ο σύνδεσμος λειτουργεί μία φορά και μόνο για τις επόμενες :days ημέρες· ζητήστε νέον από το κτηνιατρείο αν δεν λειτουργεί πια. Δεν περιμένατε αυτό το μήνυμα; Αγνοήστε το: δεν στέλνεται τίποτα σε διεύθυνση που δεν έχει επιβεβαιωθεί.",
+    "This owner has no email address, so there is nothing to confirm.": "Αυτός ο ιδιοκτήτης δεν έχει email, άρα δεν υπάρχει τίποτα να επιβεβαιωθεί.",
+    "This address is confirmed already.": "Η διεύθυνση έχει ήδη επιβεβαιωθεί.",
+    "The confirmation message could not be sent. Please try again.": "Το μήνυμα επιβεβαίωσης δεν στάλθηκε. Δοκιμάστε ξανά.",
+    "The address has been changed since this link was sent. Ask the clinic for a new one.": "Η διεύθυνση άλλαξε αφότου στάλθηκε αυτός ο σύνδεσμος. Ζητήστε νέον από το κτηνιατρείο.",
+    "This link has already been used, or there is no such link. Ask the clinic for a new one.": "Ο σύνδεσμος έχει ήδη χρησιμοποιηθεί, ή δεν υπάρχει. Ζητήστε νέον από το κτηνιατρείο.",
+    "This link is older than :days days. Ask the clinic for a new one.": "Ο σύνδεσμος είναι παλαιότερος από :days ημέρες. Ζητήστε νέον από το κτηνιατρείο.",
+    "A confirmation message was sent to :email.": "Στάλθηκε μήνυμα επιβεβαίωσης στο :email.",
+    "Thank you! Your email address is confirmed.": "Ευχαριστούμε! Η διεύθυνση email σας επιβεβαιώθηκε.",
+    "This owner has not confirmed their email address yet, so nothing can be sent to it.": "Ο ιδιοκτήτης δεν έχει επιβεβαιώσει ακόμη το email του, άρα δεν μπορεί να σταλεί τίποτα σε αυτό."
 }

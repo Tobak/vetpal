@@ -8,7 +8,8 @@ use Tests\TestCase;
 
 /**
  * Who can be told about what: nothing about something that has passed, no
- * email without an email, and no SMS without a Greek or Cypriot mobile.
+ * email without an email or without the owner having confirmed it, and no SMS
+ * without a Greek or Cypriot mobile.
  */
 class NotifiableTest extends TestCase
 {
@@ -57,11 +58,35 @@ class NotifiableTest extends TestCase
 
     public function test_an_email_needs_an_email(): void
     {
-        $this->assertTrue(Notifiable::byEmail('maria@example.com'));
-        $this->assertTrue(Notifiable::byEmail('  maria@example.com  '));
+        $this->assertTrue(Notifiable::hasEmail('maria@example.com'));
+        $this->assertTrue(Notifiable::hasEmail('  maria@example.com  '));
         foreach (['', null, 'maria', 'maria@', '@example.com', 'maria example.com'] as $no) {
-            $this->assertFalse(Notifiable::byEmail($no), var_export($no, true));
+            $this->assertFalse(Notifiable::hasEmail($no), var_export($no, true));
         }
+    }
+
+    /**
+     * And the owner has to have said the address is theirs: what the row keeps
+     * is the address they confirmed, so the one in it counts only while it is
+     * still that address.
+     */
+    public function test_an_email_also_needs_the_owner_to_have_confirmed_it(): void
+    {
+        $this->assertTrue(Notifiable::byEmail('maria@example.com', 'maria@example.com'));
+        // Written and read as addresses are, case and spaces aside.
+        $this->assertTrue(Notifiable::byEmail('  Maria@Example.com ', 'maria@example.com'));
+
+        // Nobody has confirmed anything yet.
+        $this->assertFalse(Notifiable::byEmail('maria@example.com', null));
+        $this->assertFalse(Notifiable::byEmail('maria@example.com', ''));
+        // The clinic changed the address after it was confirmed: the new one is nobody's word but theirs.
+        $this->assertFalse(Notifiable::byEmail('maria@work.example.com', 'maria@example.com'));
+        // And an address that was confirmed but has since been taken out is no address at all.
+        $this->assertFalse(Notifiable::byEmail(null, 'maria@example.com'));
+
+        // An unconfirmed address is still an address: that is what draws the button
+        // at all, which can() then greys out.
+        $this->assertTrue(Notifiable::hasEmail('maria@example.com'));
     }
 
     /** The two rules together, as the lists and the sending both ask them. */
@@ -71,14 +96,18 @@ class NotifiableTest extends TestCase
         $ahead = '2026-10-30 09:00:00';
         $gone = '2026-10-28 09:00:00';
 
-        $this->assertTrue(Notifiable::can('sms', $ahead, null, '6900000001'));
-        $this->assertTrue(Notifiable::can('email', $ahead, 'maria@example.com', null));
+        $this->assertTrue(Notifiable::can('sms', $ahead, null, null, '6900000001'));
+        $this->assertTrue(Notifiable::can('email', $ahead, 'maria@example.com', 'maria@example.com', null));
         // The owner is reachable, but it has already happened.
-        $this->assertFalse(Notifiable::can('sms', $gone, 'maria@example.com', '6900000001'));
-        $this->assertFalse(Notifiable::can('email', $gone, 'maria@example.com', '6900000001'));
+        $this->assertFalse(Notifiable::can('sms', $gone, 'maria@example.com', 'maria@example.com', '6900000001'));
+        $this->assertFalse(Notifiable::can('email', $gone, 'maria@example.com', 'maria@example.com', '6900000001'));
         // It is ahead, but there is nothing to reach them on.
-        $this->assertFalse(Notifiable::can('sms', $ahead, 'maria@example.com', '2109876543'));
-        $this->assertFalse(Notifiable::can('email', $ahead, null, '6900000001'));
+        $this->assertFalse(Notifiable::can('sms', $ahead, 'maria@example.com', 'maria@example.com', '2109876543'));
+        $this->assertFalse(Notifiable::can('email', $ahead, null, null, '6900000001'));
+        // It is ahead and they have an address, but it is not one they have confirmed.
+        $this->assertFalse(Notifiable::can('email', $ahead, 'maria@example.com', null, '6900000001'));
+        // An SMS doesn't care either way: the address has nothing to do with it.
+        $this->assertTrue(Notifiable::can('sms', $ahead, 'maria@example.com', null, '6900000001'));
     }
 
     /**
@@ -98,7 +127,12 @@ class NotifiableTest extends TestCase
 
         // The time it is about doesn't come into it: can() says no about something
         // gone, reaches() still says the owner could be told about something else.
-        $this->assertFalse(Notifiable::can('sms', $gone, null, '6900000001'));
+        $this->assertFalse(Notifiable::can('sms', $gone, null, null, '6900000001'));
         $this->assertTrue(Notifiable::reaches('sms', null, '6900000001'));
+
+        // Nor does the confirmation: an address waiting to be confirmed draws the
+        // button (reaches), and can() is what disables it.
+        $this->assertTrue(Notifiable::reaches('email', 'maria@example.com', null));
+        $this->assertFalse(Notifiable::can('email', '2026-10-30', 'maria@example.com', null, null));
     }
 }

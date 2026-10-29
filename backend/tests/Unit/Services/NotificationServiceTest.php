@@ -119,11 +119,11 @@ class NotificationServiceTest extends TestCase
         $this->notifications->shouldReceive('dueBetween')->once()->with('2026-10-21', '2026-10-28', null)->andReturn([
             (object) ['id' => '5', 'due_date' => '2026-10-21', 'reminder_id' => 'R001', 'title' => 'Εμβόλιο', 'notes' => null, 'vet' => 'Δρ. Νίκος',
                 'patient_id' => 'P001', 'patient' => 'Λούνα', 'owner_id' => 'O001', 'owner' => 'Μαρία', 'owner_phone' => '6900000001',
-                'owner_email' => 'maria@example.com', 'number' => '2', 'total' => '3',
+                'owner_email' => 'maria@example.com', 'owner_confirmed_email' => 'maria@example.com', 'number' => '2', 'total' => '3',
                 'sms_sent_at' => '2026-10-20 18:04:11', 'email_sent_at' => null],
             (object) ['id' => '6', 'due_date' => '2026-10-28', 'reminder_id' => 'R002', 'title' => 'Αποπαρασίτωση', 'notes' => 'χάπι', 'vet' => null,
                 'patient_id' => 'P002', 'patient' => 'Μίλο', 'owner_id' => 'O002', 'owner' => 'Νίκος', 'owner_phone' => null,
-                'owner_email' => null, 'number' => '1', 'total' => '1',
+                'owner_email' => null, 'owner_confirmed_email' => null, 'number' => '1', 'total' => '1',
                 'sms_sent_at' => null, 'email_sent_at' => null],
         ]);
 
@@ -134,13 +134,36 @@ class NotificationServiceTest extends TestCase
         // mobile and an email (App\Support\Notifiable).
         $this->assertSame(['id' => 5, 'due_date' => '2026-10-21', 'days_left' => 0, 'number' => 2, 'total' => 3, 'reminder_id' => 'R001', 'title' => 'Εμβόλιο', 'notes' => null, 'vet' => 'Δρ. Νίκος',
             'patient_id' => 'P001', 'patient' => 'Λούνα', 'owner_id' => 'O001', 'owner' => 'Μαρία', 'owner_phone' => '6900000001',
-            'can_sms' => true, 'can_email' => true, 'reach_sms' => true, 'reach_email' => true,
+            'can_sms' => true, 'can_email' => true, 'reach_sms' => true, 'reach_email' => true, 'email_unconfirmed' => false,
             'sms_sent_at' => '2026-10-20 18:04', 'email_sent_at' => null], $shown[0]);
         $this->assertSame([null, null], [$shown[1]['sms_sent_at'], $shown[1]['email_sent_at']]);
         // The second is still ahead, but that owner has neither a number nor an email:
         // no channel reaches them at all, so the dashboard draws neither icon.
         $this->assertSame([false, false], [$shown[1]['can_sms'], $shown[1]['can_email']]);
         $this->assertSame([false, false], [$shown[1]['reach_sms'], $shown[1]['reach_email']]);
+    }
+
+    /**
+     * An address the owner hasn't confirmed: the icon is drawn, since it is an
+     * address (reach_email), and greyed out, since nothing may go to it — and
+     * it says which of the two is the reason (email_unconfirmed).
+     */
+    public function test_an_unconfirmed_address_is_shown_as_the_reason_it_cannot_be_used(): void
+    {
+        Carbon::setTestNow('2026-10-21 09:00:00');
+        $this->notifications->shouldReceive('dueBetween')->once()->andReturn([
+            (object) ['id' => '5', 'due_date' => '2026-10-21', 'reminder_id' => 'R001', 'title' => 'Εμβόλιο', 'notes' => null, 'vet' => null,
+                'patient_id' => 'P001', 'patient' => 'Λούνα', 'owner_id' => 'O001', 'owner' => 'Μαρία', 'owner_phone' => '6900000001',
+                'owner_email' => 'maria@example.com', 'owner_confirmed_email' => null, 'number' => '1', 'total' => '1',
+                'sms_sent_at' => null, 'email_sent_at' => null],
+        ]);
+
+        $shown = $this->service->shownOn(CarbonImmutable::parse('2026-10-21'))[0];
+        $this->assertFalse($shown['can_email']);
+        $this->assertTrue($shown['reach_email']);
+        $this->assertTrue($shown['email_unconfirmed']);
+        // The SMS has nothing to do with it.
+        $this->assertTrue($shown['can_sms']);
     }
 
     /** The dashboard filtered to one doctor: the vet goes straight to the query. */

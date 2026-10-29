@@ -14,8 +14,9 @@ export type NotifyAbout = 'appointment' | 'notification';
  * A channel that can never reach this owner is not drawn at all: no SMS icon
  * where the owner has no Greek or Cypriot mobile number, no email icon where
  * they have no email (`reach`). One that could reach them but not about this —
- * the day has passed — is drawn and disabled, its tooltip saying why. The
- * server refuses all three the same way (App\Support\Notifiable).
+ * the day has passed, or the owner has not confirmed their address yet — is
+ * drawn and disabled, its tooltip saying which of the two it is. The server
+ * refuses all of them the same way (App\Support\Notifiable).
  *
  * Not told yet: one small icon button. Already told: a tick with the time in
  * its tooltip and a "Resend" button, so sending the same thing twice is
@@ -86,6 +87,15 @@ export class NotifyButton {
    */
   readonly reach = input(true);
 
+  /**
+   * Which of the two reasons a disabled email button has: the owner has an
+   * address but has not confirmed it (`email_unconfirmed`), rather than the
+   * day having passed. Both are `can` = false, and the tooltip is the only
+   * place the clinic can be told which — otherwise the button is simply grey
+   * for no visible reason.
+   */
+  readonly unconfirmed = input(false);
+
   /** The stamp the server wrote, for a page that keeps its own copy of the row. */
   readonly sent = output<string>();
 
@@ -104,9 +114,13 @@ export class NotifyButton {
         this.can() ? this.i18n.t('Send again') : ''].filter(part => !!part).join(' · ');
     }
     if (!this.can()) {
-      // Nothing to offer: the one thing worth saying is why.
-      return [this.i18n.t(sms ? 'No SMS can be sent for this' : 'No email can be sent for this'), this.label()]
-        .filter(part => !!part).join(' · ');
+      // Nothing to offer: the one thing worth saying is why — and for an email there
+      // are two reasons, one of which the clinic can do something about.
+      const why = !sms && this.unconfirmed()
+        ? this.i18n.t('The owner has not confirmed this email address yet')
+        : this.i18n.t(sms ? 'No SMS can be sent for this' : 'No email can be sent for this');
+
+      return [why, this.label()].filter(part => !!part).join(' · ');
     }
 
     return [this.i18n.t(sms ? 'Send an SMS' : 'Send an email'), this.label()].filter(part => !!part).join(' · ');

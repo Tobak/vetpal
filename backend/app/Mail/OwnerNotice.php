@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Support\OwnerMail;
 use Carbon\CarbonImmutable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
@@ -52,17 +53,13 @@ class OwnerNotice extends Mailable
 
     /**
      * While every message is being sent to one address instead of to the
-     * owners (`mail.to.address`, see config/mail.php), the address it was
-     * really for goes in front of the subject: Laravel replaces the recipient
-     * outright, so without it a mailbox of them says nothing about who each
-     * one was for. Empty — and the subject the owner's own — as soon as that
-     * setting is cleared.
+     * owners, the address it was really for goes in front of the subject
+     * (App\Support\OwnerMail::intendedFor, which the confirmation message
+     * does the same way).
      */
     private function intendedFor(): string
     {
-        $to = (string) ($this->row->owner_email ?? '');
-
-        return config('mail.to.address') !== null && $to !== '' ? "[$to] " : '';
+        return OwnerMail::intendedFor($this->row->owner_email ?? null);
     }
 
     public function content(): Content

@@ -525,6 +525,18 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 /* Its place on the card: left of the delete button, on the top-right corner. */
 .cal-notify { position: absolute; z-index: 4; }
 
+/* An email address the owner has not confirmed yet: nothing is sent to it, so
+   the list marks it and the card says so and offers the link again
+   (core/meta.ts unconfirmed(), pages/edit-page.html). Amber, not red: the
+   address is not wrong, it is only waiting for an answer. */
+.unconfirmed { color: #b26a00; vertical-align: -3px; }
+.unconfirmed svg { width: 15px; height: 15px; }
+.unconfirmed-note { display: flex; align-items: flex-start; gap: .4rem; color: #8a5200; }
+.unconfirmed-note svg { flex: none; width: 15px; height: 15px; margin-top: .1rem; }
+.unconfirmed-note .btn { flex: none; margin-left: auto; }
+.form-text.confirmed { display: flex; align-items: center; gap: .3rem; color: var(--accent); }
+.form-text.confirmed svg { width: 15px; height: 15px; }
+
 /* What the months come to, over the page (pages/profile-page.ts). */
 .bill-panel { width: min(34rem, 100%); max-height: min(80vh, 36rem); overflow: auto; padding: 1.1rem 1.25rem; border-radius: 14px; background: var(--card); box-shadow: 0 18px 48px rgba(29, 35, 48, .28); }
 .bill-head { display: flex; align-items: flex-start; gap: 1rem; margin-bottom: .75rem; }

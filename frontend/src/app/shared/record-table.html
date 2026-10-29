@@ -43,6 +43,13 @@
                 <a [routerLink]="['/records', c.f.ref, row[c.name]]">{{ cell(row, c.name, c.f) }}</a>
               } @else if (c.f.type === 'enum' && row[c.name] && !c.f.list_shows?.[row[c.name]!]) {
                 <span class="tag {{ row[c.name] }}">{{ cell(row, c.name, c.f) }}</span>
+              } @else if (meta.unconfirmed(table(), c.name, row)) {
+                <!-- An address the owner hasn't confirmed: nothing is emailed to it, and the
+                     list says so at a glance rather than leaving the clinic to find out. -->
+                {{ cell(row, c.name, c.f) }}
+                <span class="unconfirmed" [title]="i18n.t('Not confirmed yet: nothing is sent to this address until the owner follows the link.')">
+                  <app-icon name="alert" />
+                </span>
               } @else {
                 {{ cell(row, c.name, c.f) }}
               }

@@ -23,6 +23,38 @@ class RecordRepositoryTest extends TestCase
         $this->repo = new RecordRepository;
     }
 
+    /**
+     * Every owner row the app is handed says whether the address in it is the
+     * one the owner confirmed — worked out once, where that rule lives, so a
+     * list, a card and the decision to send can't disagree. The hash of the
+     * pending link is not in it: the app has no use for it, and it is the one
+     * secret among those columns.
+     */
+    public function test_an_owner_row_says_whether_its_address_is_confirmed(): void
+    {
+        $id = $this->repo->insertWithNewId('owners', ['name' => 'Μαρία', 'email' => 'maria@example.com']);
+        Tenant::table('owners')->where('owner_id', $id)->update(['email_token' => 'secret-hash', 'email_token_for' => 'maria@example.com']);
+
+        $row = $this->repo->find('owners', $id);
+        $this->assertFalse($row['email_confirmed']);
+        $this->assertArrayNotHasKey('email_token', $row);
+        $this->assertArrayNotHasKey('user_id', $row);
+        $this->assertSame('maria@example.com', $row['email_token_for']); // the clinic may see which address it went to
+
+        // Confirmed, and the lists say the same as the card.
+        Tenant::table('owners')->where('owner_id', $id)->update(['email_confirmed_as' => 'maria@example.com']);
+        $this->assertTrue($this->repo->find('owners', $id)['email_confirmed']);
+        $this->assertTrue($this->repo->paginate('owners', [], null, ['column' => 'owner_id', 'dir' => 'asc'], 0, 10)['rows'][0]['email_confirmed']);
+
+        // Changed since: unconfirmed again, with nothing to clear.
+        Tenant::table('owners')->where('owner_id', $id)->update(['email' => 'maria@work.example.com']);
+        $this->assertFalse($this->repo->find('owners', $id)['email_confirmed']);
+
+        // A table with no address to confirm has no such answer to give.
+        $patient = $this->makePatient();
+        $this->assertArrayNotHasKey('email_confirmed', (array) $this->repo->find('patients', $patient->patient_id));
+    }
+
     public function test_ids_are_sequential_per_prefix_and_ignore_foreign_ones(): void
     {
         $this->assertSame('O001', $this->repo->insertWithNewId('owners', ['name' => 'A']));

@@ -20,11 +20,16 @@ class RegistryTest extends TestCase
 
     /**
      * Columns the app keeps itself, beside the fields: nothing types them into
-     * a form, so they are not Registry fields on purpose (here, when the
-     * owner was last told about an appointment — App\Services\NotifyService).
-     * Every other column of a Registry table must be a field.
+     * a form, so they are not Registry fields on purpose — when the owner was
+     * last told about an appointment (App\Services\NotifyService), and whether
+     * they have confirmed their email address, with the one-time link that is
+     * out for it (App\Services\OwnerEmailService). Every other column of a
+     * Registry table must be a field.
      */
-    private const APP_COLUMNS = ['appointments' => ['sms_sent_at', 'email_sent_at']];
+    private const APP_COLUMNS = [
+        'appointments' => ['sms_sent_at', 'email_sent_at'],
+        'owners' => ['email_confirmed_as', 'email_confirmed_at', 'email_token', 'email_token_for', 'email_token_at'],
+    ];
 
     public function test_every_table_and_field_exists_in_the_database(): void
     {

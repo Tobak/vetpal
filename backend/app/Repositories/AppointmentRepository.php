@@ -43,10 +43,13 @@ class AppointmentRepository
     private function withNames()
     {
         // The owner comes along for the notify buttons: whether an SMS or an email
-        // could reach them at all (App\Support\Notifiable).
+        // could reach them at all (App\Support\Notifiable). The address they have
+        // confirmed is part of that question, so it has to be fetched with the
+        // address itself — left out, every owner reads as one who has confirmed
+        // nothing and no email can be sent to anybody.
         return Appointment::query()->with([
             'patient:user_id,patient_id,name,owner_id',
-            'patient.owner:user_id,owner_id,email,phone',
+            'patient.owner:user_id,owner_id,email,email_confirmed_as,phone',
             'veterinarian:veterinarian_id,name',
         ]);
     }

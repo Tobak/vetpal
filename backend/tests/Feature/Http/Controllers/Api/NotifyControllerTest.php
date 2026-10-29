@@ -417,9 +417,15 @@ class NotifyControllerTest extends TestCase
     }
 
     /** An owner reachable this way or that, with a pet of their own, for a day's sending. */
+    /**
+     * An owner with a pet. The address, where there is one, is one they have
+     * confirmed: nothing is emailed to an address nobody has confirmed
+     * (App\Services\OwnerEmailService), and that is tested on its own.
+     */
     private function owner(string $name, string $phone, ?string $email): string
     {
-        $owner = $this->create('owners', ['name' => $name, 'phone' => $phone, 'email' => $email])->owner_id;
+        $owner = $this->create('owners', ['name' => $name, 'phone' => $phone, 'email' => $email,
+            'email_confirmed_as' => $email, 'email_confirmed_at' => $email === null ? null : now()->format('Y-m-d H:i:s')])->owner_id;
 
         return $this->create('patients', ['owner_id' => $owner, 'name' => "Ζώο $name", 'species_id' => $this->speciesId('Dog')])->patient_id;
     }
@@ -533,6 +539,47 @@ class NotifyControllerTest extends TestCase
         // minus the one already told.
         $this->assertSame(1, $this->pending($today)['sms']['messages']);
         $this->assertSame(0, $this->pending($today, $mine)['sms']['messages']);
+    }
+
+    /**
+     * An address only the clinic has vouched for is written to by nobody: not
+     * by the button, and not by a whole day's sending. The owner is the one
+     * who says it is theirs (App\Services\OwnerEmailService), and once they
+     * have, the same button sends.
+     */
+    public function test_nothing_is_emailed_to_an_address_the_owner_has_not_confirmed(): void
+    {
+        $this->travelTo(now()->startOfDay()->addHours(8));
+        $today = now()->format('Y-m-d');
+        $patient = $this->owner('Ανεπιβεβαίωτο', '2109876543', 'new@example.com');
+        $appointment = $this->create('appointments', ['patient_id' => $patient,
+            'start_time' => "$today 15:00:00", 'status' => 'scheduled'])->appointment_id;
+        $unconfirm = fn () => Tenant::table('owners')->where('email', 'new@example.com')
+            ->update(['email_confirmed_as' => null, 'email_confirmed_at' => null]);
+        $unconfirm();
+
+        $this->notify('email', ['about' => 'appointment', 'id' => $appointment])->assertUnprocessable()
+            ->assertJsonPath('message', 'This owner has not confirmed their email address yet, so nothing can be sent to it.');
+        $this->assertNull(Tenant::table('appointments')->where('appointment_id', $appointment)->value('email_sent_at'));
+
+        // A day's sending passes them over too, and the button says so beforehand.
+        $this->assertSame(0, $this->pending($today)['email']['messages']);
+        $this->sendAll('email', ['date' => $today])->assertOk()->assertJsonPath('email', 0);
+
+        // The icon is drawn — it is an address — and greyed out, saying which reason it is.
+        $upcoming = $this->api()->getJson("/api/dashboard?date=$today")->assertOk()->json('upcoming.0');
+        $this->assertSame([false, true, true], [$upcoming['can_email'], $upcoming['reach_email'], $upcoming['email_unconfirmed']]);
+
+        // Confirmed, it goes — and the dashboard offers the button rather than greying
+        // it out, which is only true while the payload reads the confirmed address too.
+        Tenant::table('owners')->where('email', 'new@example.com')
+            ->update(['email_confirmed_as' => 'new@example.com', 'email_confirmed_at' => now()->format('Y-m-d H:i:s')]);
+        $upcoming = $this->api()->getJson("/api/dashboard?date=$today")->assertOk()->json('upcoming.0');
+        $this->assertSame([true, true, false], [$upcoming['can_email'], $upcoming['reach_email'], $upcoming['email_unconfirmed']]);
+        $this->assertSame(1, $this->pending($today)['email']['messages']);
+
+        $this->notify('email', ['about' => 'appointment', 'id' => $appointment])->assertOk();
+        $this->assertNotNull(Tenant::table('appointments')->where('appointment_id', $appointment)->value('email_sent_at'));
     }
 
     /**

@@ -63,6 +63,10 @@ use LogicException;
  *               they first appear, each holding every field that names it, wherever it sits
  *               here — so a field keeps its place among the list columns.
  *   past        date: can't be in the future (a sterilization date, a date of death)
+ *   confirm     email: nothing is sent to the address until the owner has confirmed it by
+ *               following a one-time link (App\Services\OwnerEmailService). The row keeps the
+ *               address that was confirmed, so changing the field unconfirms it by itself, and
+ *               every row the app hands out carries the answer ('email' → 'email_confirmed')
  *   future      enum: ['when' => a datetime field, 'options' => codes] — the only
  *               options allowed while that time is still ahead
  *
@@ -98,7 +102,8 @@ final class Registry
             'fields' => [
                 'owner_id' => ['type' => 'text', 'required' => true],
                 'name' => ['type' => 'text', 'required' => true],
-                'email' => ['type' => 'email', 'show' => 'md'],
+                // Nothing is emailed to it until the owner has followed the link we send them.
+                'email' => ['type' => 'email', 'show' => 'md', 'confirm' => true],
                 'phone' => ['type' => 'phone', 'show' => 'lg'],
                 // What pet.gov.gr also asks for: a landline beside the mobile, the municipality and postal code.
                 'landline' => ['type' => 'phone', 'label' => 'Landline', 'list' => false],
@@ -352,6 +357,22 @@ final class Registry
     public static function get(string $table): ?array
     {
         return self::TABLES[$table] ?? null;
+    }
+
+    /**
+     * The field of $table holding an address that has to be confirmed before
+     * anything is sent to it (owners.email), or null for a table with none.
+     * One per table: what would a second one be, and whose link?
+     */
+    public static function confirmField(string $table): ?string
+    {
+        foreach (self::TABLES[$table]['fields'] ?? [] as $col => $f) {
+            if (! empty($f['confirm'])) {
+                return $col;
+            }
+        }
+
+        return null;
     }
 
     /** Tables that reference $table: [childTable => fkColumn]. */

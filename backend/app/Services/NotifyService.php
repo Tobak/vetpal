@@ -3,11 +3,11 @@
 namespace App\Services;
 
 use App\Exceptions\RecordException;
-use App\Http\Middleware\SetLocale;
 use App\Mail\OwnerNotice;
 use App\Models\User;
 use App\Repositories\NotifyRepository;
 use App\Support\Notifiable;
+use App\Support\OwnerMail;
 use App\Support\Registry;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
@@ -24,10 +24,12 @@ use Throwable;
  * the last time we told them, not the first.
  *
  * Nothing goes out about something that has already passed, and nothing goes
- * out where the owner can't be reached that way — no email means no email, and
- * no Greek or Cypriot mobile number means no SMS (App\Support\Notifiable, which
- * the calendar and the dashboard ask as well, so a button that would be refused
- * is never offered in the first place).
+ * out where the owner can't be reached that way — no email means no email, an
+ * email the owner hasn't confirmed means no email either
+ * (App\Services\OwnerEmailService), and no Greek or Cypriot mobile number
+ * means no SMS (App\Support\Notifiable, which the calendar and the dashboard
+ * ask as well, so a button that would be refused is never offered in the
+ * first place).
  *
  * An SMS is counted against what the clinic has (App\Services\SmsService);
  * email is in every plan and costs nothing (plans.txt). The email really
@@ -90,8 +92,13 @@ class NotifyService
         if ($channel === 'sms' && ! Notifiable::bySms($row->owner_phone)) {
             throw new RecordException([__('This owner has no Greek or Cypriot mobile number, so no SMS can be sent.')]);
         }
-        if ($channel === 'email' && ! Notifiable::byEmail($row->owner_email)) {
+        if ($channel === 'email' && ! Notifiable::hasEmail($row->owner_email)) {
             throw new RecordException([__('This owner has no email, so nothing can be sent by email.')]);
+        }
+        // An address only the clinic has vouched for: the owner is the one who can say
+        // it is theirs, and until they have, nothing of ours goes there.
+        if ($channel === 'email' && ! Notifiable::byEmail($row->owner_email, $row->owner_confirmed_email)) {
+            throw new RecordException([__('This owner has not confirmed their email address yet, so nothing can be sent to it.')]);
         }
         // The SMS is counted first: one the clinic can't pay for is not sent, and
         // nothing is then marked as told to the owner. The email is handed over
@@ -142,13 +149,7 @@ class NotifyService
      */
     private static function language(User $user): string
     {
-        $forced = config('mail.locale');
-        if (is_string($forced) && in_array($forced, SetLocale::LOCALES, true)) {
-            return $forced;
-        }
-        $locale = is_string($user->locale) ? $user->locale : '';
-
-        return in_array($locale, SetLocale::LOCALES, true) ? $locale : app()->getLocale();
+        return OwnerMail::language($user->locale);
     }
 
     /**
@@ -250,8 +251,8 @@ class NotifyService
         $due = $at ?? $row->due_at;
 
         return [
-            'sms' => Notifiable::can('sms', $due, $row->owner_email, $row->owner_phone),
-            'email' => Notifiable::can('email', $due, $row->owner_email, $row->owner_phone),
+            'sms' => Notifiable::can('sms', $due, $row->owner_email, $row->owner_confirmed_email, $row->owner_phone),
+            'email' => Notifiable::can('email', $due, $row->owner_email, $row->owner_confirmed_email, $row->owner_phone),
         ];
     }
 
@@ -365,7 +366,7 @@ class NotifyService
     private function through(object $row, string $channel, bool $fallback): ?string
     {
         $other = $channel === 'sms' ? 'email' : 'sms';
-        $can = fn (string $by) => Notifiable::can($by, $row->due_at, $row->owner_email, $row->owner_phone);
+        $can = fn (string $by) => Notifiable::can($by, $row->due_at, $row->owner_email, $row->owner_confirmed_email, $row->owner_phone);
         $told = fn (string $by) => $row->{NotifyRepository::CHANNELS[$by]} !== null;
 
         if ($can($channel)) {

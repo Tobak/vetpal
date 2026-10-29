@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, computed, inject } from '@angular/core';
+import { AfterViewInit, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { HOW_TO, HowToSection, shotUrl } from '../core/how-to';
 import { I18n } from '../core/i18n';
@@ -9,6 +9,13 @@ import { Lightbox } from '../core/lightbox';
  * tips and screenshots (in the guide's language: Greek ones for Greek, the
  * English interface otherwise), which open full size in the lightbox.
  * Content: core/how-to.ts; screenshots: public/how-to.
+ *
+ * A screenshot that isn't there is left out, caption and all, rather than
+ * drawn as a broken picture: the words are the guide and they stand on their
+ * own, while a shot is retaken by a script someone has to run
+ * (scripts/how-to-shots.mjs). So a section written before its shot was taken
+ * reads as if it simply hasn't got one, and gains it the moment the file
+ * appears — with no third place to keep the two in step.
  */
 @Component({
   selector: 'app-how-to-page',
@@ -36,12 +43,13 @@ import { Lightbox } from '../core/lightbox';
             @for (tip of s.tips ?? []; track $index) {
               <p class="howto-tip"><strong>{{ i18n.t('Tip') }}</strong> {{ tip }}</p>
             }
-            @if (s.shots.length) {
+            @if (shown(s); as shots) {
               <div class="howto-shots">
-                @for (shot of s.shots; track shot.name; let i = $index) {
+                @for (shot of shots; track shot.name; let i = $index) {
                   <figure class="howto-shot" [class.wide]="shot.wide">
-                    <button type="button" class="howto-shot-btn" (click)="zoom(s, i)" [attr.aria-label]="shot.caption">
-                      <img [src]="url(shot.name)" [alt]="shot.caption" loading="lazy" width="1366" [attr.height]="shot.wide ? 330 : 860">
+                    <button type="button" class="howto-shot-btn" (click)="zoom(shots, i)" [attr.aria-label]="shot.caption">
+                      <img [src]="url(shot.name)" [alt]="shot.caption" loading="lazy" width="1366" [attr.height]="shot.wide ? 330 : 860"
+                           (error)="lost(shot.name)">
                     </button>
                     <figcaption>{{ shot.caption }}</figcaption>
                   </figure>
@@ -77,10 +85,30 @@ export class HowToPage implements AfterViewInit {
     return shotUrl(this.i18n.lang(), name);
   }
 
+  /**
+   * The section's screenshots, without the ones that aren't there (by address,
+   * so a shot missing in one language doesn't take the other's away). Null
+   * rather than an empty list: an empty one is still true to a template.
+   */
+  protected shown(section: HowToSection): HowToSection['shots'] | null {
+    const gone = this.lostShots();
+    const shots = section.shots.filter(s => !gone.has(this.url(s.name)));
+
+    return shots.length ? shots : null;
+  }
+
+  /** That one didn't load: the figure goes, so no broken picture is drawn. */
+  protected lost(name: string): void {
+    const url = this.url(name);
+    this.lostShots.update(gone => (gone.has(url) ? gone : new Set(gone).add(url)));
+  }
+
   /** The section's screenshots in the lightbox, starting at the one clicked. */
-  protected zoom(section: HowToSection, index: number): void {
-    this.lightbox.show(section.shots.map(s => ({
+  protected zoom(shots: HowToSection['shots'], index: number): void {
+    this.lightbox.show(shots.map(s => ({
       src: this.url(s.name), download: this.url(s.name), filename: `vetpal-${s.name}.webp`, title: s.caption,
     })), index);
   }
+
+  private lostShots = signal<ReadonlySet<string>>(new Set());
 }

@@ -38,12 +38,17 @@ class CalendarService
                 'patient' => $a->patient?->name,
                 'vet' => $a->veterinarian?->name,
                 // Whether the owner can be told at all: not about a time that has gone,
-                // and not without an email or a mobile number to reach them on.
-                'can_sms' => Notifiable::can('sms', $a->start_time->format('Y-m-d H:i:s'), $a->patient?->owner?->email, $a->patient?->owner?->phone),
-                'can_email' => Notifiable::can('email', $a->start_time->format('Y-m-d H:i:s'), $a->patient?->owner?->email, $a->patient?->owner?->phone),
+                // not without an email or a mobile number to reach them on, and not at an
+                // address the owner hasn't confirmed.
+                'can_sms' => Notifiable::can('sms', $a->start_time->format('Y-m-d H:i:s'), $a->patient?->owner?->email, $a->patient?->owner?->email_confirmed_as, $a->patient?->owner?->phone),
+                'can_email' => Notifiable::can('email', $a->start_time->format('Y-m-d H:i:s'), $a->patient?->owner?->email, $a->patient?->owner?->email_confirmed_as, $a->patient?->owner?->phone),
                 // Whether the channel reaches this owner at all: no mobile, no SMS icon.
                 'reach_sms' => Notifiable::reaches('sms', $a->patient?->owner?->email, $a->patient?->owner?->phone),
                 'reach_email' => Notifiable::reaches('email', $a->patient?->owner?->email, $a->patient?->owner?->phone),
+                // An address that is only waiting to be confirmed: the button says so instead
+                // of leaving the clinic to guess why it can't press it.
+                'email_unconfirmed' => Notifiable::hasEmail($a->patient?->owner?->email)
+                    && ! Notifiable::byEmail($a->patient?->owner?->email, $a->patient?->owner?->email_confirmed_as),
                 // When the owner was told about it, per channel (null: not yet).
                 'sms_sent_at' => $a->sms_sent_at?->format('Y-m-d H:i'),
                 'email_sent_at' => $a->email_sent_at?->format('Y-m-d H:i'),

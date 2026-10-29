@@ -133,6 +133,30 @@
             @if (fd.f.hint) {
               <div class="form-text">{{ i18n.t(fd.f.hint) }}</div>
             }
+            <!-- An address is the owner's word, not the clinic's: until they have followed
+                 the link we send them, nothing is emailed to it. -->
+            @if (fd.f.confirm && emailState(); as email) {
+              @if (email.changed) {
+                <div class="form-text">{{ i18n.t('Saving a new address asks the owner to confirm it.') }}</div>
+              } @else if (email.confirmed) {
+                <div class="form-text confirmed">
+                  <app-icon name="check" />
+                  {{ email.at ? i18n.t('Confirmed by the owner on %s', day(email.at)) : i18n.t('Confirmed by the owner') }}
+                </div>
+              } @else {
+                <div class="form-text unconfirmed-note">
+                  <app-icon name="alert" />
+                  <span>
+                    {{ i18n.t('Not confirmed yet: nothing is emailed to this address until the owner follows the link.') }}
+                    @if (email.sentAt) { {{ i18n.t('The link was sent on %s.', day(email.sentAt)) }} }
+                  </span>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="confirming() || saving()"
+                          (click)="sendConfirmation()">
+                    {{ confirming() ? i18n.t('Sending…') : email.sentAt ? i18n.t('Send the link again') : i18n.t('Send the link') }}
+                  </button>
+                </div>
+              }
+            }
           }
         </div>
       }

@@ -30,6 +30,8 @@ interface Appointment {
   /** Whether either reaches the owner whatever the time (an email, a Greek or Cypriot mobile). */
   reach_sms: boolean;
   reach_email: boolean;
+  /** The owner has an address but has not confirmed it: why the email button is greyed out. */
+  email_unconfirmed: boolean;
 }
 
 interface Week {

@@ -70,7 +70,7 @@
                                [sentAt]="a.sms_sent_at" [can]="a.can_sms" [reach]="a.reach_sms" [label]="a.tooltip" (sent)="notified(a, 'sms', $event)"
                                [style.top.%]="a.top" [style.left]="'calc(' + (a.left + a.width) + '% - 42px)'" />
             <app-notify-button class="cal-notify" look="card" channel="email" about="appointment" [id]="a.id"
-                               [sentAt]="a.email_sent_at" [can]="a.can_email" [reach]="a.reach_email" [label]="a.tooltip" (sent)="notified(a, 'email', $event)"
+                               [sentAt]="a.email_sent_at" [can]="a.can_email" [reach]="a.reach_email" [unconfirmed]="a.email_unconfirmed" [label]="a.tooltip" (sent)="notified(a, 'email', $event)"
                                [style.top.%]="a.top" [style.left]="'calc(' + (a.left + a.width) + '% - ' + (a.smsIcon ? 63 : 42) + 'px)'" />
           }
         }

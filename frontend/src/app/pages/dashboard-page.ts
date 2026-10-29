@@ -21,7 +21,9 @@ interface Dashboard {
   upcoming: { id: string; start_time: string; patient_id: string | null; patient: string | null; reason: string | null; vet: string | null;
     sms_sent_at: string | null; email_sent_at: string | null; can_sms: boolean; can_email: boolean;
     /** Whether either reaches the owner whatever the time (an email, a Greek or Cypriot mobile). */
-    reach_sms: boolean; reach_email: boolean }[];
+    reach_sms: boolean; reach_email: boolean;
+    /** An address the owner has not confirmed: why the email button is greyed out. */
+    email_unconfirmed: boolean }[];
   /**
    * What the two «tell everyone» buttons would send from this date, counted
    * by the very rules that would send it (the backend's NotifyService): for
@@ -46,6 +48,8 @@ interface Dashboard {
     can_sms: boolean; can_email: boolean;
     /** Whether either reaches the owner whatever the day (an email, a Greek or Cypriot mobile). */
     reach_sms: boolean; reach_email: boolean;
+    /** An address the owner has not confirmed: why the email button is greyed out. */
+    email_unconfirmed: boolean;
   }[];
   /** How full the clinic's file space is; `warn` from 80% on, `full` when nothing more can be uploaded. */
   storage?: { used: number; limit: number; percent: number; warn: boolean; full: boolean };
@@ -185,7 +189,7 @@ type Channel = 'sms' | 'email';
                 </td>
                 <td class="text-nowrap">
                   <app-notify-button channel="email" about="notification" [id]="n.id" (sent)="recount()"
-                                     [sentAt]="n.email_sent_at" [can]="n.can_email" [reach]="n.reach_email" [label]="n.patient + ' · ' + n.title" />
+                                     [sentAt]="n.email_sent_at" [can]="n.can_email" [reach]="n.reach_email" [unconfirmed]="n.email_unconfirmed" [label]="n.patient + ' · ' + n.title" />
                 </td>
               </tr>
             } @empty {
@@ -302,7 +306,7 @@ type Channel = 'sms' | 'email';
                 </td>
                 <td class="text-nowrap">
                   <app-notify-button channel="email" about="appointment" [id]="a.id" (sent)="recount()"
-                                     [sentAt]="a.email_sent_at" [can]="a.can_email" [reach]="a.reach_email" [label]="(a.patient ?? '') + ' · ' + a.start_time" />
+                                     [sentAt]="a.email_sent_at" [can]="a.can_email" [reach]="a.reach_email" [unconfirmed]="a.email_unconfirmed" [label]="(a.patient ?? '') + ' · ' + a.start_time" />
                 </td>
               </tr>
             } @empty {

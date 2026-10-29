@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
@@ -14,12 +14,22 @@ import { DatePicker } from '../shared/date-picker';
 import { PetGovSummary } from '../shared/pet-gov-summary';
 import { WeightChart } from '../shared/weight-chart';
 import { Attachments } from '../shared/attachments';
+import { Icon } from '../shared/icons';
 import { PatientPhoto } from '../shared/patient-photo';
 import { RecordTable } from '../shared/record-table';
 import { Section } from '../shared/section';
 import { MaterialRow, VisitMaterials } from '../shared/visit-materials';
 
 type Values = Record<string, string | null>;
+
+/**
+ * How often an open card with an address waiting to be confirmed asks whether
+ * the owner has answered. It is the one thing on a card that changes without
+ * anybody at the clinic touching it — the owner follows the link in their own
+ * time, often while the clinic is on the phone to them — so it is worth
+ * asking, and worth asking no more than this.
+ */
+const CONFIRM_POLL_MS = 15_000;
 
 /**
  * /records/:table/new and /records/:table/:id — the form, built from the
@@ -32,7 +42,7 @@ type Values = Record<string, string | null>;
  */
 @Component({
   selector: 'app-edit-page',
-  imports: [RouterLink, Combobox, DatePicker, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
+  imports: [RouterLink, Combobox, DatePicker, Icon, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
     PetGovSummary, WeightChart],
   templateUrl: './edit-page.html',
 })
@@ -40,6 +50,7 @@ export class EditPage {
   protected meta = inject(Meta);
   protected i18n = inject(I18n);
   private api = inject(Api);
+  private destroy = inject(DestroyRef);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private flash = inject(Flash);
@@ -102,6 +113,8 @@ export class EditPage {
   protected mergeOptions = signal<Option[]>([]);
   protected mergeInto = signal('');
   protected merging = signal(false);
+  /** The confirmation link is being sent again (the owner's email address). */
+  protected confirming = signal(false);
 
   /** Related lists; a visit's materials are in its form instead. */
   protected children = computed(() => (this.isNew() ? [] : Object.entries(this.m().children)
@@ -124,11 +137,74 @@ export class EditPage {
     : null));
   protected title = computed(() => this.i18n.t((this.isNew() ? 'New ' : 'Edit ') + this.m().singular));
 
+  /**
+   * How an address on this card stands with its owner (an owner's email): it
+   * is theirs only once they have followed the link we sent them, and until
+   * then nothing is emailed to it. Read off the record as it was **saved** —
+   * an address being typed is not an address yet — so a box that has been
+   * changed says what saving it will do instead of what the stored one did.
+   * Null for a new record, a card with no such field, or an empty one: there
+   * is nothing to confirm and nothing to say.
+   */
+  protected emailState = computed(() => {
+    const stored = this.stored();
+    const field = Object.entries(this.m().fields).find(([, f]) => f.confirm)?.[0];
+    if (!field || !stored || !stored[field]) return null;
+    return {
+      field,
+      address: stored[field]!,
+      changed: (this.values()[field] ?? '') !== stored[field],
+      confirmed: stored[field + '_confirmed'] as unknown as boolean === true,
+      at: stored[field + '_confirmed_at'],
+      // When the link was last sent, and only while it was for the address still stored.
+      sentAt: stored[field + '_token_for'] === stored[field] ? stored[field + '_token_at'] : null,
+    };
+  });
+
   constructor() {
     effect(() => {
       const [table, id] = [this.table(), this.id()];
       untracked(() => this.load(table, id));
     });
+    this.watchConfirmation();
+  }
+
+  /**
+   * While a card shows an address the owner hasn't confirmed, ask now and then
+   * whether they have — and say so the moment they do, rather than leaving the
+   * clinic to reload the page to find out.
+   *
+   * Only while the tab is actually being looked at, and only the **stored**
+   * row is replaced: never `values`, which would type over what is being
+   * written. A page kept open on a confirmed address asks nothing at all.
+   */
+  private watchConfirmation(): void {
+    const timer = setInterval(() => this.checkConfirmation(), CONFIRM_POLL_MS);
+    // Back to the tab after reading the mail on the phone, or after the owner rang back.
+    const onVisible = () => document.visibilityState === 'visible' && this.checkConfirmation();
+    document.addEventListener('visibilitychange', onVisible);
+    this.destroy.onDestroy(() => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    });
+  }
+
+  /** One such question, in the background (no loading screen, and silent if it fails). */
+  private async checkConfirmation(): Promise<void> {
+    const waiting = this.emailState();
+    if (!waiting || waiting.confirmed || this.saving() || document.visibilityState !== 'visible') return;
+    const [table, id] = [this.table(), this.id()];
+    try {
+      const r = await this.api.get<{ data: Values }>(`records/${table}/${encodeURIComponent(id!)}`, {}, true);
+      // The card may have been left while the answer was on its way.
+      if (this.table() !== table || this.id() !== id) return;
+      this.stored.set(r.data);
+      if (this.emailState()?.confirmed) {
+        this.flash.next(this.i18n.t('The owner has just confirmed their email address.'));
+      }
+    } catch {
+      // A question nobody asked for: the card is still right, so it says nothing.
+    }
   }
 
   private async load(table: string, id: string | null): Promise<void> {
@@ -212,6 +288,13 @@ export class EditPage {
       ...this.fields().filter(fd => fd.f.not_before === name).map(fd => value(fd.name)),
     ].filter((d): d is string => !!d).sort();
     return { min: f.not_before ? value(f.not_before) : null, max: ceilings[0] ?? null };
+  }
+
+  /** A stored timestamp ("2026-10-29 12:00:00") as the reader's language writes a date. */
+  protected day(at: string | null): string {
+    if (!at) return '';
+    return new Date(at.replace(' ', 'T'))
+      .toLocaleDateString(this.i18n.lang(), { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
   protected datePart(v: string | null | undefined): string | null {
@@ -356,6 +439,31 @@ export class EditPage {
     const name = text(col);
     const patient = col !== 'patient_id' && m.fields['patient_id'] ? text('patient_id') : '';
     return patient ? `${name} — ${patient}` : name || this.id()!;
+  }
+
+  /**
+   * Send the owner the link that confirms their address again — a fresh one,
+   * which also stops the one before it. The card then shows that it has just
+   * gone, without loading the page over.
+   *
+   * The address to confirm is the Registry's business (`confirm` on a field),
+   * but the route is the owners' own: they are the only table with one, and a
+   * second would want its own route rather than a generic one.
+   */
+  protected async sendConfirmation(): Promise<void> {
+    const state = this.emailState();
+    if (!state || this.confirming()) return;
+    this.confirming.set(true);
+    try {
+      const r = await this.api.post<{ message: string; email: string; sent_at: string }>(
+        `owners/${encodeURIComponent(this.id()!)}/email-confirmation`);
+      this.stored.update(s => ({ ...s!, [state.field + '_token_for']: r.email, [state.field + '_token_at']: r.sent_at }));
+      this.flash.next(r.message);
+    } catch (e) {
+      this.flash.next(apiErrors(e)[0], 'danger');
+    } finally {
+      this.confirming.set(false);
+    }
   }
 
   protected async save(event: Event): Promise<void> {

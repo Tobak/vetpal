@@ -41,9 +41,11 @@ class NotifyRepository
 
     /**
      * One thing to notify about, with what the rules need: when it is due, the
-     * owner's email and phone, and when they were last told either way — and
-     * what a message about it says (the pet, and the appointment's reason or
-     * the reminder's title). Null when this clinic has no such row.
+     * owner's phone, their email and the address they confirmed (an email goes
+     * to neither a missing one nor an unconfirmed one — App\Support\Notifiable),
+     * when they were last told either way, and what a message about it says
+     * (the pet, and the appointment's reason or the reminder's title). Null
+     * when this clinic has no such row.
      */
     public function find(string $about, string $id): ?object
     {
@@ -54,7 +56,8 @@ class NotifyRepository
             ->where("r.$key", $id)
             ->select('r.sms_sent_at', 'r.email_sent_at', "r.$due as due_at",
                 'p.name as patient', $detail['column'].' as detail',
-                'o.name as owner', 'o.email as owner_email', 'o.phone as owner_phone');
+                'o.name as owner', 'o.email as owner_email', 'o.email_confirmed_as as owner_confirmed_email',
+                'o.phone as owner_phone');
         $joined = [];
         self::alsoJoin($query, $detail, $joined);
 
@@ -83,7 +86,8 @@ class NotifyRepository
             ->orderBy("r.$due")->orderBy("r.$key")
             ->select("r.$key as id", 'r.sms_sent_at', 'r.email_sent_at', "r.$due as due_at",
                 'p.name as patient', $detail['column'].' as detail',
-                'o.name as owner', 'o.email as owner_email', 'o.phone as owner_phone');
+                'o.name as owner', 'o.email as owner_email', 'o.email_confirmed_as as owner_confirmed_email',
+                'o.phone as owner_phone');
         $joined = [];
         self::alsoJoin($query, $detail, $joined);
         if ($vetId !== null) {
