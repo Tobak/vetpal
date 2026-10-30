@@ -5,11 +5,11 @@ import { BACKGROUND } from './loading';
 
 /**
  * Where the Laravel backend is served, below the app's own base href, so one
- * build of the code serves both layouts: under "/vetpal/" (XAMPP, tobak.gr)
- * and at "/" (vetpal.net) — see package.json's build:root. In development the
- * base href is "/" and ng serve proxies that path to `php artisan serve` (see
- * proxy.conf.json). Being same-origin is what lets Sanctum's cookie login and
- * CSRF protection work.
+ * build of the code serves both layouts: under "/vetpal/" (XAMPP) and at "/"
+ * (vetpal.net, the live site) — see package.json's build:root. In development
+ * the base href is "/" and ng serve proxies that path to `php artisan serve`
+ * (see proxy.conf.json). Being same-origin is what lets Sanctum's cookie login
+ * and CSRF protection work.
  */
 const base = new URL(document.baseURI).pathname;
 

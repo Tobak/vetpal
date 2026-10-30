@@ -7,16 +7,16 @@ namespace App\Support;
  * at the moment the one-time link in an owner's confirmation message
  * (App\Services\OwnerEmailService).
  *
- * One checkout serves the app at two addresses (tobak.gr/vetpal/ and
- * vetpal.net), so where it lives can't be written into the config: the same
- * .env serves both. What tells them apart is the request itself. The app
- * always calls the API below its own base href — "…/backend/public/api/…"
- * (frontend/src/app/core/api.ts) — so everything in front of that
- * "/backend/public" is the app's base, whichever address the clinic is
- * working on:
+ * One checkout serves the app at two addresses (vetpal.net and, on the
+ * developer's XAMPP, localhost/vetpal/), so where it lives can't be written
+ * into the config: the same .env serves both. What tells them apart is the
+ * request itself. The app always calls the API below its own base href —
+ * "…/backend/public/api/…" (frontend/src/app/core/api.ts) — so everything in
+ * front of that "/backend/public" is the app's base, whichever address the
+ * clinic is working on:
  *
- *   https://tobak.gr/vetpal/backend/public/api/records/owners  →  https://tobak.gr/vetpal/
- *   https://vetpal.net/backend/public/api/records/owners       →  https://vetpal.net/
+ *   https://vetpal.net/backend/public/api/records/owners      →  https://vetpal.net/
+ *   http://localhost/vetpal/backend/public/api/records/owners →  http://localhost/vetpal/
  *
  * With no such request to go by (a command, a test), APP_URL is read the same
  * way — it points at the API too — and APP_BASE below the host is the last

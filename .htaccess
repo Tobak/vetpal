@@ -1,4 +1,7 @@
-# VetPal under Apache (XAMPP) at http://localhost/vetpal/
+# VetPal under Apache (XAMPP) at http://localhost/vetpal/ — the local checkout
+# only. The live site is vetpal.net, whose vhost (vetpal.net.conf on the
+# server) holds these rules written for a domain root; tobak.gr/vetpal/ served
+# the app this way too until it was moved, and only redirects there now.
 #
 #   /vetpal/backend/public/...  Laravel API (backend/public has its own .htaccess)
 #   /vetpal/...                 the built Angular app (frontend/dist/vetpal/browser);
