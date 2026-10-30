@@ -106,6 +106,10 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     // channels the owner may be told through that it is off (both false for a
     // record nothing is sent about, or an owner never told about it).
     Route::get('/notify/offer/{table}/{id}', [NotifyController::class, 'offer'])->whereIn('table', array_keys(Registry::TABLES));
+    // What a saved record's own card draws its two buttons from (null for a record
+    // nothing is ever sent about): the same answers the calendar and the dashboard
+    // get for their rows, for the one record the card is showing.
+    Route::get('/notify/state/{table}/{id}', [NotifyController::class, 'state'])->whereIn('table', array_keys(Registry::TABLES));
 
     // Sending an owner the link that confirms their email address again (their card's own button).
     Route::post('/owners/{id}/email-confirmation', [OwnerEmailController::class, 'send']);

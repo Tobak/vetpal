@@ -26,6 +26,9 @@ use Tests\TestCase;
  * And telling them that it is off: /api/notify/offer/{table}/{id} is what the
  * question before cancelling or deleting one may put, and
  * DELETE /api/records/… ?notify= what it does.
+ *
+ * And /api/notify/state/{table}/{id} is what a saved record's own card draws
+ * the same two buttons from, so the owner can be told from the record itself.
  */
 class NotifyControllerTest extends TestCase
 {
@@ -338,6 +341,66 @@ class NotifyControllerTest extends TestCase
         $this->assertSame($none, $this->offer('A999'));
         $this->api()->getJson('/api/notify/offer/nope/A001')->assertNotFound();
         // Asking costs nothing: no SMS was counted and no stamp was written.
+        $this->assertSame(0, (int) $this->user->fresh()->sms_used);
+    }
+
+    /** What a record's own card draws its two buttons from (GET /notify/state). */
+    private function state(string $table = 'appointments', ?string $id = null): mixed
+    {
+        return $this->api()->getJson('/api/notify/state/'.$table.'/'.($id ?? $this->appointment))->assertOk()->json('data');
+    }
+
+    /**
+     * A saved appointment's own card carries the same two buttons as the
+     * calendar and the dashboard. Unlike the question before a change, it asks
+     * nothing about whether the owner has been told before: the card is where
+     * they are told in the first place.
+     */
+    public function test_a_records_own_card_is_given_the_same_buttons_as_the_lists(): void
+    {
+        $state = $this->state();
+        $this->assertSame('appointment', $state['about']);
+        $this->assertSame($this->appointment, $state['id']);
+        $this->assertSame($this->day.' 09:00', $state['due_at']); // to the minute, as a tick is
+        $this->assertSame('Λούνα', $state['patient']);
+        $this->assertSame('Μαρία Παπαδοπούλου', $state['owner']);
+        $this->assertSame('Εμβόλιο', $state['detail']);
+        $this->assertNull($state['sms_sent_at']);
+        $this->assertNull($state['email_sent_at']);
+        $this->assertSame(['can_sms' => true, 'can_email' => true, 'reach_sms' => true, 'reach_email' => true,
+            'email_unconfirmed' => false], array_intersect_key($state, array_flip(['can_sms', 'can_email', 'reach_sms', 'reach_email', 'email_unconfirmed'])));
+        // The same owner, never told, is offered nothing before a change to it.
+        $this->assertSame(['sms' => false, 'email' => false], $this->offer());
+
+        // Told by email: the card shows the tick to the minute, as both lists do.
+        $this->notify('email', ['about' => 'appointment', 'id' => $this->appointment])->assertOk();
+        $this->assertSame(substr((string) $this->stamp('email_sent_at'), 0, 16), $this->state()['email_sent_at']);
+
+        // A landline is not textable, so that button isn't drawn at all; an address
+        // waiting to be confirmed is drawn and disabled, and says which reason it is.
+        Tenant::table('owners')->update(['phone' => '2109876543', 'email_confirmed_as' => null]);
+        $state = $this->state();
+        $this->assertFalse($state['reach_sms']);
+        $this->assertTrue($state['reach_email']);
+        $this->assertFalse($state['can_email']);
+        $this->assertTrue($state['email_unconfirmed']);
+
+        // What has passed is past telling: the owner is still reachable, the buttons
+        // are not pressable.
+        Tenant::table('owners')->update(['phone' => '306900000001', 'email_confirmed_as' => 'maria@example.com']);
+        $past = $this->create('appointments', ['patient_id' => $this->patient->patient_id,
+            'start_time' => now()->subDay()->format('Y-m-d H:i:s'), 'status' => 'scheduled'])->appointment_id;
+        $state = $this->state('appointments', $past);
+        $this->assertSame(['can_sms' => false, 'can_email' => false, 'reach_sms' => true, 'reach_email' => true],
+            array_intersect_key($state, array_flip(['can_sms', 'can_email', 'reach_sms', 'reach_email'])));
+
+        // Nothing is ever sent about the other tables, or about another clinic's rows,
+        // and a card with no part for it is told so plainly.
+        $this->assertNull($this->state('patients', $this->patient->patient_id));
+        $this->assertNull($this->state('reminders', 'R001'));
+        $this->assertNull($this->state('appointments', 'A999'));
+        $this->api()->getJson('/api/notify/state/nope/A001')->assertNotFound();
+        // Asking costs nothing: only the one email above went, and no SMS was counted.
         $this->assertSame(0, (int) $this->user->fresh()->sms_used);
     }
 

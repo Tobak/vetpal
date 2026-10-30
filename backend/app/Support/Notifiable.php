@@ -71,6 +71,32 @@ final class Notifiable
     }
 
     /**
+     * The five answers a pair of notify buttons is drawn from, together in one
+     * place: whether each channel may be pressed about this (can()), whether
+     * it reaches this owner at all (reaches() — false means no button rather
+     * than a dead one), and whether a disabled email button is disabled only
+     * for want of the owner's confirmation, which is the one of its two
+     * reasons the clinic can do something about.
+     *
+     * The calendar's cards, both dashboard lists and an appointment's own card
+     * all send exactly these keys (shared/notify-button.ts), so a button is
+     * the same thing wherever it is drawn — and asked here rather than spelt
+     * out a fourth time, so the four can't drift apart.
+     *
+     * @return array{can_sms: bool, can_email: bool, reach_sms: bool, reach_email: bool, email_unconfirmed: bool}
+     */
+    public static function state(?string $dueAt, ?string $email, ?string $confirmedAs, ?string $phone): array
+    {
+        return [
+            'can_sms' => self::can('sms', $dueAt, $email, $confirmedAs, $phone),
+            'can_email' => self::can('email', $dueAt, $email, $confirmedAs, $phone),
+            'reach_sms' => self::reaches('sms', $email, $phone),
+            'reach_email' => self::reaches('email', $email, $phone),
+            'email_unconfirmed' => self::hasEmail($email) && ! self::byEmail($email, $confirmedAs),
+        ];
+    }
+
+    /**
      * Whether it is behind us. A date on its own (a reminder's day) counts
      * until that day is over; a date and time (an appointment) until it comes.
      */

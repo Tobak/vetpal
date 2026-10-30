@@ -16,6 +16,7 @@ import { WeightChart } from '../shared/weight-chart';
 import { Attachments } from '../shared/attachments';
 import { Icon } from '../shared/icons';
 import { PatientPhoto } from '../shared/patient-photo';
+import { NotifyCard } from '../shared/notify-card';
 import { RecordTable } from '../shared/record-table';
 import { Section } from '../shared/section';
 import { MaterialRow, VisitMaterials } from '../shared/visit-materials';
@@ -42,7 +43,7 @@ const CONFIRM_POLL_MS = 15_000;
  */
 @Component({
   selector: 'app-edit-page',
-  imports: [RouterLink, Combobox, DatePicker, Icon, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
+  imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
     PetGovSummary, WeightChart],
   templateUrl: './edit-page.html',
 })
@@ -72,21 +73,32 @@ export class EditPage {
     .map(([name, f]) => ({ name, f })));
   /**
    * The form in parts: the record's own fields first (under Details), then one
-   * folding section per `section` the fields name, in the order those first
-   * appear. All of them start folded, so each says how many of its fields are
-   * filled in — a folded part still tells whether there is anything in it. One
-   * holding a required field that is still empty (a new record's Details) stays
-   * open: hidden, the browser refuses to save without saying why.
+   * section per `section` the fields name, in the order those first appear.
+   * A folding part says how many of its fields are filled in, so a folded one
+   * still tells whether there is anything in it.
+   *
+   * **Details** folds only on a patient's card: that card has parts enough
+   * (health, registry details, files, visits, appointments, reminders,
+   * medications) to read as a list of headlines, while every other record is
+   * little more than its own fields, and folding those away would leave a
+   * card with nothing on it. `mustFill` then keeps a part holding an empty
+   * required field open wherever it is: folded away, the browser refuses to
+   * save without saying why. It waits for the record to arrive (`loaded`),
+   * since until then every field looks empty — a patient's Details would
+   * otherwise open for the moment the card takes to load and then fold itself
+   * away in front of the reader.
    */
   protected groups = computed(() => {
     const sections = [...new Set(this.fields().map(fd => fd.f.section ?? ''))].sort((a, b) => (a ? 1 : 0) - (b ? 1 : 0));
+    const loaded = this.isNew() || this.stored() !== null;
     return sections.map(section => {
       const fields = this.fields().filter(fd => (fd.f.section ?? '') === section);
       return {
         section,
         fields,
+        folds: section !== '' || this.table() === 'patients',
         filled: fields.filter(fd => (this.values()[fd.name] ?? '') !== '').length,
-        mustFill: fields.some(fd => fd.f.required && !this.values()[fd.name]),
+        mustFill: loaded && fields.some(fd => fd.f.required && !this.values()[fd.name]),
       };
     });
   });
@@ -136,6 +148,13 @@ export class EditPage {
     ? this.datePart(this.stored()?.['start_time'])
     : null));
   protected title = computed(() => this.i18n.t((this.isNew() ? 'New ' : 'Edit ') + this.m().singular));
+  /**
+   * A saved record the owner can be told about (an appointment): the card
+   * carries the same SMS and email buttons as the calendar and the dashboard,
+   * so the owner can be written to from the record itself. A new one has
+   * nothing to send about yet, and no id to send it by.
+   */
+  protected tellOwner = computed(() => (!this.isNew() && this.m().notify ? this.id() : null));
 
   /**
    * How an address on this card stands with its owner (an owner's email): it

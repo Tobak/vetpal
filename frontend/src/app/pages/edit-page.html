@@ -24,10 +24,11 @@
     }
     <div class="form-fields">
     @for (g of groups(); track g.section) {
-      <!-- The record's own fields under Details, the rest under their own headline; all folded
-           to begin with, except one still holding an empty required field (a new record). -->
-      <app-section [key]="table() + '.' + (g.section || 'details')" [heading]="i18n.t(g.section || 'Details')"
-                   [count]="g.filled || null" [keepOpen]="g.mustFill">
+      <!-- The record's own fields under Details, the rest under their own headline; folded on a
+           saved record and open on a new one. Details folds on a patient's card alone, the only
+           one with much else on it; a part holding an empty required field never folds. -->
+      <app-section [heading]="i18n.t(g.section || 'Details')" [count]="g.folds ? (g.filled || null) : null"
+                   [foldable]="g.folds" [open]="isNew()" [keepOpen]="g.mustFill">
       <div class="row g-3">
       @for (fd of g.fields; track fd.name) {
         <div [class]="fd.f.type === 'textarea' ? 'col-12' : 'col-md-6'">
@@ -167,7 +168,7 @@
     </div>
     @if (isVisit()) {
       <!-- The materials used, saved with the visit: a folding part of its card like the rest. -->
-      <app-section [key]="'clinical_history.materials'" [heading]="meta.tableLabel('stock_usage')" [count]="materials().length">
+      <app-section [heading]="meta.tableLabel('stock_usage')" [count]="materials().length">
         <app-visit-materials [recordId]="id()" [(rows)]="materials" />
       </app-section>
     }
@@ -188,6 +189,12 @@
       }
     </div>
   </form>
+
+  <!-- Telling the animal's owner about it, by SMS or by email: the same two buttons
+       the calendar's cards and the dashboard's lists carry. -->
+  @if (tellOwner(); as record) {
+    <app-notify-card [table]="table()" [recordId]="record" />
+  }
 
   <!-- A duplicate species or breed ("Σκυλί" and "Σκύλος"): merge it into the other one. -->
   @if (m.lookup && stored() && mergeOptions().length) {
@@ -216,7 +223,7 @@
 
   <!-- Lab results, imaging, letters: all of a patient's, or one visit's. -->
   @if (filesFor(); as f) {
-    <app-section class="card-section" [key]="table() + '.files'" [heading]="i18n.t('Files')">
+    <app-section class="card-section" [heading]="i18n.t('Files')">
       <app-attachments [patientId]="f.patient" [recordId]="f.record" />
     </app-section>
   }
@@ -224,7 +231,7 @@
   <!-- Each list of related records folds away; its table stays in the page, so the
        number in the headline is right whether it is open or not. -->
   @for (ch of children(); track ch.table) {
-    <app-section class="card-section" [key]="table() + '.' + ch.table" [heading]="meta.tableLabel(ch.table)"
+    <app-section class="card-section" [heading]="meta.tableLabel(ch.table)"
                  [count]="childTotals()[ch.table] ?? 0">
       <div class="toolbar">
         @if ((childTotals()[ch.table] ?? 0) > 0) {

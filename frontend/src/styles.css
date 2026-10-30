@@ -103,7 +103,7 @@ app-section { display: block; }
 .card-section { margin-top: 2rem; }
 .section-head { margin: 1.5rem 0 .75rem; }
 .card-section > .section-head { margin-top: 0; }
-.section-head > button { display: flex; align-items: center; gap: .4rem; width: 100%; padding: 0 0 .35rem; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: inherit; text-align: left; }
+.section-head > button, .section-head > .section-plain { display: flex; align-items: center; gap: .4rem; width: 100%; padding: 0 0 .35rem; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: inherit; text-align: left; }
 .section-head > button:hover, .section-head > button:focus-visible { color: var(--accent); }
 .section-head .fold-arrow { width: .9em; color: var(--muted); font-size: .85em; }
 .section-head > button:hover .fold-arrow, .section-head > button:focus-visible .fold-arrow { color: var(--accent); }
@@ -524,6 +524,9 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .notify-row:disabled, .notify-card:disabled, .notify-again:disabled { opacity: .55; }
 /* Its place on the card: left of the delete button, on the top-right corner. */
 .cal-notify { position: absolute; z-index: 4; }
+/* On a record's own card (shared/notify-card.ts): the same button under the name
+   of its channel, there being no column heading there to say which is which. */
+.tell-channel { display: inline-flex; gap: .4rem; align-items: center; }
 
 /* An email address the owner has not confirmed yet: nothing is sent to it, so
    the list marks it and the card says so and offers the link again

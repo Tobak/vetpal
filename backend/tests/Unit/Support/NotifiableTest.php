@@ -135,4 +135,36 @@ class NotifiableTest extends TestCase
         $this->assertTrue(Notifiable::reaches('email', 'maria@example.com', null));
         $this->assertFalse(Notifiable::can('email', '2026-10-30', 'maria@example.com', null, null));
     }
+
+    /**
+     * The five answers a pair of buttons is drawn from, in one call: the
+     * calendar, both dashboard lists and a record's own card all send exactly
+     * these, so they are asked in one place rather than spelt out in four.
+     */
+    public function test_the_whole_state_of_a_pair_of_buttons_comes_in_one_answer(): void
+    {
+        Carbon::setTestNow('2026-10-29 14:30:00');
+        $ahead = '2026-10-30 09:00:00';
+
+        // A mobile and a confirmed address: everything on offer.
+        $this->assertSame(
+            ['can_sms' => true, 'can_email' => true, 'reach_sms' => true, 'reach_email' => true, 'email_unconfirmed' => false],
+            Notifiable::state($ahead, 'maria@example.com', 'maria@example.com', '6900000001'));
+
+        // An address the owner has not confirmed: the button is drawn (reach) and
+        // disabled (can), and says which of its two reasons it is.
+        $this->assertSame(
+            ['can_sms' => false, 'can_email' => false, 'reach_sms' => false, 'reach_email' => true, 'email_unconfirmed' => true],
+            Notifiable::state($ahead, 'maria@example.com', null, '2109876543'));
+
+        // Gone by: nothing can be pressed, and both channels still reach the owner.
+        $this->assertSame(
+            ['can_sms' => false, 'can_email' => false, 'reach_sms' => true, 'reach_email' => true, 'email_unconfirmed' => false],
+            Notifiable::state('2026-10-28 09:00:00', 'maria@example.com', 'maria@example.com', '6900000001'));
+
+        // Neither way to reach them: no buttons at all.
+        $this->assertSame(
+            ['can_sms' => false, 'can_email' => false, 'reach_sms' => false, 'reach_email' => false, 'email_unconfirmed' => false],
+            Notifiable::state($ahead, null, null, '2109876543'));
+    }
 }

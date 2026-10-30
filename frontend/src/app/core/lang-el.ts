@@ -624,6 +624,7 @@ export const LANG_EL: Record<string, string> = {
   "By email": "Με email",
   "Cancel the appointment «%s»?": "Ακύρωση του ραντεβού «%s»;",
   "Tell the owners": "Ενημέρωση ιδιοκτητών",
+  "Tell the owner": "Ενημέρωση ιδιοκτήτη",
   "One message per owner who hasn’t been told yet: the appointments of %s, and the reminders due up to %s.": "Ένα μήνυμα για κάθε ιδιοκτήτη που δεν έχει ειδοποιηθεί ακόμη: τα ραντεβού της %s και οι υπενθυμίσεις έως τις %s.",
   "Write the other way to an owner this one can’t reach (no mobile number, or no email).": "Με τον άλλο τρόπο σε όποιον ιδιοκτήτη δεν φτάνει αυτός (χωρίς κινητό ή χωρίς email).",
   "Send %d SMS": "Αποστολή %d SMS",

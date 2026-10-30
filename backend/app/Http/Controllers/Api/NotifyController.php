@@ -29,6 +29,10 @@ use Illuminate\Http\Request;
  * And what the question before calling something off — or moving it — may
  * offer, `at` being the time it would be moved to:
  *   GET /notify/offer/{table}/{id}?at=  {sms, email}
+ *
+ * And what a saved record's own card draws the same two buttons from, so the
+ * owner can be told from the record as well as from the calendar:
+ *   GET /notify/state/{table}/{id}     {data: {about, id, due_at, …}|null}
  */
 class NotifyController extends Controller
 {
@@ -79,6 +83,18 @@ class NotifyController extends Controller
         }
 
         return response()->json(['message' => implode(' ', $said), ...$sent]);
+    }
+
+    /**
+     * What a saved record's own card needs to draw the two buttons on it: the
+     * thing the owner is told about, who it is about, when they were last told
+     * either way, and whether each channel may be pressed — `data` is null for
+     * a table nothing is ever sent about, and for a row this clinic hasn't
+     * got, so the card simply has no such part.
+     */
+    public function state(string $table, string $id): JsonResponse
+    {
+        return response()->json(['data' => $this->notify->state($table, $id)]);
     }
 
     /**

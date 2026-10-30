@@ -624,6 +624,7 @@ export const LANG_IT: Record<string, string> = {
   "By email": "Via email",
   "Cancel the appointment «%s»?": "Annullare l’appuntamento «%s»?",
   "Tell the owners": "Avvisa i proprietari",
+  "Tell the owner": "Avvisa il proprietario",
   "One message per owner who hasn’t been told yet: the appointments of %s, and the reminders due up to %s.": "Un messaggio per ogni proprietario non ancora avvisato: gli appuntamenti del %s e i promemoria fino al %s.",
   "Write the other way to an owner this one can’t reach (no mobile number, or no email).": "Scrivi nell’altro modo al proprietario che questo non raggiunge (senza cellulare o senza email).",
   "Send %d SMS": "Invia %d SMS",

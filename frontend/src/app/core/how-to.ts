@@ -30,7 +30,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       intro: 'VetPal opens on the dashboard. Everything else is in the menu at the top; on a phone or small screen it folds into the ☰ button.',
       steps: [
         'Calendar: the week\'s appointments, by vet.',
-        'Owners, Patients, Vets, Appointments and Reminders: the clinic\'s lists. Click a record\'s name or code (or the pencil icon) to open its card, a linked record\'s name (a patient\'s owner) to open that one, and + New to add one.',
+        'Owners, Patients, Vets and Reminders: the clinic\'s lists. Click a record\'s name or code (or the pencil icon) to open its card, a linked record\'s name (a patient\'s owner) to open that one, and + New to add one.',
         'Species and Breeds: the reference lists used on patients.',
         'Materials: stock, batches and the controlled-drugs register.',
         'Import: bring in clients, pets and more from another program or from Excel.',
@@ -39,7 +39,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Help & feedback: write to us about a problem, an idea or a question; the answer appears on the same page.',
       ],
       tips: [
-        'Visits (clinical history) and medications are opened from their patient, so they aren\'t in the menu.',
+        'Appointments are read on the Calendar, and visits (clinical history) and medications are opened from their patient, so none of the three is in the menu. Each also has a list of its own on the patient\'s card.',
         'Each account is a clinic of its own: no other account can see or change its records or files. A new one is made with Create an account on the sign-in page, and starts empty but for the standard species and breeds.',
         'Your name at the top right opens your Profile: change your name, your email (with your current password), your password — which signs you out on every other device — and the language VetPal opens in wherever you sign in.',
       ],
@@ -82,7 +82,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Open Owners or Patients and use Search… — patients can also be found by their owner\'s name.',
         'Click + New to add one. For a new pet of an existing owner, open the owner and use + Add under Patients.',
         'Open a patient to see the card: details and photo at the top (Add photo / Change photo), then current medications, files, appointments, visits, reminders and medications.',
-        'The card comes in parts, each under its own headline and all folded to begin with: Details (the record\'s own fields), Health, Registry details, Files, Appointments, Clinical History, Reminders and Medications. Click a headline to open that part, and again to fold it away; it says how many records — or filled-in details — it holds, and next time the card opens the way you left it. A new record opens with Details already open.',
+        'A patient\'s card comes in parts, each under its own headline and all folded when you open it: Details (the record\'s own fields), Health, Registry details, Files, Appointments, Clinical History, Reminders and Medications. Click a headline to open that part, and again to fold it away; it says how many records — or filled-in details — it holds. A new patient opens with every part already open, ready to fill in. Every other card folds the same way, except its Details, which is always open.',
         'Each list on the card has + Add, which fills in the patient for you.',
         'In the list, Colour shows each animal\'s colour and Sterilized the date it was done, – if it is not.',
         'An owner\'s Email says whether the owner has confirmed it: nothing is emailed to an address they haven\'t — see Telling the owners.',
@@ -186,7 +186,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       id: 'notify', title: 'Telling the owners',
       intro: 'VetPal tells an animal\'s owner about an appointment or a reminder by SMS or by email — one at a time, or everyone due that day at once.',
       steps: [
-        'On the dashboard every notification and every upcoming appointment has two small buttons, SMS and email. Click one and that owner is told about that one thing. On the calendar the same two buttons sit on the appointment\'s card.',
+        'On the dashboard every notification and every upcoming appointment has two small buttons, SMS and email. Click one and that owner is told about that one thing. On the calendar the same two buttons sit on the appointment\'s card, and on the appointment\'s own page they are under Tell the owner, with the pet, the owner and the time they are about.',
         'Once an owner has been told, the button becomes a ✓ — the time is in its tooltip — with Resend beside it, so the same message is never sent again by accident.',
         'A way that can never reach the owner has no button at all: no SMS button for an owner with no Greek or Cypriot mobile number, no email button for one with no email. A button held back only by the clock — the day has passed — is greyed out and says so.',
         'An email address counts only once the owner has confirmed it is theirs. Enter or change one and VetPal writes to that address with a one-time link; the owner opens it and presses the button, and from then on they can be emailed. Until then the email button is greyed out and says why.',
@@ -307,7 +307,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       intro: 'Το VetPal ανοίγει στον Πίνακα ελέγχου. Όλα τα υπόλοιπα βρίσκονται στο μενού επάνω· σε κινητό ή μικρή οθόνη συμπτύσσεται στο κουμπί ☰.',
       steps: [
         'Ημερολόγιο: τα ραντεβού της εβδομάδας, ανά κτηνίατρο.',
-        'Ιδιοκτήτες, Ασθενείς, Κτηνίατροι, Ραντεβού και Υπενθυμίσεις: οι λίστες της κλινικής. Κάντε κλικ στο όνομα ή στον κωδικό μιας εγγραφής (ή στο μολύβι) για να ανοίξετε την καρτέλα της, στο όνομα μιας συνδεδεμένης εγγραφής (τον ιδιοκτήτη ενός ασθενούς) για να ανοίξετε εκείνη, και στο + Νέα εγγραφή για να προσθέσετε.',
+        'Ιδιοκτήτες, Ασθενείς, Κτηνίατροι και Υπενθυμίσεις: οι λίστες της κλινικής. Κάντε κλικ στο όνομα ή στον κωδικό μιας εγγραφής (ή στο μολύβι) για να ανοίξετε την καρτέλα της, στο όνομα μιας συνδεδεμένης εγγραφής (τον ιδιοκτήτη ενός ασθενούς) για να ανοίξετε εκείνη, και στο + Νέα εγγραφή για να προσθέσετε.',
         'Είδη και Ράτσες: οι λίστες αναφοράς για τους ασθενείς.',
         'Υλικά: απόθεμα, παρτίδες και το βιβλίο ελεγχόμενων φαρμάκων.',
         'Εισαγωγή: φέρτε πελάτες, ζώα και άλλα από άλλο πρόγραμμα ή από Excel.',
@@ -316,7 +316,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Βοήθεια & σχόλια: γράψτε μας για ένα πρόβλημα, μια ιδέα ή μια ερώτηση· η απάντηση εμφανίζεται στην ίδια σελίδα.',
       ],
       tips: [
-        'Οι επισκέψεις (ιατρικό ιστορικό) και η φαρμακευτική αγωγή ανοίγουν από τον ασθενή, γι\' αυτό δεν είναι στο μενού.',
+        'Τα ραντεβού διαβάζονται στο Ημερολόγιο, και οι επισκέψεις (ιατρικό ιστορικό) και η φαρμακευτική αγωγή ανοίγουν από τον ασθενή, γι\' αυτό κανένα από τα τρία δεν είναι στο μενού. Καθένα έχει και τη δική του λίστα στην καρτέλα του ασθενή.',
         'Κάθε λογαριασμός είναι ένα ξεχωριστό ιατρείο: κανένας άλλος λογαριασμός δεν βλέπει ούτε αλλάζει τις εγγραφές ή τα αρχεία του. Νέος λογαριασμός δημιουργείται με το Δημιουργήστε λογαριασμό στη σελίδα σύνδεσης και ξεκινά άδειος, με μόνο τα συνηθισμένα είδη και ράτσες.',
         'Το όνομά σας επάνω δεξιά ανοίγει το Προφίλ: αλλάξτε το όνομα, το email (με τον τρέχοντα κωδικό), τον κωδικό — που σας αποσυνδέει από κάθε άλλη συσκευή — και τη γλώσσα στην οποία ανοίγει το VetPal όπου κι αν συνδεθείτε.',
       ],
@@ -359,7 +359,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Ανοίξτε Ιδιοκτήτες ή Ασθενείς και χρησιμοποιήστε την Αναζήτηση… — οι ασθενείς βρίσκονται και με το όνομα του ιδιοκτήτη.',
         'Πατήστε + Νέα εγγραφή για προσθήκη. Για νέο ζώο υπάρχοντος ιδιοκτήτη, ανοίξτε τον ιδιοκτήτη και πατήστε + Προσθήκη στους Ασθενείς.',
         'Ανοίξτε έναν ασθενή για την καρτέλα του: στοιχεία και φωτογραφία επάνω (Προσθήκη / Αλλαγή φωτογραφίας), μετά τρέχουσα αγωγή, αρχεία, ραντεβού, επισκέψεις, υπενθυμίσεις και φαρμακευτική αγωγή.',
-        'Η καρτέλα χωρίζεται σε ενότητες, η καθεμιά με τον τίτλο της και όλες διπλωμένες στην αρχή: Στοιχεία (τα πεδία της εγγραφής), Υγεία, Στοιχεία μητρώου, Αρχεία, Ραντεβού, Ιατρικό ιστορικό, Υπενθυμίσεις και Φαρμακευτική αγωγή. Πατήστε έναν τίτλο για να ανοίξετε την ενότητα και ξανά για να τη διπλώσετε· δείχνει πόσες εγγραφές — ή συμπληρωμένα στοιχεία — έχει, και την επόμενη φορά η καρτέλα ανοίγει όπως την αφήσατε. Σε νέα εγγραφή τα Στοιχεία είναι ήδη ανοιχτά.',
+        'Η καρτέλα του ασθενή χωρίζεται σε ενότητες, η καθεμιά με τον τίτλο της, και όλες είναι διπλωμένες όταν την ανοίγετε: Στοιχεία (τα πεδία της εγγραφής), Υγεία, Στοιχεία μητρώου, Αρχεία, Ραντεβού, Ιατρικό ιστορικό, Υπενθυμίσεις και Φαρμακευτική αγωγή. Πατήστε έναν τίτλο για να ανοίξετε την ενότητα και ξανά για να τη διπλώσετε· δείχνει πόσες εγγραφές — ή συμπληρωμένα στοιχεία — έχει. Σε νέο ασθενή όλες οι ενότητες είναι ήδη ανοιχτές, έτοιμες για συμπλήρωση. Κάθε άλλη καρτέλα διπλώνεται με τον ίδιο τρόπο, εκτός από τα Στοιχεία της, που είναι πάντα ανοιχτά.',
         'Κάθε λίστα της καρτέλας έχει + Προσθήκη, που συμπληρώνει μόνο του τον ασθενή.',
         'Στη λίστα, το Χρώμα δείχνει το χρώμα κάθε ζώου και το Στειρωμένο την ημερομηνία στείρωσης, – αν δεν είναι στειρωμένο.',
         'Το Email του ιδιοκτήτη λέει αν ο ιδιοκτήτης το έχει επιβεβαιώσει: σε διεύθυνση που δεν έχει επιβεβαιωθεί δεν στέλνεται email — δείτε την Ενημέρωση ιδιοκτητών.',
@@ -463,7 +463,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       id: 'notify', title: 'Ενημέρωση ιδιοκτητών',
       intro: 'Το VetPal ενημερώνει τον ιδιοκτήτη του ζώου για ένα ραντεβού ή μια υπενθύμιση με SMS ή με email — έναν κάθε φορά, ή όλους μαζί για την ημέρα.',
       steps: [
-        'Στον πίνακα ελέγχου κάθε υπενθύμιση και κάθε επόμενο ραντεβού έχουν δύο μικρά κουμπιά, SMS και email. Πατήστε ένα και ο ιδιοκτήτης ενημερώνεται γι’ αυτό και μόνο. Στο ημερολόγιο τα ίδια δύο κουμπιά βρίσκονται πάνω στην κάρτα του ραντεβού.',
+        'Στον πίνακα ελέγχου κάθε υπενθύμιση και κάθε επόμενο ραντεβού έχουν δύο μικρά κουμπιά, SMS και email. Πατήστε ένα και ο ιδιοκτήτης ενημερώνεται γι’ αυτό και μόνο. Στο ημερολόγιο τα ίδια δύο κουμπιά βρίσκονται πάνω στην κάρτα του ραντεβού, και στη σελίδα του ίδιου του ραντεβού είναι κάτω από την Ενημέρωση ιδιοκτήτη, με το ζώο, τον ιδιοκτήτη και την ώρα που αφορούν.',
         'Μόλις ο ιδιοκτήτης ενημερωθεί, το κουμπί γίνεται ✓ — η ώρα φαίνεται στη βοήθεια — με το Ξανά δίπλα του, ώστε το ίδιο μήνυμα να μη σταλεί δεύτερη φορά κατά λάθος.',
         'Όταν ένας τρόπος δεν φτάνει ποτέ στον ιδιοκτήτη, δεν εμφανίζεται καθόλου κουμπί: χωρίς ελληνικό ή κυπριακό κινητό δεν υπάρχει κουμπί SMS, χωρίς email δεν υπάρχει κουμπί email. Το κουμπί που το εμποδίζει μόνο η ώρα — η ημέρα πέρασε — είναι ανενεργό και το λέει.',
         'Μια διεύθυνση email ισχύει μόνο αφότου ο ιδιοκτήτης επιβεβαιώσει ότι είναι δική του. Μόλις καταχωρίσετε ή αλλάξετε μία, το VetPal στέλνει σ’ αυτή τη διεύθυνση έναν σύνδεσμο μιας χρήσης· ο ιδιοκτήτης τον ανοίγει, πατά το κουμπί, και από εκεί και πέρα μπορεί να λαμβάνει email. Μέχρι τότε το κουμπί email είναι ανενεργό και λέει γιατί.',
@@ -584,7 +584,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       intro: 'VetPal se abre en el panel. Todo lo demás está en el menú superior; en un móvil o pantalla pequeña se pliega en el botón ☰.',
       steps: [
         'Calendario: las citas de la semana, por veterinario.',
-        'Propietarios, Pacientes, Veterinarios, Citas y Recordatorios: las listas de la clínica. Haga clic en el nombre o el código de un registro (o en el lápiz) para abrir su ficha, en el nombre de un registro vinculado (el propietario de un paciente) para abrir ese, y en + Nuevo para añadir uno.',
+        'Propietarios, Pacientes, Veterinarios y Recordatorios: las listas de la clínica. Haga clic en el nombre o el código de un registro (o en el lápiz) para abrir su ficha, en el nombre de un registro vinculado (el propietario de un paciente) para abrir ese, y en + Nuevo para añadir uno.',
         'Especies y Razas: las listas de referencia de los pacientes.',
         'Materiales: stock, lotes y el libro de medicamentos controlados.',
         'Importar: traiga clientes, mascotas y más desde otro programa o desde Excel.',
@@ -593,7 +593,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Ayuda y comentarios: escríbanos sobre un problema, una idea o una pregunta; la respuesta aparece en la misma página.',
       ],
       tips: [
-        'Las visitas (historial clínico) y la medicación se abren desde su paciente, por eso no están en el menú.',
+        'Las citas se consultan en el Calendario, y las visitas (historial clínico) y la medicación se abren desde su paciente, por eso ninguna de las tres está en el menú. Cada una tiene además su propia lista en la ficha del paciente.',
         'Cada cuenta es una clínica propia: ninguna otra cuenta ve ni cambia sus registros o archivos. Una nueva se crea con Cree una cuenta en la página de acceso, y empieza vacía salvo las especies y razas habituales.',
         'Su nombre arriba a la derecha abre su Perfil: cambie su nombre, su email (con su contraseña actual), su contraseña —lo que cierra la sesión en todos los demás dispositivos— y el idioma en que se abre VetPal dondequiera que inicie sesión.',
       ],
@@ -636,7 +636,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Abra Propietarios o Pacientes y use Buscar… — los pacientes también se encuentran por el nombre del propietario.',
         'Pulse + Nuevo para añadir. Para una mascota nueva de un propietario existente, abra el propietario y use + Añadir en Pacientes.',
         'Abra un paciente para ver su ficha: datos y foto arriba, luego medicación actual, archivos, citas, visitas, recordatorios y medicación.',
-        'La ficha se divide en partes, cada una con su título y todas plegadas al principio: Datos (los campos del registro), Salud, Datos del registro, Archivos, Citas, Historial clínico, Recordatorios y Medicación. Pulse un título para abrir esa parte, y otra vez para plegarla; indica cuántos registros —o datos rellenados— tiene, y la próxima vez la ficha se abre como la dejó. En un registro nuevo, Datos ya está abierto.',
+        'La ficha del paciente se divide en partes, cada una con su título y todas plegadas al abrirla: Datos (los campos del registro), Salud, Datos del registro, Archivos, Citas, Historial clínico, Recordatorios y Medicación. Pulse un título para abrir esa parte, y otra vez para plegarla; indica cuántos registros —o datos rellenados— tiene. Un paciente nuevo se abre con todas las partes abiertas, listas para rellenar. Las demás fichas se plegan igual, salvo sus Datos, que están siempre abiertos.',
         'Cada lista de la ficha tiene + Añadir, que rellena el paciente por usted.',
         'En la lista, Color muestra el color de cada animal y Esterilizado la fecha de la esterilización, – si no lo está.',
         'El Email del propietario dice si el propietario lo ha confirmado: a una dirección sin confirmar no se le envía ningún correo — vea Avisar a los propietarios.',
@@ -740,7 +740,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       id: 'notify', title: 'Avisar a los propietarios',
       intro: 'VetPal avisa al propietario del animal de una cita o un recordatorio por SMS o por correo: de uno en uno, o a todos los del día a la vez.',
       steps: [
-        'En el panel cada recordatorio y cada cita próxima llevan dos botones pequeños, SMS y correo. Pulse uno y ese propietario queda avisado solo de eso. En el calendario los mismos dos botones están en la tarjeta de la cita.',
+        'En el panel cada recordatorio y cada cita próxima llevan dos botones pequeños, SMS y correo. Pulse uno y ese propietario queda avisado solo de eso. En el calendario los mismos dos botones están en la tarjeta de la cita, y en la página de la cita misma están bajo Avisar al propietario, con el animal, el propietario y la hora de la que avisan.',
         'Una vez avisado, el botón pasa a ser un ✓ — la hora está en la ayuda — con Reenviar al lado, para que el mismo mensaje no se envíe otra vez sin querer.',
         'Un modo que nunca puede llegar al propietario no tiene botón: sin móvil griego o chipriota no hay botón de SMS, sin correo no hay botón de correo. El botón que solo detiene el reloj — el día ya pasó — queda apagado y lo dice.',
         'Una dirección de correo solo vale cuando el propietario ha confirmado que es suya. Al introducir o cambiar una, VetPal escribe a esa dirección con un enlace de un solo uso; el propietario lo abre y pulsa el botón, y desde entonces se le puede escribir. Hasta entonces el botón de correo queda apagado y dice por qué.',
@@ -861,7 +861,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       intro: 'VetPal si apre sul pannello. Tutto il resto è nel menu in alto; su un telefono o uno schermo piccolo si raccoglie nel pulsante ☰.',
       steps: [
         'Calendario: gli appuntamenti della settimana, per veterinario.',
-        'Proprietari, Pazienti, Veterinari, Appuntamenti e Promemoria: gli elenchi della clinica. Faccia clic sul nome o sul codice di un record (o sulla matita) per aprire la sua scheda, sul nome di un record collegato (il proprietario di un paziente) per aprire quello, e su + Nuovo per aggiungerne uno.',
+        'Proprietari, Pazienti, Veterinari e Promemoria: gli elenchi della clinica. Faccia clic sul nome o sul codice di un record (o sulla matita) per aprire la sua scheda, sul nome di un record collegato (il proprietario di un paziente) per aprire quello, e su + Nuovo per aggiungerne uno.',
         'Specie e Razze: gli elenchi di riferimento per i pazienti.',
         'Materiali: scorte, lotti e il registro dei farmaci controllati.',
         'Importa: porti clienti, animali e altro da un altro programma o da Excel.',
@@ -870,7 +870,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Aiuto e suggerimenti: ci scriva per un problema, un’idea o una domanda; la risposta compare nella stessa pagina.',
       ],
       tips: [
-        'Le visite (cartella clinica) e le terapie si aprono dal loro paziente, per questo non sono nel menu.',
+        'Gli appuntamenti si leggono nel Calendario, e le visite (cartella clinica) e le terapie si aprono dal loro paziente, per questo nessuno dei tre è nel menu. Ognuno ha anche il proprio elenco nella scheda del paziente.',
         'Ogni account è una clinica a sé: nessun altro account ne vede o ne cambia i record o i file. Uno nuovo si crea con Crei un account nella pagina di accesso, e parte vuoto tranne le specie e razze abituali.',
         'Il suo nome in alto a destra apre il Profilo: cambi il nome, l\'email (con la password attuale), la password — che la disconnette da tutti gli altri dispositivi — e la lingua in cui si apre VetPal ovunque acceda.',
       ],
@@ -913,7 +913,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Apra Proprietari o Pazienti e usi Cerca… — i pazienti si trovano anche col nome del proprietario.',
         'Prema + Nuovo per aggiungere. Per un nuovo animale di un proprietario esistente, apra il proprietario e usi + Aggiungi in Pazienti.',
         'Apra un paziente per la sua scheda: dati e foto in alto, poi terapie in corso, file, appuntamenti, visite, promemoria e terapie.',
-        'La scheda è divisa in parti, ognuna con il suo titolo e tutte chiuse all\'inizio: Dati (i campi del record), Salute, Dati del registro, File, Appuntamenti, Cartella clinica, Promemoria e Terapie. Prema un titolo per aprire quella parte, e di nuovo per chiuderla; indica quanti record — o dati compilati — contiene, e la volta successiva la scheda si apre come l\'ha lasciata. In un record nuovo, Dati è già aperto.',
+        'La scheda del paziente è divisa in parti, ognuna con il suo titolo e tutte chiuse all\'apertura: Dati (i campi del record), Salute, Dati del registro, File, Appuntamenti, Cartella clinica, Promemoria e Terapie. Prema un titolo per aprire quella parte, e di nuovo per chiuderla; indica quanti record — o dati compilati — contiene. Un paziente nuovo si apre con tutte le parti aperte, pronte da compilare. Ogni altra scheda si chiude allo stesso modo, tranne i suoi Dati, sempre aperti.',
         'Ogni elenco della scheda ha + Aggiungi, che compila il paziente per lei.',
         'Nell\'elenco, Colore mostra il colore di ogni animale e Sterilizzato la data della sterilizzazione, – se non lo è.',
         'L\'Email del proprietario dice se il proprietario l\'ha confermata: a un indirizzo non confermato non viene inviata alcuna email — veda Avvisare i proprietari.',
@@ -1017,7 +1017,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       id: 'notify', title: 'Avvisare i proprietari',
       intro: 'VetPal avvisa il proprietario dell\'animale di un appuntamento o di un promemoria via SMS o via email: uno per volta, o tutti quelli del giorno in una volta.',
       steps: [
-        'Nel pannello ogni promemoria e ogni appuntamento in arrivo hanno due piccoli pulsanti, SMS ed email. Ne prema uno e quel proprietario viene avvisato solo di quello. Nel calendario gli stessi due pulsanti stanno sulla scheda dell\'appuntamento.',
+        'Nel pannello ogni promemoria e ogni appuntamento in arrivo hanno due piccoli pulsanti, SMS ed email. Ne prema uno e quel proprietario viene avvisato solo di quello. Nel calendario gli stessi due pulsanti stanno sulla scheda dell\'appuntamento, e nella pagina dell\'appuntamento stesso sono sotto Avvisa il proprietario, con l\'animale, il proprietario e l\'ora di cui avvisano.',
         'Una volta avvisato, il pulsante diventa un ✓ — l\'ora è nel suggerimento — con Rinvia accanto, così lo stesso messaggio non parte una seconda volta per sbaglio.',
         'Un modo che non può mai raggiungere il proprietario non ha alcun pulsante: senza cellulare greco o cipriota non c\'è il pulsante SMS, senza email non c\'è quello email. Il pulsante fermato solo dall\'orologio — il giorno è passato — è spento e lo dice.',
         'Un indirizzo email vale solo quando il proprietario ha confermato che è suo. Inserendone o cambiandone uno, VetPal scrive a quell\'indirizzo con un collegamento valido una sola volta; il proprietario lo apre e premo il pulsante, e da quel momento gli si può scrivere. Fino ad allora il pulsante email è spento e dice perché.',

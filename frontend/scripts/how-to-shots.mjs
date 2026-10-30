@@ -76,11 +76,18 @@ const setAccountLocale = locale => evaluate(`(() => {
   return fetch('${API}user/locale', { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': xsrf },
     body: JSON.stringify({ locale: ${JSON.stringify(locale)} }) }).then(r => r.status);
 })()`);
-/** Open a folded part of a card by its headline (every part starts folded). */
+/**
+ * Make sure a part of a card is open, by its headline, and say whether the
+ * card has that part at all. Only a patient's card folds: everywhere else the
+ * headline is plain text and the part is already there, so there is nothing
+ * to click.
+ */
 const openSection = text => evaluate(`(() => {
-  const head = [...document.querySelectorAll('.section-head button')].find(b => b.textContent.trim().startsWith(${'${JSON.stringify(text)}'}));
-  if (!head || head.getAttribute('aria-expanded') === 'true') return !!head;
-  head.click();
+  const label = ${JSON.stringify(text)};
+  const head = [...document.querySelectorAll('.section-head > button, .section-head > .section-plain')]
+    .find(h => h.textContent.trim().startsWith(label));
+  if (!head) return false;
+  if (head.tagName === 'BUTTON' && head.getAttribute('aria-expanded') !== 'true') head.click();
   return true;
 })()`);
 const heading = text =>`[...document.querySelectorAll('h2')].find(h => h.textContent.trim().startsWith(${JSON.stringify(text)}))`;

@@ -191,6 +191,52 @@ class NotifyService
     }
 
     /**
+     * What a saved record's own card draws its two buttons from: the thing the
+     * owner is told about (`about` and `id`, as POST /notify/{channel} wants
+     * them), when it is due, who it is about, when they were last told either
+     * way, and whether each channel may be pressed at all — exactly the keys
+     * the calendar and the dashboard send for their own rows
+     * (App\Support\Notifiable), so a button on a card is the same button.
+     *
+     * Unlike offer(), this does not ask whether the owner has been told
+     * before: a card is where the clinic tells them in the first place, not a
+     * question about a change to something they already heard of.
+     *
+     * Null for a table nothing is ever sent about, and for a row this clinic
+     * hasn't got — the card then has no such part at all rather than an empty
+     * one.
+     *
+     * @return array{about: string, id: string, due_at: string|null, patient: string|null, owner: string|null, detail: string|null, sms_sent_at: string|null, email_sent_at: string|null, can_sms: bool, can_email: bool, reach_sms: bool, reach_email: bool, email_unconfirmed: bool}|null
+     */
+    public function state(string $table, string $id): ?array
+    {
+        $about = Registry::get($table)['notify']['about'] ?? null;
+        $row = $this->before($table, $id);
+        if ($about === null || $row === null) {
+            return null;
+        }
+
+        return [
+            'about' => $about,
+            'id' => trim($id),
+            'due_at' => self::toMinute($row->due_at),
+            // Who it is about, for the line over the buttons and for their tooltips.
+            'patient' => $row->patient,
+            'owner' => $row->owner,
+            'detail' => $row->detail,
+            'sms_sent_at' => self::toMinute($row->sms_sent_at),
+            'email_sent_at' => self::toMinute($row->email_sent_at),
+            ...Notifiable::state($row->due_at, $row->owner_email, $row->owner_confirmed_email, $row->owner_phone),
+        ];
+    }
+
+    /** A stamp or a time as the buttons show one: to the minute, seconds dropped. */
+    private static function toMinute(mixed $at): ?string
+    {
+        return $at === null || $at === '' ? null : substr((string) $at, 0, 16);
+    }
+
+    /**
      * Tell the owner that it is off, through each of $channels that may be
      * offered for it. $row is the record as it was read before it was deleted
      * (before()), so there is nothing left to mark — a cancelled appointment

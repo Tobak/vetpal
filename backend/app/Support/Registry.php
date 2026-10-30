@@ -214,6 +214,7 @@ final class Registry
             // cancelled or deleted (App\Services\NotifyService). Moved to another time
             // or another patient, it is not the thing they were told about any more.
             'notify' => ['about' => 'appointment', 'due' => 'start_time', 'off' => ['status' => 'cancelled'], 'retell' => ['start_time', 'patient_id']],
+            'menu' => false, // the calendar is where appointments are read; the list is still reached from a patient (and the dashboard)
             'fields' => [
                 'appointment_id' => ['type' => 'text', 'required' => true, 'show' => 'md'],
                 'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'show_parent' => 'owner_id'],

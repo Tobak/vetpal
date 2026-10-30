@@ -145,17 +145,10 @@ class NotificationService
             'owner_id' => $n->owner_id,
             'owner' => $n->owner,
             'owner_phone' => $n->owner_phone,
-            // Whether the owner can be told about it at all: not once the day is gone,
-            // not without an email or a mobile number to reach them on, and not at an
-            // address the owner hasn't confirmed.
-            'can_sms' => Notifiable::can('sms', $n->due_date, $n->owner_email, $n->owner_confirmed_email, $n->owner_phone),
-            'can_email' => Notifiable::can('email', $n->due_date, $n->owner_email, $n->owner_confirmed_email, $n->owner_phone),
-            // Whether the channel reaches this owner at all: no mobile, no SMS icon.
-            'reach_sms' => Notifiable::reaches('sms', $n->owner_email, $n->owner_phone),
-            'reach_email' => Notifiable::reaches('email', $n->owner_email, $n->owner_phone),
-            // An address only waiting to be confirmed: the button says so.
-            'email_unconfirmed' => Notifiable::hasEmail($n->owner_email)
-                && ! Notifiable::byEmail($n->owner_email, $n->owner_confirmed_email),
+            // Whether the owner can be told about it at all, and whether each channel
+            // reaches them at all: not once the day is gone, not without an email or a
+            // mobile number, and not at an address the owner hasn't confirmed.
+            ...Notifiable::state($n->due_date, $n->owner_email, $n->owner_confirmed_email, $n->owner_phone),
             // When the owner was told about this occurrence, per channel (null: not yet).
             'sms_sent_at' => $n->sms_sent_at === null ? null : substr((string) $n->sms_sent_at, 0, 16),
             'email_sent_at' => $n->email_sent_at === null ? null : substr((string) $n->email_sent_at, 0, 16),
