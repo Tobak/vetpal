@@ -179,14 +179,19 @@ class NotifyService
      * appointment is deleted there is no owner left to find it by, so a delete
      * reads it first and tells them afterwards. Null for a table nothing is
      * ever sent about, or a row this clinic hasn't got.
+     *
+     * $onlyDue holds it to what a message is still due about — a cancelled
+     * appointment is not (App\Repositories\NotifyRepository::find). Only a
+     * card asks for that; the question before a change does not, cancelling
+     * one being the very moment its owner is told.
      */
-    public function before(string $table, mixed $id): ?object
+    public function before(string $table, mixed $id, bool $onlyDue = false): ?object
     {
         $about = Registry::get($table)['notify']['about'] ?? null;
         $key = is_string($id) || is_int($id) ? trim((string) $id) : '';
 
         return $about !== null && $key !== '' && mb_strlen($key) <= self::MAX_ID
-            ? $this->rows->find($about, $key)
+            ? $this->rows->find($about, $key, $onlyDue)
             : null;
     }
 
@@ -200,18 +205,23 @@ class NotifyService
      *
      * Unlike offer(), this does not ask whether the owner has been told
      * before: a card is where the clinic tells them in the first place, not a
-     * question about a change to something they already heard of.
+     * question about a change to something they already heard of. It does
+     * hold to what a message is still due about, the same test a day's
+     * sending uses (NotifyRepository::ABOUT): a cancelled appointment is not
+     * reminded of, and a card must not offer what the calendar and the
+     * dashboard don't — the one message still worth sending about it is that
+     * it is off, which the cancel itself offered.
      *
-     * Null for a table nothing is ever sent about, and for a row this clinic
-     * hasn't got — the card then has no such part at all rather than an empty
-     * one.
+     * Null for a table nothing is ever sent about, for a row this clinic
+     * hasn't got, and for one no message is due about — the card then has no
+     * such part at all rather than an empty one.
      *
      * @return array{about: string, id: string, due_at: string|null, patient: string|null, owner: string|null, detail: string|null, sms_sent_at: string|null, email_sent_at: string|null, can_sms: bool, can_email: bool, reach_sms: bool, reach_email: bool, email_unconfirmed: bool}|null
      */
     public function state(string $table, string $id): ?array
     {
         $about = Registry::get($table)['notify']['about'] ?? null;
-        $row = $this->before($table, $id);
+        $row = $this->before($table, $id, true);
         if ($about === null || $row === null) {
             return null;
         }

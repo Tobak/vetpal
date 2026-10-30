@@ -394,6 +394,16 @@ class NotifyControllerTest extends TestCase
         $this->assertSame(['can_sms' => false, 'can_email' => false, 'reach_sms' => true, 'reach_email' => true],
             array_intersect_key($state, array_flip(['can_sms', 'can_email', 'reach_sms', 'reach_email'])));
 
+        // Cancelled, and the card has no part for it at all: the one message still
+        // worth sending about it is that it is off, which cancelling itself offered
+        // — and which the calendar and the dashboard don't show either.
+        Tenant::table('appointments')->where('appointment_id', $this->appointment)->update(['status' => 'cancelled']);
+        $this->assertNull($this->state());
+        // The question before a change still asks, that being the moment they are told.
+        $this->assertSame(['sms' => true, 'email' => true], $this->offer());
+        Tenant::table('appointments')->where('appointment_id', $this->appointment)->update(['status' => 'scheduled']);
+        $this->assertNotNull($this->state());
+
         // Nothing is ever sent about the other tables, or about another clinic's rows,
         // and a card with no part for it is told so plainly.
         $this->assertNull($this->state('patients', $this->patient->patient_id));

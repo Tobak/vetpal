@@ -46,10 +46,17 @@ class NotifyRepository
      * when they were last told either way, and what a message about it says
      * (the pet, and the appointment's reason or the reminder's title). Null
      * when this clinic has no such row.
+     *
+     * $onlyDue holds it to what a message is still due about — ABOUT's own
+     * test, the one a whole day's sending uses: a cancelled appointment is not
+     * reminded of, while every occurrence of a reminder is one. It is asked
+     * for rather than always applied, because the moment an appointment is
+     * cancelled is the moment the owner is told so, and that message is sent
+     * about the row as it now stands (App\Services\NotifyService::send).
      */
-    public function find(string $about, string $id): ?object
+    public function find(string $about, string $id, bool $onlyDue = false): ?object
     {
-        [$table, $key, $due, , , $detail] = self::ABOUT[$about];
+        [$table, $key, $due, $only, , $detail] = self::ABOUT[$about];
         $query = Tenant::table("$table as r")
             ->join('patients as p', fn ($j) => Tenant::on($j, 'p.patient_id', 'r.patient_id'))
             ->join('owners as o', fn ($j) => Tenant::on($j, 'o.owner_id', 'p.owner_id'))
@@ -60,6 +67,10 @@ class NotifyRepository
                 'o.phone as owner_phone');
         $joined = [];
         self::alsoJoin($query, $detail, $joined);
+        if ($onlyDue && $only !== []) {
+            // The columns come from ABOUT above, never from a request; the values are bound.
+            $query->where(array_combine(array_map(fn (string $c) => "r.$c", array_keys($only)), $only));
+        }
 
         return $query->first();
     }

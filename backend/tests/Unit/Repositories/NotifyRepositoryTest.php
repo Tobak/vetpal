@@ -69,5 +69,25 @@ class NotifyRepositoryTest extends TestCase
         $this->assertStringContainsString('`r`.`reason` as `detail`', $sql);
         $this->assertStringNotContainsString('`reminders`', $sql); // an appointment's reason is its own
         $this->assertContains("A001' --", $this->bindingsOf($q));
+        // Whatever state it is in: cancelling an appointment is the very moment its
+        // owner is told so, and that message is sent about the row as it then stands.
+        $this->assertStringNotContainsString('`status`', $sql);
+    }
+
+    /**
+     * A card asks for what a message is still due about, which is ABOUT's own
+     * test — the one a whole day's sending uses: a cancelled appointment is
+     * not reminded of, while every occurrence of a reminder is one.
+     */
+    public function test_find_can_be_held_to_what_is_still_due(): void
+    {
+        $q = $this->captureQueries(fn () => (new NotifyRepository)->find('appointment', 'A001', true));
+        $this->assertStringContainsString('`r`.`status` = ?', $this->sqlOf($q));
+        $this->assertContains('scheduled', $this->bindingsOf($q));
+
+        // An occurrence has no such test, and asking for one adds nothing.
+        $q = $this->captureQueries(fn () => (new NotifyRepository)->find('notification', '7', true));
+        $this->assertStringNotContainsString('`status`', $this->sqlOf($q));
+        $this->assertSame([self::TENANT, '7'], $this->bindingsOf($q));
     }
 }
