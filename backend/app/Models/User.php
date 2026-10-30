@@ -91,7 +91,7 @@ class User extends Authenticatable
      * An owner is their own clinic and costs no query; only a sub-user pays
      * one, and Eloquent remembers it for the rest of the request.
      */
-    public function clinic(): self
+    public function clinicRow(): self
     {
         return $this->clinic_id === null ? $this : ($this->clinicOwner ?? $this);
     }

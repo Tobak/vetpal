@@ -70,7 +70,7 @@ class RecordController extends Controller
         $channels = $request->query('notify');
         $row = $channels ? $notify->before($table, $id) : null;
         $records->delete($table, $id);
-        $told = $notify->calledOff($request->user()->clinic(), $row, $channels);
+        $told = $notify->calledOff($request->user()->clinicRow(), $row, $channels);
         $said = [__(':kind :id deleted.', ['kind' => Registry::kind($table), 'id' => $id])];
         if (in_array('sms', $told['sent'], true)) {
             $said[] = __('SMS sent. :left left.', ['left' => $told['sms_left']]);

@@ -103,9 +103,13 @@ class ClinicUserController extends Controller
     public function accept(Request $request, ClinicUserService $people, string $token): JsonResponse
     {
         $email = $people->look($token)['email'];
+        // The name only steers the "not built out of your own details" rule, and it is
+        // read before validation has run — so anything that isn't a string is nothing
+        // here, rather than a cast that would warn its way into a 500 on a public route.
+        $name = $request->input('name');
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'password' => [...PasswordPolicy::rules($email, (string) $request->input('name')), 'confirmed'],
+            'password' => [...PasswordPolicy::rules($email, is_string($name) ? $name : ''), 'confirmed'],
         ]);
 
         return response()->json(['user' => $people->accept($request, $token, $data['name'], $data['password'])], 201);

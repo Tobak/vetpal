@@ -74,32 +74,32 @@ class ProfileController extends Controller
      */
     public function storage(Request $request): JsonResponse
     {
-        return response()->json(['storage' => $this->profile->storage($request->user()->clinic())]);
+        return response()->json(['storage' => $this->profile->storage($request->user()->clinicRow())]);
     }
 
     /** The clinic's own space. The range it may choose is checked by App\Services\StorageService. */
     public function setStorage(Request $request): JsonResponse
     {
         return response()->json(['message' => __('Your space was saved.'),
-            'storage' => $this->profile->setStorage($request->user()->clinic(), $request->input('gb'))]);
+            'storage' => $this->profile->setStorage($request->user()->clinicRow(), $request->input('gb'))]);
     }
 
     /** What the clinic's months come to, newest first; the first is the month that is running. */
     public function bills(Request $request): JsonResponse
     {
-        return response()->json(['data' => $this->profile->bills($request->user()->clinic())]);
+        return response()->json(['data' => $this->profile->bills($request->user()->clinicRow())]);
     }
 
     /** How many SMS the clinic has left — never how many it has sent. */
     public function sms(Request $request): JsonResponse
     {
-        return response()->json(['sms' => $this->profile->sms($request->user()->clinic())]);
+        return response()->json(['sms' => $this->profile->sms($request->user()->clinicRow())]);
     }
 
     /** A package of SMS the clinic orders. Which packages exist is checked by App\Services\SmsService. */
     public function orderSms(Request $request): JsonResponse
     {
         return response()->json(['message' => __('Your SMS were added.'),
-            'sms' => $this->profile->orderSms($request->user()->clinic(), $request->input('sms'))]);
+            'sms' => $this->profile->orderSms($request->user()->clinicRow(), $request->input('sms'))]);
     }
 }

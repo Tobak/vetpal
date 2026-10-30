@@ -225,6 +225,21 @@ class ClinicUserControllerTest extends TestCase
         $this->getJson("/api/invitation/$token")->assertOk();
     }
 
+    /**
+     * The name steers the password policy and is read before validation has
+     * run, so anything that is not a string has to be nothing there rather
+     * than a cast that warns its way into a 500 on a public route.
+     */
+    public function test_a_name_that_is_not_a_string_is_refused_not_a_server_error(): void
+    {
+        $token = $this->invite();
+
+        $this->postJson("/api/invitation/$token/accept", ['name' => ['an array'],
+            'password' => 'Trumpet-Harbour-71', 'password_confirmation' => 'Trumpet-Harbour-71'])->assertStatus(422);
+
+        $this->assertNull(User::where('email', 'nurse@example.com')->first());
+    }
+
     public function test_a_password_built_out_of_the_invited_address_is_refused(): void
     {
         $token = $this->invite();

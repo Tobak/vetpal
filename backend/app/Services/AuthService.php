@@ -22,7 +22,11 @@ class AuthService
         if (! Auth::guard('web')->attempt(['email' => $email, 'password' => $password], $remember)) {
             return null;
         }
-        if (! $request->user()->active) { // deactivated by an administrator
+        // Deactivated by an administrator — the clinic as well as the person, as
+        // App\Http\Middleware\EnsureActiveAccount asks it. Closing an account closes
+        // the clinic, so a colleague invited into it is turned away here rather than
+        // signed in to a session every later request would refuse.
+        if (! $request->user()->active || ! $request->user()->clinicRow()->active) {
             Auth::guard('web')->logout();
             throw new RecordException([__('This account is deactivated. Contact us to activate it.')], 403);
         }
@@ -74,7 +78,7 @@ class AuthService
      */
     public function publicUser(User $user): array
     {
-        $clinic = $user->clinic();
+        $clinic = $user->clinicRow();
 
         return ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'locale' => $user->locale,
             'plan' => $clinic->plan ?? 'basic', 'is_admin' => (bool) $user->is_admin,

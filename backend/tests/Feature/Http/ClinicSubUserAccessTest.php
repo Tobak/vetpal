@@ -134,6 +134,45 @@ class ClinicSubUserAccessTest extends TestCase
         $this->apiAs($this->nurse)->getJson('/api/records/patients')->assertForbidden();
     }
 
+    /**
+     * Turned away at the login screen, not signed in to a session that every
+     * later request would refuse: App\Services\AuthService asks the clinic as
+     * App\Http\Middleware\EnsureActiveAccount does.
+     */
+    public function test_a_colleague_of_a_closed_clinic_cannot_even_sign_in(): void
+    {
+        $this->alpha->active = false;
+        $this->alpha->save();
+
+        $this->postJson('/api/login', ['email' => $this->nurse->email, 'password' => 'secret-pass'],
+            ['Referer' => 'http://localhost/'])->assertStatus(403);
+
+        $this->assertGuest();
+    }
+
+    public function test_a_colleague_of_an_open_clinic_signs_in_as_usual(): void
+    {
+        $this->postJson('/api/login', ['email' => $this->nurse->email, 'password' => 'secret-pass'],
+            ['Referer' => 'http://localhost/'])->assertOk()->assertJsonPath('user.is_owner', false);
+    }
+
+    /**
+     * Accounts are clinics. A colleague has no plan, space or SMS of their own
+     * and is not in the accounts listing, so changing one is not found rather
+     * than written and answered with nothing.
+     */
+    public function test_a_colleague_is_not_an_account_an_administrator_can_change(): void
+    {
+        $admin = User::factory()->create(['email' => 'admin@example.com']);
+        $admin->forceFill(['is_admin' => true, 'plan' => 'trial'])->save();
+        $was = (string) $this->nurse->plan;
+
+        $this->apiAs($admin)->patchJson("/api/admin/accounts/{$this->nurse->id}", ['plan' => 'pro'])
+            ->assertNotFound();
+
+        $this->assertSame($was, (string) $this->nurse->refresh()->plan);
+    }
+
     public function test_a_colleague_of_one_clinic_is_nobody_in_another(): void
     {
         // Beta's records are reached through Beta's own login and no other.

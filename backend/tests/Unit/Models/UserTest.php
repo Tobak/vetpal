@@ -45,7 +45,7 @@ class UserTest extends TestCase
 
         $this->assertSame(7, $user->clinicId());
         $this->assertTrue($user->isOwner());
-        $this->assertSame($user, $user->clinic());
+        $this->assertSame($user, $user->clinicRow());
     }
 
     public function test_a_colleague_works_in_the_clinic_that_invited_them(): void

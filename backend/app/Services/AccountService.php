@@ -130,6 +130,13 @@ class AccountService
     public function update(User $admin, int $id, array $input): array
     {
         $user = $this->accounts->find($id) ?? throw RecordException::notFound();
+        // Accounts are clinics. A colleague invited into one (users.clinic_id) is a
+        // login of it, with no plan, space or SMS of its own to change — and all()
+        // doesn't list it, so a change here would be written and then answered with
+        // nothing for the panel to put back in the row.
+        if (! $user->isOwner()) {
+            throw RecordException::notFound();
+        }
         // How it reads now, to log what this change makes of it.
         $before = ['plan' => (string) $user->plan, 'paid_blocks' => (int) $user->paid_blocks, 'storage_limit' => $user->storage_limit];
         $values = [];

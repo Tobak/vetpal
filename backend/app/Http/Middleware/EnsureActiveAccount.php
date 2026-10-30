@@ -21,7 +21,7 @@ class EnsureActiveAccount
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        if ($user && (! $user->active || ! $user->clinic()->active)) {
+        if ($user && (! $user->active || ! $user->clinicRow()->active)) {
             throw new RecordException([__('This account is deactivated. Contact us to activate it.')], 403);
         }
 

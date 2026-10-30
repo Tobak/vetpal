@@ -22,6 +22,6 @@ class DashboardController extends Controller
 
         // The clinic's row, not the signed-in one: a colleague invited into it
         // carries none of the space or SMS the summary reports on.
-        return response()->json($dashboard->summary(is_string($date) ? $date : '', $request->user()?->clinic(), is_string($vet) ? $vet : null));
+        return response()->json($dashboard->summary(is_string($date) ? $date : '', $request->user()?->clinicRow(), is_string($vet) ? $vet : null));
     }
 }
