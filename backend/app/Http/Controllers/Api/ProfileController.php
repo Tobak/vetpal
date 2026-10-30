@@ -67,34 +67,39 @@ class ProfileController extends Controller
         return response()->json(['user' => $this->profile->setLocale($request->user(), $data['locale'])]);
     }
 
+    /**
+     * How full the clinic's space is. Read by anyone working in it, so it is
+     * the clinic's row that is asked, not the signed-in one — a colleague's
+     * own row carries no plan and no allowance.
+     */
     public function storage(Request $request): JsonResponse
     {
-        return response()->json(['storage' => $this->profile->storage($request->user())]);
+        return response()->json(['storage' => $this->profile->storage($request->user()->clinic())]);
     }
 
     /** The clinic's own space. The range it may choose is checked by App\Services\StorageService. */
     public function setStorage(Request $request): JsonResponse
     {
         return response()->json(['message' => __('Your space was saved.'),
-            'storage' => $this->profile->setStorage($request->user(), $request->input('gb'))]);
+            'storage' => $this->profile->setStorage($request->user()->clinic(), $request->input('gb'))]);
     }
 
     /** What the clinic's months come to, newest first; the first is the month that is running. */
     public function bills(Request $request): JsonResponse
     {
-        return response()->json(['data' => $this->profile->bills($request->user())]);
+        return response()->json(['data' => $this->profile->bills($request->user()->clinic())]);
     }
 
     /** How many SMS the clinic has left — never how many it has sent. */
     public function sms(Request $request): JsonResponse
     {
-        return response()->json(['sms' => $this->profile->sms($request->user())]);
+        return response()->json(['sms' => $this->profile->sms($request->user()->clinic())]);
     }
 
     /** A package of SMS the clinic orders. Which packages exist is checked by App\Services\SmsService. */
     public function orderSms(Request $request): JsonResponse
     {
         return response()->json(['message' => __('Your SMS were added.'),
-            'sms' => $this->profile->orderSms($request->user(), $request->input('sms'))]);
+            'sms' => $this->profile->orderSms($request->user()->clinic(), $request->input('sms'))]);
     }
 }

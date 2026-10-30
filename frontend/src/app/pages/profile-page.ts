@@ -28,6 +28,12 @@ interface SmsPackage { sms: number; price_eur: number }
  */
 interface Sms { left: number; packages: SmsPackage[] }
 
+/** Someone who can sign in to this clinic: its owner, or a colleague invited into it. */
+interface Person { id: number; name: string; email: string; is_owner: boolean; joined_at: string }
+
+/** An address asked to join, still waiting for an answer. */
+interface Invitation { id: number; email: string; sent_at: string; expired: boolean }
+
 /** What a section of the page says after saving: done, or what went wrong. */
 interface Outcome { ok?: string; errors?: string[] }
 
@@ -115,8 +121,68 @@ interface Outcome { ok?: string; errors?: string[] }
         </select>
       </div>
 
+      <!-- Who can sign in to this clinic. The owner's alone: a colleague invited
+           into a clinic can't hand out access to it (EnsureClinicOwner on the server). -->
+      @if (owner()) {
+        <div class="card card-body mb-3" id="people">
+          <h2 class="h5">{{ i18n.t('People') }}</h2>
+          <p class="muted">{{ i18n.t('Everyone who can sign in to this clinic. They see all of its records; only you can change the plan, the space and the SMS.') }}</p>
+          @if (peopleSaved().ok) { <div class="alert alert-success">{{ i18n.t(peopleSaved().ok!) }}</div> }
+          @for (e of peopleSaved().errors ?? []; track $index) { <div class="alert alert-danger">{{ i18n.t(e) }}</div> }
+
+          @if (people(); as list) {
+            <ul class="people-list">
+              @for (p of list; track p.id) {
+                <li>
+                  <span class="people-who">
+                    <strong>{{ p.name }}</strong>
+                    <span class="muted">{{ p.email }}</span>
+                  </span>
+                  @if (p.is_owner) {
+                    <span class="tag">{{ i18n.t('Owner') }}</span>
+                  } @else {
+                    <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="busy() === 'people'"
+                            (click)="removePerson(p)">{{ i18n.t('Remove') }}</button>
+                  }
+                </li>
+              }
+              @for (inv of invitations(); track inv.id) {
+                <li>
+                  <span class="people-who">
+                    <strong>{{ inv.email }}</strong>
+                    <span class="muted">
+                      {{ inv.expired ? i18n.t('The invitation has run out') : i18n.t('Invited, waiting for an answer') }}
+                    </span>
+                  </span>
+                  <span class="d-flex gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy() === 'people'"
+                            (click)="resend(inv)">{{ i18n.t('Send again') }}</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="busy() === 'people'"
+                            (click)="cancelInvitation(inv)">{{ i18n.t('Take back') }}</button>
+                  </span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="muted mb-0">{{ i18n.t('Loading…') }}</p>
+          }
+
+          <form class="people-invite" (submit)="invite($event, invited)">
+            <label class="form-label" for="profile-invite">{{ i18n.t('Ask someone to join this clinic') }}</label>
+            <div class="input-group">
+              <input #invited class="form-control" id="profile-invite" type="email" name="email"
+                     autocomplete="off" maxlength="255" placeholder="colleague@example.com" required>
+              <button class="btn btn-primary" type="submit" [disabled]="busy() === 'people'">
+                {{ busy() === 'people' ? i18n.t('Sending…') : i18n.t('Send invitation') }}
+              </button>
+            </div>
+            <div class="form-text">{{ i18n.t('They get a one-time link, good for 7 days, and choose their own password.') }}</div>
+          </form>
+        </div>
+      }
+
       <!-- File space: added in blocks on top of the plan, never below it. Nothing is charged yet. -->
-      @if (storage(); as s) {
+      @if (owner() && storage(); as s) {
         <div class="card card-body mb-3" id="space">
           <h2 class="h5">{{ i18n.t('Space') }}</h2>
           @if (space().ok) { <div class="alert alert-success">{{ i18n.t(space().ok!) }}</div> }
@@ -181,7 +247,7 @@ interface Outcome { ok?: string; errors?: string[] }
       <!-- SMS to the owners: outside the plan, ordered in packages that never
            expire (plans.txt). The clinic is told how many it has left — never how
            many it has sent, which is ours to see. -->
-      @if (sms(); as m) {
+      @if (owner() && sms(); as m) {
         <div class="card card-body mb-3" id="sms">
           <h2 class="h5">SMS</h2>
           @if (smsSaved().ok) { <div class="alert alert-success">{{ i18n.t(smsSaved().ok!) }}</div> }
@@ -209,7 +275,7 @@ interface Outcome { ok?: string; errors?: string[] }
            the ones before it over the page. A period is a month from the day a plan
            was entered; the space in it counts for as long as it was held. -->
       <!-- An account of ours is not charged, so it has no periods and no card. -->
-      @if (bills(); as months) {
+      @if (owner() && bills(); as months) {
         @if (months.length || billsFailed().errors) {
         <div class="card card-body mb-3" id="bills">
           <h2 class="h5">{{ i18n.t('What you pay') }}</h2>
@@ -253,7 +319,8 @@ export class ProfilePage {
   protected language = signal<Outcome>({});
   protected space = signal<Outcome>({});
   protected smsSaved = signal<Outcome>({});
-  protected busy = signal<'details' | 'password' | 'space' | 'sms' | null>(null);
+  protected peopleSaved = signal<Outcome>({});
+  protected busy = signal<'details' | 'password' | 'space' | 'sms' | 'people' | null>(null);
 
   private api = inject(Api);
   private dialog = inject(Dialog);
@@ -270,13 +337,96 @@ export class ProfilePage {
   protected gb = gigabytes;
   protected showPasswords = signal(false);
 
+  /** Who can sign in to this clinic, and the addresses still being waited on (the owner's card only). */
+  protected people = signal<Person[] | null>(null);
+  protected invitations = signal<Invitation[]>([]);
+
   constructor() {
+    void this.loadPeople();
     void this.loadStorage();
     void this.loadSms();
     void this.loadBills();
   }
 
+  /** Whether this is the account the clinic belongs to: the money and its people are the owner's. */
+  protected owner(): boolean {
+    return this.auth.user()?.is_owner !== false;
+  }
+
+  private async loadPeople(): Promise<void> {
+    if (!this.owner()) {
+      return;
+    }
+    try {
+      this.takePeople(await this.api.get<{ people: Person[]; invitations: Invitation[] }>('user/people'));
+    } catch (e) {
+      this.people.set([]);
+      this.peopleSaved.set({ errors: apiErrors(e) });
+    }
+  }
+
+  /** Every answer carries both lists back, so the card is never guessed at. */
+  private takePeople(answer: { people: Person[]; invitations: Invitation[] }): void {
+    this.people.set(answer.people);
+    this.invitations.set(answer.invitations);
+  }
+
+  /** One request, with both lists and a message back; the card shows whichever came. */
+  private async askPeople(work: () => Promise<{ message?: string; people: Person[]; invitations: Invitation[] }>): Promise<void> {
+    this.busy.set('people');
+    this.peopleSaved.set({});
+    try {
+      const answer = await work();
+      this.takePeople(answer);
+      this.peopleSaved.set({ ok: answer.message });
+    } catch (e) {
+      this.peopleSaved.set({ errors: apiErrors(e) });
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  protected async invite(event: Event, box: HTMLInputElement): Promise<void> {
+    event.preventDefault();
+    const email = box.value.trim();
+    await this.askPeople(() => this.api.post('user/people', { email }));
+    if (!this.peopleSaved().errors) {
+      box.value = '';
+    }
+  }
+
+  protected async resend(invitation: Invitation): Promise<void> {
+    await this.askPeople(() => this.api.post(`user/invitations/${invitation.id}/resend`, {}));
+  }
+
+  protected async cancelInvitation(invitation: Invitation): Promise<void> {
+    const ok = await this.dialog.confirm({
+      title: this.i18n.t('Take back the invitation to %s?', invitation.email),
+      message: this.i18n.t('The link already sent stops working. You can ask them again at any time.'),
+      confirm: this.i18n.t('Take back'),
+      danger: true,
+    });
+    if (ok) {
+      await this.askPeople(() => this.api.delete(`user/invitations/${invitation.id}`));
+    }
+  }
+
+  protected async removePerson(person: Person): Promise<void> {
+    const ok = await this.dialog.confirm({
+      title: this.i18n.t('Remove %s from this clinic?', person.name),
+      message: this.i18n.t('They are signed out at once and can no longer see any of its records. Nothing of the clinic’s is deleted, and you can ask them again later.'),
+      confirm: this.i18n.t('Remove'),
+      danger: true,
+    });
+    if (ok) {
+      await this.askPeople(() => this.api.delete(`user/people/${person.id}`));
+    }
+  }
+
   private async loadBills(): Promise<void> {
+    if (!this.owner()) {
+      return;
+    }
     try {
       this.bills.set((await this.api.get<{ data: Bill[] }>('user/bills')).data);
     } catch (e) {

@@ -33,10 +33,30 @@ trait CreatesClinicRecords
         return $other;
     }
 
+    /**
+     * Someone invited into a clinic: a login of their own, working in that
+     * clinic's records rather than in one of their own
+     * (App\Services\ClinicUserService). Defaults to the test's own clinic.
+     */
+    protected function subUser(?User $clinic = null, string $email = 'nurse@example.com'): User
+    {
+        $user = User::factory()->create(['email' => $email, 'password' => 'secret-pass']);
+        $user->clinic_id = ($clinic ?? $this->user)->id;
+        $user->save();
+
+        return $user;
+    }
+
     /** API requests as the signed-in test user (Sanctum). */
     protected function api(): static
     {
         return $this->actingAs($this->user, 'sanctum');
+    }
+
+    /** API requests as someone else — a colleague of the clinic, or another clinic. */
+    protected function apiAs(User $user): static
+    {
+        return $this->actingAs($user, 'sanctum');
     }
 
     /**

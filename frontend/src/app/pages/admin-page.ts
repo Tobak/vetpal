@@ -25,6 +25,12 @@ interface Account {
   can_trial: boolean;
   /** What we want to remember about this account; the clinic never sees it. */
   notes: string | null;
+  /**
+   * The colleagues invited into this clinic. They are logins of it, with no
+   * records, plan or space of their own, so they get no row of their own in
+   * this table and are named on the clinic's instead.
+   */
+  people: { id: number; name: string; email: string; joined_at: string }[];
 }
 interface Message {
   id: number; source: 'app' | 'landing'; category: string | null; name: string | null; email: string | null; phone: string | null;
@@ -110,6 +116,15 @@ const CATEGORIES: Partial<Record<string, string>> = { suggestion: 'Suggestion', 
                   @if (a.is_admin) { <span class="badge text-bg-dark ms-1">{{ i18n.t('Administrator') }}</span> }
                   @if (a.unread_messages) { <span class="badge text-bg-danger ms-1" [title]="i18n.t('Unread messages')">✉ {{ a.unread_messages }}</span> }
                   <div class="small muted">{{ a.email }}</div>
+                  <!-- Who else works in this clinic: logins of it, not accounts of their own. -->
+                  @if (a.people.length) {
+                    <div class="small muted admin-people" [title]="i18n.t('They can sign in to this clinic too')">
+                      {{ i18n.t('With %d more:', a.people.length) }}
+                      @for (p of a.people; track p.id) {
+                        <span class="tag">{{ p.name }}<span class="muted"> · {{ p.email }}</span></span>
+                      }
+                    </div>
+                  }
                   <div class="d-flex flex-wrap gap-1 mt-1">
                     <!-- Open the account to support it ("log in as"); not an administrator or oneself, and only while active. -->
                     @if (!a.is_admin && a.id !== auth.user()?.id) {

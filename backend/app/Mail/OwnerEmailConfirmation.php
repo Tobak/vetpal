@@ -2,7 +2,7 @@
 
 namespace App\Mail;
 
-use App\Support\OwnerMail;
+use App\Support\OutgoingMail;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
@@ -44,7 +44,7 @@ class OwnerEmailConfirmation extends Mailable
             from: new Address((string) config('mail.from.address'), $this->clinic),
             replyTo: $this->answerTo === '' ? [] : [new Address($this->answerTo, $this->clinic)],
             // While every message goes to one address, the subject says which it was really for.
-            subject: OwnerMail::intendedFor($this->address).__('Is this your email address?'),
+            subject: OutgoingMail::intendedFor($this->address).__('Is this your email address?'),
         );
     }
 

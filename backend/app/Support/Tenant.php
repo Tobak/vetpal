@@ -9,15 +9,19 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
- * Whose clinic a query is about. Every user has a clinic of their own:
- * each clinic table has a user_id column, records are keyed by (user_id,
- * code) — so every user numbers from O001 — and links between records
- * include the user_id, so the database itself refuses a link to another
- * user's record. Queries go through table() and join() here, which add
- * the current user; with no user known they fail instead of seeing everyone's.
+ * Whose clinic a query is about. Each clinic table has a user_id column,
+ * records are keyed by (user_id, code) — so every clinic numbers from O001 —
+ * and links between records include the user_id, so the database itself
+ * refuses a link to another clinic's record. Queries go through table() and
+ * join() here, which add the current clinic; with none known they fail
+ * instead of seeing everyone's.
  *
- * The user is the signed-in one (App\Http\Middleware\UseTenant, on every
- * signed-in route), or one set with act() by a command, a seeder or a test.
+ * The id is the clinic the signed-in user **works in**, not their own row:
+ * App\Http\Middleware\UseTenant hands it User::clinicId(), which is their
+ * own id for an account holder and the owner's for a colleague they invited
+ * (App\Services\ClinicUserService). So a clinic's people share one set of
+ * records, and nothing else here needs to know they exist. Otherwise it is
+ * one set with act() by a command, a seeder or a test.
  */
 final class Tenant
 {

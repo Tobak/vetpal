@@ -32,4 +32,36 @@ class UserTest extends TestCase
     {
         $this->assertContains(HasApiTokens::class, class_uses_recursive(User::class));
     }
+
+    /**
+     * Which clinic a user works in — the id App\Http\Middleware\UseTenant
+     * hands the tenant, so it decides what every query can see. Without a
+     * clinic_id they are a clinic of their own, which every account is.
+     */
+    public function test_a_user_without_a_clinic_is_their_own(): void
+    {
+        $user = new User;
+        $user->id = 7;
+
+        $this->assertSame(7, $user->clinicId());
+        $this->assertTrue($user->isOwner());
+        $this->assertSame($user, $user->clinic());
+    }
+
+    public function test_a_colleague_works_in_the_clinic_that_invited_them(): void
+    {
+        $user = new User;
+        $user->id = 9;
+        $user->clinic_id = 7;
+
+        $this->assertSame(7, $user->clinicId());
+        $this->assertFalse($user->isOwner());
+    }
+
+    /** It decides what an account can see, so it is never taken from a request. */
+    public function test_the_clinic_is_not_mass_assignable(): void
+    {
+        $this->assertNotContains('clinic_id', (new User)->getFillable());
+        $this->assertNull((new User(['clinic_id' => 7]))->getAttribute('clinic_id'));
+    }
 }

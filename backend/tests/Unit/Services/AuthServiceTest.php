@@ -51,7 +51,7 @@ class AuthServiceTest extends TestCase
         $before = $request->session()->getId();
 
         $result = (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData()))->login($request, 'a@example.com', 'pw', true);
-        $this->assertSame(['id' => 5, 'name' => 'A', 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic', 'is_admin' => false], $result);
+        $this->assertSame(['id' => 5, 'name' => 'A', 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic', 'is_admin' => false, 'is_owner' => true, 'clinic' => 'A'], $result);
         $this->assertNotSame($before, $request->session()->getId(), 'new session ID after login');
     }
 
@@ -79,7 +79,7 @@ class AuthServiceTest extends TestCase
     {
         $user = new User(['name' => 'A', 'email' => 'a@example.com', 'password' => 'secret']);
         $user->id = 1;
-        $this->assertSame(['id' => 1, 'name' => 'A', 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic', 'is_admin' => false], (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData()))->publicUser($user));
+        $this->assertSame(['id' => 1, 'name' => 'A', 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic', 'is_admin' => false, 'is_owner' => true, 'clinic' => 'A'], (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData()))->publicUser($user));
     }
 
     public function test_ensure_admin_creates_once_and_returns_a_generated_password(): void

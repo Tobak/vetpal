@@ -7,7 +7,7 @@ use App\Mail\OwnerEmailConfirmation;
 use App\Repositories\OwnerEmailRepository;
 use App\Support\AppUrl;
 use App\Support\Notifiable;
-use App\Support\OwnerMail;
+use App\Support\OutgoingMail;
 use App\Support\Tenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
@@ -163,7 +163,7 @@ class OwnerEmailService
         $answerTo = Notifiable::hasEmail(is_string($clinic->email ?? null) ? $clinic->email : null) ? (string) $clinic->email : '';
         $address = (string) $owner->email;
         $token = bin2hex(random_bytes(32));
-        Mail::to($address)->locale(OwnerMail::language($clinic->locale ?? null))->send(new OwnerEmailConfirmation(
+        Mail::to($address)->locale(OutgoingMail::language($clinic->locale ?? null))->send(new OwnerEmailConfirmation(
             owner: (string) $owner->name,
             clinic: $name,
             address: $address,

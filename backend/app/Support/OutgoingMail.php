@@ -5,15 +5,18 @@ namespace App\Support;
 use App\Http\Middleware\SetLocale;
 
 /**
- * The two things every message to an animal's owner settles the same way,
- * whichever of them it is (App\Mail\OwnerNotice — an appointment, a reminder,
- * an appointment called off; App\Mail\OwnerEmailConfirmation — "is this your
- * address?"). They live here so the two can't drift apart.
+ * The two things every message VetPal sends settles the same way, whichever
+ * of them it is — to an animal's owner (App\Mail\OwnerNotice — an
+ * appointment, a reminder, an appointment called off;
+ * App\Mail\OwnerEmailConfirmation — "is this your address?") or to a
+ * colleague the clinic has asked to join it (App\Mail\ClinicInvitation).
+ * They live here so the three can't drift apart.
  *
- * The language: the clinic's own, that being the best guess at its clients' —
- * nothing in VetPal knows an owner's language, there being nowhere to ask.
- * While this is being developed, `mail.locale` writes every message in one
- * language whatever the clinic reads (config/mail.php).
+ * The language: the clinic's own. For an owner that is the best guess at its
+ * clients' — nothing in VetPal knows an owner's language, there being nowhere
+ * to ask; for someone the clinic is inviting it is simply the language that
+ * clinic works in. While this is being developed, `mail.locale` writes every
+ * message in one language whatever the clinic reads (config/mail.php).
  *
  * The recipient: while `mail.to.address` is set, Laravel sends every message
  * of the whole application to that one address, replacing the recipient
@@ -21,9 +24,9 @@ use App\Http\Middleware\SetLocale;
  * front of the subject, or a mailbox full of them says nothing about who each
  * was for. Both disappear the moment the two settings are cleared.
  */
-final class OwnerMail
+final class OutgoingMail
 {
-    /** The language a clinic's owners are written to in. */
+    /** The language a clinic's post is written in, to its owners or to a colleague. */
     public static function language(mixed $clinicLocale): string
     {
         $forced = config('mail.locale');

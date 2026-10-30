@@ -550,6 +550,18 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .sms-packages .btn { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; min-width: 8.5rem; text-align: left; }
 .sms-packages .btn small { font-size: .78rem; }
 
+/* Who can sign in to the clinic (pages/profile-page.ts): one row each, the name and
+   address on the left and what can be done about them on the right, stacking on a phone. */
+.people-list { list-style: none; margin: 0 0 1rem; padding: 0; }
+.people-list > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem 0; border-top: 1px solid var(--line); }
+.people-list > li:first-child { border-top: 0; }
+.people-who { display: flex; flex-direction: column; min-width: 0; }
+.people-who .muted { font-size: .82rem; overflow-wrap: anywhere; }
+.people-invite { border-top: 1px solid var(--line); padding-top: .75rem; }
+
+/* The colleagues of a clinic, on its row in the accounts table (pages/admin-page.ts). */
+.admin-people { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; margin-top: .25rem; }
+
 /* An account's log over the page (pages/admin-page.ts): a wide card that scrolls on its own. */
 .admin-log { width: min(48rem, 100%); max-height: min(80vh, 40rem); overflow: auto; padding: 1.1rem 1.25rem; border-radius: 14px; background: var(--card); box-shadow: 0 18px 48px rgba(29, 35, 48, .28); }
 .admin-log-head { display: flex; align-items: flex-start; gap: 1rem; margin-bottom: .75rem; }

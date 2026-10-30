@@ -6,6 +6,7 @@ use App\Exceptions\RecordException;
 use App\Models\User;
 use App\Repositories\AccountEventRepository;
 use App\Repositories\AccountRepository;
+use App\Repositories\UserRepository;
 
 /**
  * The administrators' view of the accounts: each one's plan, whether it may
@@ -54,7 +55,7 @@ class AccountService
     public const STORAGE_DECIMALS = 2;
 
     public function __construct(private AccountRepository $accounts, private AccountEventRepository $events,
-        private SmsService $sms, private BillingService $billing) {}
+        private SmsService $sms, private BillingService $billing, private UserRepository $users) {}
 
     /**
      * The most blocks of space one account can be charged for: as many as fit
@@ -68,7 +69,10 @@ class AccountService
 
     public function all(): array
     {
-        return array_map(function (object $a) {
+        // One row per clinic; the colleagues invited into each are named on it.
+        $people = $this->accounts->peopleByClinic();
+
+        return array_map(function (object $a) use ($people) {
             $plan = (string) $a->plan;
             // What it may use: its own allowance when it has one, else its plan's.
             $limit = $a->storage_limit !== null ? (int) $a->storage_limit : StorageService::planLimit($plan);
@@ -104,6 +108,11 @@ class AccountService
                 // Only administrators ever see this.
                 'notes' => $a->notes,
                 'last_active' => $a->last_active ? date('Y-m-d H:i', (int) $a->last_active) : null,
+                // The colleagues working in this clinic: logins of it, with no plan,
+                // space or records of their own, so they get no row in this table.
+                'people' => array_map(fn (object $p) => [
+                    'id' => (int) $p->id, 'name' => $p->name, 'email' => $p->email, 'joined_at' => $p->created_at,
+                ], $people[(int) $a->id] ?? []),
             ];
         }, $this->accounts->all());
     }
@@ -176,7 +185,8 @@ class AccountService
         }
         $this->accounts->update($user, $values);
         if (($values['active'] ?? true) === false) {
-            $this->accounts->endSessions($user->id);
+            // Closing a clinic signs out everyone working in it, not just the holder.
+            $this->users->endClinicSessions((int) $user->id);
         }
         $this->record($admin, $user->refresh(), $input, $before);
         // Giving it more SMS writes its own line in the log, with who did it.

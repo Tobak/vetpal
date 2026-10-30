@@ -62,11 +62,23 @@ class AuthService
         $request->session()->regenerateToken();
     }
 
-    /** What the app may know about a user (never the password hash). */
+    /**
+     * What the app may know about a user (never the password hash).
+     *
+     * The plan is the **clinic's**, not the row's: a colleague invited into
+     * one has no plan of their own, and the app would otherwise show them
+     * the wrong name for the clinic they are working in. is_owner is what
+     * the app hides the money behind, as the server does
+     * (App\Http\Middleware\EnsureClinicOwner), and clinic is its name, so a
+     * colleague can see whose records they are in.
+     */
     public function publicUser(User $user): array
     {
+        $clinic = $user->clinic();
+
         return ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'locale' => $user->locale,
-            'plan' => $user->plan ?? 'basic', 'is_admin' => (bool) $user->is_admin];
+            'plan' => $clinic->plan ?? 'basic', 'is_admin' => (bool) $user->is_admin,
+            'is_owner' => $user->isOwner(), 'clinic' => (string) $clinic->name];
     }
 
     /**

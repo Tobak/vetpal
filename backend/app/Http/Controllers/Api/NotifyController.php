@@ -57,7 +57,7 @@ class NotifyController extends Controller
         // The vet the dashboard was filtered to, so a day's sending covers exactly
         // the two lists the clinic was looking at and nobody else's owners.
         $vet = $request->input('vet');
-        $sent = $this->notify->sendAll($request->user(), $channel, $request->input('date'), $request->input('fallback'),
+        $sent = $this->notify->sendAll($request->user()->clinic(), $channel, $request->input('date'), $request->input('fallback'),
             is_string($vet) && $vet !== '' ? $vet : null);
         $said = [];
         if ($sent['sms'] > 0) {
@@ -96,6 +96,6 @@ class NotifyController extends Controller
     /** What the two have in common; what may be sent is checked by App\Services\NotifyService. */
     private function send(Request $request, string $channel): array
     {
-        return $this->notify->send($request->user(), $channel, $request->input('about'), $request->input('id'));
+        return $this->notify->send($request->user()->clinic(), $channel, $request->input('about'), $request->input('id'));
     }
 }

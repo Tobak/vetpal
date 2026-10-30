@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -63,5 +64,41 @@ class User extends Authenticatable
             'sms_credits' => 'integer',
             'sms_used' => 'integer',
         ];
+    }
+
+    /**
+     * The clinic whose records this user works in: their own, or the one that
+     * invited them. This is the id App\Http\Middleware\UseTenant hands to
+     * App\Support\Tenant, so it decides what every query in the app can see.
+     */
+    public function clinicId(): int
+    {
+        return $this->clinic_id === null ? (int) $this->id : (int) $this->clinic_id;
+    }
+
+    /** Whether this user is the clinic, rather than someone invited into one. */
+    public function isOwner(): bool
+    {
+        return $this->clinic_id === null;
+    }
+
+    /**
+     * The row the clinic's own things live on — its plan, the space it is
+     * allowed and charged for, its SMS, whether it may sign in at all. None
+     * of those mean anything on a sub-user's row, so everything that reads
+     * them asks for this one instead of the signed-in user.
+     *
+     * An owner is their own clinic and costs no query; only a sub-user pays
+     * one, and Eloquent remembers it for the rest of the request.
+     */
+    public function clinic(): self
+    {
+        return $this->clinic_id === null ? $this : ($this->clinicOwner ?? $this);
+    }
+
+    /** @return BelongsTo<self, $this> */
+    public function clinicOwner(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'clinic_id');
     }
 }

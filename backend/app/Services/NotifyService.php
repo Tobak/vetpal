@@ -7,7 +7,7 @@ use App\Mail\OwnerNotice;
 use App\Models\User;
 use App\Repositories\NotifyRepository;
 use App\Support\Notifiable;
-use App\Support\OwnerMail;
+use App\Support\OutgoingMail;
 use App\Support\Registry;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
@@ -149,7 +149,7 @@ class NotifyService
      */
     private static function language(User $user): string
     {
-        return OwnerMail::language($user->locale);
+        return OutgoingMail::language($user->locale);
     }
 
     /**

@@ -2,7 +2,7 @@
 
 namespace App\Mail;
 
-use App\Support\OwnerMail;
+use App\Support\OutgoingMail;
 use Carbon\CarbonImmutable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
@@ -54,12 +54,12 @@ class OwnerNotice extends Mailable
     /**
      * While every message is being sent to one address instead of to the
      * owners, the address it was really for goes in front of the subject
-     * (App\Support\OwnerMail::intendedFor, which the confirmation message
+     * (App\Support\OutgoingMail::intendedFor, which the confirmation message
      * does the same way).
      */
     private function intendedFor(): string
     {
-        return OwnerMail::intendedFor($this->row->owner_email ?? null);
+        return OutgoingMail::intendedFor($this->row->owner_email ?? null);
     }
 
     public function content(): Content

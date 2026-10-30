@@ -10,9 +10,19 @@ export interface User {
   email: string;
   /** The language chosen for the account (the app opens in it anywhere); null: not chosen yet. */
   locale: Lang | null;
+  /** The clinic's plan — a colleague invited into one has none of their own. */
   plan: 'trial' | 'basic' | 'clinic' | 'pro';
   /** Manages the accounts and reads the messages (/admin); has no clinic of its own. */
   is_admin: boolean;
+  /**
+   * Whether this is the account the clinic belongs to, rather than a colleague
+   * invited into it. The money (plan, space, SMS, bills) and the clinic's people
+   * are the owner's alone; the server refuses them to anyone else, and the
+   * profile page draws them only for an owner.
+   */
+  is_owner: boolean;
+  /** The name of the clinic being worked in — the owner's own name, or whoever invited them. */
+  clinic: string;
   /** Set while an administrator is viewing this account ("log in as"): who they are, so a banner can offer the way back. */
   impersonator?: { id: number; name: string };
 }
@@ -59,6 +69,15 @@ export class Auth {
   async impersonate(accountId: number): Promise<void> {
     const { token } = await this.api.post<{ token: string }>(`admin/accounts/${accountId}/impersonate`, {});
     this.signedIn((await this.api.post<{ user: User }>('impersonate/start', { token })).user);
+  }
+
+  /**
+   * Someone who has just accepted an invitation and been signed in by the
+   * server (pages/join-page): take them up as the signed-in user, clearing
+   * whatever the app had cached of anyone before them.
+   */
+  joinedClinic(user: User): void {
+    this.signedIn(user);
   }
 
   /** Return from an impersonated account to the administrator's own. */

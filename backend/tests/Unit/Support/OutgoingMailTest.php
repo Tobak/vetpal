@@ -2,15 +2,16 @@
 
 namespace Tests\Unit\Support;
 
-use App\Support\OwnerMail;
+use App\Support\OutgoingMail;
 use Tests\TestCase;
 
 /**
- * The two things every message to an owner settles the same way: the language
- * it is written in, and the «[address] » in front of the subject while all of
- * them go to one address.
+ * The two things every message VetPal sends settles the same way, to an
+ * owner or to a colleague being invited: the language it is written in, and
+ * the «[address] » in front of the subject while all of them go to one
+ * address.
  */
-class OwnerMailTest extends TestCase
+class OutgoingMailTest extends TestCase
 {
     protected function setUp(): void
     {
@@ -21,8 +22,8 @@ class OwnerMailTest extends TestCase
 
     public function test_an_owner_is_written_to_in_their_clinic_s_language(): void
     {
-        $this->assertSame('el', OwnerMail::language('el'));
-        $this->assertSame('it', OwnerMail::language('it'));
+        $this->assertSame('el', OutgoingMail::language('el'));
+        $this->assertSame('it', OutgoingMail::language('it'));
     }
 
     /** No language of its own, or not one of ours: the language of the request. */
@@ -30,7 +31,7 @@ class OwnerMailTest extends TestCase
     {
         app()->setLocale('es');
         foreach ([null, '', 'fr', '../../etc', 42] as $nothing) {
-            $this->assertSame('es', OwnerMail::language($nothing), var_export($nothing, true));
+            $this->assertSame('es', OutgoingMail::language($nothing), var_export($nothing, true));
         }
     }
 
@@ -38,29 +39,29 @@ class OwnerMailTest extends TestCase
     public function test_mail_locale_writes_every_message_in_that_language(): void
     {
         config(['mail.locale' => 'el']);
-        $this->assertSame('el', OwnerMail::language('it'));
-        $this->assertSame('el', OwnerMail::language(null));
+        $this->assertSame('el', OutgoingMail::language('it'));
+        $this->assertSame('el', OutgoingMail::language(null));
 
         // Not one of ours: ignored, as elsewhere.
         config(['mail.locale' => 'fr']);
-        $this->assertSame('it', OwnerMail::language('it'));
+        $this->assertSame('it', OutgoingMail::language('it'));
     }
 
     public function test_nothing_is_put_in_front_of_a_subject_once_the_owners_are_written_to(): void
     {
-        $this->assertSame('', OwnerMail::intendedFor('maria@example.com'));
+        $this->assertSame('', OutgoingMail::intendedFor('maria@example.com'));
     }
 
     /** Everything to one address: the subject says which it was really for. */
     public function test_the_address_it_was_for_goes_in_front_while_all_of_them_go_to_one(): void
     {
         config(['mail.to.address' => 'admin@vetpal.net']);
-        $this->assertSame('[maria@example.com] ', OwnerMail::intendedFor('maria@example.com'));
-        $this->assertSame('[maria@example.com] ', OwnerMail::intendedFor('  maria@example.com '));
+        $this->assertSame('[maria@example.com] ', OutgoingMail::intendedFor('maria@example.com'));
+        $this->assertSame('[maria@example.com] ', OutgoingMail::intendedFor('  maria@example.com '));
 
         // Nothing to say it was for: nothing in front of it.
         foreach ([null, '', '   ', 7] as $nothing) {
-            $this->assertSame('', OwnerMail::intendedFor($nothing), var_export($nothing, true));
+            $this->assertSame('', OutgoingMail::intendedFor($nothing), var_export($nothing, true));
         }
     }
 }

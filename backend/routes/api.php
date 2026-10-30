@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AttachmentController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CalendarController;
+use App\Http\Controllers\Api\ClinicUserController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ImpersonationController;
 use App\Http\Controllers\Api\ImportController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\Api\StockController;
 use App\Http\Controllers\Api\VisitController;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\EnsureClinicOwner;
 use App\Http\Middleware\EnsureNotInMaintenance;
 use App\Http\Middleware\UseTenant;
 use App\Services\MergeService;
@@ -45,6 +47,17 @@ Route::middleware('throttle:30,1')->group(function () {
     Route::post('/owner-email/{token}/confirm', [OwnerEmailController::class, 'confirm'])->where('token', '[0-9a-f]{64}');
 });
 
+// Someone a clinic has asked to join it, opening the link out of their mail:
+// no account — that is what the link is for — and no clinic but the one the
+// token names. Reading what the link is for and answering it are apart, so
+// that a mail scanner following the link can't make an account for them.
+// Throttled harder than the owner's pair: there is an account at the end of
+// this one, and no session to hold a guess down.
+Route::middleware('throttle:10,1')->group(function () {
+    Route::get('/invitation/{token}', [ClinicUserController::class, 'show'])->where('token', '[0-9a-f]{64}');
+    Route::post('/invitation/{token}/accept', [ClinicUserController::class, 'accept'])->where('token', '[0-9a-f]{64}');
+});
+
 // Everything else needs a login, and reads and writes only that user's clinic.
 Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMaintenance::class, UseTenant::class])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->withoutMiddleware(EnsureActiveAccount::class);
@@ -54,19 +67,33 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     // The token is minted by POST /admin/accounts/{id}/impersonate; see App\Services\ImpersonationService.
     Route::post('/impersonate/start', [ImpersonationController::class, 'start']);
     Route::post('/impersonate/stop', [ImpersonationController::class, 'stop']);
-    // The user's own settings.
+    // The user's own settings — their own name, password and language, whoever they are.
     Route::put('/user/details', [ProfileController::class, 'details']);
     Route::put('/user/password', [ProfileController::class, 'password']);
     Route::put('/user/locale', [ProfileController::class, 'locale']);
-    // The clinic's own file space: at least what its plan comes with, in blocks it adds itself (not charged yet).
+    // How full the clinic's space is and how many SMS it has left: read by anyone
+    // working in it, because an upload and a message both depend on the answer.
     Route::get('/user/storage', [ProfileController::class, 'storage']);
-    Route::put('/user/storage', [ProfileController::class, 'setStorage']);
-    // The clinic's own SMS: how many it has left (never how many it has sent), and a package it orders.
-    // What the clinic's months come to: the plan and the space by the time it had
-    // them, plus the SMS it ordered. Nothing is charged automatically.
-    Route::get('/user/bills', [ProfileController::class, 'bills']);
     Route::get('/user/sms', [ProfileController::class, 'sms']);
-    Route::post('/user/sms', [ProfileController::class, 'orderSms']);
+
+    // What belongs to the account holder rather than to whoever is working today:
+    // the money, and who may sign in at all (App\Http\Middleware\EnsureClinicOwner).
+    Route::middleware(EnsureClinicOwner::class)->group(function () {
+        // The clinic's own file space: at least what its plan comes with, in blocks it adds itself (not charged yet).
+        Route::put('/user/storage', [ProfileController::class, 'setStorage']);
+        // A package of SMS the clinic orders, and what its months come to: the plan
+        // and the space by the time it had them, plus the SMS it ordered.
+        // Nothing is charged automatically.
+        Route::post('/user/sms', [ProfileController::class, 'orderSms']);
+        Route::get('/user/bills', [ProfileController::class, 'bills']);
+
+        // The people who work in the clinic, and the addresses asked to join it.
+        Route::get('/user/people', [ClinicUserController::class, 'index']);
+        Route::post('/user/people', [ClinicUserController::class, 'invite']);
+        Route::delete('/user/people/{id}', [ClinicUserController::class, 'remove'])->whereNumber('id');
+        Route::delete('/user/invitations/{id}', [ClinicUserController::class, 'cancel'])->whereNumber('id');
+        Route::post('/user/invitations/{id}/resend', [ClinicUserController::class, 'resend'])->whereNumber('id');
+    });
 
     // Telling an owner about an appointment or a reminder's occurrence, from the
     // calendar and the dashboard: an SMS off the clinic's own, or an email.

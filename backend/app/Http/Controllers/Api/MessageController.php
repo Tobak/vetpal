@@ -48,14 +48,14 @@ class MessageController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        return response()->json(['data' => $this->messages->ownedBy($request->user()->id), 'categories' => MessageService::CATEGORIES]);
+        return response()->json(['data' => $this->messages->ownedBy($request->user()->clinicId()), 'categories' => MessageService::CATEGORIES]);
     }
 
     public function store(Request $request): JsonResponse
     {
         $text = fn (string $key) => is_string($v = $request->input($key)) ? $v : '';
         $request->validate(['name' => ['nullable', 'string', 'max:100'], 'phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9]*$/']]);
-        $message = $this->messages->fromApp($request->user()->id, $text('category'), $text('message'),
+        $message = $this->messages->fromApp($request->user()->clinicId(), $text('category'), $text('message'),
             $text('page'), $request->userAgent(), $text('app_version'), $text('name'), $text('phone'));
 
         return response()->json(['message' => __('Thank you! Your message was sent.'), 'data' => $message], 201);

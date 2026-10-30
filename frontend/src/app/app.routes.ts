@@ -21,6 +21,10 @@ export const routes: Routes = [
   // vet sent them: public, since they have no account here, and the token in the
   // address is the whole of it.
   { path: 'confirm-email/:token', loadComponent: () => import('./pages/confirm-email-page').then(m => m.ConfirmEmailPage), title: 'VetPal' },
+  // Someone a clinic has asked to work in it, out of the message it sent them:
+  // public, since the account is what the link is for, and the token is the
+  // whole of it. They are signed in once they have filled the form in.
+  { path: 'join/:token', loadComponent: () => import('./pages/join-page').then(m => m.JoinPage), title: 'VetPal' },
   {
     // Everything else needs a signed-in user and the table definitions.
     path: '',

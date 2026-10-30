@@ -1,0 +1,113 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Services\ClinicUserService;
+use App\Support\PasswordPolicy;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * The people who work in a clinic (App\Services\ClinicUserService).
+ *
+ * Five routes are the owner's, and need a login like everything else — and
+ * App\Http\Middleware\EnsureClinicOwner besides, since who may sign in to a
+ * clinic is the account holder's to decide, not a colleague's:
+ *   GET    /user/people                    who works here, and who is still being waited on
+ *   POST   /user/people                    ask an address to join
+ *   DELETE /user/people/{id}               remove a colleague
+ *   DELETE /user/invitations/{id}          take back an invitation
+ *   POST   /user/invitations/{id}/resend   send the link again
+ *
+ * The other two are **public**, and have to be: whoever opens the link out
+ * of their mail has no account here — that is the point of the link. They
+ * carry no clinic and no code, only the token:
+ *   GET  /invitation/{token}          what this link is for, so the page can ask properly
+ *   POST /invitation/{token}/accept   a name and a password: the account is made
+ *
+ * The reading one is separate from the accepting one on purpose, as with an
+ * owner's confirmation link: mail readers, scanners and link checkers follow
+ * a link in a message by themselves, and making an account on a GET would
+ * have them answering for the person. Both are throttled harder than the
+ * owner's pair, there being no session to hold a guess down and an account
+ * at the end of this one.
+ */
+class ClinicUserController extends Controller
+{
+    /** Who works here, and which addresses are still being waited on. */
+    public function index(Request $request, ClinicUserService $people): JsonResponse
+    {
+        return response()->json($people->people($request->user()));
+    }
+
+    /** Ask an address to join the clinic. */
+    public function invite(Request $request, ClinicUserService $people): JsonResponse
+    {
+        $sent = $people->invite($request->user(), $request->input('email'));
+
+        return response()->json([
+            'message' => __('An invitation was sent to :email.', ['email' => $sent['email']]),
+            ...$people->people($request->user()),
+        ]);
+    }
+
+    /** Send the link again, to the address the invitation is for. */
+    public function resend(Request $request, ClinicUserService $people, int $id): JsonResponse
+    {
+        $sent = $people->resend($request->user(), $id);
+
+        return response()->json([
+            'message' => __('The invitation to :email was sent again.', ['email' => $sent['email']]),
+            ...$people->people($request->user()),
+        ]);
+    }
+
+    /** Take back an invitation nobody has answered. */
+    public function cancel(Request $request, ClinicUserService $people, int $id): JsonResponse
+    {
+        $people->cancel($request->user(), $id);
+
+        return response()->json([
+            'message' => __('The invitation was taken back.'),
+            ...$people->people($request->user()),
+        ]);
+    }
+
+    /** Remove a colleague: their login goes and they are signed out at once. */
+    public function remove(Request $request, ClinicUserService $people, int $id): JsonResponse
+    {
+        $name = $people->remove($request->user(), $id);
+
+        return response()->json([
+            'message' => __(':name no longer has access to this clinic.', ['name' => $name]),
+            ...$people->people($request->user()),
+        ]);
+    }
+
+    /** What the link is for: which clinic is asking, and which address they asked. */
+    public function show(ClinicUserService $people, string $token): JsonResponse
+    {
+        return response()->json($people->look($token));
+    }
+
+    /**
+     * A name and a password: the account is made, in the clinic the token
+     * named, and signed in straight away.
+     *
+     * The address is the invitation's own and is never taken from the
+     * request — it is what the link was sent to, and the whole of what the
+     * clinic vouched for. The password goes through the one policy every
+     * password here is set by (App\Support\PasswordPolicy).
+     */
+    public function accept(Request $request, ClinicUserService $people, string $token): JsonResponse
+    {
+        $email = $people->look($token)['email'];
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'password' => [...PasswordPolicy::rules($email, (string) $request->input('name')), 'confirmed'],
+        ]);
+
+        return response()->json(['user' => $people->accept($request, $token, $data['name'], $data['password'])], 201);
+    }
+}

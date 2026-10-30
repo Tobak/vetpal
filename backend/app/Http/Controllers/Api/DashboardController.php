@@ -20,6 +20,8 @@ class DashboardController extends Controller
         $date = $request->query('date');
         $vet = $request->query('vet');
 
-        return response()->json($dashboard->summary(is_string($date) ? $date : '', $request->user(), is_string($vet) ? $vet : null));
+        // The clinic's row, not the signed-in one: a colleague invited into it
+        // carries none of the space or SMS the summary reports on.
+        return response()->json($dashboard->summary(is_string($date) ? $date : '', $request->user()?->clinic(), is_string($vet) ? $vet : null));
     }
 }
