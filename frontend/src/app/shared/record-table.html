@@ -50,6 +50,12 @@
                 <span class="unconfirmed" [title]="i18n.t('Not confirmed yet: nothing is sent to this address until the owner follows the link.')">
                   <app-icon name="alert" />
                 </span>
+                <!-- …and the link sent again from here, so the list is where it is done rather
+                     than one card at a time. Disabled while one is on its way. -->
+                <button type="button" class="icon-btn resend-link" [disabled]="!!resending()"
+                        [title]="i18n.t('Send the link again')"
+                        [attr.aria-label]="i18n.t('Send the link again') + ' — ' + (row[c.name] ?? '')"
+                        (click)="resendConfirmation(row)"><app-icon name="email" /></button>
               } @else {
                 {{ cell(row, c.name, c.f) }}
               }

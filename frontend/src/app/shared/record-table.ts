@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
+import { Flash } from '../core/flash';
 import { RecordDelete } from '../core/record-delete';
 import { I18n } from '../core/i18n';
 import { FieldMeta, Meta } from '../core/meta';
@@ -38,6 +39,7 @@ export class RecordTable {
   private api = inject(Api);
   private router = inject(Router);
   private deleter = inject(RecordDelete);
+  private flash = inject(Flash);
 
   readonly table = input.required<string>();
   /** Fixed filters, e.g. {patient_id: 'P001'}; their columns are hidden. */
@@ -56,6 +58,8 @@ export class RecordTable {
   protected loading = signal(false);
   protected loadFailed = signal(false);
   protected errors = signal<string[]>([]);
+  /** The record whose confirmation link is going out, so the icons wait for it rather than pile up. */
+  protected resending = signal('');
   private generation = 0;
 
   protected m = computed(() => this.meta.table(this.table())!);
@@ -182,6 +186,37 @@ export class RecordTable {
   /** Where the edit form returns to: this page. */
   protected get returnUrl(): string {
     return this.router.url;
+  }
+
+  /**
+   * Send the owner the link that confirms their address again, from the list
+   * itself: the mark beside the address already says nothing is emailed to it,
+   * and this is the action that mark was missing — a clinic working down its
+   * owners had to open every card to press the same button. A fresh link, which
+   * also stops the one before it (App\Services\OwnerEmailService).
+   *
+   * Said in the flash bar rather than above the table, both ways, because it is
+   * the same action as the button on the owner's own card and should read the
+   * same wherever it is done — and because the row the icon belongs to may well
+   * have been scrolled past by the time the answer comes.
+   *
+   * The address to confirm is the Registry's business (`confirm` on a field),
+   * but the route is the owners' own, as it is on the card: they are the only
+   * table with one, which is also the only table with such a field, so the icon
+   * is drawn exactly where it can act.
+   */
+  protected async resendConfirmation(row: Row): Promise<void> {
+    if (this.resending()) return;
+    const id = this.id(row);
+    this.resending.set(id);
+    try {
+      const r = await this.api.post<{ message: string }>(`owners/${encodeURIComponent(id)}/email-confirmation`);
+      this.flash.next(r.message);
+    } catch (e) {
+      this.flash.next(apiErrors(e)[0], 'danger');
+    } finally {
+      this.resending.set('');
+    }
   }
 
   /** Ask (naming it and what goes with it) and delete; the row leaves the list. */

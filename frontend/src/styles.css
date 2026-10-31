@@ -534,6 +534,9 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
    address is not wrong, it is only waiting for an answer. */
 .unconfirmed { color: #b26a00; vertical-align: -3px; }
 .unconfirmed svg { width: 15px; height: 15px; }
+/* Sending that link again from the list: level with the mark beside it, not a full-size row action. */
+.resend-link { width: 22px; height: 22px; vertical-align: -3px; }
+.resend-link svg { width: 15px; height: 15px; }
 .unconfirmed-note { display: flex; align-items: flex-start; gap: .4rem; color: #8a5200; }
 .unconfirmed-note svg { flex: none; width: 15px; height: 15px; margin-top: .1rem; }
 .unconfirmed-note .btn { flex: none; margin-left: auto; }
