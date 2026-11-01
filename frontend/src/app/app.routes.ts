@@ -38,6 +38,9 @@ export const routes: Routes = [
       { path: 'support', loadComponent: () => import('./pages/support-page').then(m => m.SupportPage), title: 'VetPal' },
       { path: 'calendar', component: CalendarPage, title: 'VetPal' },
       { path: 'stock/register', component: RegisterPage, title: 'VetPal' },
+      // The books' two reports: big pages with a chart, opened now and then.
+      { path: 'accounting/report', loadComponent: () => import('./pages/accounting-page').then(m => m.AccountingPage), title: 'VetPal' },
+      { path: 'accounting/debtors', loadComponent: () => import('./pages/debtors-page').then(m => m.DebtorsPage), title: 'VetPal' },
       // Import from other software (loaded only when opened).
       { path: 'import', loadComponent: () => import('./pages/import-page').then(m => m.ImportPage), title: 'VetPal' },
       { path: 'profile', loadComponent: () => import('./pages/profile-page').then(m => m.ProfilePage), title: 'VetPal' },

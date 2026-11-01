@@ -16,7 +16,12 @@
   @for (f of filters() | keyvalue; track f.key) {
     <p class="filter">
       {{ meta.fieldLabel(table(), f.key) }}:
-      <a [routerLink]="['/records', m.fields[f.key].ref, f.value]">{{ filterLabels()[f.key] ?? f.value }}</a>
+      <!-- A linked record opens its own card; a choice of an enum is only a word. -->
+      @if (m.fields[f.key].ref) {
+        <a [routerLink]="['/records', m.fields[f.key].ref, f.value]">{{ filterLabels()[f.key] ?? f.value }}</a>
+      } @else {
+        <strong>{{ filterLabels()[f.key] ?? f.value }}</strong>
+      }
       <a class="clear" [routerLink]="['/records', table()]" [title]="i18n.t('Clear filter')">✕ {{ i18n.t('show all') }}</a>
     </p>
   }

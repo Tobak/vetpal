@@ -1,5 +1,6 @@
 import { Component, inject, input } from '@angular/core';
 import { I18n } from '../core/i18n';
+import { money } from './money';
 import { PLAN_NAMES } from './plans';
 
 /**
@@ -19,10 +20,10 @@ export interface Bill {
   estimate: boolean;
 }
 
-/** Euro with the cents, and the separators of the language the app is in. */
-export function money(eur: number, lang: string): string {
-  return '€' + eur.toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
+// money() is in shared/money.ts: the clinic's own books show euro as well, and
+// they should not import a component module to format a number. Re-exported
+// here so nothing that already asks this module for it has to change.
+export { money } from './money';
 
 /**
  * The periods, newest first, with what made each one up — the same table for

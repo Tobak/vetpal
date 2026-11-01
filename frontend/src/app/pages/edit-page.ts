@@ -17,6 +17,7 @@ import { Attachments } from '../shared/attachments';
 import { Icon } from '../shared/icons';
 import { PatientPhoto } from '../shared/patient-photo';
 import { NotifyCard } from '../shared/notify-card';
+import { Charges } from '../shared/charges';
 import { RecordTable } from '../shared/record-table';
 import { Section } from '../shared/section';
 import { MaterialRow, VisitMaterials } from '../shared/visit-materials';
@@ -44,7 +45,7 @@ const CONFIRM_POLL_MS = 15_000;
 @Component({
   selector: 'app-edit-page',
   imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
-    PetGovSummary, WeightChart],
+    PetGovSummary, WeightChart, Charges],
   templateUrl: './edit-page.html',
 })
 export class EditPage {
@@ -128,9 +129,37 @@ export class EditPage {
   /** The confirmation link is being sent again (the owner's email address). */
   protected confirming = signal(false);
 
-  /** Related lists; a visit's materials are in its form instead. */
+  /** A saved visit or appointment: its charges and the bill they make, on its own card. */
+  protected billFor = computed(() => (!this.isNew() && (this.isVisit() || this.table() === 'appointments')
+    ? { table: this.table(), id: this.id()! } : null));
+
+  /**
+   * This card's own address, for a record opened from it to come back to — the
+   * bill's entry, say. Not returnUrl(), which is where *this* card goes when it
+   * is done: following that would send the reader past the card they were
+   * working on. The same thing childParams() passes a new child record.
+   */
+  protected cardUrl = computed(() => {
+    this.params();
+    this.query(); // the URL is what this is; recompute when it changes
+    return this.router.url;
+  });
+
+  /**
+   * The lists of related records a card leaves out, because the card already
+   * has them in a better shape right above, or because they would be noise: a
+   * visit's materials are in its form, its charges and its bill are in the bill
+   * card, and a service would otherwise list every charge ever made from it.
+   */
+  private readonly hiddenChildren: Record<string, string[]> = {
+    clinical_history: ['stock_usage', 'charges', 'ledger_entries'],
+    appointments: ['charges', 'ledger_entries'],
+    services: ['charges'],
+  };
+
+  /** Related lists, less the ones this card shows better itself. */
   protected children = computed(() => (this.isNew() ? [] : Object.entries(this.m().children)
-    .filter(([table]) => !(this.isVisit() && table === 'stock_usage'))
+    .filter(([table]) => !(this.hiddenChildren[this.table()] ?? []).includes(table))
     .map(([table, fk]) => ({ table, fk }))));
   /** Filter per related table, e.g. appointments → {patient_id: 'P001'} (one stable object each). */
   protected childFilters = computed(() => Object.fromEntries(this.children().map(ch => [ch.table, { [ch.fk]: this.id()! }])));

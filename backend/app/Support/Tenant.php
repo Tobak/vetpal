@@ -40,6 +40,11 @@ final class Tenant
         'reminders' => ['veterinarian_id' => 'veterinarians'],
         'medications' => ['record_id' => 'clinical_history'],
         'stock_usage' => ['batch_id' => 'stock_batches'],
+        'charges' => ['service_id' => 'services'],
+        // The money stands whatever becomes of what it was about — the owner included,
+        // or deleting one would change a turnover already reported.
+        'ledger_entries' => ['owner_id' => 'owners', 'record_id' => 'clinical_history',
+            'appointment_id' => 'appointments', 'batch_id' => 'stock_batches'],
         'attachments' => ['record_id' => 'clinical_history'],
     ];
 

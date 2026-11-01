@@ -8,7 +8,7 @@
     <div class="lang-switch dropdown order-xl-last ms-auto me-2 me-xl-0">
       <button type="button" class="lang-current" aria-haspopup="true" [attr.aria-expanded]="langOpen()"
               [attr.aria-label]="i18n.t('Language') + ': ' + currentLang().name" [title]="i18n.t('Language')"
-              (click)="$event.stopPropagation(); stockOpen.set(false); langOpen.set(!langOpen())">
+              (click)="$event.stopPropagation(); stockOpen.set(false); booksOpen.set(false); langOpen.set(!langOpen())">
         <app-flag [lang]="currentLang().code" /><span>{{ currentLang().code.toUpperCase() }}</span><span class="caret" aria-hidden="true">▾</span>
       </button>
       @if (langOpen()) {
@@ -51,7 +51,7 @@
           <!-- Materials: one menu item opening its lists and the controlled-drugs register. -->
           <li class="nav-item nav-dropdown">
             <button type="button" class="nav-link" [class.active]="onStockPage()" aria-haspopup="true" [attr.aria-expanded]="stockOpen()"
-                    (click)="$event.stopPropagation(); langOpen.set(false); stockOpen.set(!stockOpen())">
+                    (click)="$event.stopPropagation(); langOpen.set(false); booksOpen.set(false); stockOpen.set(!stockOpen())">
               {{ i18n.t('Materials') }} <span class="caret" aria-hidden="true">▾</span>
             </button>
             @if (stockOpen()) {
@@ -63,6 +63,27 @@
                 }
                 <li><hr class="dropdown-divider"></li>
                 <li><a class="dropdown-item" routerLink="/stock/register" routerLinkActive="active">{{ i18n.t('Controlled drugs register') }}</a></li>
+              </ul>
+            }
+          </li>
+          <!-- The clinic's own books: its lists, and the two reports over them. The
+               entries open newest first, which is the way money is read. -->
+          <li class="nav-item nav-dropdown">
+            <button type="button" class="nav-link" [class.active]="onBooksPage()" aria-haspopup="true" [attr.aria-expanded]="booksOpen()"
+                    (click)="$event.stopPropagation(); langOpen.set(false); stockOpen.set(false); booksOpen.set(!booksOpen())">
+              {{ i18n.t('Income and expenses') }} <span class="caret" aria-hidden="true">▾</span>
+            </button>
+            @if (booksOpen()) {
+              <ul class="dropdown-menu show">
+                @for (t of meta.names('accounting'); track t) {
+                  @if (meta.table(t)?.menu !== false) {
+                    <li><a class="dropdown-item" [routerLink]="['/records', t]" [queryParams]="booksOrder(t)"
+                           routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
+                  }
+                }
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item" routerLink="/accounting/report" routerLinkActive="active">{{ i18n.t('Income and expenses report') }}</a></li>
+                <li><a class="dropdown-item" routerLink="/accounting/debtors" routerLinkActive="active">{{ i18n.t('Debtors') }}</a></li>
               </ul>
             }
           </li>

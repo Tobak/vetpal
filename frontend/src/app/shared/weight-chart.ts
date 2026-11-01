@@ -3,6 +3,7 @@ import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
 import { Lightbox } from '../core/lightbox';
 import { Icon } from './icons';
+import { niceStep } from './money';
 
 type Row = Record<string, string | null>;
 interface Point { date: string; kg: number; }
@@ -179,12 +180,6 @@ function draw(points: Point[], title: string, subtitle: string): string {
   }
 
   return canvas.toDataURL('image/png');
-}
-
-/** A round step (…0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10…) of at least `raw`. */
-function niceStep(raw: number): number {
-  const base = 10 ** Math.floor(Math.log10(raw));
-  return [1, 2, 2.5, 5, 10].map(f => f * base).find(s => s >= raw) ?? 10 * base;
 }
 
 /** Days since 1970 of a "YYYY-MM-DD" date (whole days, so time zones don't matter). */

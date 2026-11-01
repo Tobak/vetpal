@@ -84,7 +84,8 @@
         </tr>
       } @empty {
         @if (!loading()) {
-          <tr><td [attr.colspan]="columns().length + 2" class="muted">{{ i18n.t('No records.') }}</td></tr>
+          <!-- …the fields, the actions, and the «Related» column where there is one. -->
+          <tr><td [attr.colspan]="columns().length + (children().length ? 2 : 1)" class="muted">{{ i18n.t('No records.') }}</td></tr>
         }
       }
     </tbody>

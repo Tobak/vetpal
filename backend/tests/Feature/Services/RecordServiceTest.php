@@ -141,12 +141,86 @@ class RecordServiceTest extends TestCase
         $this->assertSame('Λούνα — Μαρία Παπαδοπούλου', $this->service->options('patients')[0]['label']);
         $this->assertSame('P002', $this->service->nextId('patients'));
         $this->assertSame($this->speciesId('Dog'), collect($this->service->options('breeds'))->firstWhere('id', $this->breedId('Dog', 'Mixed'))['parent']);
-        $this->assertSame([$patient->owner_id => 'Μαρία Παπαδοπούλου'], $this->service->optionLabels('owners'));
+        // The one owner there is, so no namesake to tell apart — her phone is on
+        // the option all the same ('detail_always'), while the lists above show
+        // the plain name.
+        $this->assertSame([$patient->owner_id => 'Μαρία Παπαδοπούλου (306900000001)'],
+            $this->service->optionLabels('owners'));
 
         // The owner shown under a patient's own owner field: itself, with the
         // contact details, for a link beside the dropdown ('show_contact').
         $this->assertSame(['id' => $patient->owner_id, 'table' => 'owners', 'label' => 'Μαρία Παπαδοπούλου',
             'contact' => ['306900000001', 'maria@example.com']], $this->service->options('owners')[0]['info']);
+    }
+
+    public function test_an_appointments_dropdown_names_the_pet_and_its_owner(): void
+    {
+        $patient = $this->makePatient();
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-11-02 11:00:00', 'status' => 'scheduled']);
+
+        // An hour on its own says nothing about whose appointment it is, so the
+        // pet follows it and the owner follows the pet — two hops, the second
+        // through the patients table's own 'option_with'. It is also what the
+        // box is searched by, so «Λούνα» or «Παπαδοπούλου» finds the hour.
+        $this->assertSame('2026-11-02 11:00:00 — Λούνα — Μαρία Παπαδοπούλου',
+            $this->service->options('appointments')[0]['label']);
+    }
+
+    public function test_a_visits_dropdown_names_the_pet_and_its_owner_and_a_batchs_its_material(): void
+    {
+        $patient = $this->makePatient();
+        $this->create('clinical_history', ['patient_id' => $patient->patient_id, 'visit_date' => '2026-10-20']);
+        $product = $this->create('products', ['name' => 'Αμοξικιλλίνη', 'category' => 'medicine', 'unit' => 'pcs', 'stock' => 10]);
+        $this->create('stock_batches', ['product_id' => $product->product_id, 'lot_number' => 'LOT-7',
+            'expiry_date' => '2027-01-31', 'received_quantity' => 10]);
+
+        // A date names a visit as poorly as an hour names an appointment, and a lot
+        // number says nothing at all about what is in the box.
+        $this->assertSame('2026-10-20 — Λούνα — Μαρία Παπαδοπούλου', $this->service->options('clinical_history')[0]['label']);
+        $this->assertSame('LOT-7 — Αμοξικιλλίνη', $this->service->options('stock_batches')[0]['label']);
+    }
+
+    public function test_a_visits_appointment_is_one_of_its_own_pets(): void
+    {
+        $luna = $this->makePatient();
+        $other = $this->create('patients', ['owner_id' => $luna->owner_id, 'name' => 'Ρόκυ', 'species_id' => $this->speciesId('Dog')]);
+        $hers = $this->create('appointments', ['patient_id' => $luna->patient_id, 'start_time' => '2026-11-02 11:00:00', 'status' => 'scheduled']);
+        $his = $this->create('appointments', ['patient_id' => $other->patient_id, 'start_time' => '2026-11-03 09:00:00', 'status' => 'scheduled']);
+
+        // What the dropdown filters by: the appointment's own patient, so choosing
+        // Λούνα leaves only hers (shared/combobox.ts reads this 'parent').
+        $options = collect($this->service->options('appointments'))->keyBy('id');
+        $this->assertSame($luna->patient_id, $options[$hers->appointment_id]['parent']);
+        $this->assertSame($other->patient_id, $options[$his->appointment_id]['parent']);
+
+        // And the server refuses the pair the dropdown would never have offered.
+        $visit = $this->service->create('clinical_history',
+            ['patient_id' => $luna->patient_id, 'visit_date' => '2026-11-02', 'appointment_id' => $hers->appointment_id]);
+        $this->assertSame($hers->appointment_id, $visit['data']['appointment_id']);
+        try {
+            $this->service->create('clinical_history',
+                ['patient_id' => $luna->patient_id, 'visit_date' => '2026-11-03', 'appointment_id' => $his->appointment_id]);
+            $this->fail('a visit took another pet\'s appointment');
+        } catch (RecordException $e) {
+            $this->assertSame(['«Appointment» does not belong to the selected «patient»'], $e->errors);
+        }
+    }
+
+    public function test_a_list_with_no_related_column_reads_no_counts(): void
+    {
+        $patient = $this->makePatient();
+        $entry = $this->create('ledger_entries', ['kind' => 'income', 'entry_date' => '2026-11-01', 'category' => 'services',
+            'description' => 'Εμβόλιο', 'amount' => '40.00', 'status' => 'unpaid', 'owner_id' => $patient->owner_id]);
+        $this->create('payments', ['entry_id' => $entry->entry_id, 'paid_on' => '2026-11-01', 'amount' => '40.00', 'method' => 'cash']);
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-11-02 11:00:00', 'status' => 'scheduled']);
+
+        // The entry's payments are recorded on its own card, so its list has no
+        // «Related» column — and then counting what the column would show is a
+        // query per page for nothing.
+        $this->assertSame([], $this->service->childCounts('ledger_entries', [$entry->entry_id]));
+        // A table that does have the column still gets them.
+        $this->assertSame([$patient->patient_id => 1],
+            $this->service->childCounts('patients', [$patient->patient_id])['appointments'] ?? []);
     }
 
     public function test_dropdown_labels_are_cached_only_for_one_request(): void

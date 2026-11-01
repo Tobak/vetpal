@@ -196,6 +196,11 @@
     <app-notify-card [table]="table()" [recordId]="record" />
   }
 
+  <!-- What this visit or appointment was charged, and the bill the charges make. -->
+  @if (billFor(); as bill) {
+    <app-charges [table]="bill.table" [recordId]="bill.id" [returnTo]="cardUrl()" />
+  }
+
   <!-- A duplicate species or breed ("Σκυλί" and "Σκύλος"): merge it into the other one. -->
   @if (m.lookup && stored() && mergeOptions().length) {
     <div class="card card-body mb-3">

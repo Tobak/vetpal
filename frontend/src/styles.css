@@ -269,6 +269,37 @@ th.sorted > a { color: var(--fg); }
 .qty-in { color: var(--accent); font-weight: 600; }
 .qty-out { color: var(--danger); font-weight: 600; }
 .register-stock { max-width: 30rem; }
+/* The books (pages/accounting-page.ts, pages/debtors-page.ts, shared/charges.ts):
+   money in is the accent, money out the warm orange of the brand mark — not
+   red against green, which is the one pair a colour-blind reader cannot
+   separate; red stays for what is wrong. */
+.money-in { color: var(--accent); font-weight: 600; }
+.money-out { color: #b8651a; font-weight: 600; }
+/* A chart as wide as its months, scrolled sideways rather than squeezed. */
+.money-chart-box { overflow-x: auto; }
+.money-chart { display: block; height: 240px; min-width: 100%; }
+.mc-grid { stroke: var(--line); stroke-width: 1; }
+.mc-base { stroke: var(--muted); stroke-width: 1; }
+.mc-axis { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.mc-in { fill: #138a72; }
+.mc-out { fill: #e8862a; }
+.mc-key { margin-top: .4rem; }
+.mc-swatch { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; vertical-align: baseline; }
+.mc-swatch-in { background: #138a72; }
+.mc-swatch-out { background: #e8862a; }
+/* Adding a billed line on a visit's or an appointment's card. */
+.charge-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; align-items: center; }
+.charges-bill { padding-top: .8rem; border-top: 1px solid var(--line); }
+.charges-bill a { display: inline-block; margin-top: .2rem; }
+@media (min-width: 768px) {
+  .charge-row { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.6fr) 5rem 7rem 5rem auto; gap: .5rem; }
+}
+/* Debtors: the names get the room, the money columns only what they need. */
+.debtors .c-who { width: 28%; }
+.debtors .c-when { width: 10%; }
+.debtors .c-owed { width: 12%; }
+.debtors .c-age { width: 12%; }
+.debtors tfoot th { border-top: 2px solid var(--line); background: #fafbfc; }
 .print-only { display: none; }
 @media print {
   .navbar, .no-print, .update-bar, .alert, .flash { display: none !important; }
@@ -276,6 +307,10 @@ th.sorted > a { color: var(--fg); }
   .data-table { border: 0; }
   .data-table .d-none { display: table-cell !important; }
   a { color: inherit; font-weight: 400; }
+  /* The chart is part of the report, so it prints with it — at the printer's
+     own resolution, being SVG — and never scrolled off the side of the paper. */
+  .money-chart-box { overflow: visible; }
+  .money-chart { max-width: 100%; }
 }
 /* Picture viewer (shared/lightbox.ts): the image on a card, its tools on the top right corner. */
 .lightbox-backdrop { z-index: 1090; background: rgba(29, 35, 48, .7); }
@@ -319,6 +354,11 @@ th.sorted > a { color: var(--fg); }
 /* Nothing lies behind the count: it keeps its own solid colour, a lighter
    green than the accent so it sits softly on the grey. */
 .stat strong { display: block; font-size: 2rem; line-height: 1.1; color: #3d9381; opacity: 1; }
+/* …unless the figure is money and says which way it went: the rule above is
+   one selector more specific than .money-in/.money-out on their own, so an
+   expense (and a loss) would be drawn in the income's green without this. */
+.stat strong.money-in { color: var(--accent); }
+.stat strong.money-out { color: #b8651a; }
 /* Each record type's mark, pressed into the card: tilted, grey, worn, and
    printed out of register — the dark copy up-left and the near-white one
    down-right sink it below the surface (.em-a/.em-b/.em-c in table-emblem.ts).

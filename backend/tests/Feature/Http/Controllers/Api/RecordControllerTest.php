@@ -318,13 +318,17 @@ class RecordControllerTest extends TestCase
 
     public function test_options_tell_namesakes_apart_and_carry_owner_and_parent(): void
     {
+        $patient = $this->makePatient();
         $this->create('owners', ['name' => 'Φωτεινή Βλάχου', 'phone' => '111']);
         $this->create('owners', ['name' => 'Φωτεινή Βλάχου', 'phone' => '222']);
         $labels = collect($this->api()->getJson('/api/records/owners/options')->json('data'))->pluck('label');
         $this->assertContains('Φωτεινή Βλάχου (111)', $labels);
         $this->assertContains('Φωτεινή Βλάχου (222)', $labels);
+        // And an owner with no namesake carries their phone just the same: it is
+        // what the clinic picks them by, so the box can't show it on some rows only.
+        $this->assertContains('Μαρία Παπαδοπούλου (306900000001)', $labels);
 
-        $patient = $this->makePatient();
+        // A patient's own option names the owner plainly; the phone is under it.
         $option = collect($this->api()->getJson('/api/records/patients/options')->json('data'))->firstWhere('id', $patient->patient_id);
         $this->assertSame('Λούνα — Μαρία Παπαδοπούλου', $option['label']);
         $this->assertSame(['id' => $patient->owner_id, 'table' => 'owners', 'label' => 'Μαρία Παπαδοπούλου', 'contact' => ['306900000001', 'maria@example.com']], $option['info']);

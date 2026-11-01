@@ -237,6 +237,42 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       shots: [{ name: 'register', caption: 'The controlled drugs register.' }],
     },
     {
+      id: 'books', title: 'Income and expenses',
+      intro: 'The clinic’s own books, which fill themselves in from what you already type: what a visit was charged becomes income, what a delivery cost becomes an expense, and you can type anything else in by hand.',
+      steps: [
+        'Income and expenses in the menu holds the price list, the entries themselves and the two reports.',
+        'Services is the price list: a name, the price you charge (VAT included) and a VAT rate. Add the ones you charge for; a bill can still change any of them.',
+        'On a saved visit’s or appointment’s card, the Charges card: choose a service, set a quantity, press Add. Choosing a service fills in the description, the price and the VAT, and you can change all three. A one-off line needs no service at all.',
+        'The bill appears by itself under the charges — one entry per visit or appointment, its amount the sum of the lines, owed by the animal’s owner.',
+        'A batch’s Total cost becomes an expense by itself, dated by the day it was received and marked Owed until you record paying the supplier. Clear the cost and the expense goes with it.',
+        'Type anything else in by hand from the Income and expenses list: rent, salaries, a bag of food sold over the counter. Choose Income or Expense and a category that belongs to it.',
+        'Open an entry to record a payment: the day, the amount and how it was paid. Part payments are fine, and so is a deposit larger than the bill.',
+        'The status follows the payments by itself: Owed, Partly paid, Paid. Written off closes a balance nobody is ever going to pay — it settles the entry and counts in no takings.',
+      ],
+      tips: [
+        'Every amount includes VAT. A visit’s or a batch’s own entry works its amount out from the charges or the delivery, so typing over that amount is undone the next time one of them changes.',
+        'Deleting a visit, an appointment, a batch or even an owner never deletes the money: the entry stays and only the link to it goes, so a report printed last month still matches the books today.',
+        'An appointment and the visit it became can both be billed. The entries list shows both, so you can see it and take one off.',
+      ],
+      shots: [],
+    },
+    {
+      id: 'debtors', title: 'The reports and the debtors',
+      intro: 'Two reports over the books: what came in and went out over a period, and who still owes the clinic money.',
+      steps: [
+        'Income and expenses report: choose two dates — it opens on the last twelve months. Income, expenses, the result and the VAT payable at the top, each with the net under it — the same money without the VAT in it; then a chart and a table month by month (with the VAT that month owes and its net result), the totals by category with their VAT and net, what was actually taken and how it was paid, what is still owed both ways, and the entries themselves.',
+        'Debtors: every owner with a balance outstanding, the oldest debt first, with how old each part of it is — up to 30 days, 31–60, 61–90 and over 90. Their phone is on the row, and the number of entries beside it opens their own account.',
+        'Owed by nobody, at the foot of the debtors report: unpaid income with no owner on it, a walk-in who never paid. It is there so the two reports add up to the same money.',
+        'Print on either report prints it without the menu, with the dates as a caption; the columns a small screen hides all come back on paper, and the chart prints with it.',
+      ],
+      tips: [
+        'The debtors report is always as of today, which is why it has no dates to choose: a debt is owed now or it is not.',
+        'Every figure in both reports is worked out from the amounts, never from an entry’s status — so correcting a status by hand can never make a report wrong.',
+        'VAT payable is the VAT on your income less the VAT on your expenses — never the two added together; below zero it is VAT to claim back. The VAT on income comes from the rates of the services charged; on an expense it is only what you entered on the entry itself, so an expense with no VAT counts whole as net.',
+      ],
+      shots: [],
+    },
+    {
       id: 'import', title: 'Importing from another program',
       intro: 'Moving to VetPal from other software, or bringing in lists kept in Excel: import CSV or Excel files, one or many at a time.',
       steps: [
@@ -512,6 +548,42 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Πατήστε Εκτύπωση για αντίγραφο σε χαρτί (χωρίς το μενού).',
       ],
       shots: [{ name: 'register', caption: 'Το βιβλίο ελεγχόμενων φαρμάκων.' }],
+    },
+    {
+      id: 'books', title: 'Έσοδα/Έξοδα',
+      intro: 'Τα οικονομικά του ιατρείου, που συμπληρώνονται μόνα τους από όσα ήδη καταχωρίζετε: ότι χρεώθηκε μια επίσκεψη γίνεται έσοδο, ότι κόστισε μια παραλαβή γίνεται έξοδο, και ο,τιδήποτε άλλο το γράφετε μόνοι σας.',
+      steps: [
+        'Το «Έσοδα/Έξοδα» στο μενού έχει τον τιμοκατάλογο, τις κινήσεις και τις δύο αναφορές.',
+        'Οι «Υπηρεσίες» είναι ο τιμοκατάλογος: όνομα, τιμή χρέωσης (με τον ΦΠΑ) και συντελεστής ΦΠΑ. Προσθέστε όσες χρεώνετε· σε κάθε λογαριασμό μπορούν να αλλάξουν.',
+        'Στην κάρτα μιας αποθηκευμένης επίσκεψης ή ραντεβού, στις «Χρεώσεις»: διαλέξτε υπηρεσία, βάλτε ποσότητα, πατήστε «Προσθήκη». Η υπηρεσία συμπληρώνει περιγραφή, τιμή και ΦΠΑ, και τα αλλάζετε όλα. Μια έκτακτη γραμμή δεν χρειάζεται καθόλου υπηρεσία.',
+        'Ο λογαριασμός εμφανίζεται μόνος του κάτω από τις χρεώσεις — μία κίνηση ανά επίσκεψη ή ραντεβού, με ποσό το άθροισμα των γραμμών, οφειλόμενη από τον ιδιοκτήτη του ζώου.',
+        'Το «Συνολικό κόστος» μιας παρτίδας γίνεται έξοδο μόνο του, με ημερομηνία την παραλαβή και σημειωμένο ως οφειλούμενο ώσπου να καταχωρίσετε την πληρωμή στον προμηθευτή. Αν σβήσετε το κόστος, φεύγει και το έξοδο.',
+        'Ο,τιδήποτε άλλο το γράφετε μόνοι σας από τη λίστα των κινήσεων: ενοίκιο, μισθοί, μια σακούλα τροφή. Διαλέξτε «Έσοδο» ή «Έξοδο» και μια κατηγορία που του ανήκει.',
+        'Ανοίξτε μια κίνηση για να καταχωρίσετε πληρωμή: ημέρα, ποσό και τρόπος. Οι μερικές πληρωμές επιτρέπονται, όπως και μια προκαταβολή μεγαλύτερη από τον λογαριασμό.',
+        'Η κατάσταση ακολουθεί μόνη της τις πληρωμές: Οφειλούμενη, Μερικώς εξοφλημένη, Εξοφλημένη. Η «Διαγραφή» κλείνει ένα υπόλοιπο που δεν θα πληρωθεί ποτέ — εξοφλεί την κίνηση και δεν μετράει σε καμία είσπραξη.',
+      ],
+      tips: [
+        'Κάθε ποσό περιλαμβάνει ΦΠΑ. Η κίνηση μιας επίσκεψης ή μιας παρτίδας υπολογίζει το ποσό από τις χρεώσεις ή την παραλαβή, ώστε όσα γράψετε από πάνω χάνονται με την επόμενη αλλαγή τους.',
+        'Η διαγραφή μιας επίσκεψης, ενός ραντεβού, μιας παρτίδας ή ακόμη και ενός ιδιοκτήτη δεν διαγράφει ποτέ τα χρήματα: η κίνηση μένει και φεύγει μόνο η σύνδεση, ώστε μια αναφορά που τυπώσατε τον προηγούμενο μήνα να συμφωνεί ακόμη.',
+        'Μπορείτε να χρεώσετε και ένα ραντεβού και την επίσκεψη που έγινε. Η λίστα των κινήσεων τα δείχνει και τα δύο, ώστε να το δείτε και να αφαιρέσετε το ένα.',
+      ],
+      shots: [],
+    },
+    {
+      id: 'debtors', title: 'Οι αναφορές και οι οφειλέτες',
+      intro: 'Δύο αναφορές πάνω στα οικονομικά: τι μπήκε και τι βγήκε σε μια περίοδο, και ποιοι οφείλουν ακόμη στο ιατρείο.',
+      steps: [
+        '«Αναφορά εσόδων/εξόδων»: διαλέξτε δύο ημερομηνίες — ανοίγει στους τελευταίους δώδεκα μήνες. Έσοδα, έξοδα, αποτέλεσμα και ΦΠΑ προς απόδοση στην κορυφή, και κάτω από κάθε ποσό τα καθαρά — τα ίδια χρήματα χωρίς τον ΦΠΑ· μετά διάγραμμα και πίνακας ανά μήνα (με τον ΦΠΑ του μήνα και το καθαρό αποτέλεσμά του), σύνολα ανά κατηγορία με τον ΦΠΑ και τα καθαρά τους, τι εισπράχθηκε και με ποιον τρόπο, τι οφείλεται και προς τις δύο κατευθύνσεις, και οι ίδιες οι κινήσεις.',
+        '«Οφειλέτες»: κάθε ιδιοκτήτης με ανοιχτό υπόλοιπο, με την παλαιότερη οφειλή πρώτη, και πόσο παλιό είναι κάθε κομμάτι της — έως 30 ημέρες, 31–60, 61–90 και πάνω από 90. Το τηλέφωνο είναι στη γραμμή, και ο αριθμός των κινήσεων ανοίγει την καρτέλα του.',
+        '«Οφειλές χωρίς οφειλέτη», στο τέλος της αναφοράς: απλήρωτα έσοδα χωρίς ιδιοκτήτη, ένας περαστικός που δεν πλήρωσε. Είναι εκεί ώστε οι δύο αναφορές να βγάζουν τα ίδια χρήματα.',
+        'Η «Εκτύπωση» σε κάθε αναφορά την τυπώνει χωρίς το μενού, με τις ημερομηνίες ως λεζάντα· οι στήλες που κρύβει μια μικρή οθόνη επιστρέφουν στο χαρτί, και το διάγραμμα τυπώνεται μαζί.',
+      ],
+      tips: [
+        'Η αναφορά οφειλετών είναι πάντα με σημερινή ημερομηνία, γι’ αυτό δεν έχει ημερομηνίες να διαλέξετε: μια οφειλή οφείλεται τώρα ή όχι.',
+        'Κάθε νούμερο στις δύο αναφορές υπολογίζεται από τα ποσά και ποτέ από την κατάσταση μιας κίνησης — ώστε μια διόρθωση με το χέρι να μην μπορεί να βγάλει λάθος καμία αναφορά.',
+        'Ο «ΦΠΑ προς απόδοση» είναι ο ΦΠΑ των εσόδων μείον τον ΦΠΑ των εξόδων — ποτέ οι δύο μαζί· κάτω από το μηδέν είναι ΦΠΑ προς επιστροφή. Ο ΦΠΑ των εσόδων προκύπτει από τους συντελεστές των υπηρεσιών που χρεώθηκαν· στα έξοδα είναι μόνο ό,τι συμπληρώσατε στην ίδια την κίνηση, οπότε ένα έξοδο χωρίς ΦΠΑ λογίζεται ολόκληρο ως καθαρό.',
+      ],
+      shots: [],
     },
     {
       id: 'import', title: 'Εισαγωγή από άλλο πρόγραμμα',
@@ -791,6 +863,42 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       shots: [{ name: 'register', caption: 'El libro de medicamentos controlados.' }],
     },
     {
+      id: 'books', title: 'Ingresos y gastos',
+      intro: 'La contabilidad de la clínica, que se rellena sola con lo que ya anota: lo que se cobra en una visita se convierte en ingreso, lo que cuesta una entrega en gasto, y todo lo demás lo escribe usted.',
+      steps: [
+        '«Ingresos y gastos» en el menú contiene la lista de precios, los asientos y los dos informes.',
+        '«Servicios» es la lista de precios: un nombre, el precio que cobra (IVA incluido) y un tipo de IVA. Añada los que cobre; una factura puede cambiarlos.',
+        'En la ficha de una visita o una cita ya guardada, la tarjeta «Cargos»: elija un servicio, ponga una cantidad y pulse «Añadir». El servicio rellena la descripción, el precio y el IVA, y puede cambiar los tres. Una línea puntual no necesita servicio.',
+        'La factura aparece sola bajo los cargos: un asiento por visita o cita, con el importe de la suma de las líneas, pendiente del propietario del animal.',
+        'El «Coste total» de un lote se convierte solo en un gasto, con la fecha de la entrega y marcado como pendiente hasta que registre el pago al proveedor. Si borra el coste, el gasto se va con él.',
+        'Todo lo demás lo escribe usted desde la lista de asientos: alquiler, sueldos, un saco de comida vendido en el mostrador. Elija «Ingreso» o «Gasto» y una categoría que le corresponda.',
+        'Abra un asiento para registrar un pago: el día, el importe y la forma de pago. Los pagos parciales valen, y también un anticipo mayor que la factura.',
+        'El estado sigue los pagos por sí solo: Pendiente, Parcialmente pagado, Pagado. «Incobrable» cierra un saldo que nadie va a pagar: liquida el asiento y no cuenta en ninguna caja.',
+      ],
+      tips: [
+        'Todos los importes incluyen IVA. El asiento de una visita o de un lote calcula su importe a partir de los cargos o de la entrega, por lo que lo que escriba encima se pierde en el siguiente cambio.',
+        'Borrar una visita, una cita, un lote o incluso un propietario nunca borra el dinero: el asiento se queda y solo desaparece el enlace, así que un informe impreso el mes pasado sigue cuadrando hoy.',
+        'Se puede facturar tanto una cita como la visita en que se convirtió. La lista de asientos muestra las dos, para que lo vea y quite una.',
+      ],
+      shots: [],
+    },
+    {
+      id: 'debtors', title: 'Los informes y los deudores',
+      intro: 'Dos informes sobre la contabilidad: lo que entró y salió en un periodo, y quién sigue debiendo dinero a la clínica.',
+      steps: [
+        '«Informe de ingresos y gastos»: elija dos fechas — se abre con los últimos doce meses. Ingresos, gastos, resultado e IVA a pagar arriba, y bajo cada cifra el neto — el mismo dinero sin el IVA; luego un gráfico y una tabla mes a mes (con el IVA del mes y su resultado neto), los totales por categoría con su IVA y su neto, lo cobrado y cómo se pagó, lo que sigue pendiente en ambos sentidos, y los asientos.',
+        '«Deudores»: cada propietario con saldo pendiente, la deuda más antigua primero, y la antigüedad de cada parte — hasta 30 días, 31–60, 61–90 y más de 90. Su teléfono está en la fila, y el número de asientos abre su cuenta.',
+        '«Pendiente sin deudor», al pie del informe: ingresos sin pagar sin propietario, alguien de paso que nunca pagó. Está ahí para que los dos informes sumen el mismo dinero.',
+        '«Imprimir» en cualquiera de los dos lo imprime sin el menú, con las fechas como título; las columnas que oculta una pantalla pequeña vuelven en el papel, y el gráfico se imprime con él.',
+      ],
+      tips: [
+        'El informe de deudores es siempre a día de hoy, por eso no tiene fechas que elegir: una deuda se debe ahora o no.',
+        'Todas las cifras de los dos informes se calculan a partir de los importes, nunca del estado de un asiento — así que corregir un estado a mano nunca puede falsear un informe.',
+        'El «IVA a pagar» es el IVA de los ingresos menos el de los gastos — nunca los dos sumados; por debajo de cero es IVA a devolver. El IVA de los ingresos sale de los tipos de los servicios cobrados; en un gasto es solo lo que haya anotado en el propio asiento, así que un gasto sin IVA cuenta entero como neto.',
+      ],
+      shots: [],
+    },
+    {
       id: 'import', title: 'Importar desde otro programa',
       intro: 'Para pasar a VetPal desde otro programa o traer listas que lleva en Excel: importe archivos CSV o Excel, uno o varios a la vez.',
       steps: [
@@ -1066,6 +1174,42 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Prema Stampa per una copia su carta (senza il menu).',
       ],
       shots: [{ name: 'register', caption: 'Il registro dei farmaci controllati.' }],
+    },
+    {
+      id: 'books', title: 'Entrate e uscite',
+      intro: 'I conti della clinica, che si compilano da soli con quello che già registri: quanto è stato addebitato in una visita diventa un’entrata, quanto è costata una consegna un’uscita, e tutto il resto lo scrivi tu.',
+      steps: [
+        '«Entrate e uscite» nel menu contiene il listino, i movimenti e i due report.',
+        '«Servizi» è il listino: un nome, il prezzo che applichi (IVA inclusa) e un’aliquota IVA. Aggiungi quelli che addebiti; una fattura può comunque cambiarli.',
+        'Nella scheda di una visita o di un appuntamento già salvato, la card «Addebiti»: scegli un servizio, imposta una quantità, premi «Aggiungi». Il servizio compila descrizione, prezzo e IVA, e puoi cambiarli tutti. Una riga una tantum non richiede alcun servizio.',
+        'La fattura compare da sé sotto gli addebiti: un movimento per visita o appuntamento, con l’importo pari alla somma delle righe, dovuto dal proprietario dell’animale.',
+        'Il «Costo totale» di un lotto diventa da sé un’uscita, con la data della consegna e segnata da pagare finché non registri il pagamento al fornitore. Se cancelli il costo, l’uscita se ne va con lui.',
+        'Tutto il resto lo scrivi dall’elenco dei movimenti: affitto, stipendi, un sacco di cibo venduto al banco. Scegli «Entrata» o «Uscita» e una categoria che le appartiene.',
+        'Apri un movimento per registrare un pagamento: il giorno, l’importo e la modalità. I pagamenti parziali vanno bene, e anche un acconto maggiore della fattura.',
+        'Lo stato segue da sé i pagamenti: Da pagare, Parzialmente pagato, Pagato. «Stralciato» chiude un saldo che nessuno pagherà mai: salda il movimento e non conta in nessun incasso.',
+      ],
+      tips: [
+        'Ogni importo include l’IVA. Il movimento di una visita o di un lotto calcola il suo importo dagli addebiti o dalla consegna, perciò quanto scrivi sopra si perde al cambiamento successivo.',
+        'Cancellare una visita, un appuntamento, un lotto o anche un proprietario non cancella mai il denaro: il movimento resta e se ne va solo il collegamento, così un report stampato il mese scorso torna ancora oggi.',
+        'Si possono fatturare sia un appuntamento sia la visita in cui si è trasformato. L’elenco dei movimenti li mostra entrambi, così lo vedi e ne togli uno.',
+      ],
+      shots: [],
+    },
+    {
+      id: 'debtors', title: 'I report e i debitori',
+      intro: 'Due report sui conti: cosa è entrato e uscito in un periodo, e chi deve ancora denaro alla clinica.',
+      steps: [
+        '«Report entrate e uscite»: scegli due date — si apre sugli ultimi dodici mesi. Entrate, uscite, risultato e IVA da versare in alto, e sotto ogni importo il netto — lo stesso denaro senza l’IVA; poi un grafico e una tabella mese per mese (con l’IVA del mese e il suo risultato netto), i totali per categoria con la loro IVA e il loro netto, quanto è stato incassato e come, quanto è ancora dovuto nei due sensi, e i movimenti stessi.',
+        '«Debitori»: ogni proprietario con un saldo aperto, dal debito più vecchio, e quanto è vecchia ogni parte — fino a 30 giorni, 31–60, 61–90 e oltre 90. Il telefono è sulla riga, e il numero di movimenti apre il suo conto.',
+        '«Da pagare senza debitore», a fondo report: entrate non pagate senza proprietario, un cliente di passaggio che non ha mai pagato. È lì perché i due report tornino sullo stesso denaro.',
+        '«Stampa» su uno dei due lo stampa senza il menu, con le date come didascalia; le colonne che uno schermo piccolo nasconde tornano sulla carta, e il grafico si stampa con esso.',
+      ],
+      tips: [
+        'Il report dei debitori è sempre a oggi, per questo non ha date da scegliere: un debito è dovuto ora o non lo è.',
+        'Ogni cifra dei due report è calcolata dagli importi, mai dallo stato di un movimento — così correggere uno stato a mano non può mai falsare un report.',
+        'L’«IVA da versare» è l’IVA sulle entrate meno quella sulle uscite — mai le due sommate; sotto zero è IVA da recuperare. L’IVA sulle entrate deriva dalle aliquote dei servizi addebitati; su un’uscita è solo quanto hai indicato nel movimento stesso, perciò un’uscita senza IVA conta interamente come netto.',
+      ],
+      shots: [],
     },
     {
       id: 'import', title: 'Importare da un altro programma',

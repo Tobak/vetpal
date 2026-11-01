@@ -23,7 +23,8 @@ class DashboardServiceTest extends TestCase
 
         $summary = $service->summary();
         $this->assertSame(['owners' => 1, 'species' => 8, 'breeds' => 46, 'patients' => 1, 'veterinarians' => 0, 'appointments' => 12, 'clinical_history' => 0, 'reminders' => 0, 'medications' => 0,
-            'products' => 0, 'stock_batches' => 0, 'stock_usage' => 0], $summary['counts']);
+            'products' => 0, 'stock_batches' => 0, 'stock_usage' => 0,
+            'services' => 0, 'charges' => 0, 'ledger_entries' => 0, 'payments' => 0], $summary['counts']);
         $this->assertSame(['low' => [], 'expiring' => []], $summary['stock']);
         $this->assertCount(10, $summary['upcoming']);
         $this->assertSame(now()->addDay()->format('Y-m-d 09:00'), $summary['upcoming'][0]['start_time']);

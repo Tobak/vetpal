@@ -33,11 +33,17 @@ export class App {
   protected menuOpen = signal(false);
   protected langOpen = signal(false);
   protected stockOpen = signal(false);
+  protected booksOpen = signal(false);
   protected url = signal('');
   /** A materials page is open: the Materials menu item shows as current. */
   protected onStockPage = computed(() => {
     const url = this.url();
     return url.startsWith('/stock/') || this.meta.names('stock').some(t => url.startsWith(`/records/${t}`));
+  });
+  /** A page of the books is open: the Έσοδα/Έξοδα menu item shows as current. */
+  protected onBooksPage = computed(() => {
+    const url = this.url();
+    return url.startsWith('/accounting/') || this.meta.names('accounting').some(t => url.startsWith(`/records/${t}`));
   });
   protected currentLang = computed(() => LANGS.find(l => l.code === this.i18n.lang()) ?? LANGS[0]);
   /** Until the first page is ready (sign-in check, table definitions), the start-up screen stays up. */
@@ -50,6 +56,7 @@ export class App {
     this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(e => {
       this.menuOpen.set(false);
       this.stockOpen.set(false);
+      this.booksOpen.set(false);
       this.url.set(e.urlAfterRedirects);
     });
     this.router.events
@@ -63,12 +70,22 @@ export class App {
     this.auth.saveLocale(code).catch(() => undefined); // signed in: the account keeps it (best effort)
   }
 
-  /** The language list and the Materials menu close on any click elsewhere, or Escape. */
+  /** The language list and the two menu groups close on any click elsewhere, or Escape. */
   @HostListener('document:click')
   @HostListener('document:keydown.escape')
   protected closeLang(): void {
     this.langOpen.set(false);
     this.stockOpen.set(false);
+    this.booksOpen.set(false);
+  }
+
+  /**
+   * The books' lists open the way money is read: the entries newest first,
+   * since the generic list otherwise sorts by code, which for E001… is the
+   * order they happened to be made in. The other lists keep their own order.
+   */
+  protected booksOrder(table: string): Record<string, string> | null {
+    return table === 'ledger_entries' ? { sort: 'entry_date', dir: 'desc' } : null;
   }
 
   protected async logout(): Promise<void> {

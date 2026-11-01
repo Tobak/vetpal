@@ -45,7 +45,13 @@ class RecordService
         $m = Registry::get($table);
         $filters = [];
         foreach ($m['fields'] as $c => $f) {
-            if ($f['type'] === 'fk' && is_string($params[$c] ?? null) && $params[$c] !== '') {
+            if (! is_string($params[$c] ?? null) || $params[$c] === '') {
+                continue;
+            }
+            // A linked record by its ID, or one of an enum's own codes — so a list
+            // can be asked for one owner's entries, or only the ones still owed.
+            // Anything else is not a filter: a free-text column is what ?q= is for.
+            if ($f['type'] === 'fk' || ($f['type'] === 'enum' && isset($f['options'][$params[$c]]))) {
                 $filters[$c] = $params[$c];
             }
         }
@@ -192,6 +198,11 @@ class RecordService
     /** Number of related records per row: [childTable => [id => count]]. */
     public function childCounts(string $table, array $ids): array
     {
+        // A table whose list has no «Related» column asks for no counts either:
+        // one COUNT … GROUP BY per child table, per page, for nothing.
+        if (! (Registry::get($table)['related'] ?? true)) {
+            return [];
+        }
         $out = [];
         foreach (Registry::children($table) as $child => $fk) {
             $out[$child] = $this->records->countsBy($child, $fk, $ids);
@@ -257,8 +268,10 @@ class RecordService
             throw new RecordException([DbErrors::message($e)]);
         }
         // The stored row goes to the listeners that compare against it: stock
-        // movements, and a changed time or patient that makes a told owner untold.
-        $compared = ! empty($m['moves_stock']) || ! empty($m['notify']['retell']);
+        // movements, a charge or payment moved to another record (both entries
+        // have to be worked out again), and a changed time or patient that
+        // makes a told owner untold.
+        $compared = ! empty($m['moves_stock']) || ! empty($m['ledger']) || ! empty($m['notify']['retell']);
         RecordSaved::dispatch($table, $id, $compared ? $stored : []);
 
         return $this->records->find($table, $id);
@@ -276,7 +289,7 @@ class RecordService
         $m = Registry::get($table);
         $rule = $m['deletable'] ?? null;
         $row = [];
-        if ($rule || ! empty($m['moves_stock'])) {
+        if ($rule || ! empty($m['moves_stock']) || ! empty($m['ledger'])) {
             $row = $this->records->find($table, $id) ?? throw RecordException::notFound();
             if ($rule && ! self::isDeletable($rule, $row)) {
                 throw new RecordException([__($rule['message'])], 409);
@@ -291,7 +304,7 @@ class RecordService
         if (! $deleted) {
             throw RecordException::notFound();
         }
-        RecordDeleted::dispatch($table, $id, $files, empty($m['moves_stock']) ? [] : $row);
+        RecordDeleted::dispatch($table, $id, $files, empty($m['moves_stock']) && empty($m['ledger']) ? [] : $row);
     }
 
     /**
@@ -369,11 +382,18 @@ class RecordService
 
     /**
      * Labels for a table's records, sorted by name (or date). Records sharing
-     * a label are told apart by their 'detail' column: "Φωτεινή Βλάχου (30690…)".
+     * a label are told apart by their 'detail' column: "Φωτεινή Βλάχου (30690…)"
+     * — and a table saying 'detail_always' puts it on every one of them (an
+     * owner's phone, which is how the clinic picks the owner out).
+     *
+     * That wordier label belongs to the dropdowns alone, so it is kept under a
+     * cache key of its own: labelsOf() — the names a *list* shows in a linked
+     * column — reads the plain one and must not pick this up.
      */
     public function optionLabels(string $table): array
     {
-        $key = Tenant::id().':'.$table;
+        $always = ! empty(Registry::get($table)['detail_always']);
+        $key = Tenant::id().':'.$table.($always ? ':detail' : '');
         if (isset($this->labelCache[$key])) {
             return $this->labelCache[$key];
         }
@@ -382,7 +402,7 @@ class RecordService
         $labels = [];
         foreach ($rows as $r) {
             $label = (string) $r->label;
-            if ($seen[$label] > 1 && ($r->detail ?? '') !== '') {
+            if (($always || $seen[$label] > 1) && ($r->detail ?? '') !== '') {
                 $label .= ' ('.$r->detail.')';
             }
             $labels[$r->id] = $label;
@@ -422,13 +442,12 @@ class RecordService
         }
         // e.g. patients: the owner's name follows the patient's ("Λούνα — Μαρία Παπαδοπούλου"),
         // so pets are recognisable — and findable by typing the owner's name.
-        $withCol = Registry::get($table)['option_with'] ?? null;
-        $with = $withCol ? ($details[$withCol] ?? $this->parentDetails($table, $withCol)) : [];
+        $with = $this->optionNames($table, $details);
 
         $out = [];
         foreach ($this->optionLabels($table) as $id => $label) {
             if (isset($with[$id])) {
-                $label .= ' — '.$with[$id]['label'];
+                $label .= ' — '.$with[$id];
             }
             $o = ['id' => (string) $id, 'label' => $label];
             foreach (array_keys($parentCols) as $col) {
@@ -443,6 +462,35 @@ class RecordService
                 $o['info'] = $own[$id] ?? null;
             }
             $out[] = $o;
+        }
+
+        return $out;
+    }
+
+    /**
+     * The names that follow a record's own in a dropdown: the record its
+     * 'option_names' (dropdowns only) or 'option_with' field points to, and
+     * that record's own in turn — an appointment is "2026-11-02 11:00 — Λούνα
+     * — Μαρία Παπαδοπούλου", the hour alone saying nothing about whose it is.
+     * The chain ends by itself: a link always points at a table listed before
+     * this one (Tests\Unit\Support\RegistryTest), so it cannot come back here.
+     *
+     * $known: parentDetails already read for this table, by column.
+     *
+     * @param  array<string, array<string, array{id: string, table: string, label: string, contact: list<string>}>>  $known
+     * @return array<string, string>
+     */
+    private function optionNames(string $table, array $known = []): array
+    {
+        $m = Registry::get($table);
+        $col = $m['option_names'] ?? $m['option_with'] ?? null;
+        if ($col === null) {
+            return [];
+        }
+        $deeper = $this->optionNames($m['fields'][$col]['ref']);
+        $out = [];
+        foreach ($known[$col] ?? $this->parentDetails($table, $col) as $id => $parent) {
+            $out[$id] = $parent['label'].(isset($deeper[$parent['id']]) ? ' — '.$deeper[$parent['id']] : '');
         }
 
         return $out;

@@ -7,6 +7,7 @@ import { I18n } from '../core/i18n';
 import { FieldMeta, Meta } from '../core/meta';
 import { InView, TopScroll } from './directives';
 import { Icon } from './icons';
+import { money } from './money';
 
 type Row = Record<string, string | null>;
 
@@ -66,7 +67,9 @@ export class RecordTable {
   protected columns = computed(() =>
     Object.entries(this.m().fields).filter(([c, f]) => !(c in this.filters()) && f.list !== false).map(([name, f]) => ({ name, f })),
   );
-  protected children = computed(() => Object.entries(this.m().children).map(([table, fk]) => ({ table, fk })));
+  /** The «Related» links per row — none where the table says its list has no such column. */
+  protected children = computed(() => (this.m().related === false
+    ? [] : Object.entries(this.m().children).map(([table, fk]) => ({ table, fk }))));
   protected activeSort = computed<SortState>(() => this.sort() ?? { sort: this.m().pk, dir: this.sortable() ? 'asc' : 'desc' });
   protected hasMore = computed(() => this.rows().length < this.total());
 
@@ -156,6 +159,11 @@ export class RecordTable {
       if (shows?.field && row[shows.field]) return row[shows.field]!;
       return this.meta.enumLabel(f, v);
     }
+    // An amount of money reads as the language writes euro, the same way it
+    // does on the reports and on VetPal's own bills — not as the bare 1250.00
+    // the column holds.
+    if (f.money) return money(Number(v), this.i18n.lang());
+
     return v;
   }
 

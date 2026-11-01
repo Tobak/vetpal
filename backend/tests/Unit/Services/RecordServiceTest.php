@@ -142,20 +142,41 @@ class RecordServiceTest extends TestCase
 
     public function test_option_labels_tell_namesakes_apart_and_are_cached(): void
     {
-        $this->repo->shouldReceive('labelRows')->once()->with('owners')->andReturn([
-            (object) ['id' => 'O001', 'label' => 'Φωτεινή', 'detail' => '111'],
-            (object) ['id' => 'O002', 'label' => 'Φωτεινή', 'detail' => '222'],
-            (object) ['id' => 'O003', 'label' => 'Μαρία', 'detail' => '333'],
+        // products: a detail (the unit) only where two records share a name —
+        // the rule for every table that doesn't ask for 'detail_always'.
+        $this->repo->shouldReceive('labelRows')->once()->with('products')->andReturn([
+            (object) ['id' => 'M001', 'label' => 'Αμοξικιλλίνη', 'detail' => 'κουτί'],
+            (object) ['id' => 'M002', 'label' => 'Αμοξικιλλίνη', 'detail' => 'φιαλίδιο'],
+            (object) ['id' => 'M003', 'label' => 'Σύριγγα', 'detail' => 'τεμάχιο'],
         ]);
-        $expected = ['O001' => 'Φωτεινή (111)', 'O002' => 'Φωτεινή (222)', 'O003' => 'Μαρία'];
-        $first = $this->service->optionLabels('owners');
-        $cached = $this->service->optionLabels('owners'); // second call: cache, no query (labelRows once)
+        $expected = ['M001' => 'Αμοξικιλλίνη (κουτί)', 'M002' => 'Αμοξικιλλίνη (φιαλίδιο)', 'M003' => 'Σύριγγα'];
+        $first = $this->service->optionLabels('products');
+        $cached = $this->service->optionLabels('products'); // second call: cache, no query (labelRows once)
         $this->assertSame($expected, $first);
         $this->assertSame($expected, $cached);
     }
 
+    public function test_an_owners_option_always_carries_their_phone(): void
+    {
+        // 'detail_always': an owner is picked by ringing them, so the phone is on
+        // every option and not only on a namesake's — showing on some rows and
+        // not others reads as missing data. One without a phone is their name.
+        $this->repo->shouldReceive('labelRows')->once()->with('owners')->andReturn([
+            (object) ['id' => 'O001', 'label' => 'Φωτεινή', 'detail' => '111'],
+            (object) ['id' => 'O002', 'label' => 'Φωτεινή', 'detail' => '222'],
+            (object) ['id' => 'O003', 'label' => 'Μαρία', 'detail' => '333'],
+            (object) ['id' => 'O004', 'label' => 'Νίκος', 'detail' => null],
+        ]);
+
+        $this->assertSame(['O001' => 'Φωτεινή (111)', 'O002' => 'Φωτεινή (222)',
+            'O003' => 'Μαρία (333)', 'O004' => 'Νίκος'], $this->service->optionLabels('owners'));
+    }
+
     public function test_labels_of_some_records_tell_namesakes_apart_like_the_options(): void
     {
+        // A *list's* linked column keeps the plain name, 'detail_always' or not:
+        // Μαρία is one owner here and is not followed by her phone, which the
+        // dropdown does add — so the dropdown's wordier label is cached apart.
         $this->repo->shouldReceive('labelRowsFor')->once()->with('owners', ['O001', 'O003'])->andReturn([
             (object) ['id' => 'O001', 'label' => 'Φωτεινή', 'detail' => '111', 'namesakes' => 2], // O002 is off the page
             (object) ['id' => 'O003', 'label' => 'Μαρία', 'detail' => '333', 'namesakes' => 1],
@@ -172,6 +193,35 @@ class RecordServiceTest extends TestCase
 
         $this->assertSame([['id' => 'P001', 'label' => 'Λούνα — Μαρία',
             'info' => ['id' => 'O001', 'table' => 'owners', 'label' => 'Μαρία', 'contact' => ['30690']]]], $this->service->options('patients'));
+    }
+
+    /**
+     * An appointment's label follows two links, not one: its pet's name
+     * ('option_names'), and then the pet's owner through the patients table's
+     * own 'option_with'. An hour on its own names nobody, and the box is
+     * searched by the label, so the pet and the owner have to be in it.
+     */
+    public function test_appointment_options_name_the_pet_and_then_its_owner(): void
+    {
+        $this->repo->shouldReceive('labelRows')->with('appointments')
+            ->andReturn([(object) ['id' => 'A001', 'label' => '2026-11-02 11:00:00', 'detail' => null]]);
+        // Hop one: the appointment's patient (asked for with the patients table's
+        // own 'contact' columns, which it hasn't got).
+        $this->repo->shouldReceive('withParent')->once()->with('appointments', 'patient_id', [])
+            ->andReturn([(object) ['row_id' => 'A001', 'parent_id' => 'P001', 'parent_label' => 'Λούνα']]);
+        // Hop two: that patient's owner, keyed by the patient rather than by the
+        // appointment — the chain is resolved per table, each once.
+        $this->repo->shouldReceive('withParent')->once()->with('patients', 'owner_id', ['phone', 'email'])
+            ->andReturn([(object) ['row_id' => 'P001', 'parent_id' => 'O001', 'parent_label' => 'Μαρία', 'phone' => null, 'email' => null]]);
+        // Read for the dropdown's own filter, a visit's appointment field depending
+        // on its patient: the pet each appointment is for.
+        $this->repo->shouldReceive('columnsById')->with('appointments', ['patient_id'])
+            ->andReturn(['A001' => ['patient_id' => 'P001']]);
+
+        $options = $this->service->options('appointments');
+
+        $this->assertSame('2026-11-02 11:00:00 — Λούνα — Μαρία', $options[0]['label']);
+        $this->assertSame('P001', $options[0]['parent']);
     }
 
     /**

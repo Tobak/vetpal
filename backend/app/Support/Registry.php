@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Services\ChargeService;
+use App\Services\LedgerService;
 use App\Services\MedicationService;
 use App\Services\NotificationService;
 use App\Services\StockService;
@@ -16,12 +18,24 @@ use LogicException;
  *
  * Table keys: pk (ID column), prefix (new IDs are prefix + number: O001),
  * display (column naming a record), detail (tells namesakes apart),
+ * detail_always (true: that detail on every option of a dropdown, not only on the
+ * namesakes' — an owner's phone is what the clinic picks them by, and one showing
+ * on some rows and not others reads as missing data rather than as a tie broken),
  * contact (shown where the record is referenced), lookup (reference list),
- * option_with (a linked record whose name follows in dropdowns: a patient's owner),
+ * option_with (a linked record whose name follows in dropdowns: a patient's owner —
+ * and the one the import narrows a name lookup by), option_names (the same for the
+ * dropdown alone, where a name lookup by it would make no sense: an appointment's pet),
+ * related (false: its list has no «Related» column, and no counts are read for one —
+ * the child is recorded on the record's own card, so a column of links to an empty
+ * list is noise),
  * deletable (only records with this status and a 'future' time still ahead can be
- * deleted; 'message' explains it), menu (false: not in the main menu), group (the menu group: 'stock' for materials),
+ * deleted; 'message' explains it), menu (false: not in the main menu), group (the menu group:
+ * 'stock' for materials, 'accounting' for the books),
  * moves_stock (saving or deleting one changes stock: the stored row is passed on
  * to App\Listeners\AdjustStock),
+ * ledger (saving or deleting one changes the books — a batch's cost, a charge, a payment:
+ * the stored row is passed on to App\Listeners\AdjustLedger, which is the only way an
+ * entry's amount, paid_amount and status are kept),
  * notify (the owner can be told about these rows: 'about' is what
  * App\Repositories\NotifyRepository calls them, 'due' is the field holding the time
  * they are told of (the very one that map names), 'off' is the field and value that
@@ -47,6 +61,9 @@ use LogicException;
  *   after       datetime: must be later than this other field (an appointment's end after its start)
  *   min, max, default   integer, decimal: allowed range, and the value when left empty
  *   decimals    decimal: digits after the point (stored and shown with exactly that many)
+ *   money       decimal: an amount of money, so lists show it as the language writes euro
+ *               («€1.250,00») rather than as the bare number the column holds — the one
+ *               formatting the app already has (frontend/src/app/shared/money.ts)
  *   hint        a note shown under the form field (English; translated in the UI)
  *   list        false: in the form only, not a column of the list (details the list has no room for)
  *   not_before  date: can't be earlier than this other date field (sterilized after birth). Checked
@@ -98,6 +115,9 @@ final class Registry
             'label' => 'Owners', 'singular' => 'Owner',
             'pk' => 'owner_id', 'prefix' => 'O', 'display' => 'name',
             'detail' => 'phone',              // tells namesakes apart in dropdowns
+            'detail_always' => true,          // …and is on every one of them: an owner is
+            // chosen by ringing them, so «Μαρία Παπαδοπούλου (6901234567)» is read off the
+            // box itself, and the lists keep the plain name (RecordService::labelsOf).
             'contact' => ['phone', 'email'],  // shown where an owner is referenced
             'fields' => [
                 'owner_id' => ['type' => 'text', 'required' => true],
@@ -208,6 +228,13 @@ final class Registry
         'appointments' => [
             'label' => 'Appointments', 'singular' => 'Appointment',
             'pk' => 'appointment_id', 'prefix' => 'A', 'display' => 'start_time',
+            // Dropdowns: the pet's name and its owner's follow the hour ("2026-11-02
+            // 11:00 — Λούνα — Μαρία Παπαδοπούλου"), through the patient's own
+            // option_with — an hour on its own says nothing about whose appointment it
+            // is, and the box is searched by what is in the label. Not 'option_with':
+            // that one also tells the import to find a record by its parent's name,
+            // and an appointment is never «the one of Λούνα» (a pet has many).
+            'option_names' => 'patient_id',
             // Past, completed, cancelled and no-show appointments are the clinic's record: kept.
             'deletable' => ['status' => 'scheduled', 'future' => 'start_time', 'message' => 'Only scheduled appointments that haven\'t started yet can be deleted.'],
             // The owner can be told about one — and told that it is off when it is
@@ -232,10 +259,19 @@ final class Registry
             'label' => 'Clinical History', 'singular' => 'Clinical History',
             'menu' => false, // reached from its patient (and the dashboard), not the main menu
             'pk' => 'record_id', 'prefix' => 'H', 'display' => 'visit_date',
+            // Dropdowns: the pet and its owner follow the date, as an appointment's
+            // hour carries them — a bare date names a visit no better than an hour
+            // names an appointment (a charge and an entry both pick one).
+            'option_names' => 'patient_id',
             'fields' => [
                 'record_id' => ['type' => 'text', 'required' => true, 'show' => 'md'],
                 'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'label_with_parent' => true, 'show_parent' => 'owner_id'],
-                'appointment_id' => ['type' => 'fk', 'ref' => 'appointments', 'show' => 'xl', 'on_delete' => 'set null'],
+                // The pet's appointments only, once a pet is chosen — and choosing an
+                // appointment first fills the pet in (App\Services\RecordService::options
+                // and shared/combobox.ts, as a breed does with its species). A visit of
+                // one pet never belongs to another's appointment, and the server refuses
+                // the pair as well.
+                'appointment_id' => ['type' => 'fk', 'ref' => 'appointments', 'show' => 'xl', 'on_delete' => 'set null', 'depends' => 'patient_id'],
                 'visit_date' => ['type' => 'date', 'required' => true],
                 'weight_kg' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => 9999.99, 'label' => 'Weight (kg)', 'show' => 'lg'],
                 'complaint' => ['type' => 'text', 'show' => 'md'],
@@ -313,7 +349,13 @@ final class Registry
         ],
         'stock_batches' => [
             'label' => 'Batches', 'singular' => 'Batch', 'group' => 'stock', 'moves_stock' => true,
+            'ledger' => true, // what it cost becomes an expense
             'pk' => 'batch_id', 'prefix' => 'L', 'display' => 'lot_number', 'detail' => 'expiry_date',
+            // Dropdowns: the material follows the lot number ("LOT-7 — Αμοξικιλλίνη"),
+            // which is the only thing that says what a lot is — and where the lots are
+            // already narrowed to one material (a visit's use of it), it is what the
+            // reader is checking they picked.
+            'option_names' => 'product_id',
             'fields' => [
                 'batch_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
                 'product_id' => ['type' => 'fk', 'ref' => 'products', 'required' => true, 'label' => 'Material'],
@@ -323,6 +365,9 @@ final class Registry
                 'received_quantity' => ['type' => 'integer', 'required' => true, 'min' => 1, 'max' => StockService::MAX_QUANTITY, 'label' => 'Quantity received', 'show' => 'lg'],
                 'quantity' => ['type' => 'integer', 'min' => 0, 'max' => StockService::MAX_QUANTITY, 'label' => 'Left',
                     'hint' => 'Empty: all of the quantity received.'],
+                'total_cost' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => LedgerService::MAX_AMOUNT,
+                    'label' => 'Total cost', 'show' => 'lg', 'money' => true,
+                    'hint' => 'What the delivery cost, from the supplier\'s invoice. It becomes an expense, owed until you record the payment.'],
                 'notes' => ['type' => 'textarea', 'show' => 'xl'],
             ],
         ],
@@ -338,6 +383,94 @@ final class Registry
                 'batch_id' => ['type' => 'fk', 'ref' => 'stock_batches', 'label' => 'Lot', 'depends' => 'product_id', 'on_delete' => 'set null',
                     'hint' => 'The lot number goes on the visit (for the pet passport and recalls).'],
                 'quantity' => ['type' => 'integer', 'required' => true, 'min' => 1, 'max' => StockService::MAX_QUANTITY, 'default' => 1],
+                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+            ],
+        ],
+        'services' => [
+            'label' => 'Services', 'singular' => 'Service', 'group' => 'accounting',
+            'pk' => 'service_id', 'prefix' => 'C', 'display' => 'name', 'detail' => 'price',
+            'fields' => [
+                'service_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
+                'name' => ['type' => 'text', 'required' => true],
+                'price' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => LedgerService::MAX_AMOUNT, 'required' => true,
+                    'money' => true, 'hint' => 'What it is charged at, VAT included. A bill can still change it.'],
+                'vat_rate' => ['type' => 'integer', 'min' => 0, 'max' => 100, 'default' => 24, 'label' => 'VAT rate (%)', 'show' => 'lg',
+                    'hint' => 'The VAT already inside the price.'],
+                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+            ],
+        ],
+        'charges' => [
+            'label' => 'Charges', 'singular' => 'Charge', 'group' => 'accounting', 'ledger' => true,
+            'menu' => false, // added on the visit's or the appointment's own card
+            'pk' => 'charge_id', 'prefix' => 'G', 'display' => 'description',
+            'validator' => ChargeService::class, // on a visit or an appointment, never both and never neither
+            'fields' => [
+                'charge_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
+                'record_id' => ['type' => 'fk', 'ref' => 'clinical_history', 'label' => 'Visit', 'show_parent' => 'patient_id'],
+                'appointment_id' => ['type' => 'fk', 'ref' => 'appointments', 'show' => 'xl', 'show_parent' => 'patient_id'],
+                'service_id' => ['type' => 'fk', 'ref' => 'services', 'label' => 'Service', 'on_delete' => 'set null', 'show' => 'lg',
+                    'hint' => 'From the price list; it fills in the description, the price and the VAT, which you can still change.'],
+                'description' => ['type' => 'text', 'required' => true],
+                'quantity' => ['type' => 'integer', 'required' => true, 'min' => 1, 'max' => StockService::MAX_QUANTITY, 'default' => 1, 'show' => 'md'],
+                'price' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => LedgerService::MAX_AMOUNT, 'required' => true,
+                    'label' => 'Price each', 'show' => 'md', 'money' => true, 'hint' => 'VAT included.'],
+                'vat_rate' => ['type' => 'integer', 'min' => 0, 'max' => 100, 'default' => 0, 'label' => 'VAT rate (%)', 'show' => 'xl'],
+                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+            ],
+        ],
+        'ledger_entries' => [
+            'label' => 'Income and expenses', 'singular' => 'Entry', 'group' => 'accounting',
+            'pk' => 'entry_id', 'prefix' => 'E', 'display' => 'description', 'detail' => 'entry_date',
+            // A payment is recorded on the entry's own card, so a «Related» column of
+            // links to a payments list adds a column and says nothing: what has been
+            // paid is already here, in Paid and Status.
+            'related' => false,
+            'validator' => LedgerService::class, // the category has to belong to the kind
+            'fields' => [
+                'entry_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
+                'kind' => ['type' => 'enum', 'required' => true, 'options' => ['income' => 'Income', 'expense' => 'Expense']],
+                'entry_date' => ['type' => 'date', 'required' => true, 'label' => 'Date'],
+                'category' => ['type' => 'enum', 'required' => true, 'show' => 'md', 'options' => [
+                    'services' => 'Services', 'products' => 'Products sold', 'income_other' => 'Other income',
+                    'materials' => 'Materials', 'rent' => 'Rent', 'salaries' => 'Salaries', 'utilities' => 'Utilities',
+                    'equipment' => 'Equipment', 'tax' => 'Taxes and duties', 'expense_other' => 'Other expenses']],
+                'description' => ['type' => 'text', 'required' => true],
+                'amount' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => LedgerService::MAX_AMOUNT, 'required' => true,
+                    'money' => true,
+                    'hint' => 'VAT included. On a visit\'s or a batch\'s own entry it is worked out from the charges or the delivery, and typing over it is undone the next time one of those changes.'],
+                'vat_amount' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => LedgerService::MAX_AMOUNT, 'label' => 'VAT',
+                    'money' => true, 'list' => false, 'hint' => 'The VAT inside the amount.'],
+                'paid_amount' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => LedgerService::MAX_AMOUNT, 'label' => 'Paid',
+                    'show' => 'lg', 'money' => true,
+                    'hint' => 'Payments change it by themselves; correct it only to put a mistake right.'],
+                'status' => ['type' => 'enum', 'required' => true, 'options' => [
+                    'unpaid' => 'Owed', 'partly' => 'Partly paid', 'paid' => 'Paid'],
+                    'hint' => 'Follows the payments by itself. It is what the lists show and filter by; every report works the amounts out instead, so correcting it by hand can never make a report wrong.'],
+                'owner_id' => ['type' => 'fk', 'ref' => 'owners', 'label' => 'Debtor', 'show' => 'md', 'show_contact' => true,
+                    'on_delete' => 'set null',
+                    'hint' => 'Who owes it — on income from a visit, the animal\'s owner.'],
+                'record_id' => ['type' => 'fk', 'ref' => 'clinical_history', 'label' => 'Visit', 'on_delete' => 'set null', 'show' => 'xl'],
+                'appointment_id' => ['type' => 'fk', 'ref' => 'appointments', 'on_delete' => 'set null', 'show' => 'xl'],
+                'batch_id' => ['type' => 'fk', 'ref' => 'stock_batches', 'label' => 'Batch', 'on_delete' => 'set null', 'show' => 'xl'],
+                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+            ],
+        ],
+        'payments' => [
+            'label' => 'Payments', 'singular' => 'Payment', 'group' => 'accounting', 'ledger' => true,
+            'menu' => false, // recorded on the entry it pays
+            'pk' => 'payment_id', 'prefix' => 'K', 'display' => 'paid_on',
+            // No validator: a payment larger than the bill is a deposit, which is a real
+            // thing, and what is owed is read as GREATEST(amount - paid_amount, 0), so it
+            // can never eat into another bill's debt (App\Repositories\AccountingRepository).
+            'fields' => [
+                'payment_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
+                'entry_id' => ['type' => 'fk', 'ref' => 'ledger_entries', 'required' => true, 'label' => 'Entry'],
+                'paid_on' => ['type' => 'date', 'required' => true, 'label' => 'Paid on'],
+                'amount' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0.01, 'max' => LedgerService::MAX_AMOUNT,
+                    'required' => true, 'money' => true],
+                'method' => ['type' => 'enum', 'required' => true, 'show' => 'md', 'options' => [
+                    'cash' => 'Cash', 'card' => 'Card', 'bank' => 'Bank transfer', 'write_off' => 'Written off', 'other' => 'Other'],
+                    'hint' => 'Written off closes a balance nobody is going to pay: it settles the entry and counts in no takings.'],
                 'notes' => ['type' => 'textarea', 'show' => 'xl'],
             ],
         ],

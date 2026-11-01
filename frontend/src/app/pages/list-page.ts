@@ -27,11 +27,17 @@ export class ListPage {
   protected table = computed(() => this.params().get('table') ?? '');
   protected m = computed(() => this.meta.table(this.table()));
   protected q = computed(() => this.query().get('q') ?? '');
+  /**
+   * What the list is narrowed to: a linked record by its ID, or one of an
+   * enum's own codes — the same rule the server keeps (RecordService::listOptions),
+   * so «only the ones still owed» is a question a list can be asked.
+   */
   protected filters = computed(() => {
     const out: Record<string, string> = {};
     for (const [c, f] of Object.entries(this.m()?.fields ?? {})) {
       const v = this.query().get(c);
-      if (f.type === 'fk' && v) out[c] = v;
+      if (!v) continue;
+      if (f.type === 'fk' || (f.type === 'enum' && f.options?.[v])) out[c] = v;
     }
     return out;
   });
@@ -56,9 +62,15 @@ export class ListPage {
       const filters = this.filters();
       const m = this.m();
       this.filterLabels.set({});
-      for (const [c, id] of Object.entries(filters)) {
-        this.meta.optionsFor(m!.fields[c].ref!).then(opts => {
-          this.filterLabels.update(l => ({ ...l, [c]: opts.find(o => o.id === id)?.label ?? id }));
+      for (const [c, value] of Object.entries(filters)) {
+        const field = m!.fields[c];
+        // An enum's label is already known; a linked record's name has to be fetched.
+        if (!field.ref) {
+          this.filterLabels.update(l => ({ ...l, [c]: this.meta.enumLabel(field, value) }));
+          continue;
+        }
+        this.meta.optionsFor(field.ref).then(opts => {
+          this.filterLabels.update(l => ({ ...l, [c]: opts.find(o => o.id === value)?.label ?? value }));
         });
       }
     });

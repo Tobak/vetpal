@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AccountingController;
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AttachmentController;
 use App\Http\Controllers\Api\AuthController;
@@ -161,6 +162,10 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     });
 
     Route::get('/stock/register', [StockController::class, 'register']);
+
+    // The clinic's own books: open to everyone in it, unlike VetPal's own bill.
+    Route::get('/accounting/report', [AccountingController::class, 'report']);
+    Route::get('/accounting/debtors', [AccountingController::class, 'debtors']);
 
     // A visit saved together with the materials used in it.
     Route::post('/visits', [VisitController::class, 'store']);

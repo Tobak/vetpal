@@ -30,6 +30,8 @@ export interface FieldMeta {
   default?: number;
   /** decimal: digits after the point. */
   decimals?: number;
+  /** decimal: an amount of money, so a list shows it as the language writes euro (see shared/money.ts). */
+  money?: boolean;
   /** A note under the field, in English (translated). */
   hint?: string;
   /** The form puts it under this folding headline (English, translated) instead of the fields a card always shows. */
@@ -61,8 +63,15 @@ export interface TableMeta {
   lookup?: boolean;
   /** false: left out of the main menu (still reachable from linked records). */
   menu?: boolean;
-  /** Its menu group (materials), apart from the main tables and reference lists. */
-  group?: 'stock';
+  /** Its menu group (materials, the books), apart from the main tables and reference lists. */
+  group?: 'stock' | 'accounting';
+  /**
+   * false: its list has no «Related» column. The child is recorded on the
+   * record's own card (an entry's payments), so a column of links to a list
+   * that is nearly always empty is noise — and the server reads no counts for
+   * one either.
+   */
+  related?: boolean;
   /** Only records with this status and a `future` time still ahead can be deleted. */
   deletable?: { status: string; future: string; message: string };
   /**
@@ -110,8 +119,13 @@ export class Meta {
     return this.tables()[name];
   }
 
-  /** The main tables (false), the reference lists (true: species, breeds) or a menu group ('stock': materials). */
-  names(which: boolean | 'stock'): string[] {
+  /**
+   * The main tables (false), the reference lists (true: species, breeds) or a
+   * menu group ('stock': materials, 'accounting': the books). A table in a
+   * group is in neither of the first two, which is what keeps it out of the
+   * main menu and off the dashboard's counters.
+   */
+  names(which: boolean | 'stock' | 'accounting'): string[] {
     return Object.entries(this.tables())
       .filter(([, m]) => typeof which === 'string' ? m.group === which : !m.group && !!m.lookup === which)
       .map(([n]) => n);

@@ -34,6 +34,12 @@ class RegistryTest extends TestCase
         foreach (Registry::TABLES as $table => $m) {
             $this->assertArrayHasKey($m['pk'], $m['fields'], $table);
             $this->assertArrayHasKey($m['display'], $m['fields'], $table);
+            // A 'detail' tells namesakes apart in a dropdown and 'detail_always'
+            // puts it on every option, so there has to be one to put there.
+            if (isset($m['detail'])) {
+                $this->assertArrayHasKey($m['detail'], $m['fields'], $table);
+            }
+            $this->assertTrue(! isset($m['detail_always']) || isset($m['detail']), "$table: detail_always without a detail");
             $this->assertMatchesRegularExpression('/^[A-Z]$/', $m['prefix'], $table);
             $prefixes[] = $m['prefix'];
         }
@@ -44,9 +50,15 @@ class RegistryTest extends TestCase
     {
         $this->assertSame(['appointments' => 'patient_id', 'clinical_history' => 'patient_id', 'reminders' => 'patient_id', 'medications' => 'patient_id'], Registry::children('patients'));
         $this->assertSame(['breeds' => 'species_id', 'patients' => 'species_id'], Registry::children('species'));
-        $this->assertSame(['medications' => 'record_id', 'stock_usage' => 'record_id'], Registry::children('clinical_history'));
+        $this->assertSame(['medications' => 'record_id', 'stock_usage' => 'record_id',
+            'charges' => 'record_id', 'ledger_entries' => 'record_id'], Registry::children('clinical_history'));
         $this->assertSame(['stock_batches' => 'product_id', 'stock_usage' => 'product_id'], Registry::children('products'));
         $this->assertSame([], Registry::children('stock_usage'));
+        // The books: an owner's account hangs off them, and an entry's payments off it.
+        // A charge belongs to the visit or appointment it was run up on, not to the
+        // entry, which is the rollup of them — as products.stock is of its uses.
+        $this->assertSame(['patients' => 'owner_id', 'ledger_entries' => 'owner_id'], Registry::children('owners'));
+        $this->assertSame(['payments' => 'entry_id'], Registry::children('ledger_entries'));
     }
 
     /**
@@ -112,6 +124,67 @@ class RegistryTest extends TestCase
         $this->assertSame('weird', Registry::enumLabel($status, 'weird'));
         app()->setLocale('en');
         $this->assertSame('No-show', Registry::enumLabel($status, 'no_show'));
+    }
+
+    public function test_every_registry_string_is_in_the_browsers_dictionaries(): void
+    {
+        // /api/meta hands the browser the Registry in English, so every label,
+        // hint and option a form or a list draws is translated by
+        // frontend/src/app/core/lang-{el,es,it}.ts — not by backend/lang/*.json,
+        // which only covers what the server itself says. The two halves are
+        // written by hand and apart, and the books' forms came out in English
+        // because the metadata strings went into one and not the other.
+        app()->setLocale('en');
+        $want = [];
+        foreach (Registry::TABLES as $table => $m) {
+            $want[$m['singular']] = $table;
+            $want['New '.$m['singular']] = $table;    // the heading of a new record's card
+            $want['Edit '.$m['singular']] = $table;
+            foreach ($m['fields'] as $col => $f) {
+                $want[Registry::fieldLabel($table, $col)] = $table;
+                if (isset($f['hint'])) {
+                    $want[$f['hint']] = $table;
+                }
+                foreach ($f['options'] ?? [] as $option) {
+                    $want[$option] = $table;
+                }
+            }
+        }
+
+        foreach (['el', 'es', 'it'] as $lang) {
+            $keys = $this->dictionary($lang);
+            $missing = [];
+            foreach ($want as $string => $table) {
+                if (! isset($keys[$string])) {
+                    $missing[] = "$table: $string";
+                }
+            }
+            // A list is headed by 'table:Label' where one table's plural differs
+            // from another's (Species), else by the label itself.
+            foreach (Registry::TABLES as $table => $m) {
+                if (! isset($keys[$m['label']]) && ! isset($keys['table:'.$m['label']])) {
+                    $missing[] = "$table: {$m['label']}";
+                }
+            }
+            $this->assertSame([], $missing, "lang-$lang.ts is missing ".count($missing).' Registry strings');
+        }
+    }
+
+    /** The keys of a frontend dictionary, as the browser would read them. */
+    private function dictionary(string $lang): array
+    {
+        $file = base_path("../frontend/src/app/core/lang-$lang.ts");
+        $this->assertFileExists($file);
+        preg_match_all('/^  "((?:[^"\\\\]|\\\\.)*)":/m', (string) file_get_contents($file), $found);
+        $keys = [];
+        foreach ($found[1] as $key) {
+            // The dictionaries are TypeScript, so a key may carry JSON's own
+            // needless escapes ("date\/time") — the same string to a browser.
+            $keys[str_replace(['\\/', '\\"'], ['/', '"'], $key)] = true;
+        }
+        $this->assertGreaterThan(700, count($keys), "lang-$lang.ts: did the file's layout change?");
+
+        return $keys;
     }
 
     public function test_check_identifiers_accepts_the_registry(): void
