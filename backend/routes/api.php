@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\MetaController;
 use App\Http\Controllers\Api\NotifyController;
 use App\Http\Controllers\Api\OwnerEmailController;
+use App\Http\Controllers\Api\OwnerMessageController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\RecordController;
 use App\Http\Controllers\Api\StatusController;
@@ -114,6 +115,9 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
 
     // Sending an owner the link that confirms their email address again (their card's own button).
     Route::post('/owners/{id}/email-confirmation', [OwnerEmailController::class, 'send']);
+    // The clinic's own words to one owner, from the owner's card: not a /notify route,
+    // since it tells them about no record and marks nothing as told. Email only.
+    Route::post('/owners/{id}/message', [OwnerMessageController::class, 'send']);
 
     // Messages to whoever runs VetPal (suggestions, problems…), and the answers.
     Route::get('/support', [MessageController::class, 'index']);

@@ -186,7 +186,12 @@ th.sorted > a { color: var(--fg); }
 .howto { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 @media (min-width: 992px) {
   .howto { grid-template-columns: 15rem minmax(0, 1fr); align-items: start; }
-  .howto-toc { position: sticky; top: 5rem; }
+  /* Eighteen sections are taller than the screen, so the sticky box is kept
+     inside it and the list scrolls within: the Contents heading stays put and
+     the last sections are reachable. The list itself needs min-height: 0, or
+     a flex item refuses to shrink below its content and nothing scrolls. */
+  .howto-toc { position: sticky; top: 5rem; display: flex; flex-direction: column; max-height: calc(100vh - 6.5rem); }
+  .howto-toc ol { min-height: 0; overflow-y: auto; }
 }
 .howto-toc { padding: 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
 .howto-toc ol { margin: .5rem 0 0; padding-left: 1.3rem; }
