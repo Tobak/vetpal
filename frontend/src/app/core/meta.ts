@@ -131,6 +131,17 @@ export class Meta {
       .map(([n]) => n);
   }
 
+  /**
+   * Which of the three worlds the table belongs to — the clinical records, the
+   * materials or the books — as a word a page heading's marker class is built
+   * from. The menu group, never the table itself: the heading already names
+   * the table, while this answers «am I in the books or in the animal's
+   * folder», which a card's own fields look the same in either way.
+   */
+  groupOf(table: string): 'clinic' | 'stock' | 'accounting' {
+    return this.table(table)?.group ?? 'clinic';
+  }
+
   tableLabel(table: string): string {
     return this.i18n.tableName(this.table(table)?.label ?? table);
   }

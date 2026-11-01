@@ -1,6 +1,6 @@
 @if (m(); as m) {
   <div class="toolbar">
-    <h1 class="h3">
+    <h1 [class]="'h3 page-group group-' + meta.groupOf(table())">
       {{ meta.tableLabel(table()) }}
       @if (shown(); as s) {
         <small>{{ s.shown < s.total ? i18n.t('showing %d of %d', s.shown, s.total) : '(' + s.total + ')' }}</small>

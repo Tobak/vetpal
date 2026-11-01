@@ -89,6 +89,18 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 .lang-switch .dropdown-item.active { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
 .lang-switch svg { width: 24px; height: 16px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); display: block; }
 
+/* Which of the three worlds a page belongs to: the clinical records, the materials
+   (Υλικά) or the books (Έσοδα/Έξοδα) — a thin bar down the left of its heading. By
+   menu group and never by table: the heading already names the table, and a colour
+   per table would spend the one signal the badges (due today / in 2 days / later),
+   the money figures and the flash bar need. The three hues are used nowhere else in
+   the app, so none of them can be read as a status; the clinical records, being home,
+   keep the brand's own teal. */
+.page-group { padding-left: .65rem; border-left: 3px solid var(--group); }
+.group-clinic { --group: var(--accent); }
+.group-stock { --group: #3f5a8f; }
+.group-accounting { --group: #6b4a86; }
+
 /* Page toolbars */
 .toolbar { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin-bottom: 1rem; }
 .toolbar h1, .toolbar h2 { margin: 0; flex: 1 1 auto; }

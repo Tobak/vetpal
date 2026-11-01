@@ -78,7 +78,7 @@ interface Report {
   imports: [RouterLink, DatePicker, MoneyChart],
   template: `
     <div class="toolbar">
-      <h1 class="h3">{{ i18n.t('Income and expenses') }}</h1>
+      <h1 class="h3 page-group group-accounting">{{ i18n.t('Income and expenses') }}</h1>
       @if (data(); as d) {
         <div class="d-flex flex-wrap align-items-center gap-2 no-print">
           <app-date-picker [small]="true" [required]="true" [value]="d.from"

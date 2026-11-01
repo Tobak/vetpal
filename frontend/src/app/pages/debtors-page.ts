@@ -36,7 +36,7 @@ interface Debtors {
   imports: [RouterLink],
   template: `
     <div class="toolbar">
-      <h1 class="h3">{{ i18n.t('Debtors') }}</h1>
+      <h1 class="h3 page-group group-accounting">{{ i18n.t('Debtors') }}</h1>
       @if (data(); as d) {
         <div class="d-flex flex-wrap align-items-center gap-2 no-print">
           <a class="btn btn-outline-secondary btn-sm" routerLink="/accounting/report">{{ i18n.t('Income and expenses') }}</a>

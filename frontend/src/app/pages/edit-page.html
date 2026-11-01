@@ -1,5 +1,5 @@
 @if (m(); as m) {
-  <h1 class="h3">
+  <h1 [class]="'h3 page-group group-' + meta.groupOf(table())">
     {{ title() }}
     @if (stored(); as s) {
       <small>{{ s[m.display] }}</small>
