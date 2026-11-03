@@ -15,7 +15,7 @@ export interface HowToSection {
  * Bumped whenever the screenshots are retaken: the files are copied by the
  * build without content hashes, so their links carry this instead.
  */
-export const HOW_TO_SHOTS_VERSION = 4;
+export const HOW_TO_SHOTS_VERSION = 5;
 
 /** Greek screenshots for the Greek guide; the others show the English interface. */
 export function shotUrl(lang: Lang, name: string): string {
@@ -30,8 +30,9 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       intro: 'VetPal opens on the dashboard. Everything else is in the menu at the top; on a phone or small screen it folds into the ☰ button.',
       steps: [
         'Calendar: the week\'s appointments, by vet.',
-        'Owners, Patients, Vets and Reminders: the clinic\'s lists. Click a record\'s name or code (or the pencil icon) to open its card, a linked record\'s name (a patient\'s owner) to open that one, and + New to add one.',
+        'Owners, Patients and Reminders: the clinic\'s lists. Click a record\'s name or code (or the pencil icon) to open its card, a linked record\'s name (a patient\'s owner) to open that one, and + New to add one.',
         'Species and Breeds: the reference lists used on patients.',
+        'Clinic: the practice itself — the Vets who work in it, and the Rooms appointments are booked into.',
         'Materials: stock, batches and the controlled-drugs register.',
         'Import: bring in clients, pets and more from another program or from Excel.',
         'pet.gov.gr ↗ (top right): the National Companion Animal Registry\'s sign-in for vets, in a new tab.',
@@ -64,12 +65,17 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'Open Calendar. Use ‹ Today › or the date box to change week, and the vet list to see one vet only.',
         'Click an empty slot to book an appointment at that time, or use + New appointment.',
-        'In the form choose the patient (type part of its name or its owner\'s), the vet, the times and the reason, then Save.',
+        'In the form choose the patient (type part of its name or its owner\'s), the vet, the room, the times and the reason, then Save.',
+        'Rooms: every appointment is in one. A clinic starts with a single room, so there is nothing to choose and nothing to see. Open Clinic ▸ Rooms to rename it — «Surgery», «Room 2» — or to add another; from then on the calendar gets a room list beside the vet one, every card says which room it is in, and a new appointment is offered the room you are looking at. In the Rooms list, Appointments beside a room opens the calendar on that room, and the room\'s own card has Open in Calendar for the same thing.',
         'Drag a scheduled appointment to move it; drag its bottom edge to make it longer or shorter.',
         'Click an appointment to edit it or change its status (Completed, Cancelled, No-show).',
         'On a saved appointment\'s card, Open in Calendar opens the week it belongs to — useful when you got there from a patient or a list.',
       ],
-      tips: ['Only scheduled appointments that haven\'t started yet can be deleted; the others are kept as the clinic\'s record.'],
+      tips: [
+        'Only scheduled appointments that haven\'t started yet can be deleted; the others are kept as the clinic\'s record.',
+        'Booking a room that is already taken at that hour is allowed — a quick nail clip during a long surgery is a real day — and VetPal only says so in amber: «Room «Surgery» is taken 10:00–10:30 (Luna)».',
+        'The first room is the one VetPal falls back to, so it is never deleted — not by the Delete button and not by merging it into another; renaming it is an ordinary edit, and «Surgery» is the same room. Every room added after it goes as usual, and deleting one leaves its appointments standing, without a room, until the next save asks for one. Two rooms entered by mistake are merged on the room\'s own card, into the first one.',
+      ],
       shots: [
         { name: 'calendar', caption: 'The weekly calendar.' },
         { name: 'appointment-new', caption: 'A new appointment: only valid times are offered.' },
@@ -184,7 +190,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
     },
     {
       id: 'notify', title: 'Telling the owners',
-      intro: 'VetPal tells an animal\'s owner about an appointment or a reminder by SMS or by email — one at a time, or everyone due that day at once.',
+      intro: 'VetPal tells an animal\'s owner about an appointment or a reminder by SMS or by email — one at a time, or everyone due that day at once. You can also write an owner a message of your own.',
       steps: [
         'On the dashboard every notification and every upcoming appointment has two small buttons, SMS and email. Click one and that owner is told about that one thing. On the calendar the same two buttons sit on the appointment\'s card, and on the appointment\'s own page they are under Tell the owner, with the pet, the owner and the time they are about.',
         'Once an owner has been told, the button becomes a ✓ — the time is in its tooltip — with Resend beside it, so the same message is never sent again by accident.',
@@ -194,6 +200,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Tell the owners, at the top of the dashboard, writes to everyone at once: one message per owner not told yet — the appointments of the day shown and the reminders due in the next 5 days. Each button says how many messages that is before you press it, and asks once more.',
         'Tick Write the other way… and the owners that channel can\'t reach are written to the other way; the numbers on the two buttons change with the box.',
         'Cancelling an appointment, or deleting one, offers to tell the owner that it is off — By SMS, By email, or both. The boxes start empty and only the ways that can still reach that owner are offered.',
+        'Write to the owner, on the owner\'s own card, is a message of your own: a Subject, the Message itself, and Send email. It goes out in your clinic\'s name and with your own address to reply to, and VetPal adds only one line saying why it arrived. The boxes empty themselves once it has gone; a message the mail server refuses leaves what you wrote where it is.',
       ],
       tips: [
         'Only an owner who has already been told about the appointment is asked about when it is called off: there is no point telling them it is off if they never heard it was on.',
@@ -202,6 +209,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Each SMS comes off the ones you have ordered (Profile → SMS) and the message says how many are left; email costs nothing. If they run out part-way through, the rest are left unsent and VetPal says so.',
         'The email really goes out, under your clinic\'s name and with your own address to reply to. SMS don\'t leave yet: VetPal counts one and marks the row with the time, and the same button will send it once the service is connected.',
         'A confirmation link works once and lasts 7 days; ask for a new one from the owner\'s card if it has gone stale. An import brings addresses in unconfirmed and writes to nobody — send the link from the card of each owner you want to email.',
+        'A message of your own is about nothing in particular, so there is no ✓, no Resend and nothing to count: two messages are two messages. The part is drawn only for an owner who has an address at all, and until they have confirmed it, it says so in place of the boxes.',
       ],
       shots: [
         { name: 'owner-email', caption: 'An owner\'s card: whether they have confirmed their email address.' },
@@ -303,17 +311,23 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Your details: your name or the clinic\'s. The email you sign in with is not changed here — write to us and we change it for you.',
         'Password: your current one, then the new one twice. At least 10 characters with upper and lower case and a number, and not a password that has turned up in a known leak. Changing it signs you out on every other device.',
         'Language: the language VetPal opens in on any device you sign in on.',
-        'Space: how much your files take of what you have. Drag Room for your files to take on more, in blocks of 50 GB — the plan, the extra space and the monthly rate follow the slider, so what it costs is plain before you save, and you are asked once more.',
-        'SMS: how many you have left to send, and the packages to order (100, 500 or 1000). They are not part of the plan and the ones you don\'t send never expire.',
-        'What you pay: what the period running comes to if nothing changes. See every period → opens them all, each with its plan, its space and its SMS.',
+        'Try VetPal free for a month: above the plans, while your clinic has not taken one yet. The trial carries everything the Clinic plan does — DICOM and materials included — for nothing, with 2 GB for your files, and it ends by itself a month from the day you start it. Start the trial asks once, because a clinic has one and only one. Everything you enter during it is yours: choose a plan before the last day and you go on without a break.',
+        'Plan: the plan you are on, and the ones you can move to with what each costs, the room it comes with and what it adds over the others. Move to Clinic opens a payment page: a new charging period starts today and you pay the whole of it there, so the plan changes once the payment goes through — and the plan you are leaving is charged only for the days you used it.',
+        'Moving to a smaller plan says first what you give up. If your files take more room than that plan comes with, the move takes on the extra space they need in the same payment, €4 a month for every 50 GB, and the card says so before you go to the payment page. Nothing of yours is ever deleted, whatever plan you are on.',
+        'Leaving for good? Cancel the subscription, under the plans, and it ends on the last day of the charging period you have already paid for: you keep working until then and nothing more is charged after it. Your records and files are kept for 60 days from that day and are deleted after it, so use Download everything before you go — once it has ended there is no way to them but coming back on a plan. You can press Keep my subscription any day until it ends, and nothing will have happened.',
+        'Space: how much your files take of what you have. Drag Room for your files to take on more, in blocks of 50 GB — the plan, the extra space and the monthly rate follow the slider, so what it costs is plain before you take it on. Take on the space opens a payment page: you pay the rest of the charging period that is running, the space is added once the payment goes through, and from the next period it is part of your monthly rate.',
+        'SMS: how many you have left to send, and the packages to order (100, 500 or 1000). They are not part of the plan and the ones you don\'t send never expire. Choosing a package opens a payment page; the SMS are added to your account once the payment goes through, and nothing is added if you go back instead.',
+        'What you pay: what the period running comes to if nothing changes, and What you will be charged next month under it — the plan and the space you hold now, a whole month of each. See every period → opens them all, each with its plan, its space and its SMS. There is no next month to show once your subscription is ending.',
       ],
       tips: [
-        'A charging period starts the day a plan is entered and lasts a month — not a calendar month. The plan is charged whole, your space counts for as long as you have it, and SMS fall in the period you order them.',
-        'Prices are without VAT and nothing is charged automatically: we get in touch first.',
+        'A charging period starts the day a plan is entered and lasts a month — not a calendar month. The plan is charged whole, your extra space by whole months (only the month you take it on in is charged in part), and SMS fall in the period you order them. Moving to another plan ends the period running there and then and starts a month of the new plan, so a period is always on one plan.',
+        'Prices are without VAT. The payment page is a stand-in for now: no card is charged and nothing you type into it leaves your browser. Nothing is really invoiced yet either — What you pay is what a period would come to.',
         'Space you have taken on and SMS you have ordered can\'t be given back from here — write to us and we take them off.',
         'When the space is full no more files can be uploaded; the dashboard warns you before that, with a link to ask for more.',
       ],
       shots: [
+        { name: 'plan', caption: 'The plans on offer, with what moving to one would cost.' },
+        { name: 'cancel', caption: 'Leaving: the day it ends, and what is kept until when.' },
         { name: 'account', caption: 'Space, with the monthly rate following the slider.' },
         { name: 'bills', caption: 'What you pay: every charging period.' },
       ],
@@ -343,8 +357,9 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       intro: 'Το VetPal ανοίγει στον Πίνακα ελέγχου. Όλα τα υπόλοιπα βρίσκονται στο μενού επάνω· σε κινητό ή μικρή οθόνη συμπτύσσεται στο κουμπί ☰.',
       steps: [
         'Ημερολόγιο: τα ραντεβού της εβδομάδας, ανά κτηνίατρο.',
-        'Ιδιοκτήτες, Ασθενείς, Κτηνίατροι και Υπενθυμίσεις: οι λίστες της κλινικής. Κάντε κλικ στο όνομα ή στον κωδικό μιας εγγραφής (ή στο μολύβι) για να ανοίξετε την καρτέλα της, στο όνομα μιας συνδεδεμένης εγγραφής (τον ιδιοκτήτη ενός ασθενούς) για να ανοίξετε εκείνη, και στο + Νέα εγγραφή για να προσθέσετε.',
+        'Ιδιοκτήτες, Ασθενείς και Υπενθυμίσεις: οι λίστες της κλινικής. Κάντε κλικ στο όνομα ή στον κωδικό μιας εγγραφής (ή στο μολύβι) για να ανοίξετε την καρτέλα της, στο όνομα μιας συνδεδεμένης εγγραφής (τον ιδιοκτήτη ενός ασθενούς) για να ανοίξετε εκείνη, και στο + Νέα εγγραφή για να προσθέσετε.',
         'Είδη και Ράτσες: οι λίστες αναφοράς για τους ασθενείς.',
+        'Κτηνιατρείο: το κτηνιατρείο το ίδιο — οι Κτηνίατροι που δουλεύουν σε αυτό και οι Αίθουσες στις οποίες κλείνονται τα ραντεβού.',
         'Υλικά: απόθεμα, παρτίδες και το βιβλίο ελεγχόμενων φαρμάκων.',
         'Εισαγωγή: φέρτε πελάτες, ζώα και άλλα από άλλο πρόγραμμα ή από Excel.',
         'pet.gov.gr ↗ (επάνω δεξιά): η είσοδος κτηνιάτρων του Εθνικού Μητρώου Ζώων Συντροφιάς, σε νέα καρτέλα.',
@@ -377,12 +392,17 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'Ανοίξτε το Ημερολόγιο. Με τα ‹ Σήμερα › ή το πεδίο ημερομηνίας αλλάζετε εβδομάδα, και με τη λίστα κτηνιάτρων βλέπετε έναν μόνο.',
         'Κάντε κλικ σε κενό διάστημα για ραντεβού εκείνη την ώρα, ή πατήστε + Νέο ραντεβού.',
-        'Στη φόρμα επιλέξτε τον ασθενή (γράψτε μέρος του ονόματός του ή του ιδιοκτήτη), τον κτηνίατρο, τις ώρες και την αιτία, και πατήστε Αποθήκευση.',
+        'Στη φόρμα επιλέξτε τον ασθενή (γράψτε μέρος του ονόματός του ή του ιδιοκτήτη), τον κτηνίατρο, την αίθουσα, τις ώρες και την αιτία, και πατήστε Αποθήκευση.',
+        'Αίθουσες: κάθε ραντεβού γίνεται σε μία. Το κτηνιατρείο ξεκινά με μία μόνο αίθουσα, οπότε δεν υπάρχει τίποτα να επιλέξετε και τίποτα να δείτε. Ανοίξτε Κτηνιατρείο ▸ Αίθουσες για να τη μετονομάσετε — «Χειρουργείο», «Αίθουσα 2» — ή για να προσθέσετε άλλη· από εκεί και πέρα το ημερολόγιο αποκτά λίστα αιθουσών δίπλα σε αυτήν των κτηνιάτρων, κάθε κάρτα λέει σε ποια αίθουσα είναι, και σε νέο ραντεβού προτείνεται η αίθουσα που βλέπετε. Στη λίστα Αίθουσες, το Ραντεβού δίπλα σε μια αίθουσα ανοίγει το ημερολόγιο σε αυτήν, και η καρτέλα της αίθουσας έχει το Άνοιγμα στο ημερολόγιο για το ίδιο.',
         'Σύρετε ένα προγραμματισμένο ραντεβού για να το μετακινήσετε· σύρετε την κάτω άκρη του για να αλλάξετε τη διάρκεια.',
         'Κάντε κλικ σε ένα ραντεβού για επεξεργασία ή αλλαγή κατάστασης (Ολοκληρώθηκε, Ακυρώθηκε, Δεν προσήλθε).',
         'Στην καρτέλα ενός αποθηκευμένου ραντεβού, το Άνοιγμα στο ημερολόγιο ανοίγει την εβδομάδα στην οποία ανήκει — χρήσιμο όταν ήρθατε από έναν ασθενή ή μια λίστα.',
       ],
-      tips: ['Διαγράφονται μόνο προγραμματισμένα ραντεβού που δεν έχουν αρχίσει· τα υπόλοιπα μένουν ως αρχείο της κλινικής.'],
+      tips: [
+        'Διαγράφονται μόνο προγραμματισμένα ραντεβού που δεν έχουν αρχίσει· τα υπόλοιπα μένουν ως αρχείο της κλινικής.',
+        'Δύο ραντεβού στην ίδια αίθουσα την ίδια ώρα επιτρέπονται — ένα γρήγορο κόψιμο νυχιών μέσα σε μια μεγάλη επέμβαση είναι πραγματική μέρα — και το VetPal απλώς σας το λέει με κεχριμπαρένιο μήνυμα: «Η αίθουσα «Χειρουργείο» είναι κατειλημμένη 10:00–10:30 (Λούνα)».',
+        'Η πρώτη αίθουσα είναι αυτή στην οποία καταλήγει ένα ραντεβού όταν δεν επιλεγεί άλλη, γι᾽ αυτό δεν διαγράφεται ποτέ — ούτε με το κουμπί Διαγραφή ούτε με συγχώνευσή της σε άλλη· η μετονομασία της είναι απλή επεξεργασία, και το «Χειρουργείο» είναι η ίδια αίθουσα. Όποια αίθουσα προσθέσετε μετά διαγράφεται κανονικά, και τα ραντεβού της μένουν, χωρίς αίθουσα, ώσπου η επόμενη αποθήκευση να ζητήσει μία. Δύο αίθουσες που καταχωρίστηκαν από λάθος συγχωνεύονται από την καρτέλα της αίθουσας, μέσα στην πρώτη.',
+      ],
       shots: [
         { name: 'calendar', caption: 'Το εβδομαδιαίο ημερολόγιο.' },
         { name: 'appointment-new', caption: 'Νέο ραντεβού: προσφέρονται μόνο έγκυρες ώρες.' },
@@ -497,7 +517,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
     },
     {
       id: 'notify', title: 'Ενημέρωση ιδιοκτητών',
-      intro: 'Το VetPal ενημερώνει τον ιδιοκτήτη του ζώου για ένα ραντεβού ή μια υπενθύμιση με SMS ή με email — έναν κάθε φορά, ή όλους μαζί για την ημέρα.',
+      intro: 'Το VetPal ενημερώνει τον ιδιοκτήτη του ζώου για ένα ραντεβού ή μια υπενθύμιση με SMS ή με email — έναν κάθε φορά, ή όλους μαζί για την ημέρα. Μπορείτε επίσης να γράψετε σε έναν ιδιοκτήτη ένα δικό σας μήνυμα.',
       steps: [
         'Στον πίνακα ελέγχου κάθε υπενθύμιση και κάθε επόμενο ραντεβού έχουν δύο μικρά κουμπιά, SMS και email. Πατήστε ένα και ο ιδιοκτήτης ενημερώνεται γι’ αυτό και μόνο. Στο ημερολόγιο τα ίδια δύο κουμπιά βρίσκονται πάνω στην κάρτα του ραντεβού, και στη σελίδα του ίδιου του ραντεβού είναι κάτω από την Ενημέρωση ιδιοκτήτη, με το ζώο, τον ιδιοκτήτη και την ώρα που αφορούν.',
         'Μόλις ο ιδιοκτήτης ενημερωθεί, το κουμπί γίνεται ✓ — η ώρα φαίνεται στη βοήθεια — με το Ξανά δίπλα του, ώστε το ίδιο μήνυμα να μη σταλεί δεύτερη φορά κατά λάθος.',
@@ -507,6 +527,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Η Ενημέρωση ιδιοκτητών, στην κορυφή του πίνακα ελέγχου, γράφει σε όλους μαζί: ένα μήνυμα για κάθε ιδιοκτήτη που δεν έχει ενημερωθεί — τα ραντεβού της ημέρας που βλέπετε και οι υπενθυμίσεις των επόμενων 5 ημερών. Κάθε κουμπί λέει πόσα μηνύματα είναι αυτά πριν το πατήσετε, και ρωτά μία φορά ακόμα.',
         'Τσεκάρετε το Με τον άλλο τρόπο… και σε όσους ιδιοκτήτες δεν φτάνει αυτός ο τρόπος γράφουμε με τον άλλο· οι αριθμοί στα δύο κουμπιά αλλάζουν μαζί με το κουτάκι.',
         'Όταν ακυρώνετε ή διαγράφετε ένα ραντεβού, το VetPal προτείνει να ενημερωθεί ο ιδιοκτήτης ότι ακυρώνεται — Με SMS, Με email ή και τα δύο. Τα κουτάκια είναι αρχικά κενά και προσφέρονται μόνο οι τρόποι που φτάνουν ακόμα σ’ αυτόν.',
+        'Το Μήνυμα στον ιδιοκτήτη, στην καρτέλα του ίδιου του ιδιοκτήτη, είναι ένα δικό σας μήνυμα: ένα Θέμα, το Μήνυμα και η Αποστολή email. Φεύγει με το όνομα του κτηνιατρείου σας και με τη δική σας διεύθυνση για απάντηση, και το VetPal προσθέτει μόνο μια γραμμή που λέει γιατί έφτασε. Μόλις σταλεί, τα κουτιά αδειάζουν· αν το μήνυμα δεν γίνει δεκτό, ό,τι γράψατε μένει εκεί.',
       ],
       tips: [
         'Για την ακύρωση ρωτάμε μόνο όταν ο ιδιοκτήτης έχει ήδη ενημερωθεί για το ραντεβού: δεν έχει νόημα να του πούμε ότι ακυρώνεται, αν δεν έμαθε ποτέ ότι είχε οριστεί.',
@@ -515,6 +536,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Κάθε SMS αφαιρείται από όσα έχετε παραγγείλει (Προφίλ → SMS) και το μήνυμα λέει πόσα μένουν· το email δεν κοστίζει. Αν τελειώσουν στη μέση, τα υπόλοιπα δεν στέλνονται και το VetPal σας το λέει.',
         'Το email φεύγει πραγματικά, με το όνομα του κτηνιατρείου σας και με τη δική σας διεύθυνση για απάντηση. Τα SMS δεν φεύγουν ακόμα: το VetPal μετρά ένα και σημειώνει την ώρα στην εγγραφή, και το ίδιο κουμπί θα το στέλνει μόλις συνδεθεί η υπηρεσία.',
         'Ο σύνδεσμος επιβεβαίωσης λειτουργεί μία φορά και ισχύει 7 ημέρες· αν περάσει, στείλτε νέον από την καρτέλα του ιδιοκτήτη. Η εισαγωγή από άλλο πρόγραμμα φέρνει τις διευθύνσεις ανεπιβεβαίωτες και δεν γράφει σε κανέναν — στείλτε τον σύνδεσμο από την καρτέλα κάθε ιδιοκτήτη στον οποίο θέλετε να στέλνετε email.',
+        'Το δικό σας μήνυμα δεν αφορά κάποια εγγραφή, οπότε δεν υπάρχει ✓, ούτε Ξανά, ούτε κάτι να μετρηθεί: δύο μηνύματα είναι δύο μηνύματα. Το τμήμα εμφανίζεται μόνο σε ιδιοκτήτη που έχει διεύθυνση, και όσο δεν την έχει επιβεβαιώσει, στη θέση των κουτιών το λέει.',
       ],
       shots: [
         { name: 'owner-email', caption: 'Η καρτέλα ιδιοκτήτη: αν έχει επιβεβαιώσει τη διεύθυνση email του.' },
@@ -616,17 +638,23 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Τα στοιχεία σας: το όνομά σας ή του ιατρείου. Το email με το οποίο συνδέεστε δεν αλλάζει από εδώ — γράψτε μας και το αλλάζουμε εμείς.',
         'Κωδικός: ο τρέχων και μετά ο νέος δύο φορές. Τουλάχιστον 10 χαρακτήρες με κεφαλαία, πεζά και αριθμό, και όχι κωδικός που έχει εμφανιστεί σε γνωστή διαρροή. Η αλλαγή σας αποσυνδέει από κάθε άλλη συσκευή.',
         'Γλώσσα: η γλώσσα με την οποία ανοίγει το VetPal σε όποια συσκευή συνδεθείτε.',
-        'Χώρος: πόσο καταλαμβάνουν τα αρχεία σας από όσο έχετε. Σύρετε τον Χώρο για τα αρχεία σας για να πάρετε περισσότερο, σε πακέτα 50 GB — το πλάνο, ο επιπλέον χώρος και η μηνιαία χρέωση ακολουθούν τον δείκτη, ώστε το κόστος να φαίνεται πριν την αποθήκευση, και ρωτάμε μία φορά ακόμα.',
-        'SMS: πόσα σας μένουν για αποστολή και τα πακέτα που μπορείτε να παραγγείλετε (100, 500 ή 1000). Δεν περιλαμβάνονται στο πλάνο και όσα δεν στείλετε δεν λήγουν ποτέ.',
-        'Τι πληρώνετε: πόσο βγάζει η τρέχουσα περίοδος αν δεν αλλάξει κάτι. Το Δείτε κάθε περίοδο → τις ανοίγει όλες, με το πλάνο, τον χώρο και τα SMS της καθεμιάς.',
+        'Δοκιμάστε το VetPal δωρεάν για έναν μήνα: πάνω από τα πλάνα, όσο το κτηνιατρείο σας δεν έχει πάρει ακόμα δοκιμή. Η δοκιμή έχει ό,τι και το πλάνο Clinic — DICOM και Υλικά μέσα — χωρίς χρέωση, με 2 GB για τα αρχεία σας, και λήγει μόνη της έναν μήνα από την ημέρα που θα την ξεκινήσετε. Η Έναρξη δοκιμής ρωτάει μία φορά, γιατί κάθε κτηνιατρείο έχει μία και μόνο. Ό,τι καταχωρίσετε στη διάρκειά της είναι δικό σας: επιλέξτε πλάνο πριν την τελευταία ημέρα και συνεχίζετε χωρίς διακοπή.',
+        'Πλάνο: το πλάνο στο οποίο βρίσκεστε και εκείνα στα οποία μπορείτε να μετακινηθείτε, με την τιμή του καθενός, τον χώρο που δίνει και τι προσθέτει σε σχέση με τα άλλα. Η Μετάβαση στο Clinic ανοίγει μια σελίδα πληρωμής: ξεκινά σήμερα νέα περίοδος χρέωσης και εκεί την πληρώνετε ολόκληρη, άρα το πλάνο αλλάζει μόλις ολοκληρωθεί η πληρωμή — και το πλάνο που αφήνετε χρεώνεται μόνο για τις ημέρες που το χρησιμοποιήσατε.',
+        'Η μετάβαση σε μικρότερο πλάνο λέει πρώτα τι χάνετε. Αν τα αρχεία σας πιάνουν περισσότερο χώρο από όσον δίνει εκείνο το πλάνο, η μετάβαση κατοχυρώνει στην ίδια πληρωμή τον επιπλέον χώρο που χρειάζονται, €4 τον μήνα για κάθε 50 GB, και η κάρτα το λέει πριν πάτε στη σελίδα πληρωμής. Τίποτα δικό σας δεν διαγράφεται ποτέ, σε όποιο πλάνο και να είστε.',
+        'Φεύγετε οριστικά; Η Διακοπή της συνδρομής, κάτω από τα πλάνα, ισχύει από την τελευταία ημέρα της περιόδου χρέωσης που έχετε ήδη πληρώσει: δουλεύετε κανονικά μέχρι τότε και μετά δεν χρεώνεται τίποτα άλλο. Οι εγγραφές και τα αρχεία σας διατηρούνται 60 ημέρες από εκείνη την ημέρα και μετά διαγράφονται, άρα χρησιμοποιήστε τη Λήψη όλων των δεδομένων πριν φύγετε — μόλις λήξει, δεν υπάρχει πρόσβαση σε αυτά παρά με επιστροφή σε πλάνο. Μπορείτε να πατήσετε «Να συνεχιστεί η συνδρομή μου» οποιαδήποτε μέρα μέχρι να λήξει, και δεν θα έχει γίνει τίποτα.',
+        'Χώρος: πόσο καταλαμβάνουν τα αρχεία σας από όσο έχετε. Σύρετε τον Χώρο για τα αρχεία σας για να πάρετε περισσότερο, σε πακέτα 50 GB — το πλάνο, ο επιπλέον χώρος και η μηνιαία χρέωση ακολουθούν τον δείκτη, ώστε το κόστος να φαίνεται πριν τον πάρετε. Η Κατοχύρωση χώρου ανοίγει μια σελίδα πληρωμής: πληρώνετε το υπόλοιπο της τρέχουσας περιόδου χρέωσης, ο χώρος προστίθεται μόλις ολοκληρωθεί η πληρωμή, και από την επόμενη περίοδο μπαίνει στη μηνιαία χρέωσή σας.',
+        'SMS: πόσα σας μένουν για αποστολή και τα πακέτα που μπορείτε να παραγγείλετε (100, 500 ή 1000). Δεν περιλαμβάνονται στο πλάνο και όσα δεν στείλετε δεν λήγουν ποτέ. Η επιλογή πακέτου ανοίγει μια σελίδα πληρωμής· τα SMS προστίθενται στον λογαριασμό σας μόλις ολοκληρωθεί η πληρωμή, και δεν προστίθεται τίποτα αν γυρίσετε πίσω.',
+        'Τι πληρώνετε: πόσο βγάζει η τρέχουσα περίοδος αν δεν αλλάξει κάτι, και από κάτω το Τι θα χρεωθείτε τον επόμενο μήνα — το πλάνο και ο χώρος που έχετε τώρα, ολόκληρος μήνας από το καθένα. Το Δείτε κάθε περίοδο → τις ανοίγει όλες, με το πλάνο, τον χώρο και τα SMS της καθεμιάς. Όταν η συνδρομή σας τελειώνει, δεν υπάρχει επόμενος μήνας να δείξει.',
       ],
       tips: [
-        'Η περίοδος χρέωσης ξεκινά την ημέρα που μπαίνετε σε ένα πλάνο και διαρκεί έναν μήνα — όχι ημερολογιακό μήνα. Το πλάνο χρεώνεται ολόκληρο, ο χώρος για όσο τον έχετε, και τα SMS στην περίοδο που τα παραγγέλνετε.',
-        'Οι τιμές είναι χωρίς ΦΠΑ και δεν χρεώνεται κάτι αυτόματα: επικοινωνούμε πρώτα μαζί σας.',
+        'Η περίοδος χρέωσης ξεκινά την ημέρα που μπαίνετε σε ένα πλάνο και διαρκεί έναν μήνα — όχι ημερολογιακό μήνα. Το πλάνο χρεώνεται ολόκληρο, ο επιπλέον χώρος ανά ολόκληρο μήνα (μόνο ο μήνας που τον παίρνετε χρεώνεται αναλογικά), και τα SMS στην περίοδο που τα παραγγέλνετε. Η μετάβαση σε άλλο πλάνο τερματίζει εκεί την περίοδο που τρέχει και ξεκινά έναν μήνα του νέου πλάνου, ώστε κάθε περίοδος να είναι πάντα σε ένα πλάνο.',
+        'Οι τιμές είναι χωρίς ΦΠΑ. Η σελίδα πληρωμής είναι προς το παρόν δοκιμαστική: καμία κάρτα δεν χρεώνεται και τίποτα από όσα γράφετε εκεί δεν φεύγει από τον browser σας. Ούτε τιμολογείται κάτι πραγματικά ακόμα — το Τι πληρώνετε δείχνει πόσο θα έβγαινε μια περίοδος.',
         'Ο χώρος που έχετε πάρει και τα SMS που έχετε παραγγείλει δεν επιστρέφονται από εδώ — γράψτε μας και τα αφαιρούμε εμείς.',
         'Όταν ο χώρος γεμίσει δεν ανεβαίνουν άλλα αρχεία· ο πίνακας ελέγχου σας προειδοποιεί πριν από αυτό, με σύνδεσμο για να ζητήσετε περισσότερο.',
       ],
       shots: [
+        { name: 'plan', caption: 'Τα πλάνα που προσφέρονται, με το κόστος της μετάβασης σε ένα από αυτά.' },
+        { name: 'cancel', caption: 'Η αποχώρηση: πότε λήγει και τι κρατιέται έως πότε.' },
         { name: 'account', caption: 'Ο χώρος, με τη μηνιαία χρέωση να ακολουθεί τον δείκτη.' },
         { name: 'bills', caption: 'Τι πληρώνετε: κάθε περίοδος χρέωσης.' },
       ],
@@ -656,8 +684,9 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       intro: 'VetPal se abre en el panel. Todo lo demás está en el menú superior; en un móvil o pantalla pequeña se pliega en el botón ☰.',
       steps: [
         'Calendario: las citas de la semana, por veterinario.',
-        'Propietarios, Pacientes, Veterinarios y Recordatorios: las listas de la clínica. Haga clic en el nombre o el código de un registro (o en el lápiz) para abrir su ficha, en el nombre de un registro vinculado (el propietario de un paciente) para abrir ese, y en + Nuevo para añadir uno.',
+        'Propietarios, Pacientes y Recordatorios: las listas de la clínica. Haga clic en el nombre o el código de un registro (o en el lápiz) para abrir su ficha, en el nombre de un registro vinculado (el propietario de un paciente) para abrir ese, y en + Nuevo para añadir uno.',
         'Especies y Razas: las listas de referencia de los pacientes.',
+        'Clínica: la clínica en sí — los Veterinarios que trabajan en ella y las Salas en las que se reservan las citas.',
         'Materiales: stock, lotes y el libro de medicamentos controlados.',
         'Importar: traiga clientes, mascotas y más desde otro programa o desde Excel.',
         'pet.gov.gr ↗ (arriba a la derecha): el acceso para veterinarios del Registro Nacional de Animales de Compañía de Grecia, en una pestaña nueva.',
@@ -690,12 +719,17 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'Abra Calendario. Con ‹ Hoy › o la casilla de fecha cambia de semana, y con la lista de veterinarios ve solo a uno.',
         'Haga clic en un hueco libre para reservar a esa hora, o use + Nueva cita.',
-        'En el formulario elija el paciente (escriba parte de su nombre o del propietario), el veterinario, las horas y el motivo, y pulse Guardar.',
+        'En el formulario elija el paciente (escriba parte de su nombre o del propietario), el veterinario, la sala, las horas y el motivo, y pulse Guardar.',
+        'Salas: cada cita está en una. La clínica empieza con una sola sala, así que no hay nada que elegir ni nada que ver. Abra Clínica ▸ Salas para cambiarle el nombre — «Quirófano», «Sala 2» — o para añadir otra; desde entonces el calendario tiene una lista de salas junto a la de veterinarios, cada ficha dice en qué sala está, y una cita nueva recibe la sala que está viendo. En la lista Salas, Citas junto a una sala abre el calendario en esa sala, y la ficha de la sala tiene Abrir en el calendario para lo mismo.',
         'Arrastre una cita programada para moverla; arrastre su borde inferior para alargarla o acortarla.',
         'Haga clic en una cita para editarla o cambiar su estado (Completada, Cancelada, No se presentó).',
         'En la ficha de una cita guardada, Abrir en el calendario abre la semana a la que pertenece — útil cuando ha llegado desde un paciente o una lista.',
       ],
-      tips: ['Solo se pueden eliminar citas programadas que aún no han empezado; las demás se conservan como registro de la clínica.'],
+      tips: [
+        'Solo se pueden eliminar citas programadas que aún no han empezado; las demás se conservan como registro de la clínica.',
+        'Reservar una sala que ya está ocupada a esa hora está permitido — un corte de uñas rápido durante una operación larga es un día real — y VetPal solo lo avisa en ámbar: «La sala «Quirófano» está ocupada 10:00–10:30 (Luna)».',
+        'La primera sala es aquella en la que acaba una cita cuando no se elige ninguna, así que no se elimina nunca: ni con el botón Eliminar ni fusionándola con otra; cambiarle el nombre es una edición normal, y «Quirófano» es la misma sala. Cualquier sala añadida después se elimina como siempre, y sus citas se mantienen, sin sala, hasta que el siguiente guardado pida una. Dos salas creadas por error se fusionan desde la ficha de la sala, dentro de la primera.',
+      ],
       shots: [
         { name: 'calendar', caption: 'El calendario semanal.' },
         { name: 'appointment-new', caption: 'Una cita nueva: solo se ofrecen horas válidas.' },
@@ -810,7 +844,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
     },
     {
       id: 'notify', title: 'Avisar a los propietarios',
-      intro: 'VetPal avisa al propietario del animal de una cita o un recordatorio por SMS o por correo: de uno en uno, o a todos los del día a la vez.',
+      intro: 'VetPal avisa al propietario del animal de una cita o un recordatorio por SMS o por correo: de uno en uno, o a todos los del día a la vez. También puede escribir a un propietario un mensaje suyo.',
       steps: [
         'En el panel cada recordatorio y cada cita próxima llevan dos botones pequeños, SMS y correo. Pulse uno y ese propietario queda avisado solo de eso. En el calendario los mismos dos botones están en la tarjeta de la cita, y en la página de la cita misma están bajo Avisar al propietario, con el animal, el propietario y la hora de la que avisan.',
         'Una vez avisado, el botón pasa a ser un ✓ — la hora está en la ayuda — con Reenviar al lado, para que el mismo mensaje no se envíe otra vez sin querer.',
@@ -820,6 +854,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Avisar a los propietarios, arriba en el panel, escribe a todos a la vez: un mensaje por propietario no avisado todavía — las citas del día que ve y los recordatorios de los próximos 5 días. Cada botón dice cuántos mensajes son antes de pulsarlo, y pregunta una vez más.',
         'Marque Escribir del otro modo… y a los propietarios a los que ese canal no llega se les escribe del otro; los números de los dos botones cambian con la casilla.',
         'Al anular o borrar una cita, VetPal ofrece avisar al propietario de que se anula — Por SMS, Por correo o ambos. Las casillas empiezan vacías y solo se ofrecen los modos que aún llegan a ese propietario.',
+        'Escribir al propietario, en la ficha del propietario mismo, es un mensaje suyo: un Asunto, el Mensaje y Enviar el correo. Sale con el nombre de su clínica y con su propia dirección para responder, y VetPal solo añade una línea que dice por qué ha llegado. Una vez enviado, las casillas se vacían; si el servidor lo rechaza, lo que escribió se queda donde está.',
       ],
       tips: [
         'Solo se pregunta por el propietario que ya fue avisado de la cita: no tiene sentido decirle que se anula si nunca supo que existía.',
@@ -828,6 +863,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Cada SMS se resta de los que ha pedido (Perfil → SMS) y el mensaje dice cuántos quedan; el correo no cuesta nada. Si se acaban a mitad, el resto se queda sin enviar y VetPal lo dice.',
         'El correo sale de verdad, con el nombre de su clínica y con su propia dirección para responder. Los SMS todavía no salen: VetPal cuenta uno y marca la fila con la hora, y el mismo botón lo enviará cuando el servicio esté conectado.',
         'Un enlace de confirmación funciona una sola vez y dura 7 días; si caduca, pida uno nuevo desde la ficha del propietario. Una importación trae las direcciones sin confirmar y no escribe a nadie: envíe el enlace desde la ficha de cada propietario al que quiera escribir.',
+        'Un mensaje suyo no trata de ninguna ficha, así que no hay ✓, ni Reenviar, ni nada que contar: dos mensajes son dos mensajes. La parte solo se dibuja para un propietario que tiene dirección, y mientras no la haya confirmado, lo dice en lugar de las casillas.',
       ],
       shots: [
         { name: 'owner-email', caption: 'La ficha de un propietario: si ha confirmado su dirección de correo.' },
@@ -929,17 +965,23 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Sus datos: su nombre o el de la clínica. El correo con el que entra no se cambia aquí — escríbanos y lo cambiamos nosotros.',
         'Contraseña: la actual y luego la nueva dos veces. Al menos 10 caracteres con mayúsculas, minúsculas y un número, y nunca una contraseña aparecida en una filtración conocida. Cambiarla le desconecta de cualquier otro dispositivo.',
         'Idioma: el idioma con el que VetPal abre en cualquier dispositivo en el que entre.',
-        'Espacio: cuánto ocupan sus archivos de lo que tiene. Arrastre Espacio para sus archivos para asumir más, en bloques de 50 GB — el plan, el espacio adicional y la tarifa mensual siguen al deslizador, así el coste se ve antes de guardar, y se le pregunta una vez más.',
-        'SMS: cuántos le quedan por enviar y los paquetes que puede pedir (100, 500 o 1000). No forman parte del plan y los que no envíe no caducan nunca.',
-        'Lo que paga: a cuánto sale el periodo en curso si nada cambia. Ver todos los periodos → los abre todos, cada uno con su plan, su espacio y sus SMS.',
+        'Pruebe VetPal gratis durante un mes: encima de los planes, mientras su clínica no haya tomado una prueba. La prueba trae todo lo que trae el plan Clinic — DICOM y materiales incluidos — sin coste, con 2 GB para sus archivos, y termina sola un mes después del día en que la empiece. Empezar la prueba pregunta una vez, porque una clínica tiene una y solo una. Todo lo que introduzca durante ella es suyo: elija un plan antes del último día y continúa sin interrupción.',
+        'Plan: el plan en el que está y los que puede pasar, con lo que cuesta cada uno, el espacio que trae y lo que añade frente a los demás. Pasar a Clinic abre una página de pago: hoy empieza un nuevo periodo de facturación y allí lo paga entero, así que el plan cambia cuando el pago se completa — y el plan que deja se cobra solo por los días que lo usó.',
+        'Pasar a un plan más pequeño dice primero qué pierde. Si sus archivos ocupan más espacio del que ese plan trae, el cambio asume en el mismo pago el espacio adicional que necesitan, €4 al mes por cada 50 GB, y la tarjeta lo dice antes de ir a la página de pago. Nunca se borra nada suyo, sea cual sea su plan.',
+        '¿Se marcha definitivamente? Cancelar la suscripción, debajo de los planes, surte efecto el último día del periodo de facturación que ya ha pagado: sigue trabajando hasta entonces y después no se cobra nada más. Sus registros y archivos se conservan 60 días desde ese día y se borran después, así que use Descargar todo antes de marcharse — cuando haya terminado no hay acceso a ellos salvo volviendo a un plan. Puede pulsar Mantener mi suscripción cualquier día hasta que termine, y no habrá pasado nada.',
+        'Espacio: cuánto ocupan sus archivos de lo que tiene. Arrastre Espacio para sus archivos para asumir más, en bloques de 50 GB — el plan, el espacio adicional y la tarifa mensual siguen al deslizador, así el coste se ve antes de asumirlo. Asumir el espacio abre una página de pago: paga el resto del período de facturación en curso, el espacio se añade cuando el pago se completa y desde el período siguiente forma parte de su tarifa mensual.',
+        'SMS: cuántos le quedan por enviar y los paquetes que puede pedir (100, 500 o 1000). No forman parte del plan y los que no envíe no caducan nunca. Elegir un paquete abre una página de pago; los SMS se añaden a su cuenta cuando el pago se completa, y no se añade nada si vuelve atrás.',
+        'Lo que paga: a cuánto sale el periodo en curso si nada cambia, y debajo Lo que se le cobrará el mes que viene — el plan y el espacio que tiene ahora, un mes completo de cada uno. Ver todos los periodos → los abre todos, cada uno con su plan, su espacio y sus SMS. Cuando su suscripción termina, no hay mes que viene que mostrar.',
       ],
       tips: [
-        'Un periodo de facturación empieza el día en que se entra en un plan y dura un mes, no un mes natural. El plan se cobra entero, el espacio por el tiempo que lo tiene, y los SMS en el periodo en que los pide.',
-        'Los precios son sin IVA y no se cobra nada automáticamente: le contactamos primero.',
+        'Un periodo de facturación empieza el día en que se entra en un plan y dura un mes, no un mes natural. El plan se cobra entero, el espacio adicional por meses completos (solo el mes en que lo toma se cobra en proporción), y los SMS en el periodo en que los pide. Pasar a otro plan termina ahí el periodo en curso y empieza un mes del plan nuevo, así cada periodo está siempre en un solo plan.',
+        'Los precios son sin IVA. La página de pago es de prueba por ahora: no se cobra ninguna tarjeta y nada de lo que escriba en ella sale de su navegador. Tampoco se factura nada de verdad todavía: Lo que paga es a cuánto saldría un periodo.',
         'El espacio que ha asumido y los SMS que ha pedido no se devuelven desde aquí — escríbanos y los retiramos.',
         'Cuando el espacio se llena no se pueden subir más archivos; el panel avisa antes, con un enlace para pedir más.',
       ],
       shots: [
+        { name: 'plan', caption: 'Los planes disponibles, con lo que costaría pasar a uno.' },
+        { name: 'cancel', caption: 'Marcharse: el día en que termina y qué se conserva hasta cuándo.' },
         { name: 'account', caption: 'El espacio, con la tarifa mensual siguiendo al deslizador.' },
         { name: 'bills', caption: 'Lo que paga: cada periodo de facturación.' },
       ],
@@ -969,8 +1011,9 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       intro: 'VetPal si apre sul pannello. Tutto il resto è nel menu in alto; su un telefono o uno schermo piccolo si raccoglie nel pulsante ☰.',
       steps: [
         'Calendario: gli appuntamenti della settimana, per veterinario.',
-        'Proprietari, Pazienti, Veterinari e Promemoria: gli elenchi della clinica. Faccia clic sul nome o sul codice di un record (o sulla matita) per aprire la sua scheda, sul nome di un record collegato (il proprietario di un paziente) per aprire quello, e su + Nuovo per aggiungerne uno.',
+        'Proprietari, Pazienti e Promemoria: gli elenchi della clinica. Faccia clic sul nome o sul codice di un record (o sulla matita) per aprire la sua scheda, sul nome di un record collegato (il proprietario di un paziente) per aprire quello, e su + Nuovo per aggiungerne uno.',
         'Specie e Razze: gli elenchi di riferimento per i pazienti.',
+        'Clinica: la clinica stessa — i Veterinari che vi lavorano e le Sale in cui si prenotano gli appuntamenti.',
         'Materiali: scorte, lotti e il registro dei farmaci controllati.',
         'Importa: porti clienti, animali e altro da un altro programma o da Excel.',
         'pet.gov.gr ↗ (in alto a destra): l\'accesso per veterinari del Registro Nazionale degli Animali da Compagnia greco, in una nuova scheda.',
@@ -1003,12 +1046,17 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'Apra Calendario. Con ‹ Oggi › o il campo data cambia settimana, e con l\'elenco dei veterinari ne vede uno solo.',
         'Faccia clic su uno spazio libero per prenotare a quell\'ora, o usi + Nuovo appuntamento.',
-        'Nel modulo scelga il paziente (scriva parte del suo nome o del proprietario), il veterinario, gli orari e il motivo, poi Salva.',
+        'Nel modulo scelga il paziente (scriva parte del suo nome o del proprietario), il veterinario, la sala, gli orari e il motivo, poi Salva.',
+        'Sale: ogni appuntamento è in una. La clinica parte con una sola sala, quindi non c\'è nulla da scegliere né nulla da vedere. Apra Clinica ▸ Sale per rinominarla — «Sala operatoria», «Sala 2» — o per aggiungerne un\'altra; da allora il calendario ha un elenco di sale accanto a quello dei veterinari, ogni scheda dice in quale sala si trova, e un nuovo appuntamento riceve la sala che sta guardando. Nell\'elenco Sale, Appuntamenti accanto a una sala apre il calendario su quella sala, e la scheda della sala ha Apri nel calendario per lo stesso.',
         'Trascini un appuntamento in programma per spostarlo; trascini il bordo inferiore per allungarlo o accorciarlo.',
         'Faccia clic su un appuntamento per modificarlo o cambiarne lo stato (Completato, Annullato, Non presentato).',
         'Nella scheda di un appuntamento salvato, Apri nel calendario apre la settimana a cui appartiene — utile quando ci è arrivato da un paziente o da un elenco.',
       ],
-      tips: ['Si possono eliminare solo appuntamenti in programma non ancora iniziati; gli altri restano come registro della clinica.'],
+      tips: [
+        'Si possono eliminare solo appuntamenti in programma non ancora iniziati; gli altri restano come registro della clinica.',
+        'Prenotare una sala già occupata a quell\'ora è permesso — un taglio di unghie rapido durante un intervento lungo è una giornata vera — e VetPal lo dice soltanto in ambra: «La sala «Sala operatoria» è occupata 10:00–10:30 (Luna)».',
+        'La prima sala è quella in cui finisce un appuntamento quando non se ne sceglie nessuna, quindi non viene mai eliminata: né con il pulsante Elimina né unificandola con un\'altra; rinominarla è una modifica normale, e «Sala operatoria» è la stessa sala. Ogni sala aggiunta dopo si elimina come sempre, e i suoi appuntamenti restano, senza sala, finché il salvataggio successivo non ne chiede una. Due sale inserite per errore si unificano dalla scheda della sala, dentro la prima.',
+      ],
       shots: [
         { name: 'calendar', caption: 'Il calendario settimanale.' },
         { name: 'appointment-new', caption: 'Un nuovo appuntamento: sono proposti solo orari validi.' },
@@ -1123,7 +1171,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
     },
     {
       id: 'notify', title: 'Avvisare i proprietari',
-      intro: 'VetPal avvisa il proprietario dell\'animale di un appuntamento o di un promemoria via SMS o via email: uno per volta, o tutti quelli del giorno in una volta.',
+      intro: 'VetPal avvisa il proprietario dell\'animale di un appuntamento o di un promemoria via SMS o via email: uno per volta, o tutti quelli del giorno in una volta. Può anche scrivere a un proprietario un messaggio suo.',
       steps: [
         'Nel pannello ogni promemoria e ogni appuntamento in arrivo hanno due piccoli pulsanti, SMS ed email. Ne prema uno e quel proprietario viene avvisato solo di quello. Nel calendario gli stessi due pulsanti stanno sulla scheda dell\'appuntamento, e nella pagina dell\'appuntamento stesso sono sotto Avvisa il proprietario, con l\'animale, il proprietario e l\'ora di cui avvisano.',
         'Una volta avvisato, il pulsante diventa un ✓ — l\'ora è nel suggerimento — con Rinvia accanto, così lo stesso messaggio non parte una seconda volta per sbaglio.',
@@ -1133,6 +1181,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Avvisa i proprietari, in cima al pannello, scrive a tutti in una volta: un messaggio per ogni proprietario non ancora avvisato — gli appuntamenti del giorno mostrato e i promemoria dei 5 giorni successivi. Ogni pulsante dice quanti messaggi sono prima di premerlo, e chiede ancora una volta.',
         'Spunti Scrivi nell\'altro modo… e ai proprietari che quel canale non raggiunge si scrive nell\'altro; i numeri sui due pulsanti cambiano con la casella.',
         'Annullando o eliminando un appuntamento, VetPal propone di avvisare il proprietario che è annullato — Via SMS, Via email o entrambi. Le caselle partono vuote e vengono offerti solo i modi che raggiungono ancora quel proprietario.',
+        'Scrivi al proprietario, nella scheda del proprietario stesso, è un messaggio suo: un Oggetto, il Messaggio e Invia l’email. Parte con il nome della sua clinica e con il suo indirizzo per la risposta, e VetPal aggiunge solo una riga che dice perché è arrivata. Una volta partita, le caselle si svuotano; se il server la rifiuta, quello che ha scritto resta dov\'è.',
       ],
       tips: [
         'Si chiede solo per il proprietario già avvisato dell\'appuntamento: non ha senso dirgli che è annullato se non ha mai saputo che c\'era.',
@@ -1141,6 +1190,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Ogni SMS viene scalato da quelli ordinati (Profilo → SMS) e il messaggio dice quanti restano; l\'email non costa nulla. Se finiscono a metà, il resto non viene inviato e VetPal lo dice.',
         'L\'email parte davvero, con il nome della sua clinica e con il suo indirizzo per la risposta. Gli SMS non partono ancora: VetPal ne conta uno e segna la riga con l\'ora, e lo stesso pulsante lo invierà quando il servizio sarà collegato.',
         'Un collegamento di conferma funziona una sola volta e dura 7 giorni; se scade, ne chieda uno nuovo dalla scheda del proprietario. Un\'importazione porta gli indirizzi non confermati e non scrive a nessuno: invii il collegamento dalla scheda di ogni proprietario a cui vuole scrivere.',
+        'Un messaggio suo non riguarda nessuna scheda, quindi non c\'è alcun ✓, nessun Rinvia e niente da contare: due messaggi sono due messaggi. La parte compare solo per un proprietario che ha un indirizzo, e finché non l\'ha confermato, al posto delle caselle lo dice.',
       ],
       shots: [
         { name: 'owner-email', caption: 'La scheda di un proprietario: se ha confermato il suo indirizzo email.' },
@@ -1242,17 +1292,23 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'I suoi dati: il suo nome o quello della clinica. L\'email con cui accede non si cambia qui — ci scriva e la cambiamo noi.',
         'Password: quella attuale e poi la nuova due volte. Almeno 10 caratteri con maiuscole, minuscole e un numero, e mai una password comparsa in una violazione nota. Cambiarla la disconnette da ogni altro dispositivo.',
         'Lingua: la lingua con cui VetPal si apre su qualsiasi dispositivo da cui accede.',
-        'Spazio: quanto occupano i suoi file di quello che ha. Trascini Spazio per i suoi file per prenderne di più, a blocchi di 50 GB — il piano, lo spazio aggiuntivo e la tariffa mensile seguono il cursore, così il costo si vede prima di salvare, e le viene chiesto ancora una volta.',
-        'SMS: quanti le restano da inviare e i pacchetti che può ordinare (100, 500 o 1000). Non fanno parte del piano e quelli che non invia non scadono mai.',
-        'Quanto paga: a quanto arriva il periodo in corso se non cambia nulla. Vedi ogni periodo → li apre tutti, ognuno con il suo piano, il suo spazio e i suoi SMS.',
+        'Provi VetPal gratis per un mese: sopra i piani, finché la sua clinica non ne ha ancora presa una. La prova comprende tutto quello che comprende il piano Clinic — DICOM e materiali inclusi — senza costi, con 2 GB per i suoi file, e termina da sé un mese dopo il giorno in cui la inizia. Inizia la prova chiede una volta, perché una clinica ne ha una e una sola. Tutto quello che inserisce durante la prova è suo: scelga un piano prima dell\'ultimo giorno e continua senza interruzioni.',
+        'Piano: il piano su cui si trova e quelli su cui può passare, con quanto costa ciascuno, lo spazio che comprende e ciò che aggiunge rispetto agli altri. Passa a Clinic apre una pagina di pagamento: oggi inizia un nuovo periodo di fatturazione e lì lo paga per intero, quindi il piano cambia quando il pagamento va a buon fine — e il piano che lascia viene addebitato solo per i giorni in cui l\'ha usato.',
+        'Passare a un piano più piccolo dice prima a cosa rinuncia. Se i suoi file occupano più spazio di quello che quel piano comprende, il passaggio prende nello stesso pagamento lo spazio aggiuntivo che serve, €4 al mese ogni 50 GB, e la scheda lo dice prima di andare alla pagina di pagamento. Nulla di suo viene mai eliminato, su qualunque piano si trovi.',
+        'Se ne va definitivamente? Disdici l\'abbonamento, sotto i piani, ha effetto l\'ultimo giorno del periodo di fatturazione che ha già pagato: continua a lavorare fino ad allora e dopo non viene addebitato nulla di più. I suoi dati e i suoi file vengono conservati 60 giorni da quel giorno e poi eliminati, quindi usi Scarica tutto prima di andarsene — una volta terminato non c\'è modo di arrivarci se non tornando su un piano. Può premere Mantieni il mio abbonamento in qualsiasi giorno fino alla fine, e non sarà successo nulla.',
+        'Spazio: quanto occupano i suoi file di quello che ha. Trascini Spazio per i suoi file per prenderne di più, a blocchi di 50 GB — il piano, lo spazio aggiuntivo e la tariffa mensile seguono il cursore, così il costo si vede prima di prenderlo. Prendi lo spazio apre una pagina di pagamento: paga il resto del periodo di addebito in corso, lo spazio viene aggiunto quando il pagamento va a buon fine e dal periodo successivo fa parte della sua tariffa mensile.',
+        'SMS: quanti le restano da inviare e i pacchetti che può ordinare (100, 500 o 1000). Non fanno parte del piano e quelli che non invia non scadono mai. Scegliere un pacchetto apre una pagina di pagamento; gli SMS vengono aggiunti al suo account quando il pagamento va a buon fine, e non viene aggiunto nulla se torna indietro.',
+        'Quanto paga: a quanto arriva il periodo in corso se non cambia nulla, e sotto Quanto le sarà addebitato il mese prossimo — il piano e lo spazio che ha ora, un mese intero di ciascuno. Vedi ogni periodo → li apre tutti, ognuno con il suo piano, il suo spazio e i suoi SMS. Quando il suo abbonamento sta finendo, non c’è un mese prossimo da mostrare.',
       ],
       tips: [
-        'Un periodo di fatturazione inizia il giorno in cui si entra in un piano e dura un mese, non un mese di calendario. Il piano si paga intero, lo spazio per il tempo in cui lo tiene, e gli SMS nel periodo in cui li ordina.',
-        'I prezzi sono IVA esclusa e non viene addebitato nulla automaticamente: la contattiamo prima.',
+        'Un periodo di fatturazione inizia il giorno in cui si entra in un piano e dura un mese, non un mese di calendario. Il piano si paga intero, lo spazio aggiuntivo a mesi interi (solo il mese in cui lo prende è proporzionale), e gli SMS nel periodo in cui li ordina. Passare a un altro piano chiude lì il periodo in corso e avvia un mese del piano nuovo, così ogni periodo sta sempre su un solo piano.',
+        'I prezzi sono IVA esclusa. La pagina di pagamento per ora è una prova: nessuna carta viene addebitata e nulla di ciò che scrive lì lascia il suo browser. E nulla viene ancora fatturato davvero: Quanto paga è a quanto arriverebbe un periodo.',
         'Lo spazio che ha preso e gli SMS che ha ordinato non si restituiscono da qui — ci scriva e li togliamo noi.',
         'Quando lo spazio è pieno non si caricano altri file; il pannello avvisa prima, con un link per chiederne di più.',
       ],
       shots: [
+        { name: 'plan', caption: 'I piani disponibili, con quanto costerebbe passare a uno.' },
+        { name: 'cancel', caption: 'Andarsene: il giorno in cui termina e che cosa viene conservato fino a quando.' },
         { name: 'account', caption: 'Lo spazio, con la tariffa mensile che segue il cursore.' },
         { name: 'bills', caption: 'Quanto paga: ogni periodo di fatturazione.' },
       ],

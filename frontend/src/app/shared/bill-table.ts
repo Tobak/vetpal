@@ -5,8 +5,8 @@ import { PLAN_NAMES } from './plans';
 
 /**
  * What one charging period comes to — a month from the day a plan was entered:
- * the plan whole, the space for as long as it was held, and the SMS ordered
- * inside it. The period that is running is an `estimate`: where it is heading
+ * the plan whole, the space by whole months of it, and the SMS ordered inside
+ * it. The period that is running is an `estimate`: where it is heading
  * if nothing changes.
  */
 export interface Bill {
@@ -70,15 +70,30 @@ export { money } from './money';
         </tbody>
       </table>
     </div>
+    <!-- What the month after the one that is running comes to, if nothing changes:
+         its plan whole and a whole month of the space held now
+         (App\Services\BillingService::next). Nothing at all where there is no next
+         month to charge — a subscription ending with the period, or an account of
+         ours — which is the same null the server answers with. -->
+    @if (next(); as n) {
+      <p class="small mt-3 mb-0">
+        {{ i18n.t('Next month:') }}
+        <strong>{{ euro(n.total_eur) }}</strong>
+        <span class="muted">{{ span(n) }}</span>
+      </p>
+    }
     <p class="muted small mt-3 mb-0">
-      {{ i18n.t('A charging period starts the day a plan is entered and lasts a month. The plan is charged whole, or for the days it was used when another plan is entered during the period; space counts for as long as it is held, and SMS in the period they are ordered.') }}
+      {{ i18n.t('A charging period starts the day a plan is entered and lasts a month. The plan is charged whole, or for the days it was used when another plan is entered during the period; extra space is charged a whole month at a time, and SMS in the period they are ordered.') }}
       {{ i18n.t('The period that is running is where it is heading if nothing changes.') }}
-      {{ i18n.t('Prices without VAT.') }} {{ i18n.t('Nothing is charged yet — we will get in touch first.') }}
+      {{ i18n.t('Prices without VAT.') }}
+      {{ i18n.t('SMS and extra space are paid for when you order them: the SMS in full, the space for the rest of the period you take it on in. The plan itself is not charged automatically — we get in touch first.') }}
     </p>
   `,
 })
 export class BillTable {
   readonly months = input.required<Bill[]>();
+  /** The month after the one that is running, if there is one to charge. */
+  readonly next = input<Bill | null>(null);
 
   protected i18n = inject(I18n);
 

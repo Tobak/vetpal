@@ -14,7 +14,8 @@ use Illuminate\Support\Str;
 /** Session (cookie) login for the Angular app, via Sanctum's SPA authentication. */
 class AuthService
 {
-    public function __construct(private UserRepository $users, private ReferenceDataService $referenceData) {}
+    public function __construct(private UserRepository $users, private ReferenceDataService $referenceData,
+        private SubscriptionService $subscriptions) {}
 
     /** Sign in and start a fresh session; null if the credentials are wrong. */
     public function login(Request $request, string $email, string $password, bool $remember): ?array
@@ -82,7 +83,12 @@ class AuthService
 
         return ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'locale' => $user->locale,
             'plan' => $clinic->plan ?? 'basic', 'is_admin' => (bool) $user->is_admin,
-            'is_owner' => $user->isOwner(), 'clinic' => (string) $clinic->name];
+            'is_owner' => $user->isOwner(), 'clinic' => (string) $clinic->name]
+            // Whether the clinic is leaving, and when: the bar, the guard and the
+            // page a stopped clinic is held at are drawn from this, and a
+            // colleague reads it too, so it rides on the payload every page
+            // already has rather than on a route of the owner's.
+            + $this->subscriptions->state($clinic);
     }
 
     /**

@@ -32,6 +32,9 @@ class RecordService
     /** @var array<string, array<string, string>> dropdown labels per user and table ("1:owners"), cached for the request */
     private array $labelCache = [];
 
+    /** @var array<string, string> the default record per user and table ("1:rooms"), cached for the request */
+    private array $firstCache = [];
+
     public function __construct(private RecordRepository $records) {}
 
     /* ----------------------------------------------------------- listing */
@@ -278,21 +281,52 @@ class RecordService
     }
 
     /**
+     * What is worth saying about a row that has been saved, without having
+     * refused it: a room booked twice over (App\Services\AppointmentService).
+     *
+     * Asked of the written row and after the write, for two reasons: during
+     * validation the ID of a new record is still a placeholder, so "every other
+     * appointment but this one" could not be asked; and a warning is not a
+     * reason to undo anything. The three answers that carry it are
+     * RecordController's store and update and CalendarController's move — an
+     * import says nothing, going through normalize() and the repository
+     * directly, which is as deliberate as RecordSaved::$bulk: a file of 20 000
+     * appointments would answer with 20 000 remarks nobody asked for.
+     *
+     * @return string[]
+     */
+    public function warnings(string $table, array $row): array
+    {
+        $warner = Registry::get($table)['warner'] ?? null;
+
+        return $warner ? app($warner)->rowWarnings($row) : [];
+    }
+
+    /**
      * Delete a record — and, through the database's ON DELETE CASCADE, what
      * belongs to it (see deletePreview); the stored files of the patients
      * deleted with it are removed afterwards (RecordDeleted).
      *
-     * @throws RecordException 409 when the table's 'deletable' rule forbids it, 404 if unknown
+     * @throws RecordException 409 when the table's 'deletable' or 'keep_first' rule forbids it, 404 if unknown
      */
     public function delete(string $table, string $id): void
     {
         $m = Registry::get($table);
         $rule = $m['deletable'] ?? null;
+        $keep = $m['keep_first'] ?? null;
         $row = [];
-        if ($rule || ! empty($m['moves_stock']) || ! empty($m['ledger'])) {
+        if ($rule || $keep || ! empty($m['moves_stock']) || ! empty($m['ledger'])) {
             $row = $this->records->find($table, $id) ?? throw RecordException::notFound();
             if ($rule && ! self::isDeletable($rule, $row)) {
                 throw new RecordException([__($rule['message'])], 409);
+            }
+            // The record a 'default_first' field falls back to stays: it is the
+            // room every appointment saved with an empty box is in, and the one
+            // the next empty box will take, so it is the single record of the
+            // list a clinic can't be without — the rooms added after it go as
+            // usual. The row is read first, so an unknown ID is still a 404.
+            if ($keep && $this->isKept($table, $id)) {
+                throw new RecordException([__($keep['message'])], 409);
             }
         }
         $files = $this->filesOf($this->cascade($table, $id));
@@ -581,6 +615,25 @@ class RecordService
                 $errors[] = $err;
             }
         }
+        // A link left empty means "the one it has, or else the clinic's first":
+        // every clinic has at least one room and that is the one it books into,
+        // so a form, a drag and an import need not name it, and a partial update
+        // of another field can't move a saved appointment to another room. A loop
+        // of its own, because the one above only sees fields the input has a key
+        // for — an import row or an API call usually has none — and before the
+        // one below, where 'required' fires.
+        foreach ($m['fields'] as $name => $field) {
+            if (empty($field['default_first']) || (array_key_exists($name, $data) && $data[$name] !== null)) {
+                continue;
+            }
+            $fill = $stored[$name] ?? $this->firstId($field['ref']);
+            if ($fill === null) {
+                unset($data[$name]); // nothing to take: 'required' below says so
+
+                continue;
+            }
+            $data[$name] = $fill;
+        }
         foreach ($m['fields'] as $name => $field) {
             if (! empty($field['required']) && ! array_key_exists($name, $data)) {
                 $errors[] = __('The field «:field» is required', ['field' => Registry::fieldLabel($table, $name)]);
@@ -670,6 +723,13 @@ class RecordService
             if (array_key_exists('default', $field)) {
                 return [$field['default'], null];
             }
+            // A link that takes the table's first record when it is left empty
+            // (an appointment's room): nothing to say here, the answer being in
+            // the database, which this method reads none of. normalize() fills
+            // it in, and says it is required only if there is no record at all.
+            if (! empty($field['default_first'])) {
+                return [null, null];
+            }
 
             return [null, ! empty($field['required']) ? __('The field «:field» is required', ['field' => $name]) : null];
         }
@@ -751,10 +811,34 @@ class RecordService
         return [$v, null];
     }
 
-    /** The default record: lowest ID, preferring 'active' ones when the table has a status. */
+    /**
+     * Whether this is the record its table may never lose: the first one of a
+     * 'keep_first' list. Asked by delete() and by App\Services\MergeService,
+     * which deletes a record of its own accord — the rule is about the record
+     * going, not about the way it goes.
+     */
+    public function isKept(string $table, string $id): bool
+    {
+        return isset(Registry::get($table)['keep_first']) && $this->firstId($table) === $id;
+    }
+
+    /**
+     * The default record: lowest ID, preferring 'active' ones when the table has
+     * a status. Asked once per table for the request — a 'default_first' field
+     * asks it per row, and an import normalizes thousands of them.
+     */
     public function firstId(string $table): ?string
     {
-        return $this->records->firstId($table, isset(Registry::get($table)['fields']['status']['options']['active']));
+        $key = Tenant::id().':'.$table;
+        if (isset($this->firstCache[$key])) {
+            return $this->firstCache[$key];
+        }
+        $id = $this->records->firstId($table, isset(Registry::get($table)['fields']['status']['options']['active']));
+
+        // Only an answer is kept: a table that was empty may get its first record
+        // in this very request (a clinic being created), and a cached null would
+        // outlive that.
+        return $id === null ? null : $this->firstCache[$key] = $id;
     }
 
     /** An English UI string in every supported locale. */

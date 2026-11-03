@@ -63,6 +63,9 @@ class User extends Authenticatable
             // (App\Repositories\SmsRepository), never written from here.
             'sms_credits' => 'integer',
             'sms_used' => 'integer',
+            // When the subscription ends, if the clinic has cancelled it
+            // (App\Services\SubscriptionService): a moment, read and never applied.
+            'ends_at' => 'datetime',
         ];
     }
 

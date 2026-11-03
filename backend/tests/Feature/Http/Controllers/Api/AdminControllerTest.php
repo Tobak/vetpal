@@ -114,6 +114,18 @@ class AdminControllerTest extends TestCase
         // plan (test_a_trial_is_only_for_the_start_of_a_subscription).
         $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['plan' => 'pro'])->assertOk()->assertJsonPath('data.plan', 'pro');
         $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['plan' => 'gold'])->assertUnprocessable();
+        // A clinic that is leaving shows the day, and an administrator can take
+        // that ending back for one that asks us to — never set one.
+        $this->user->forceFill(['ends_at' => '2026-12-01 00:00:00'])->save();
+        $leaving = collect($this->actingAs($this->admin)->getJson('/api/admin/accounts')->json('data'))
+            ->firstWhere('email', 'vet@example.com');
+        $this->assertSame(['2026-12-01', false], [$leaving['ends_at'], $leaving['ended']]);
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['ends_at' => '2027-01-01'])
+            ->assertUnprocessable();
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['ends_at' => null])
+            ->assertOk()->assertJsonPath('data.ends_at', null);
+        $this->assertNull($this->user->fresh()->ends_at);
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['plan' => 'pro'])->assertOk();
         $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->admin->id}", ['active' => false])->assertUnprocessable(); // not oneself
 
         // Deactivated: its sessions end, an open one is turned away, signing in is refused; its records stay.
@@ -292,7 +304,7 @@ class AdminControllerTest extends TestCase
         $clinic = fn () => collect($this->actingAs($this->admin)->getJson('/api/admin/accounts')->assertOk()->json('data'))
             ->firstWhere('email', 'vet@example.com');
         $this->actingAs($this->admin)->getJson('/api/admin/accounts')->assertOk()
-            ->assertJsonPath('sms_packages.1', ['sms' => 500, 'price_eur' => 27])
+            ->assertJsonPath('sms_packages.1', ['sms' => 500, 'price_eur' => 38])
             ->assertJsonPath('max_sms', 1000000);
 
         // Nothing given, nothing sent.
@@ -354,6 +366,12 @@ class AdminControllerTest extends TestCase
             round((float) $month['plan_eur'] + (float) $month['space_eur'] + (float) $month['sms_eur'], 2));
         $this->assertGreaterThan(0, (float) $month['total_eur']);
 
+        // The month after it, which the clinic is shown as well: the plan whole
+        // again, and the two blocks for a whole month of their own.
+        $next = $this->actingAs($this->admin)->getJson("/api/admin/accounts/{$this->user->id}/bills")->assertOk()->json('next');
+        $this->assertSame([$month['plan_eur'], 8.0], [$next['plan_eur'], (float) $next['space_eur']]);
+        $this->assertSame(date('Y-m-d', (int) strtotime($month['to'].' +1 day')), $next['from']);
+
         // Administrators only, and only an account we have.
         $this->api()->getJson("/api/admin/accounts/{$this->user->id}/bills")->assertForbidden();
         $this->actingAs($this->admin)->getJson('/api/admin/accounts/99999/bills')->assertNotFound();
@@ -397,7 +415,9 @@ class AdminControllerTest extends TestCase
         // The clinic buying space itself is logged as its own doing.
         $this->app['auth']->forgetGuards();
         $this->postJson('/api/login', ['email' => 'vet@example.com', 'password' => 'secret-pass'], ['Referer' => 'http://localhost/'])->assertOk();
-        $this->putJson('/api/user/storage', ['gb' => 250], ['Referer' => 'http://localhost/'])->assertOk();
+        $token = $this->postJson('/api/user/storage', ['gb' => 250], ['Referer' => 'http://localhost/'])
+            ->assertOk()->json('order.token');
+        $this->postJson("/api/user/orders/$token/pay", [], ['Referer' => 'http://localhost/'])->assertOk();
         $this->app['auth']->forgetGuards();
 
         $rows = $log();

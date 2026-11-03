@@ -30,7 +30,7 @@ class AccountRepository
 
         return DB::table('users as u')
             ->whereNull('u.clinic_id')
-            ->select('u.id', 'u.name', 'u.email', 'u.plan', 'u.storage_limit', 'u.paid_blocks', 'u.notes', 'u.active', 'u.is_admin', 'u.created_at',
+            ->select('u.id', 'u.name', 'u.email', 'u.plan', 'u.ends_at', 'u.storage_limit', 'u.paid_blocks', 'u.notes', 'u.active', 'u.is_admin', 'u.created_at',
                 'u.sms_credits', 'u.sms_used')
             ->selectSub($count('owners'), 'owners')
             ->selectSub($count('patients'), 'patients')
@@ -72,10 +72,10 @@ class AccountRepository
         return User::find($id);
     }
 
-    /** Plan, storage_limit, paid_blocks, notes, active and is_admin are not mass assignable (User::$fillable): set one by one, here only. */
+    /** Plan, ends_at, storage_limit, paid_blocks, notes, active and is_admin are not mass assignable (User::$fillable): set one by one, here only. */
     public function update(User $user, array $values): void
     {
-        foreach (array_intersect_key($values, array_flip(['plan', 'storage_limit', 'paid_blocks', 'notes', 'active'])) as $key => $value) {
+        foreach (array_intersect_key($values, array_flip(['plan', 'ends_at', 'storage_limit', 'paid_blocks', 'notes', 'active'])) as $key => $value) {
             $user->{$key} = $value;
         }
         $user->save();

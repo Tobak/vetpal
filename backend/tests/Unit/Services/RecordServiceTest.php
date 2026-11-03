@@ -6,6 +6,7 @@ use App\Events\RecordDeleted;
 use App\Events\RecordSaved;
 use App\Exceptions\RecordException;
 use App\Repositories\RecordRepository;
+use App\Services\AppointmentService;
 use App\Services\RecordService;
 use App\Support\Registry;
 use App\Support\Tenant;
@@ -34,6 +35,8 @@ class RecordServiceTest extends TestCase
         $this->repo->shouldReceive('labelRows')->andReturn([])->byDefault();
         $this->repo->shouldReceive('labelRowsFor')->andReturn([])->byDefault();
         $this->repo->shouldReceive('pluckWhereIn')->andReturn([])->byDefault(); // nothing linked
+        // The clinic's first room, which an appointment's empty room box takes ('default_first').
+        $this->repo->shouldReceive('firstId')->with('rooms', false)->andReturn('W001')->byDefault();
         $this->service = new RecordService($this->repo);
     }
 
@@ -64,7 +67,7 @@ class RecordServiceTest extends TestCase
             return $table === 'appointments' && $filters === ['patient_id' => 'P001']
                 && $search['pattern'] === '%50\%\_ολοκλ%'                       // % and _ escaped
                 && in_array('reason', $search['like'], true) && ! in_array('status', $search['like'], true)
-                && $search['linked'] === ['patient_id' => 'patients', 'veterinarian_id' => 'veterinarians']
+                && $search['linked'] === ['patient_id' => 'patients', 'veterinarian_id' => 'veterinarians', 'room_id' => 'rooms']
                 && $order === ['column' => 'patient_id', 'dir' => 'asc', 'linked' => 'patients']
                 && $offset === 0 && $limit === 100;                                   // capped
         })->andReturn(['rows' => [], 'total' => 0]);
@@ -535,6 +538,117 @@ class RecordServiceTest extends TestCase
         $this->repo->shouldReceive('firstId')->with('owners', false)->andReturn('O001');
         $this->assertSame('V002', $this->service->firstId('veterinarians'));
         $this->assertSame('O001', $this->service->firstId('owners'));
+    }
+
+    /** Asked once per table for the request: a 'default_first' field asks it per row. */
+    public function test_the_first_record_is_asked_for_once_but_an_empty_table_is_asked_again(): void
+    {
+        $this->repo->shouldReceive('firstId')->with('veterinarians', true)->once()->andReturn('V002');
+        // Assigned first: two identical calls are one value to PHPStan.
+        $asked = [$this->service->firstId('veterinarians'), $this->service->firstId('veterinarians')];
+        $this->assertSame(['V002', 'V002'], $asked); // the repository was asked once (above)
+
+        // No answer is not an answer to keep: the clinic may get its first record
+        // in this very request.
+        $this->repo->shouldReceive('firstId')->with('products', false)->twice()->andReturn(null);
+        $this->assertSame([null, null], [$this->service->firstId('products'), $this->service->firstId('products')]);
+    }
+
+    /* --------------------------------------------- a link that fills itself in */
+
+    /** An appointment saved without a room takes the clinic's first one. */
+    public function test_an_empty_room_takes_the_clinics_first(): void
+    {
+        $base = ['appointment_id' => 'A1', 'patient_id' => 'P001', 'status' => 'scheduled', 'start_time' => '2026-11-02T10:00'];
+
+        foreach ([$base, $base + ['room_id' => ''], $base + ['room_id' => null]] as $i => $input) {
+            [$data, $errors] = $this->service->normalize('appointments', $input);
+            $this->assertSame([], $errors, "input $i");
+            $this->assertSame('W001', $data['room_id'], "input $i");
+        }
+        // A room that was named is the room that is kept.
+        [$data] = $this->service->normalize('appointments', $base + ['room_id' => 'W009']);
+        $this->assertSame('W009', $data['room_id']);
+    }
+
+    /**
+     * A partial update of another field must not move a saved appointment: an
+     * empty box means "the one it has", and only then the clinic's first.
+     */
+    public function test_a_stored_room_is_never_replaced_by_the_first_one(): void
+    {
+        $stored = ['appointment_id' => 'A1', 'patient_id' => 'P001', 'status' => 'scheduled',
+            'start_time' => '2026-11-02 10:00:00', 'room_id' => 'W007'];
+
+        [$data] = $this->service->normalize('appointments', ['status' => 'cancelled'], $stored);
+        $this->assertSame('W007', $data['room_id']);
+
+        [$data] = $this->service->normalize('appointments', ['room_id' => ''], $stored);
+        $this->assertSame('W007', $data['room_id']);
+    }
+
+    /** No room at all: then it really is required, and says so. */
+    public function test_a_clinic_with_no_rooms_is_told_the_room_is_required(): void
+    {
+        $this->repo->shouldReceive('firstId')->with('rooms', false)->andReturn(null);
+
+        [$data, $errors] = $this->service->normalize('appointments',
+            ['appointment_id' => 'A1', 'patient_id' => 'P001', 'status' => 'scheduled', 'start_time' => '2026-11-02T10:00']);
+        $this->assertArrayNotHasKey('room_id', $data);
+        $this->assertContains('The field «Room» is required', $errors);
+    }
+
+    /* ----------------------------------------- a list that keeps its first */
+
+    public function test_the_first_room_cannot_be_deleted_however_many_there_are(): void
+    {
+        // The room an empty box falls back to (firstId), not merely the last one
+        // left: a clinic with five rooms still can't delete this one.
+        $this->repo->shouldReceive('find')->with('rooms', 'W001')->andReturn(['room_id' => 'W001', 'name' => 'Room 1']);
+        $this->repo->shouldReceive('firstId')->with('rooms', false)->andReturn('W001');
+        $this->repo->shouldNotReceive('count');
+        $this->repo->shouldNotReceive('delete');
+
+        try {
+            $this->service->delete('rooms', 'W001');
+            $this->fail('expected 409');
+        } catch (RecordException $e) {
+            $this->assertSame(409, $e->status);
+            $this->assertSame(['The first room is the one an appointment is put in when no room is chosen, '
+                ."so it can't be deleted. Rename it instead, or delete one of the others."], $e->errors);
+        }
+    }
+
+    public function test_a_later_room_is_deleted_as_usual_and_an_unknown_one_is_a_404(): void
+    {
+        Event::fake([RecordDeleted::class]);
+        $this->repo->shouldReceive('find')->with('rooms', 'W002')->andReturn(['room_id' => 'W002', 'name' => 'Χειρουργείο']);
+        $this->repo->shouldReceive('firstId')->with('rooms', false)->andReturn('W001');
+        $this->repo->shouldReceive('delete')->once()->with('rooms', 'W002')->andReturn(1);
+        $this->service->delete('rooms', 'W002');
+
+        // The row is read first, so an unknown code is still a 404 and not the 409.
+        $this->repo->shouldReceive('find')->with('rooms', 'W404')->andReturn(null);
+        try {
+            $this->service->delete('rooms', 'W404');
+            $this->fail('expected 404');
+        } catch (RecordException $e) {
+            $this->assertSame(404, $e->status);
+        }
+    }
+
+    /* ------------------------------------------------------------- warnings */
+
+    public function test_warnings_are_the_tables_warners_and_nothing_without_one(): void
+    {
+        $row = ['appointment_id' => 'A001', 'room_id' => 'W001', 'status' => 'scheduled'];
+        $warner = Mockery::mock(AppointmentService::class);
+        $warner->shouldReceive('rowWarnings')->once()->with($row)->andReturn(['taken']);
+        app()->instance(AppointmentService::class, $warner);
+
+        $this->assertSame(['taken'], $this->service->warnings('appointments', $row));
+        // A table nothing is ever said about asks nothing of anybody.
+        $this->assertSame([], $this->service->warnings('owners', ['owner_id' => 'O001']));
     }
 
     public function test_fold_lowercases_and_strips_greek_accents(): void

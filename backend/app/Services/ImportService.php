@@ -565,7 +565,10 @@ class ImportService
     /**
      * What a column can fill in $table: each field, and for linked fields
      * also "by name"; [{key, label, required}]. The table's own code is
-     * optional (new records get one).
+     * optional (new records get one), and so is a field that fills itself in
+     * (an appointment's room: 'default_first') — it is still offered, since a
+     * clinic with several rooms may well have the column, but a file without
+     * one is not missing anything.
      */
     public function targets(string $table): array
     {
@@ -573,7 +576,7 @@ class ImportService
         $out = [];
         foreach ($m['fields'] as $field => $f) {
             $label = Registry::fieldLabel($table, $field);
-            $required = ! empty($f['required']) && $field !== $m['pk'];
+            $required = ! empty($f['required']) && empty($f['default_first']) && $field !== $m['pk'];
             if ($f['type'] === 'fk') {
                 $out[] = ['key' => "$field:name", 'label' => __(':field (name)', ['field' => $label]), 'required' => $required];
                 $out[] = ['key' => $field, 'label' => __(':field (code)', ['field' => $label]), 'required' => $required];

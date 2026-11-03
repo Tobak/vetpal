@@ -6,7 +6,8 @@
 // first, in the language being shot, so its title is in that language). Afterwards bump
 // HOW_TO_SHOTS_VERSION in src/app/core/how-to.ts and run npm run build.
 // <dicomIds> '-' leaves the viewer out; ONLY=import,import-matching retakes just those shots
-// (new shots need no version bump: their names are new).
+// (new shots need no version bump: their names are new), and an ONLY run without notify or
+// notify-off in it writes to nobody on the way past.
 // The notify shots tell the owner of one appointment and one reminder occurrence of the
 // demo data by email, so the ✓ and «Resend» are in the shot, and the account shots drag
 // the space slider without saving — nothing else is written.
@@ -26,7 +27,7 @@ const profile = join(process.env.TEMP ?? '.', 'vetpal-shots-profile');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, '--no-first-run',
-  '--hide-scrollbars', '--window-size=1366,860', '--force-device-scale-factor=1', 'about:blank'], { stdio: 'ignore' });
+  '--hide-scrollbars', '--window-size=1760,900', '--force-device-scale-factor=1', 'about:blank'], { stdio: 'ignore' });
 
 let ws;
 let nextId = 1;
@@ -52,6 +53,10 @@ async function waitFor(expression, timeout = 15000) {
 /** The page is ready: Angular rendered, no loading screen, nothing pending for a moment. */
 async function settled() {
   await waitFor(`document.querySelector('app-root main') && !document.querySelector('.loading-screen')`);
+  // A message left over from the page before sits in the sticky top and takes itself
+  // away a few seconds later, moving the whole page up under us: closed here, so a
+  // shot is never framed around a bar that is about to go.
+  await evaluate(`document.querySelector('.flash .btn-close')?.click()`);
   await sleep(900);
 }
 async function go(path) {
@@ -66,8 +71,34 @@ async function shot(name, clip) {
   writeFileSync(join(outDir, `${name}.webp`), Buffer.from(r.data, 'base64'));
   console.log('  ', name);
 }
-const scrollTo = selectorJs => evaluate(`(() => { const el = ${selectorJs}; if (!el) return false;
-  window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 70); return true; })()`);
+/** Everything scrolls under the sticky top, so that is what a scroll has to clear. */
+const UNDER_TOP = `((document.querySelector('.app-top')?.offsetHeight ?? 60) + 16)`;
+/**
+ * Put what the shot is about just under the sticky top. Done again until it
+ * lands, because the page is still settling while we scroll (a photo arrives,
+ * a child list fills in, the flash bar above fades away): one scroll worked
+ * out before any of that leaves the headline cut in half by the navbar.
+ */
+const scrollTo = async selectorJs => {
+  const correct = () => evaluate(`(() => { const el = ${selectorJs}; if (!el) return null;
+    const delta = el.getBoundingClientRect().top - ${UNDER_TOP};
+    if (Math.abs(delta) > 2) window.scrollBy(0, delta);
+    return delta; })()`);
+  let found = false;
+  for (let i = 0; i < 4; i++) {
+    const off = await correct();
+    if (off === null) return false;
+    found = true;
+    if (Math.abs(off) <= 2) break;
+    await sleep(250);
+  }
+  // A last look once the page has stopped moving: a card loses a few pixels as its
+  // own parts arrive (the medications card, the pet.gov.gr summary), and a scroll
+  // that was right a moment ago leaves the headline half under the navbar.
+  await sleep(600);
+  await correct();
+  return found;
+};
 /** The account's language wins over the browser's, so each language is set on the account (null: none). */
 const API = '/vetpal/backend/public/api/';
 const accountLocale = () => evaluate(`fetch('${API}user', { headers: { Accept: 'application/json' } }).then(r => r.json()).then(d => d.user.locale ?? null)`);
@@ -85,11 +116,20 @@ const setAccountLocale = locale => evaluate(`(() => {
 const openSection = text => evaluate(`(() => {
   const label = ${JSON.stringify(text)};
   const head = [...document.querySelectorAll('.section-head > button, .section-head > .section-plain')]
-    .find(h => h.textContent.trim().startsWith(label));
+    .find(h => h.textContent.trim().replace(/^[▾▸]/, '').trim().startsWith(label));
   if (!head) return false;
   if (head.tagName === 'BUTTON' && head.getAttribute('aria-expanded') !== 'true') head.click();
   return true;
 })()`);
+/** The same part, opened and then scrolled to, its headline at the top of the shot. */
+const openAt = async text => {
+  if (!await openSection(text)) return false;
+  await sleep(400);
+  await scrollTo(`[...document.querySelectorAll('.section-head')]
+    .find(h => h.textContent.trim().replace(/^[▾▸]/, '').trim().startsWith(${JSON.stringify(text)}))`);
+  await sleep(300);
+  return true;
+};
 const heading = text =>`[...document.querySelectorAll('h2')].find(h => h.textContent.trim().startsWith(${JSON.stringify(text)}))`;
 
 /**
@@ -165,11 +205,19 @@ try {
   });
   await send('Page.enable');
   await send('Runtime.enable');
-  await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 860, deviceScaleFactor: 1, mobile: false });
+  await send('Emulation.setDeviceMetricsOverride', { width: 1760, height: 900, deviceScaleFactor: 1, mobile: false });
 
   // Sign in once (the session cookie is shared by both languages).
   await send('Page.navigate', { url: BASE + '/login' });
-  await waitFor(`!!document.querySelector('#login-email')`);
+  // The form posts for real (so a password manager sees it), and its hidden _token
+  // arrives with the CSRF cookie. In a browser that has never been here, the login page
+  // asks for the token and for the maintenance flag in the same breath, and with no
+  // session cookie yet each answer starts a session of its own: the second one wins, and
+  // the token in the form belongs to a session that is gone (419 → ?failed=stale). So the
+  // field is filled again from a token asked for on its own, once a session is in hand.
+  await waitFor(`!!document.querySelector('#login-email') && !!document.querySelector('input[name=_token]')?.value`);
+  await evaluate(`fetch('${API}../csrf-token', { headers: { Accept: 'application/json' } })
+    .then(r => r.json()).then(d => { document.querySelector('input[name=_token]').value = d.token; })`);
   await evaluate(`(() => { document.querySelector('#login-email').value = ${JSON.stringify(process.env.VETPAL_EMAIL ?? '')};
     document.querySelector('#login-password').value = ${JSON.stringify(process.env.VETPAL_PASSWORD ?? '')};
     document.querySelector('form').requestSubmit(); })()`);
@@ -196,13 +244,39 @@ try {
     } else {
       console.log('    (no owner O001 in this clinic: owner-email left out)');
     }
+    // The clinic's own message to an owner, further down the same card: typed
+    // in and left there. Send email is never pressed, so nothing goes out —
+    // unlike the notify shots below, which really do write to an owner.
+    if (await openSection(lang === 'el' ? 'Μήνυμα στον ιδιοκτήτη' : 'Write to the owner')) {
+      await sleep(400);
+      await evaluate(`(() => {
+        const fill = (id, text) => { const el = document.getElementById(id); if (!el) return;
+          el.value = text; el.dispatchEvent(new Event('input', { bubbles: true })); };
+        fill('owner-message-subject', ${JSON.stringify(lang === 'el' ? 'Τα αποτελέσματα των εξετάσεων' : 'The test results')});
+        fill('owner-message-body', ${JSON.stringify(lang === 'el'
+          ? 'Καλησπέρα σας,\n\nτα αποτελέσματα ήρθαν και είναι όλα καλά. Περάστε από το ιατρείο όποτε σας βολεύει για να τα δούμε μαζί.'
+          : 'Good afternoon,\n\nthe results are in and everything is fine. Drop by whenever it suits you and we will go through them together.')});
+      })()`);
+      await scrollTo(`document.querySelector('app-owner-message-card')`);
+      await sleep(300); await shot(name('owner-message'));
+    } else {
+      console.log('    (owner O001 has no address to write to: owner-message left out)');
+    }
     await go('/records/patients'); await shot(name('patients'));
+    // The card as it opens: the photo and every part folded under its headline.
     await go('/records/patients/P024'); await shot(name('patient'));
-    await scrollTo(`document.querySelector('app-current-medications')`); await sleep(300); await shot(name('patient-files'));
-    await scrollTo(heading(lang === 'el' ? 'Ραντεβού' : 'Appointments')); await sleep(300); await shot(name('patient-related'));
+    // Current medications (a card of its own, never folded) with the files opened under it.
+    await openSection(lang === 'el' ? 'Αρχεία' : 'Files');
+    await scrollTo(`document.querySelector('app-current-medications')`); await sleep(400); await shot(name('patient-files'));
+    // The lists of related records, opened: a folded headline shows nothing of them.
+    await openSection(lang === 'el' ? 'Ιατρικό ιστορικό' : 'Clinical History');
+    await openAt(lang === 'el' ? 'Ραντεβού' : 'Appointments');
+    await shot(name('patient-related'));
     const visit = await aVisit();
     if (visit) {
-      await go(`/records/clinical_history/${visit}`); await scrollTo(`document.querySelector('app-visit-materials')`); await sleep(300); await shot(name('visit-materials'));
+      await go(`/records/clinical_history/${visit}`);
+      await openAt(lang === 'el' ? 'Υλικά που χρησιμοποιήθηκαν' : 'Materials used');
+      await shot(name('visit-materials'));
       await go(`/records/clinical_history/${visit}`); await shot(name('visit'));
     } else {
       console.log('    (no visit in this clinic: visit, visit-materials left out)');
@@ -213,8 +287,11 @@ try {
     // Telling the owners: one email per dashboard list, so the ✓ and «Resend» are
     // in the shot, then the card and the lists under it.
     await go('/');
-    const toldAbout = await tellOwner('appointments');
-    await tellOwner('reminders');
+    // ONLY= something else must not write to an owner on the way past: these two
+    // are the one place a shot sends a message, and shot() itself is too late.
+    const telling = !only || only.includes('notify') || only.includes('notify-off');
+    const toldAbout = telling ? await tellOwner('appointments') : null;
+    if (telling) await tellOwner('reminders');
     await sleep(1200);
     await scrollTo(heading(lang === 'el' ? 'Ενημέρωση ιδιοκτητών' : 'Tell the owners')); await sleep(400);
     await shot(name('notify'));
@@ -231,8 +308,9 @@ try {
       console.log('    (no owner to tell: notify, notify-off left out)');
     }
     await go('/records/products'); await shot(name('materials'));
-    await evaluate(`document.querySelector('.nav-dropdown > .nav-link').click()`); await sleep(400);
-    await shot(name('menu-materials'), { x: 0, y: 0, width: 1366, height: 330 });
+    // The second of the three dropdowns (Clinic, Materials, Income and expenses).
+    await evaluate(`document.querySelectorAll('.nav-dropdown > .nav-link')[1].click()`); await sleep(400);
+    await shot(name('menu-materials'), { x: 0, y: 0, width: 1760, height: 300 });
     await go('/records/stock_batches?sort=expiry_date'); await shot(name('batches'));
     await go('/stock/register?from=2026-10-01&to=2026-10-31'); await shot(name('register'));
     // Import: the start page, then two sample exports read (only analysed: nothing is imported).
@@ -244,10 +322,25 @@ try {
     await waitFor(`document.querySelectorAll('main .card').length === 2`, 20000);
     await evaluate(`document.querySelector('main .card .btn-outline-secondary').click()`); await sleep(500);
     await shot(name('import-matching'));
-    // The account: the space slider one block up (shown, never saved) so the
-    // rate under it follows, then every charging period over the page.
+    // The account: the plans on offer, then the space slider one block up
+    // (shown, never saved) so the rate under it follows, then every charging
+    // period over the page.
     await go('/profile');
     await waitFor(`!!document.querySelector('#profile-space')`, 10000); // the cards come with their own answers
+    // The plans, read and not pressed: pressing one would make an order and
+    // leave the page. Waited for on its own — it is a card of its own answer.
+    if (await waitFor(`document.querySelectorAll('#plan .plan-card').length > 0`, 8000).then(() => true, () => false)) {
+      await scrollTo(`document.querySelector('#plan')`); await sleep(400); await shot(name('plan'));
+      // Leaving, under the cards: the day it would end and what is kept until when.
+      // Read and not pressed either — the button would end the subscription.
+      if (await evaluate(`!!document.querySelector('#plan .plan-leaving')`)) {
+        await scrollTo(`document.querySelector('#plan .plan-leaving')`); await sleep(400); await shot(name('cancel'));
+      } else {
+        console.log('    (this account has nothing to cancel: cancel left out)');
+      }
+    } else {
+      console.log('    (this account is shown no plans: plan left out)');
+    }
     await evaluate(`(() => { const r = document.querySelector('#profile-space');
       if (!r || +r.value + +r.step > +r.max) return false;
       r.value = +r.value + +r.step; r.dispatchEvent(new Event('input')); return true; })()`);

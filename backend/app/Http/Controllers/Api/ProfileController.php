@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\SetLocale;
+use App\Services\PlanService;
 use App\Services\ProfileService;
+use App\Services\SubscriptionService;
 use App\Support\PasswordPolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,10 +18,15 @@ use Illuminate\Validation\Rule;
  *   PUT /user/password  {current_password, password, password_confirmation}
  *   PUT /user/locale    {locale}                                   en | el | es | it
  *   GET /user/storage                                               what its files take, and the room it can add
- *   PUT /user/storage   {gb}                                        at least its plan's space; nothing is charged yet
  *   GET /user/sms                                                   how many SMS it has left, and what a package costs
- *   POST /user/sms      {sms}                                       order one of the packages; nothing is charged yet
+ *   GET /user/plans                                                 the plans it may move to, and what each would cost it
  *   GET /user/bills                                                 what each month comes to, newest first
+ *
+ * Buying is not here: picking a package of SMS, more space or another plan
+ * makes an order that is paid for first, which is
+ * App\Http\Controllers\Api\OrderController.
+ * Reading the counter and how full the space is stays a setting, and stays
+ * open to the whole clinic.
  *
  * Sending one is not here: that belongs to an appointment or a reminder, and
  * is App\Http\Controllers\Api\NotifyController.
@@ -77,29 +84,82 @@ class ProfileController extends Controller
         return response()->json(['storage' => $this->profile->storage($request->user()->clinicRow())]);
     }
 
-    /** The clinic's own space. The range it may choose is checked by App\Services\StorageService. */
-    public function setStorage(Request $request): JsonResponse
+    /**
+     * The plans the clinic may move to, with what each costs it — the blocks
+     * of space its own files would need on top included
+     * (App\Services\PlanService). The owner's, like everything about the
+     * money, and the service is injected per action as everywhere else.
+     */
+    public function plans(Request $request, PlanService $plans, SubscriptionService $subscriptions): JsonResponse
     {
-        return response()->json(['message' => __('Your space was saved.'),
-            'storage' => $this->profile->setStorage($request->user()->clinicRow(), $request->input('gb'))]);
+        $clinic = $request->user()->clinicRow();
+
+        return response()->json([
+            'plans' => $plans->catalogue($clinic),
+            // The month's trial, for a clinic that may still take one; null for
+            // every other, so the card is drawn only where it is a real move.
+            'trial' => $subscriptions->mayTrial($clinic) ? $plans->trialOffer($clinic) : null,
+        ]);
     }
 
-    /** What the clinic's months come to, newest first; the first is the month that is running. */
+    /**
+     * Start the month's trial: free, with what Clinic carries, and taken once
+     * (App\Services\SubscriptionService::startTrial). Not a purchase either,
+     * so there is no order and no payment page.
+     */
+    public function trial(Request $request, SubscriptionService $subscriptions): JsonResponse
+    {
+        $state = $subscriptions->startTrial($request->user()->clinicRow());
+
+        return response()->json([
+            'message' => __('Your trial has started. It ends on :date.', ['date' => $state['ends_at']]),
+            'subscription' => $state,
+        ]);
+    }
+
+    /**
+     * Leave: the subscription ends with the charging period the clinic has
+     * already paid for, so it keeps working until that day and nothing more is
+     * ever charged (App\Services\SubscriptionService). Nothing is paid or
+     * refunded, so there is no order and no payment page here either.
+     */
+    public function cancel(Request $request, SubscriptionService $subscriptions): JsonResponse
+    {
+        $state = $subscriptions->cancel($request->user()->clinicRow());
+
+        return response()->json([
+            'message' => __('Your subscription will end on :date.', ['date' => $state['ends_at']]),
+            'subscription' => $state,
+        ]);
+    }
+
+    /** Take it back, while there is still something to take back. */
+    public function keep(Request $request, SubscriptionService $subscriptions): JsonResponse
+    {
+        return response()->json([
+            'message' => __('Your subscription goes on.'),
+            'subscription' => $subscriptions->keep($request->user()->clinicRow()),
+        ]);
+    }
+
+    /**
+     * What the clinic's months come to, newest first; the first is the month
+     * that is running, and `next` the one after it (null where there is no
+     * next month to charge).
+     */
     public function bills(Request $request): JsonResponse
     {
-        return response()->json(['data' => $this->profile->bills($request->user()->clinicRow())]);
+        $clinic = $request->user()->clinicRow();
+
+        return response()->json([
+            'data' => $this->profile->bills($clinic),
+            'next' => $this->profile->nextBill($clinic),
+        ]);
     }
 
     /** How many SMS the clinic has left — never how many it has sent. */
     public function sms(Request $request): JsonResponse
     {
         return response()->json(['sms' => $this->profile->sms($request->user()->clinicRow())]);
-    }
-
-    /** A package of SMS the clinic orders. Which packages exist is checked by App\Services\SmsService. */
-    public function orderSms(Request $request): JsonResponse
-    {
-        return response()->json(['message' => __('Your SMS were added.'),
-            'sms' => $this->profile->orderSms($request->user()->clinicRow(), $request->input('sms'))]);
     }
 }

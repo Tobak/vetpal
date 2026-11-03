@@ -16,11 +16,12 @@ class CalendarService
 
     /**
      * Appointments of the week (Monday–Sunday) containing $date (Y-m-d); the
-     * current week if the date is missing or invalid. Optionally one vet only.
+     * current week if the date is missing or invalid. Optionally one vet's
+     * only, or one room's.
      *
      * @return array{monday: string, date: string, appointments: array}
      */
-    public function week(string $date, ?string $vetId): array
+    public function week(string $date, ?string $vetId, ?string $roomId = null): array
     {
         $d = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
         if (! $d || $d->format('Y-m-d') !== $date) {
@@ -28,7 +29,7 @@ class CalendarService
         }
         $monday = $d->modify('-'.((int) $d->format('N') - 1).' days');
 
-        $appointments = $this->appointments->between($monday, $monday->modify('+7 days'), $vetId ?: null)
+        $appointments = $this->appointments->between($monday, $monday->modify('+7 days'), $vetId ?: null, $roomId ?: null)
             ->map(fn (Appointment $a) => [
                 'id' => $a->appointment_id,
                 'start_time' => $a->start_time->format('Y-m-d H:i:s'),
@@ -37,6 +38,9 @@ class CalendarService
                 'reason' => $a->reason,
                 'patient' => $a->patient?->name,
                 'vet' => $a->veterinarian?->name,
+                // The room by name, which a card shows only where the clinic has
+                // more than one (null for an appointment whose room was deleted).
+                'room' => $a->room?->name,
                 // Whether the owner can be told at all, and whether each channel reaches
                 // them at all: not about a time that has gone, not without an email or a
                 // mobile number, and not at an address the owner hasn't confirmed.

@@ -71,6 +71,18 @@ trait CreatesClinicRecords
         return (object) $records->find($table, $records->insertWithNewId($table, $data));
     }
 
+    /**
+     * The clinic's first consultation room. Every clinic is seeded with one
+     * (App\Services\ReferenceDataService), and create() writes straight through
+     * the repository, so an appointment made here needs it spelt out — the app's
+     * own save fills it in by itself ('default_first'). The room_user_id beside
+     * it is Tenant::row()'s own doing.
+     */
+    protected function roomId(): string
+    {
+        return Tenant::table('rooms')->orderBy('room_id')->value('room_id');
+    }
+
     protected function speciesId(string $nameEn): string
     {
         return Tenant::table('species')->where('name_en', $nameEn)->value('species_id');

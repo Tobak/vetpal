@@ -22,8 +22,14 @@ use App\Repositories\SmsRepository;
  *                every change of that in the account's log
  *                (App\Services\AccountService)
  *
+ * The clinic never credits itself here: picking a package makes an order that
+ * has to be paid for first (App\Services\OrderService), and the payment is
+ * what calls credit(). An administrator's gift goes straight to credit(), as
+ * it always did — which is how App\Services\BillingService still tells a
+ * package the clinic bought from one we gave it.
+ *
  * No provider is connected yet (plans.txt, «SMS: δεν υπάρχει συνδεδεμένος
- * πάροχος») and nothing is charged. A message about to go out takes one
+ * πάροχος») and nothing is really charged. A message about to go out takes one
  * off the clinic's own through spendOne(), which is what the buttons on the
  * calendar and the dashboard do (App\Services\NotifyService); spend() below
  * is the only place a sent message is ever counted: in the row itself, never
@@ -32,7 +38,7 @@ use App\Repositories\SmsRepository;
 class SmsService
 {
     /** The packages from plans.txt: how many SMS => what they cost in euro, without VAT. */
-    public const PACKAGES = [100 => 6, 500 => 27, 1000 => 50];
+    public const PACKAGES = [100 => 8, 500 => 38, 1000 => 72];
 
     /** The most SMS one account can hold: a guard against a typo, not a policy. */
     public const MAX_CREDITS = 1000000;
@@ -101,23 +107,23 @@ class SmsService
     }
 
     /**
-     * A package the clinic orders for itself: one of the packages we sell, and
-     * nothing else. Nothing is charged yet — we get in touch first.
-     *
-     * @return array{left: int, packages: array<int, array{sms: int, price_eur: int}>}
+     * The package the clinic picked, as a size we actually sell — and nothing
+     * else: not a number it made up, not a fraction, not a word. It lives here
+     * beside PACKAGES so the rule and its wording can't drift from the list
+     * they are about; what is done with the answer is
+     * App\Services\OrderService's business.
      *
      * @throws RecordException 422 for anything that is not one of our packages
      */
-    public function order(User $user, mixed $sms): array
+    public static function packageSize(mixed $sms): int
     {
         $size = is_numeric($sms) && (float) $sms === floor((float) $sms) ? (int) $sms : 0;
         if (self::price($size) === null) {
             throw new RecordException([__(':field: one of the packages we sell (:sizes)',
                 ['field' => __('SMS'), 'sizes' => implode(', ', array_keys(self::PACKAGES))])]);
         }
-        $this->credit($user, $user, $size);
 
-        return $this->settings($user);
+        return $size;
     }
 
     /**

@@ -148,7 +148,7 @@ const CATEGORIES: Partial<Record<string, string>> = { suggestion: 'Suggestion', 
                           [title]="a.is_admin ? i18n.t('An administrator stays on the trial plan.') : ''"
                           [attr.aria-label]="i18n.t('Plan') + ' ' + a.email"
                           (change)="updateAccount(a, { plan: $any($event.target).value })">
-                    @for (p of plansFor(a); track p) { <option [value]="p" [selected]="p === a.plan">{{ plans[p] }}</option> }
+                    @for (p of plansFor(a); track p) { <option [value]="p" [selected]="p === a.plan">{{ planName(p) }}</option> }
                   </select>
                   <div class="form-check form-switch mt-2 mb-0">
                     <input class="form-check-input" type="checkbox" role="switch" [id]="'active-' + a.id"
@@ -271,7 +271,7 @@ const CATEGORIES: Partial<Record<string, string>> = { suggestion: 'Suggestion', 
               <button type="button" class="btn-close" [attr.aria-label]="i18n.t('Close')" (click)="closeBills()"></button>
             </div>
             @if (billRows(); as rows) {
-              <app-bill-table [months]="rows" />
+              <app-bill-table [months]="rows" [next]="billNext()" />
             } @else {
               <p class="muted mb-0">{{ i18n.t('Loading…') }}</p>
             }
@@ -341,7 +341,7 @@ const CATEGORIES: Partial<Record<string, string>> = { suggestion: 'Suggestion', 
             @if (m.category) { <span class="badge text-bg-light border">{{ i18n.t(categories[m.category] ?? m.category) }}</span> }
             @if (m.source === 'app') {
               <strong>{{ m.account_name ?? i18n.t('Deleted account') }}</strong>
-              @if (m.account_email) { <span class="muted small">{{ m.account_email }} · {{ plans[m.account_plan ?? ''] ?? '' }}</span> }
+              @if (m.account_email) { <span class="muted small">{{ m.account_email }} · {{ planName(m.account_plan ?? '') }}</span> }
             }
             <span class="ms-auto muted small text-nowrap">{{ m.created_at.slice(0, 16) }}</span>
           </div>
@@ -426,6 +426,7 @@ export class AdminPage {
   /** The account whose months are open, and them (null while they are on their way). */
   protected billsFor = signal<Account | null>(null);
   protected billRows = signal<Bill[] | null>(null);
+  protected billNext = signal<Bill | null>(null);
   protected readonly kindLabel: Partial<Record<string, string>> = { plan: 'Plan', space: 'Charged space', allowance: 'Allowance', sms: 'SMS' };
   /** The packages of SMS we sell, and the most one account can hold (from the server). */
   protected smsPackages = signal<SmsPackage[]>([]);
@@ -545,7 +546,9 @@ export class AdminPage {
     this.billsFor.set(a);
     this.billRows.set(null);
     try {
-      this.billRows.set((await this.api.get<{ data: Bill[] }>(`admin/accounts/${a.id}/bills`)).data);
+      const bills = await this.api.get<{ data: Bill[]; next: Bill | null }>(`admin/accounts/${a.id}/bills`);
+      this.billRows.set(bills.data);
+      this.billNext.set(bills.next);
     } catch (e) {
       this.closeBills();
       this.errors.set(apiErrors(e));
@@ -555,6 +558,7 @@ export class AdminPage {
   protected closeBills(): void {
     this.billsFor.set(null);
     this.billRows.set(null);
+    this.billNext.set(null);
   }
 
   @HostListener('document:keydown.escape')
@@ -634,6 +638,11 @@ export class AdminPage {
    * and a clinic is offered one only at the start of its subscription — once it
    * has changed plan, the trial is over for good (the server says so too).
    */
+  /** A plan by the name we sell it under — never translated (shared/plans.ts). */
+  protected planName(plan: string): string {
+    return PLAN_NAMES[plan] ?? plan;
+  }
+
   protected plansFor(a: Account): string[] {
     if (a.is_admin) {
       return ['trial'];

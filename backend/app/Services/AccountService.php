@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Repositories\AccountEventRepository;
 use App\Repositories\AccountRepository;
 use App\Repositories\UserRepository;
+use Carbon\CarbonImmutable;
 
 /**
  * The administrators' view of the accounts: each one's plan, whether it may
@@ -30,6 +31,11 @@ use App\Repositories\UserRepository;
  * administrator gives an account more of them (add_sms) or takes some back,
  * and sees how many it has sent in all — which the clinic itself never does
  * (App\Services\SmsService).
+ *
+ * A clinic that has cancelled its subscription shows the day it ends, and an
+ * administrator can take that ending back for one that asks us to — never set
+ * one, which is the clinic's own and is worked out from the period it has paid
+ * for (App\Services\SubscriptionService).
  *
  * Two things are set here, apart: the space the account may use (its
  * allowance, charged for nothing) and the space it is charged for (whole
@@ -83,6 +89,11 @@ class AccountService
             return [
                 'id' => (int) $a->id, 'name' => $a->name, 'email' => $a->email, 'plan' => $a->plan,
                 'active' => (bool) $a->active, 'is_admin' => (bool) $a->is_admin, 'created_at' => $a->created_at,
+                // The day its subscription ends, if the clinic has cancelled
+                // (App\Services\SubscriptionService): null for one that has not,
+                // and `ended` once that day has passed.
+                'ends_at' => $a->ends_at === null ? null : substr((string) $a->ends_at, 0, 10),
+                'ended' => $a->ends_at !== null && (string) $a->ends_at <= (string) now(),
                 // Whether it may still be put on a trial: only at the start of a
                 // subscription, and an administrator is on one for good anyway.
                 'can_trial' => ! (bool) $a->is_admin && (int) $a->plan_changes === 0,
@@ -138,7 +149,8 @@ class AccountService
             throw RecordException::notFound();
         }
         // How it reads now, to log what this change makes of it.
-        $before = ['plan' => (string) $user->plan, 'paid_blocks' => (int) $user->paid_blocks, 'storage_limit' => $user->storage_limit];
+        $before = ['plan' => (string) $user->plan, 'paid_blocks' => (int) $user->paid_blocks,
+            'storage_limit' => $user->storage_limit, 'ends_at' => $user->ends_at];
         $values = [];
         if (array_key_exists('plan', $input)) {
             if (! in_array($input['plan'], self::PLANS, true)) {
@@ -164,7 +176,7 @@ class AccountService
             // What it pays for, it must have: the allowance is raised to the space
             // sold. Charging for less takes nothing away — room is given back by
             // lowering the allowance, so space given for nothing is never a sale.
-            $sold = (int) round((StorageService::planGb($plan) + $blocks * StorageService::BLOCK_GB) * 1024 * 1024 * 1024);
+            $sold = StorageService::soldLimit($plan, $blocks);
             $allowed = array_key_exists('storage_limit', $values) ? $values['storage_limit'] : $user->storage_limit;
             $values['storage_limit'] = max($allowed ?? StorageService::planLimit($plan), $sold);
         }
@@ -181,6 +193,15 @@ class AccountService
             }
             $values['notes'] = $note === '' ? null : $note;
         }
+        // Taking an ending back for a clinic that asks us to: only ever to NULL,
+        // because an end is the clinic's own to set and is worked out from the
+        // period it has paid for (App\Services\SubscriptionService::cancel).
+        if (array_key_exists('ends_at', $input)) {
+            if ($input['ends_at'] !== null && $input['ends_at'] !== '') {
+                throw new RecordException([__(':field: invalid value', ['field' => __('Subscription')])]);
+            }
+            $values['ends_at'] = null;
+        }
         if (array_key_exists('active', $input)) {
             if (! is_bool($input['active'])) {
                 throw new RecordException([__(':field: invalid value', ['field' => __('Active')])]);
@@ -196,6 +217,15 @@ class AccountService
             $this->users->endClinicSessions((int) $user->id);
         }
         $this->record($admin, $user->refresh(), $input, $before);
+        // A trial lasts a month, whoever put the account on it: an administrator
+        // setting one here gives it the same end the clinic's own would get
+        // (App\Services\SubscriptionService::startTrial). After record(), since
+        // the end is read out of the very log line it has just written — that
+        // line is what starts the period the trial runs to.
+        if (($values['plan'] ?? null) === self::TRIAL && ! $user->is_admin && $before['plan'] !== self::TRIAL) {
+            $ends = $this->billing->endOfRunningPeriod($user->refresh());
+            $this->users->setEndsAt($user, $ends === null ? null : $ends->format('Y-m-d H:i:s'));
+        }
         // Giving it more SMS writes its own line in the log, with who did it.
         if ($addSms !== null) {
             $this->sms->credit($user, $admin, $addSms);
@@ -211,6 +241,17 @@ class AccountService
     public function bills(int $id): array
     {
         return $this->billing->periods($this->accounts->find($id) ?? throw RecordException::notFound());
+    }
+
+    /**
+     * And what its next month comes to, if nothing changes: the same figure
+     * the clinic is shown in its own settings (App\Services\BillingService::next).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function nextBill(int $id): ?array
+    {
+        return $this->billing->next($this->accounts->find($id) ?? throw RecordException::notFound());
     }
 
     /** One account's log, newest first: what was done to its plan and its space. */
@@ -248,6 +289,14 @@ class AccountService
         }
         if (array_key_exists('storage_limit', $input) && $before['storage_limit'] !== $user->storage_limit) {
             $this->events->add($user->id, $admin, 'allowance', $gb($before['storage_limit']), $gb($user->storage_limit), $rate);
+        }
+        // An ending taken back for the clinic: the far end of a stretch it was
+        // not subscribed for, which App\Services\BillingService reads from here.
+        if ($before['ends_at'] !== null && $user->ends_at === null) {
+            // The day the clinic was told, which is the last the subscription
+            // covered: `ends_at` is the moment after it, as a period's `to` is.
+            $this->events->add($user->id, $admin, 'end',
+                CarbonImmutable::parse((string) $before['ends_at'])->subSecond()->format('Y-m-d'), null, $rate);
         }
     }
 

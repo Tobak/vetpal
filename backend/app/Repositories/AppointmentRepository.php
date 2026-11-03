@@ -6,20 +6,46 @@ use App\Models\Appointment;
 use DateTimeInterface;
 use Illuminate\Support\Collection;
 
-/** Appointment queries that need their patient and vet. */
+/** Appointment queries that need their patient, vet and room. */
 class AppointmentRepository
 {
     /**
-     * Appointments starting in [$from, $to), optionally for one vet, by start time.
+     * Appointments starting in [$from, $to), optionally for one vet and one
+     * room, by start time.
      *
      * @return Collection<int, Appointment>
      */
-    public function between(DateTimeInterface $from, DateTimeInterface $to, ?string $vetId): Collection
+    public function between(DateTimeInterface $from, DateTimeInterface $to, ?string $vetId, ?string $roomId = null): Collection
     {
         return $this->withNames()
             ->where('start_time', '>=', $from->format('Y-m-d H:i:s'))
             ->where('start_time', '<', $to->format('Y-m-d H:i:s'))
             ->when($vetId !== null, fn ($q) => $q->where('veterinarian_id', $vetId))
+            ->when($roomId !== null, fn ($q) => $q->where('room_id', $roomId))
+            ->orderBy('start_time')
+            ->get();
+    }
+
+    /**
+     * Scheduled appointments of one room overlapping [$from, $to), this one
+     * aside: what makes booking the room a second time worth a word
+     * (App\Services\AppointmentService).
+     *
+     * Half-open, so one ending at 10:30 and one starting at 10:30 don't clash;
+     * a booking with no end is read as $assumed minutes long, exactly as the
+     * calendar draws it.
+     *
+     * @return Collection<int, Appointment>
+     */
+    public function clashesIn(string $roomId, string $from, string $to, string $exceptId, int $assumed): Collection
+    {
+        return Appointment::query()
+            ->with(['patient:user_id,patient_id,name'])
+            ->where('room_id', $roomId)
+            ->where('status', 'scheduled')
+            ->where('appointment_id', '!=', $exceptId)
+            ->where('start_time', '<', $to)
+            ->whereRaw('COALESCE(`end_time`, `start_time` + INTERVAL ? MINUTE) > ?', [$assumed, $from])
             ->orderBy('start_time')
             ->get();
     }
@@ -51,6 +77,7 @@ class AppointmentRepository
             'patient:user_id,patient_id,name,owner_id',
             'patient.owner:user_id,owner_id,email,email_confirmed_as,phone',
             'veterinarian:veterinarian_id,name',
+            'room:room_id,name',
         ]);
     }
 }

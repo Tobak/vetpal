@@ -9,6 +9,7 @@ import { Meta } from './core/meta';
 import { PET_GOV_URL } from './core/pet-gov';
 import { ScrollMemory } from './core/scroll-memory';
 import { Updates } from './core/updates';
+import { stopped } from './core/stopped';
 import { ConfirmDialog } from './shared/confirm-dialog';
 import { Lightbox } from './shared/lightbox';
 import { Flag, Icon, Spinner } from './shared/icons';
@@ -32,9 +33,39 @@ export class App {
   protected readonly petGovUrl = PET_GOV_URL;
   protected menuOpen = signal(false);
   protected langOpen = signal(false);
+  protected clinicOpen = signal(false);
   protected stockOpen = signal(false);
   protected booksOpen = signal(false);
   protected url = signal('');
+  /**
+   * The page open draws its own screen, so the app's own top — navbar, the
+   * impersonation and update bars, the flash message — is left off it
+   * (the route's `data.bare`). The payment page is the one that asks for it:
+   * it is meant to look like the card gateway the clinic was sent to, and a
+   * VetPal navbar over it would say otherwise.
+   */
+  protected bare = signal(false);
+  /**
+   * The clinic has stopped: it cancelled its subscription and the period it had
+   * paid for has run out (core/stopped.ts). The few pages it can still open
+   * carry a bar saying so, with the way back; the page it is held at is drawn
+   * bare, so this never doubles what that page already says.
+   */
+  protected stopped = computed(() => stopped(this.auth.user()));
+  /**
+   * And one that is still working but leaving on a day it has been told: the
+   * bar carries the day, because every page of its records closes on it.
+   */
+  protected leaving = computed(() => {
+    const user = this.auth.user();
+
+    return !!user && !!user.ends_at && !user.ended;
+  });
+  /** A page of the clinic's own lists is open: the Clinic menu item shows as current. */
+  protected onClinicPage = computed(() => {
+    const url = this.url();
+    return this.meta.names('clinic').some(t => url.startsWith(`/records/${t}`));
+  });
   /** A materials page is open: the Materials menu item shows as current. */
   protected onStockPage = computed(() => {
     const url = this.url();
@@ -55,13 +86,29 @@ export class App {
     // Close the mobile menu after choosing a page.
     this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(e => {
       this.menuOpen.set(false);
+      this.clinicOpen.set(false);
       this.stockOpen.set(false);
       this.booksOpen.set(false);
       this.url.set(e.urlAfterRedirects);
+      this.bare.set(this.wantsNoChrome());
     });
     this.router.events
       .pipe(filter(e => e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError))
       .subscribe(() => this.booting.set(false));
+  }
+
+  /**
+   * Whether the page now open asked for the app's top to be left off. It is the
+   * deepest route that says so, since the page itself is a child of the signed-in
+   * shell — being bare is about how it is drawn, not about who may see it.
+   */
+  private wantsNoChrome(): boolean {
+    let route = this.router.routerState.snapshot.root;
+    while (route.firstChild) {
+      route = route.firstChild;
+    }
+
+    return route.data['bare'] === true;
   }
 
   protected chooseLang(code: Lang): void {
@@ -70,11 +117,12 @@ export class App {
     this.auth.saveLocale(code).catch(() => undefined); // signed in: the account keeps it (best effort)
   }
 
-  /** The language list and the two menu groups close on any click elsewhere, or Escape. */
+  /** The language list and the three menu groups close on any click elsewhere, or Escape. */
   @HostListener('document:click')
   @HostListener('document:keydown.escape')
   protected closeLang(): void {
     this.langOpen.set(false);
+    this.clinicOpen.set(false);
     this.stockOpen.set(false);
     this.booksOpen.set(false);
   }

@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\MergeController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\MetaController;
 use App\Http\Controllers\Api\NotifyController;
+use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\OwnerEmailController;
 use App\Http\Controllers\Api\OwnerMessageController;
 use App\Http\Controllers\Api\ProfileController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\Api\StockController;
 use App\Http\Controllers\Api\VisitController;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\EnsureClinicOpen;
 use App\Http\Middleware\EnsureClinicOwner;
 use App\Http\Middleware\EnsureNotInMaintenance;
 use App\Http\Middleware\UseTenant;
@@ -61,7 +63,10 @@ Route::middleware('throttle:10,1')->group(function () {
 });
 
 // Everything else needs a login, and reads and writes only that user's clinic.
-Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMaintenance::class, UseTenant::class])->group(function () {
+// A clinic whose cancelled subscription has run out keeps its records and works
+// in none of this: EnsureClinicOpen answers 403 to everything but the few routes
+// that let it sign in, see what it pays and come back on a plan.
+Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMaintenance::class, EnsureClinicOpen::class, UseTenant::class])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->withoutMiddleware(EnsureActiveAccount::class);
     Route::get('/user', [AuthController::class, 'user']);
 
@@ -82,11 +87,35 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     // the money, and who may sign in at all (App\Http\Middleware\EnsureClinicOwner).
     Route::middleware(EnsureClinicOwner::class)->group(function () {
         // The clinic's own file space: at least what its plan comes with, in blocks it adds itself (not charged yet).
-        Route::put('/user/storage', [ProfileController::class, 'setStorage']);
-        // A package of SMS the clinic orders, and what its months come to: the plan
-        // and the space by the time it had them, plus the SMS it ordered.
-        // Nothing is charged automatically.
-        Route::post('/user/sms', [ProfileController::class, 'orderSms']);
+        // A package of SMS: picking one makes an order and hands back the token of
+        // the page it is paid at, and only the payment adds the messages. Not
+        // public, unlike an invitation's link — the payer has an account, so the
+        // token narrows the search and never stands in for one. It is pinned to
+        // the shape it is minted in, so a malformed one is a 404 from the route
+        // and never reaches a query.
+        Route::post('/user/sms', [OrderController::class, 'sms']);
+        Route::post('/user/storage', [OrderController::class, 'space']);
+        // The plan itself, bought the same way: the payment is what changes it,
+        // and the change starts a charging period of its own. Which plans are
+        // offered, and what moving to one would cost this clinic — the space its
+        // files would need on a smaller plan included — is the read beside it.
+        Route::get('/user/plans', [ProfileController::class, 'plans']);
+        Route::post('/user/plan', [OrderController::class, 'plan']);
+        // The month's trial, free and taken once: not a purchase either, so it
+        // is entered here and not through an order and a payment page.
+        Route::post('/user/trial', [ProfileController::class, 'trial']);
+        // Leaving: the subscription ends with the period the clinic has paid for,
+        // and until that day it can be taken back. Nothing is paid or refunded
+        // either way (App\Services\SubscriptionService).
+        Route::post('/user/cancel', [ProfileController::class, 'cancel']);
+        Route::delete('/user/cancel', [ProfileController::class, 'keep']);
+        Route::get('/user/orders/{token}', [OrderController::class, 'show'])->where('token', '[0-9a-f]{64}');
+        Route::post('/user/orders/{token}/pay', [OrderController::class, 'pay'])->where('token', '[0-9a-f]{64}');
+        Route::delete('/user/orders/{token}', [OrderController::class, 'cancel'])->where('token', '[0-9a-f]{64}');
+
+        // What its months come to: the plan whole, the space by whole months of
+        // it and the SMS it ordered, plus `next` — what the month after the one
+        // running will come to. Nothing is charged automatically.
         Route::get('/user/bills', [ProfileController::class, 'bills']);
 
         // The people who work in the clinic, and the addresses asked to join it.

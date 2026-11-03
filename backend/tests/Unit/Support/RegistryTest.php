@@ -4,10 +4,13 @@ namespace Tests\Unit\Support;
 
 use App\Repositories\NotifyRepository;
 use App\Support\Registry;
+use Tests\Concerns\ReadsDictionaries;
 use Tests\TestCase;
 
 class RegistryTest extends TestCase
 {
+    use ReadsDictionaries;
+
     public function test_get_returns_a_table_or_null(): void
     {
         $this->assertSame('patient_id', Registry::get('patients')['pk']);
@@ -68,6 +71,63 @@ class RegistryTest extends TestCase
      * neither may name a thing the other doesn't know. 'off' and 'retell' are
      * rules over this table's own fields, as every other Registry rule is.
      */
+    /**
+     * A table's validator refuses a row; its warner only has something to say
+     * about one that was saved. Neither is an interface — the Registry names a
+     * class and the service resolves it — so this is what keeps the two
+     * contracts honest, and what fails loudly the day a third table wants one.
+     */
+    public function test_every_validator_and_warner_answers_its_own_question(): void
+    {
+        foreach (Registry::TABLES as $table => $m) {
+            if (isset($m['validator'])) {
+                $this->assertTrue(method_exists($m['validator'], 'rowErrors'), "$table: {$m['validator']}");
+            }
+            if (isset($m['warner'])) {
+                $this->assertTrue(method_exists($m['warner'], 'rowWarnings'), "$table: {$m['warner']}");
+            }
+        }
+        // The only one so far: a room booked twice over is said, never refused.
+        $this->assertSame(['appointments'], array_keys(array_filter(Registry::TABLES, fn (array $m) => isset($m['warner']))));
+    }
+
+    /** A list whose first record is never deleted says so with the words it is refused in. */
+    public function test_a_table_that_keeps_its_first_record_explains_itself(): void
+    {
+        $keeping = array_filter(Registry::TABLES, fn (array $m) => isset($m['keep_first']));
+        $this->assertSame(['rooms'], array_keys($keeping));
+        foreach ($keeping as $table => $m) {
+            $this->assertNotSame('', trim($m['keep_first']['message']), $table);
+        }
+        // Why it may not run out: something required points at it.
+        $required = [];
+        foreach (Registry::TABLES as $m) {
+            foreach ($m['fields'] as $f) {
+                if (! empty($f['required']) && isset($keeping[$f['ref'] ?? ''])) {
+                    $required[] = $f['ref'];
+                }
+            }
+        }
+        $this->assertSame(['rooms'], array_values(array_unique($required)));
+    }
+
+    /** A link that fills itself in points at a table whose first record is there for good. */
+    public function test_a_default_first_link_points_at_a_table_that_keeps_its_first(): void
+    {
+        $found = [];
+        foreach (Registry::TABLES as $table => $m) {
+            foreach ($m['fields'] as $column => $f) {
+                if (empty($f['default_first'])) {
+                    continue;
+                }
+                $found[] = "$table.$column";
+                $this->assertSame('fk', $f['type'], "$table.$column");
+                $this->assertArrayHasKey('keep_first', Registry::get($f['ref']), "$table.$column");
+            }
+        }
+        $this->assertSame(['appointments.room_id'], $found);
+    }
+
     public function test_a_notifiable_table_and_the_notify_map_agree(): void
     {
         $notifiable = array_filter(Registry::TABLES, fn (array $m) => isset($m['notify']));
@@ -140,6 +200,11 @@ class RegistryTest extends TestCase
             $want[$m['singular']] = $table;
             $want['New '.$m['singular']] = $table;    // the heading of a new record's card
             $want['Edit '.$m['singular']] = $table;
+            // core/record-delete.ts builds the dialog's title from the singular
+            // itself (`Delete the ${singular.toLowerCase()} «%s»?`), so the
+            // string a table is deleted by is a key of its own in every
+            // language — and one the books' four tables came out without.
+            $want['Delete the '.strtolower($m['singular']).' «%s»?'] = $table;
             foreach ($m['fields'] as $col => $f) {
                 $want[Registry::fieldLabel($table, $col)] = $table;
                 if (isset($f['hint'])) {
@@ -168,23 +233,6 @@ class RegistryTest extends TestCase
             }
             $this->assertSame([], $missing, "lang-$lang.ts is missing ".count($missing).' Registry strings');
         }
-    }
-
-    /** The keys of a frontend dictionary, as the browser would read them. */
-    private function dictionary(string $lang): array
-    {
-        $file = base_path("../frontend/src/app/core/lang-$lang.ts");
-        $this->assertFileExists($file);
-        preg_match_all('/^  "((?:[^"\\\\]|\\\\.)*)":/m', (string) file_get_contents($file), $found);
-        $keys = [];
-        foreach ($found[1] as $key) {
-            // The dictionaries are TypeScript, so a key may carry JSON's own
-            // needless escapes ("date\/time") — the same string to a browser.
-            $keys[str_replace(['\\/', '\\"'], ['/', '"'], $key)] = true;
-        }
-        $this->assertGreaterThan(700, count($keys), "lang-$lang.ts: did the file's layout change?");
-
-        return $keys;
     }
 
     public function test_check_identifiers_accepts_the_registry(): void

@@ -40,4 +40,10 @@ class Appointment extends Model
     {
         return $this->belongsTo(Veterinarian::class, 'veterinarian_id');
     }
+
+    /** @return BelongsTo<Room, $this> */
+    public function room(): BelongsTo
+    {
+        return $this->belongsTo(Room::class, 'room_id');
+    }
 }

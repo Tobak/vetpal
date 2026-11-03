@@ -12,6 +12,14 @@ export interface User {
   locale: Lang | null;
   /** The clinic's plan — a colleague invited into one has none of their own. */
   plan: 'trial' | 'basic' | 'clinic' | 'pro';
+  /**
+   * The clinic's subscription, if it has ended it (core/stopped.ts): the last
+   * day it works, whether that day has passed, and the day its records are
+   * kept until. All three null for a clinic that is not leaving.
+   */
+  ends_at: string | null;
+  ended: boolean;
+  keeps_until: string | null;
   /** Manages the accounts and reads the messages (/admin); has no clinic of its own. */
   is_admin: boolean;
   /**
@@ -48,6 +56,24 @@ export class Auth {
       }
     }
     return !!this.user();
+  }
+
+  /**
+   * Read the signed-in user again, for a change the app itself has just made
+   * to the account rather than to the person: the plan is on this payload
+   * (it is the clinic's, not the row's — see AuthService::publicUser), so a
+   * plan bought on the payment page would otherwise be the old one everywhere
+   * it is shown until the next full load.
+   *
+   * check() won't do it: it reads only while nobody has been read yet.
+   */
+  async reread(): Promise<void> {
+    try {
+      this.useLocaleOf((await this.api.get<{ user: User }>('user')).user);
+    } catch {
+      // Left as it was: whether the session is still good is settled on every
+      // navigation by the guards, not here.
+    }
   }
 
   async login(email: string, password: string, remember: boolean): Promise<void> {

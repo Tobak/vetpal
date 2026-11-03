@@ -67,6 +67,36 @@ class MergeServiceTest extends TestCase
         $this->merge->merge('breeds', $labrador, $this->breedId('Cat', 'Persian'));
     }
 
+    /**
+     * A merge deletes the record it merges, so the clinic's first room can only
+     * be the one merged **into** — the appointments come to it and the duplicate
+     * goes. Refused by preview() as well: the clinic reads it there first.
+     */
+    public function test_the_first_room_is_merged_into_and_never_away(): void
+    {
+        $second = $this->create('rooms', ['name' => 'Χειρουργείο'])->room_id;
+        $appointment = $this->create('appointments', ['patient_id' => $this->makePatient()->patient_id,
+            'status' => 'scheduled', 'start_time' => '2026-11-02 10:00:00', 'room_id' => $second]);
+        $refused = 'The first room is the one an appointment is put in when no room is chosen, '
+            ."so it can't be deleted. Rename it instead, or delete one of the others.";
+
+        foreach ([fn () => $this->merge->preview('rooms', 'W001', $second),
+            fn () => $this->merge->merge('rooms', 'W001', $second)] as $try) {
+            try {
+                $try();
+                $this->fail('«Αίθουσα 1» was merged away');
+            } catch (RecordException $e) {
+                $this->assertSame([$refused], $e->errors);
+            }
+        }
+        $this->assertDatabaseHas('rooms', ['room_id' => 'W001', 'user_id' => $this->user->id]);
+
+        // The other way round is an ordinary merge: its appointments move over.
+        $this->merge->merge('rooms', $second, 'W001');
+        $this->assertDatabaseMissing('rooms', ['room_id' => $second]);
+        $this->assertDatabaseHas('appointments', ['appointment_id' => $appointment->appointment_id, 'room_id' => 'W001']);
+    }
+
     public function test_refuses_itself_unknown_records_and_other_tables(): void
     {
         $dog = $this->speciesId('Dog');

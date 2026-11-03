@@ -5,10 +5,14 @@ namespace Tests\Unit\Http\Middleware;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\File;
+use Tests\Concerns\ReadsDictionaries;
 use Tests\TestCase;
 
 class SetLocaleTest extends TestCase
 {
+    use ReadsDictionaries;
+
     private function localeFor(array $headers): string
     {
         $request = Request::create('/api/x');
@@ -58,6 +62,47 @@ class SetLocaleTest extends TestCase
                 $this->assertSame($a[0], $b[0], "$locale: $english");
             }
             $this->assertFileExists(lang_path("$locale/validation.php"));
+        }
+    }
+
+    /**
+     * The other half of the same rule, and the half a new feature forgets:
+     * every string the **app** draws is in the browser's own dictionaries.
+     *
+     * A feature is translated in three places — what the server says
+     * (lang/*.json, the test above), the table metadata /api/meta hands over
+     * in English (RegistryTest::test_every_registry_string_is_in_the_browsers_dictionaries)
+     * and the words a component or a template writes itself, which is this
+     * one. Nothing in a build fails over a missing key: i18n.t() answers with
+     * the English, so a Greek clinic simply reads English on a new card, which
+     * is how «Write to the owner» and the books' delete dialogs shipped.
+     */
+    public function test_every_string_the_app_draws_is_in_the_browsers_dictionaries(): void
+    {
+        $drawn = [];
+        foreach (File::allFiles(base_path('../frontend/src/app')) as $file) {
+            $path = str_replace('\\', '/', $file->getRelativePathname());
+            if (! in_array($file->getExtension(), ['ts', 'html'], true) || str_contains($path, 'core/lang-')) {
+                continue;
+            }
+            // i18n.t('…'), and the alias a component makes of it (date-picker).
+            preg_match_all('/(?:i18n\.t|(?<![.\w])t)\(\s*([\'"])((?:[^\\\\]|\\\\.)*?)\1/',
+                (string) file_get_contents($file->getPathname()), $found, PREG_SET_ORDER);
+            foreach ($found as $call) {
+                $drawn[$this->unescape($call[2])] = $path;
+            }
+        }
+        $this->assertGreaterThan(400, count($drawn), 'Did i18n.t() change its name?');
+
+        foreach (array_diff(SetLocale::LOCALES, ['en']) as $locale) {
+            $keys = $this->dictionary($locale);
+            $missing = [];
+            foreach ($drawn as $string => $where) {
+                if (! isset($keys[$string])) {
+                    $missing[] = "$where: $string";
+                }
+            }
+            $this->assertSame([], $missing, "lang-$locale.ts is missing ".count($missing)." of the app's own strings");
         }
     }
 

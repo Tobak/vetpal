@@ -48,6 +48,9 @@ class DashboardControllerTest extends TestCase
 
     public function test_upcoming_from_a_chosen_date(): void
     {
+        // Away from the dates below: the day asked for must not be today, whose
+        // list starts at the hour running now and would drop its midnight one.
+        $this->travelTo('2026-10-20 08:00:00');
         $patient = $this->makePatient();
         foreach (['2026-11-01 09:00:00', '2026-11-02 00:00:00', '2026-11-05 10:00:00'] as $t) {
             $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => $t, 'status' => 'scheduled']);

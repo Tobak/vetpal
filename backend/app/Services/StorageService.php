@@ -42,7 +42,8 @@ class StorageService
     /** Space is set in GB to this many decimals. */
     public const DECIMALS = 2;
 
-    private const GB = 1024 * 1024 * 1024;
+    /** Bytes in a gigabyte, for the few places that have to read a size as room (App\Services\PlanService). */
+    public const GB = 1024 * 1024 * 1024;
 
     public function __construct(private AttachmentRepository $attachments) {}
 
@@ -108,6 +109,19 @@ class StorageService
             'plan' => self::planGb($plan),
             'bought' => (float) (max(0, $paidBlocks) * self::BLOCK_GB),
         ];
+    }
+
+    /**
+     * The space a plan and the blocks bought on top of it pay for, in bytes:
+     * what an allowance has to cover, since nobody pays for room they don't
+     * have. An administrator may allow more than this (a gift) and never less
+     * — App\Services\AccountService raises the allowance to it when it sells
+     * blocks, and App\Services\PlanService works it out again on a plan
+     * change, keeping whatever was given above it.
+     */
+    public static function soldLimit(string $plan, int $paidBlocks): int
+    {
+        return (int) round((self::planGb($plan) + max(0, $paidBlocks) * self::BLOCK_GB) * self::GB);
     }
 
     /**

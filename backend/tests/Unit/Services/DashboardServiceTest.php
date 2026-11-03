@@ -66,7 +66,7 @@ class DashboardServiceTest extends TestCase
         // whether anything more can be: not with that time behind us and no owner
         // to reach (App\Support\Notifiable).
         $this->assertSame([['id' => 'A001', 'start_time' => '2026-10-22 10:15', 'patient_id' => 'P001', 'patient' => 'Λούνα', 'reason' => 'Έλεγχος',
-            'vet' => null, 'can_sms' => false, 'can_email' => false, 'reach_sms' => false, 'reach_email' => false,
+            'vet' => null, 'room' => null, 'can_sms' => false, 'can_email' => false, 'reach_sms' => false, 'reach_email' => false,
             'email_unconfirmed' => false, 'sms_sent_at' => null, 'email_sent_at' => '2026-10-21 08:30']], $summary['upcoming']);
         $this->assertSame([['id' => 1]], $summary['notifications']);
         $this->assertSame(['date' => now()->format('Y-m-d'), 'days' => 5], $summary['notify']);

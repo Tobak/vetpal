@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Repositories\UserRepository;
 use App\Services\AuthService;
 use App\Services\ReferenceDataService;
+use App\Services\SubscriptionService;
 use Illuminate\Http\Request;
 use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
@@ -50,8 +51,10 @@ class AuthServiceTest extends TestCase
         $request = $this->requestWithSession($user);
         $before = $request->session()->getId();
 
-        $result = (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData()))->login($request, 'a@example.com', 'pw', true);
-        $this->assertSame(['id' => 5, 'name' => 'A', 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic', 'is_admin' => false, 'is_owner' => true, 'clinic' => 'A'], $result);
+        $result = (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(), app(SubscriptionService::class)))->login($request, 'a@example.com', 'pw', true);
+        $this->assertSame(['id' => 5, 'name' => 'A', 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic',
+            'is_admin' => false, 'is_owner' => true, 'clinic' => 'A',
+            'ends_at' => null, 'ended' => false, 'keeps_until' => null], $result);
         $this->assertNotSame($before, $request->session()->getId(), 'new session ID after login');
     }
 
@@ -59,7 +62,7 @@ class AuthServiceTest extends TestCase
     {
         Auth::shouldReceive('guard')->with('web')->andReturnSelf();
         Auth::shouldReceive('attempt')->once()->andReturn(false);
-        $this->assertNull((new AuthService(Mockery::mock(UserRepository::class), $this->referenceData()))->login($this->requestWithSession(), 'a@example.com', 'bad', false));
+        $this->assertNull((new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(), app(SubscriptionService::class)))->login($this->requestWithSession(), 'a@example.com', 'bad', false));
     }
 
     public function test_logout_invalidates_the_session(): void
@@ -70,7 +73,7 @@ class AuthServiceTest extends TestCase
         $request->session()->put('secret', 'x');
         $token = $request->session()->token();
 
-        (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData()))->logout($request);
+        (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(), app(SubscriptionService::class)))->logout($request);
         $this->assertNull($request->session()->get('secret'));
         $this->assertNotSame($token, $request->session()->token());
     }
@@ -79,7 +82,11 @@ class AuthServiceTest extends TestCase
     {
         $user = new User(['name' => 'A', 'email' => 'a@example.com', 'password' => 'secret']);
         $user->id = 1;
-        $this->assertSame(['id' => 1, 'name' => 'A', 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic', 'is_admin' => false, 'is_owner' => true, 'clinic' => 'A'], (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData()))->publicUser($user));
+        $this->assertSame(['id' => 1, 'name' => 'A', 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic',
+            'is_admin' => false, 'is_owner' => true, 'clinic' => 'A',
+            // Where the subscription stands: nothing at all for a clinic that is
+            // not leaving (App\Services\SubscriptionService::state).
+            'ends_at' => null, 'ended' => false, 'keeps_until' => null], (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(), app(SubscriptionService::class)))->publicUser($user));
     }
 
     public function test_ensure_admin_creates_once_and_returns_a_generated_password(): void
@@ -87,7 +94,7 @@ class AuthServiceTest extends TestCase
         $users = Mockery::mock(UserRepository::class);
         $users->shouldReceive('existsByEmail')->with('admin@vetpal.local')->andReturn(false, true);
         $users->shouldReceive('create')->once()->withArgs(fn ($name, $email, $password) => $name === 'Administrator' && strlen($password) === 16)->andReturn($this->userWithId(1));
-        $service = new AuthService($users, $this->referenceData(1)); // its own species and breeds, once
+        $service = new AuthService($users, $this->referenceData(1), app(SubscriptionService::class)); // its own species and breeds, once
 
         $this->assertSame(16, strlen($service->ensureAdmin('admin@vetpal.local', null)));
         $this->assertNull($service->ensureAdmin('admin@vetpal.local', null), 'already exists: nothing created');
@@ -98,6 +105,6 @@ class AuthServiceTest extends TestCase
         $users = Mockery::mock(UserRepository::class);
         $users->shouldReceive('existsByEmail')->andReturn(false);
         $users->shouldReceive('create')->once()->with('Administrator', 'a@example.com', 'chosen-pass')->andReturn($this->userWithId(1));
-        $this->assertNull((new AuthService($users, $this->referenceData(1)))->ensureAdmin('a@example.com', 'chosen-pass'));
+        $this->assertNull((new AuthService($users, $this->referenceData(1), app(SubscriptionService::class)))->ensureAdmin('a@example.com', 'chosen-pass'));
     }
 }

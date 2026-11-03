@@ -1,4 +1,5 @@
 import { Component, HostListener, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
 import { Auth } from '../core/auth';
 import { offerToSavePassword } from '../core/credentials';
@@ -6,18 +7,9 @@ import { Dialog } from '../core/dialog';
 import { I18n, LANGS, Lang } from '../core/i18n';
 import { Bill, BillTable, money } from '../shared/bill-table';
 import { Icon } from '../shared/icons';
+import { PlanCards } from '../shared/plan-cards';
+import { ClinicStorage as Storage, PLAN_NAMES } from '../shared/plans';
 import { fileSize, gigabytes } from '../shared/sizes';
-
-/** How full the clinic is, and the room it may add to its plan by itself. */
-interface Storage {
-  used: number; limit: number; percent: number; warn: boolean; full: boolean;
-  /** GB: what the plan comes with, and the range the clinic may choose. */
-  plan_gb: number; min_gb: number; max_gb: number;
-  /** Room is added in blocks of this many GB, at this price a month — not charged yet. */
-  block_gb: number; block_price_eur: number; blocks: number;
-  /** What the plan itself costs a month, so the clinic sees its total (plans.txt). */
-  plan_price_eur: number;
-}
 
 /** One of the packages of SMS we sell (plans.txt), as the server offers them. */
 interface SmsPackage { sms: number; price_eur: number }
@@ -40,14 +32,16 @@ interface Outcome { ok?: string; errors?: string[] }
 /**
  * /profile — the signed-in user's settings: name and email (a new email
  * needs the current password), password (other devices are signed out),
- * the language, which the account keeps for every device, the room its
- * files may take — the slider adds blocks on top of what the plan comes with
- * and never goes below it — and the SMS it has left to send, which it orders
- * in packages. Nothing is charged for the extra room or the SMS yet.
+ * the language, which the account keeps for every device, the plan it is on
+ * and the ones it can move to, the room its files may take — the slider adds
+ * blocks on top of what the plan comes with and never goes below it — and the
+ * SMS it has left to send, which it orders in packages. None of the three is
+ * saved here: each makes an order and goes to the payment page, and only
+ * paying changes anything (pages/pay-page).
  */
 @Component({
   selector: 'app-profile-page',
-  imports: [Icon, BillTable],
+  imports: [Icon, BillTable, PlanCards],
   template: `
     <h1 class="h3">{{ i18n.t('Profile') }}</h1>
     <div class="profile">
@@ -181,11 +175,34 @@ interface Outcome { ok?: string; errors?: string[] }
         </div>
       }
 
-      <!-- File space: added in blocks on top of the plan, never below it. Nothing is charged yet. -->
+      <!-- The plan. Picking one makes an order and the payment is what changes
+           it, as with space and SMS — and the change starts a charging period
+           of its own, which is why the whole of that period is what is paid.
+           The cards themselves are shared/plan-cards.ts: a paused clinic is
+           shown the very same ones on the page it is held to. -->
+      @if (owner() && storage(); as s) {
+        <div class="card card-body mb-3" id="plan">
+          <h2 class="h5">{{ i18n.t('Plan') }}</h2>
+
+          <p class="mb-1">
+            <strong>{{ i18n.t('You are on %s.', planName(auth.user()?.plan ?? '')) }}</strong>
+            <span class="muted">{{ i18n.t('%d GB, €%d a month', s.plan_gb, s.plan_price_eur) }}</span>
+          </p>
+          @if (s.blocks > 0) {
+            <p class="muted small mb-2">
+              {{ i18n.t('With the %d GB of extra space you have taken on, your monthly rate is €%d.',
+                        s.blocks * s.block_gb, s.plan_price_eur + s.blocks * s.block_price_eur) }}
+            </p>
+          }
+
+          <app-plan-cards [storage]="s" />
+        </div>
+      }
+
+      <!-- File space: added in blocks on top of the plan, never below it. -->
       @if (owner() && storage(); as s) {
         <div class="card card-body mb-3" id="space">
           <h2 class="h5">{{ i18n.t('Space') }}</h2>
-          @if (space().ok) { <div class="alert alert-success">{{ i18n.t(space().ok!) }}</div> }
           @for (e of space().errors ?? []; track $index) { <div class="alert alert-danger">{{ i18n.t(e) }}</div> }
 
           <p class="mb-2">{{ i18n.t('Your files take %s of %s.', size(s.used), size(s.limit)) }}</p>
@@ -232,14 +249,14 @@ interface Outcome { ok?: string; errors?: string[] }
           <p class="muted small mb-2">
             {{ i18n.t('Prices without VAT.') }}
             @if (extraBlocks(s) > 0) {
-              {{ i18n.t('Nothing is charged yet — we will get in touch first.') }}
+              {{ i18n.t('Taking space on opens the payment page: you pay the rest of this period now, and it is in your monthly rate from the next one.') }}
             } @else {
               {{ i18n.t('The space your plan comes with. Drag the slider to ask for more.') }}
             }
           </p>
           <div>
-            <button class="btn btn-primary" type="button" [disabled]="busy() === 'space' || !changed(s)"
-                    (click)="saveSpace(s)">{{ i18n.t('Save') }}</button>
+            <button class="btn btn-primary" type="button" [disabled]="busy() === 'space' || !changed(s) || !takingOn(s)"
+                    (click)="saveSpace(s)">{{ i18n.t('Take on the space') }}</button>
           </div>
         </div>
       }
@@ -250,7 +267,6 @@ interface Outcome { ok?: string; errors?: string[] }
       @if (owner() && sms(); as m) {
         <div class="card card-body mb-3" id="sms">
           <h2 class="h5">SMS</h2>
-          @if (smsSaved().ok) { <div class="alert alert-success">{{ i18n.t(smsSaved().ok!) }}</div> }
           @for (e of smsSaved().errors ?? []; track $index) { <div class="alert alert-danger">{{ i18n.t(e) }}</div> }
 
           <p class="mb-1"><strong>{{ i18n.t('You have %d SMS left to send.', m.left) }}</strong></p>
@@ -266,14 +282,15 @@ interface Outcome { ok?: string; errors?: string[] }
             }
           </div>
           <p class="muted small mb-0">
-            {{ i18n.t('Prices without VAT.') }} {{ i18n.t('Nothing is charged yet — we will get in touch first.') }}
+            {{ i18n.t('Prices without VAT.') }}
+            {{ i18n.t('Choosing a package opens the payment page. Nothing is added until the payment goes through.') }}
           </p>
         </div>
       }
 
       <!-- What the charging periods come to: the one running as it is heading, and
            the ones before it over the page. A period is a month from the day a plan
-           was entered; the space in it counts for as long as it was held. -->
+           was entered; the space in it is charged by whole months. -->
       <!-- An account of ours is not charged, so it has no periods and no card. -->
       @if (owner() && bills(); as months) {
         @if (months.length || billsFailed().errors) {
@@ -285,7 +302,15 @@ interface Outcome { ok?: string; errors?: string[] }
               <strong class="bill-total">{{ money(months[0].total_eur) }}</strong>
               <span class="muted">{{ i18n.t('this period, if nothing changes') }}</span>
             </p>
-            <p class="muted small mb-2">{{ i18n.t('Your charging period starts the day you enter a plan and lasts a month. The plan is charged whole, or for the days you used it when you change plan during the period; your space counts for as long as you have it, and SMS in the period you order them.') }}</p>
+            <!-- And the month after it, which there is none of once the subscription
+                 is ending (App\Services\BillingService::next answers null). -->
+            @if (nextBill(); as n) {
+              <p class="mb-1">
+                {{ i18n.t('What you will be charged next month:') }}
+                <strong>{{ money(n.total_eur) }}</strong>
+              </p>
+            }
+            <p class="muted small mb-2">{{ i18n.t('Your charging period starts the day you enter a plan and lasts a month. The plan is charged whole, or for the days you used it when you change plan during the period; your extra space a whole month at a time, and SMS in the period you order them.') }}</p>
             <div>
               <a href="#bills" (click)="$event.preventDefault(); showBills.set(true)">{{ i18n.t('See every period') }} →</a>
             </div>
@@ -303,7 +328,7 @@ interface Outcome { ok?: string; errors?: string[] }
             <h2 class="h5 mb-0" id="bills-title">{{ i18n.t('What you pay') }}</h2>
             <button type="button" class="btn-close" [attr.aria-label]="i18n.t('Close')" (click)="showBills.set(false)"></button>
           </div>
-          <app-bill-table [months]="bills() ?? []" />
+          <app-bill-table [months]="bills() ?? []" [next]="nextBill()" />
         </div>
       </div>
     }
@@ -324,6 +349,7 @@ export class ProfilePage {
 
   private api = inject(Api);
   private dialog = inject(Dialog);
+  private router = inject(Router);
   protected storage = signal<Storage | null>(null);
   /** The GB the slider is on, while it differs from what is saved. */
   protected chosen = signal<number | null>(null);
@@ -331,6 +357,7 @@ export class ProfilePage {
   protected sms = signal<Sms | null>(null);
   /** The months, newest first (null while they are on their way), and the panel over the page. */
   protected bills = signal<Bill[] | null>(null);
+  protected nextBill = signal<Bill | null>(null);
   protected billsFailed = signal<Outcome>({});
   protected showBills = signal(false);
   protected size = fileSize;
@@ -428,7 +455,9 @@ export class ProfilePage {
       return;
     }
     try {
-      this.bills.set((await this.api.get<{ data: Bill[] }>('user/bills')).data);
+      const bills = await this.api.get<{ data: Bill[]; next: Bill | null }>('user/bills');
+      this.bills.set(bills.data);
+      this.nextBill.set(bills.next);
     } catch (e) {
       this.bills.set([]);
       this.billsFailed.set({ errors: apiErrors(e) });
@@ -448,6 +477,12 @@ export class ProfilePage {
   private async loadSms(): Promise<void> {
     try {
       this.sms.set((await this.api.get<{ sms: Sms }>('user/sms')).sms);
+      // Coming back from the payment page, which lands on #sms: the card is only
+      // in the page once its numbers are here, so bring it into view after
+      // Angular has drawn it, as the space card does.
+      if (location.hash === '#sms') {
+        setTimeout(() => document.getElementById('sms')?.scrollIntoView({ block: 'center' }));
+      }
     } catch (e) {
       this.smsSaved.set({ errors: apiErrors(e) });
     }
@@ -459,26 +494,20 @@ export class ProfilePage {
   }
 
   /**
-   * Order a package. Asked once more first: SMS ordered are not the clinic's
-   * to give back — only we can take them off — so the question says so while
-   * there is still nothing to undo.
+   * Pick a package, which makes an order and takes the clinic to the page it is
+   * paid at. Nothing is added here and nothing is asked here either: the
+   * payment page is where there is still something to think again about, and it
+   * carries the warning that SMS ordered are not the clinic's to give back.
    */
   protected async orderSms(p: SmsPackage): Promise<void> {
-    const ok = await this.dialog.confirm({
-      title: this.i18n.t('Order %d SMS for €%d?', p.sms, p.price_eur),
-      message: this.i18n.t('SMS you order can’t be given back here. Write to us and we will take them off for you.'),
-      confirm: this.i18n.t('Order the SMS'),
-    });
-    if (!ok) {
-      return;
-    }
     this.busy.set('sms');
     this.smsSaved.set({});
     try {
-      const saved = await this.api.post<{ message: string; sms: Sms }>('user/sms', { sms: p.sms });
-      this.sms.set(saved.sms);
-      this.smsSaved.set({ ok: saved.message });
+      const picked = await this.api.post<{ order: { token: string } }>('user/sms', { sms: p.sms });
+      await this.router.navigate(['/pay', picked.order.token]);
     } catch (e) {
+      // A refusal is read here — the account being full, say — since there is no
+      // payment page to read it on yet.
       this.smsSaved.set({ errors: apiErrors(e) });
     } finally {
       this.busy.set(null);
@@ -488,15 +517,22 @@ export class ProfilePage {
   private async loadStorage(): Promise<void> {
     try {
       this.storage.set((await this.api.get<{ storage: Storage }>('user/storage')).storage);
-      // Arriving from an "Ask for more space" link: the card is the last on the
-      // page and only in it once its numbers are here, so bring it into view
-      // after Angular has drawn it.
-      if (location.hash === '#space') {
-        setTimeout(() => document.getElementById('space')?.scrollIntoView({ block: 'center' }));
+      // Arriving from an "Ask for more space" link, or back from the payment page,
+      // which lands on #plan or #space: both cards are drawn from these numbers
+      // and are only in the page once they are here, so bring the one that was
+      // asked for into view after Angular has drawn it.
+      const asked = location.hash.replace('#', '');
+      if (asked === 'space' || asked === 'plan') {
+        setTimeout(() => document.getElementById(asked)?.scrollIntoView({ block: 'center' }));
       }
     } catch (e) {
       this.space.set({ errors: apiErrors(e) });
     }
+  }
+
+  /** A plan by the name we sell it under — never translated (shared/plans.ts). */
+  protected planName(plan: string): string {
+    return PLAN_NAMES[plan] ?? plan;
   }
 
   /** The GB the slider shows: what is being dragged, else the space the clinic has. */
@@ -524,30 +560,23 @@ export class ProfilePage {
   }
 
   /**
-   * Save the space the slider is on. Taking more space on is asked once more
-   * first: the clinic can't give it up again by itself — only we can take it
-   * off — so the question says so while there is still nothing to undo.
+   * Take on the space the slider is on. Nothing is added here and nothing is
+   * asked here either: it makes an order and goes to the page that order is
+   * paid at (pages/pay-page), which is where the figures are and where there
+   * is still something to think again about.
+   *
+   * What is paid there is the rest of this charging period; the blocks are in
+   * the monthly rate from the next one (App\Services\BillingService).
    */
   protected async saveSpace(s: Storage): Promise<void> {
-    const gb = this.chosenGb(s);
-    if (this.takingOn(s)) {
-      const ok = await this.dialog.confirm({
-        title: this.i18n.t('Take on %d GB for €%d a month?', gb, s.plan_price_eur + this.extraBlocks(s) * s.block_price_eur),
-        message: this.i18n.t('Space you take on can’t be given up here. Write to us and we will take it off for you.'),
-        confirm: this.i18n.t('Take on the space'),
-      });
-      if (!ok) {
-        return;
-      }
-    }
     this.busy.set('space');
     this.space.set({});
     try {
-      const saved = await this.api.put<{ message: string; storage: Storage }>('user/storage', { gb });
-      this.storage.set(saved.storage);
-      this.chosen.set(null);
-      this.space.set({ ok: saved.message });
+      const picked = await this.api.post<{ order: { token: string } }>('user/storage', { gb: this.chosenGb(s) });
+      await this.router.navigate(['/pay', picked.order.token]);
     } catch (e) {
+      // A refusal is read here — asking for no more than it already has, say
+      // — since there is no payment page to read it on yet.
       this.space.set({ errors: apiErrors(e) });
     } finally {
       this.busy.set(null);

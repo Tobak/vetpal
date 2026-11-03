@@ -36,6 +36,9 @@ final class Tenant
      * [table => [column => linked table]]
      */
     public const CLEARED_LINKS = [
+        // A deleted room must not take a day's appointments with it: they stand,
+        // without a room, and are asked for one the next time they are saved.
+        'appointments' => ['room_id' => 'rooms'],
         'clinical_history' => ['appointment_id' => 'appointments'],
         'reminders' => ['veterinarian_id' => 'veterinarians'],
         'medications' => ['record_id' => 'clinical_history'],

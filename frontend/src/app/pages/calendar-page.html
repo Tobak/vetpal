@@ -17,6 +17,16 @@
         <option [value]="v.id" [selected]="v.id === vet()">{{ v.label }}</option>
       }
     </select>
+    <!-- Only where there is more than one room to choose between — or where one
+         is already chosen, so the week never narrows without saying so. -->
+    @if (showRooms()) {
+      <select class="form-select form-select-sm" [attr.aria-label]="i18n.t('Room')" (change)="go({ room: $any($event.target).value || null })">
+        <option value="">{{ i18n.t('All rooms') }}</option>
+        @for (r of rooms(); track r.id) {
+          <option [value]="r.id" [selected]="r.id === room()">{{ r.label }}</option>
+        }
+      </select>
+    }
   </div>
   <a class="btn btn-primary btn-sm" routerLink="/records/appointments/new" [queryParams]="newButtonParams()">+ {{ i18n.t('New appointment') }}</a>
 </div>
@@ -54,6 +64,9 @@
             <time>{{ a.time }}</time>
             <strong>{{ a.patient }}</strong>
             <span>{{ a.reason }}</span>
+            @if (manyRooms() && a.room) {
+              <span class="cal-room">{{ a.room }}</span>
+            }
             <!-- Bottom edge: drag to change the end (its pointer events bubble to the card's handlers). -->
             @if (a.movable) {
               <i class="cal-resize" [title]="i18n.t('Drag to change the end time')" (pointerdown)="resizeStart($event, a)"></i>

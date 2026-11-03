@@ -48,7 +48,7 @@ import { Lightbox } from '../core/lightbox';
                 @for (shot of shots; track shot.name; let i = $index) {
                   <figure class="howto-shot" [class.wide]="shot.wide">
                     <button type="button" class="howto-shot-btn" (click)="zoom(shots, i)" [attr.aria-label]="shot.caption">
-                      <img [src]="url(shot.name)" [alt]="shot.caption" loading="lazy" width="1366" [attr.height]="shot.wide ? 330 : 860"
+                      <img [src]="url(shot.name)" [alt]="shot.caption" loading="lazy" width="1760" [attr.height]="shot.wide ? 300 : 900"
                            (error)="lost(shot.name)">
                     </button>
                     <figcaption>{{ shot.caption }}</figcaption>

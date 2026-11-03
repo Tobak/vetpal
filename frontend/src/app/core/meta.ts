@@ -24,6 +24,12 @@ export interface FieldMeta {
   after?: string;
   /** enum: the only options allowed while the `when` time is still ahead. */
   future?: { when: string; options: string[] };
+  /**
+   * fk: left empty, the server takes the table's first record — an
+   * appointment's room, every clinic having one. A new record's form shows
+   * which it will be (edit-page), so the box is never just blank.
+   */
+  default_first?: boolean;
   /** integer, decimal: allowed range, and the value when left empty. */
   min?: number;
   max?: number;
@@ -63,8 +69,8 @@ export interface TableMeta {
   lookup?: boolean;
   /** false: left out of the main menu (still reachable from linked records). */
   menu?: boolean;
-  /** Its menu group (materials, the books), apart from the main tables and reference lists. */
-  group?: 'stock' | 'accounting';
+  /** Its menu group (the clinic itself, materials, the books), apart from the main tables and reference lists. */
+  group?: 'clinic' | 'stock' | 'accounting';
   /**
    * false: its list has no «Related» column. The child is recorded on the
    * record's own card (an entry's payments), so a column of links to a list
@@ -74,6 +80,14 @@ export interface TableMeta {
   related?: boolean;
   /** Only records with this status and a `future` time still ahead can be deleted. */
   deletable?: { status: string; future: string; message: string };
+  /**
+   * The server never deletes the **first** record of this list — the one a
+   * `default_first` field falls back to, so a clinic can't lose the room an
+   * appointment is put in when none is chosen. The records after it are
+   * deleted as usual and renaming the first is an ordinary edit; `message` is
+   * what the refusal says.
+   */
+  keep_first?: { message: string };
   /**
    * The owner can be told about these records: `about` is what the notify API
    * calls them, `due` the field holding the time they are told of, `off` the
@@ -121,11 +135,12 @@ export class Meta {
 
   /**
    * The main tables (false), the reference lists (true: species, breeds) or a
-   * menu group ('stock': materials, 'accounting': the books). A table in a
-   * group is in neither of the first two, which is what keeps it out of the
-   * main menu and off the dashboard's counters.
+   * menu group ('clinic': its vets and rooms, 'stock': materials, 'accounting':
+   * the books). A table in a group is in neither of the first two, which is
+   * what keeps it out of the main menu — the dashboard counts the clinic's own
+   * lists all the same (dashboard-page).
    */
-  names(which: boolean | 'stock' | 'accounting'): string[] {
+  names(which: boolean | 'clinic' | 'stock' | 'accounting'): string[] {
     return Object.entries(this.tables())
       .filter(([, m]) => typeof which === 'string' ? m.group === which : !m.group && !!m.lookup === which)
       .map(([n]) => n);

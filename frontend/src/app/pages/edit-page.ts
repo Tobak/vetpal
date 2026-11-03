@@ -24,6 +24,12 @@ import { MaterialRow, VisitMaterials } from '../shared/visit-materials';
 
 type Values = Record<string, string | null>;
 
+/** What a save answers with: what was done, and what is worth saying about it. */
+interface Saved {
+  message: string;
+  warnings?: string[];
+}
+
 /**
  * How often an open card with an address waiting to be confirmed asks whether
  * the owner has answered. It is the one thing on a card that changes without
@@ -176,6 +182,14 @@ export class EditPage {
   protected calendarWeek = computed(() => (this.table() === 'appointments' && !this.isNew()
     ? this.datePart(this.stored()?.['start_time'])
     : null));
+  /**
+   * A saved room: the calendar narrowed to it (`?room=W001`), the same button
+   * an appointment's card carries — from the other end. This week, since a
+   * room is a place and not a date; and it is offered even to a clinic with
+   * the one room, where the calendar then draws no room list, because the
+   * week it opens is the same week either way.
+   */
+  protected calendarRoom = computed(() => (this.table() === 'rooms' && !this.isNew() ? this.id() : null));
   protected title = computed(() => this.i18n.t((this.isNew() ? 'New ' : 'Edit ') + this.m().singular));
   /**
    * A saved record the owner can be told about (an appointment): the card
@@ -266,9 +280,20 @@ export class EditPage {
     }
     // Choices for every linked field.
     for (const [name, f] of Object.entries(m.fields)) {
-      if (f.type === 'fk') {
-        this.meta.optionsFor(f.ref!).then(opts => this.options.update(o => ({ ...o, [name]: opts })));
-      }
+      if (f.type !== 'fk') continue;
+      this.meta.optionsFor(f.ref!).then(opts => {
+        this.options.update(o => ({ ...o, [name]: opts }));
+        // A field the server fills in by itself shows what it will be, so a new
+        // appointment says which room it is going into instead of looking empty.
+        // By the lowest code, exactly as the server reads "the first record":
+        // the options come sorted by name, so opts[0] is another one. Only while
+        // the box is still empty, so a ?room_id= from the calendar wins — and
+        // never on a saved record, where an empty box means its room was deleted
+        // and the reader should see that it has to pick one.
+        if (id === null && f.default_first && !this.values()[name] && opts.length) {
+          this.set(name, opts.map(o => o.id).sort()[0]);
+        }
+      });
     }
     if (id === null) {
       const prefill: Values = {};
@@ -439,10 +464,22 @@ export class EditPage {
     }
   }
 
+  /** What merging this kind of record does, over the Merge box (English; translated). */
+  protected mergeHelp = computed(() => {
+    switch (this.table()) {
+      case 'species':
+        return 'A duplicate? Merge it into another species: its patients and breeds move there and this one is deleted.';
+      case 'rooms':
+        return 'A duplicate? Merge it into another room: its appointments move there and this one is deleted.';
+      default:
+        return 'A duplicate? Merge it into another breed of the same species: its patients move there and this one is deleted.';
+    }
+  });
+
   /**
    * Merge this duplicate into the chosen record: the dialog lists what moves
-   * (its patients, a species' breeds) and that this one is deleted; then the
-   * record merged into opens.
+   * (its patients, its appointments, a species' breeds) and that this one is
+   * deleted; then the record merged into opens.
    */
   protected async merge(): Promise<void> {
     const into = this.mergeInto();
@@ -533,15 +570,19 @@ export class EditPage {
       // A visit goes with its materials (one transaction: a refused row saves nothing).
       const [path, body] = this.isVisit() ? ['visits', { ...this.values(), materials: this.materials() }] : [`records/${table}`, this.values()];
       const r = this.isNew()
-        ? await this.api.post<{ message: string }>(path, body)
-        : await this.api.put<{ message: string }>(`${path}/${encodeURIComponent(this.id()!)}`, body);
+        ? await this.api.post<Saved>(path, body)
+        : await this.api.put<Saved>(`${path}/${encodeURIComponent(this.id()!)}`, body);
       this.meta.invalidate(table);
       if (this.isVisit()) {
         ['stock_usage', 'stock_batches', 'products'].forEach(t => this.meta.invalidate(t));
       }
       // Only now that it really is off: the record is still there to be marked.
       const told = await this.off.tell(this.m().notify?.about, this.id()!, [...tell, ...retell]);
-      this.flash.next([r.message, ...told.said].join(' '), told.failed ? 'warning' : 'success');
+      // Saved, and still worth a word: a room booked twice over is a warning,
+      // never a refusal, so it rides with the message in amber.
+      const warned = r.warnings ?? [];
+      this.flash.next([r.message, ...warned, ...told.said].join(' '),
+        warned.length || told.failed ? 'warning' : 'success');
       this.router.navigateByUrl(this.returnUrl());
     } catch (e) {
       this.errors.set(apiErrors(e));

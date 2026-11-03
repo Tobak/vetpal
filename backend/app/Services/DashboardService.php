@@ -60,6 +60,8 @@ class DashboardService
                 'patient' => $a->patient?->name,
                 'reason' => $a->reason,
                 'vet' => $a->veterinarian?->name,
+                // The room by name, shown only where the clinic has more than one.
+                'room' => $a->room?->name,
                 // Whether the owner can be told at all, and whether each channel reaches
                 // them at all: not about a time that has gone, not without an email or a
                 // mobile number, and not at an address the owner hasn't confirmed.

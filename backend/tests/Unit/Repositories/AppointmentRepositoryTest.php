@@ -25,6 +25,27 @@ class AppointmentRepositoryTest extends TestCase
         $oneVet = $this->captureQueries(fn () => $repo->between($from, $to, "V001' OR '1'='1"));
         $this->assertStringContainsString('and `veterinarian_id` = ?', $this->sqlOf($oneVet));
         $this->assertContains("V001' OR '1'='1", $this->bindingsOf($oneVet));
+
+        $oneRoom = $this->captureQueries(fn () => $repo->between($from, $to, null, "W001' OR '1'='1"));
+        $this->assertStringContainsString('and `room_id` = ?', $this->sqlOf($oneRoom));
+        $this->assertContains("W001' OR '1'='1", $this->bindingsOf($oneRoom));
+    }
+
+    /**
+     * What makes a second booking of one room worth a word: the room, the
+     * scheduled ones, every other appointment but this one, and an overlap
+     * that is half-open — with the assumed length bound like everything else.
+     */
+    public function test_clashes_in_binds_the_room_the_times_and_the_assumed_length(): void
+    {
+        $q = $this->captureQueries(fn () => (new AppointmentRepository)->clashesIn(
+            "W001' OR '1'='1", '2026-11-02 10:00:00', '2026-11-02 10:30:00', 'A001', 30));
+        $sql = $this->sqlOf($q);
+
+        $this->assertStringContainsString('where `room_id` = ? and `status` = ? and `appointment_id` != ? and `start_time` < ? '
+            .'and COALESCE(`end_time`, `start_time` + INTERVAL ? MINUTE) > ? and `appointments`.`user_id` = ? order by `start_time` asc', $sql);
+        $this->assertSame(["W001' OR '1'='1", 'scheduled', 'A001', '2026-11-02 10:30:00', 30, '2026-11-02 10:00:00', self::TENANT],
+            $this->bindingsOf($q));
     }
 
     public function test_upcoming_lists_scheduled_appointments_from_a_date(): void

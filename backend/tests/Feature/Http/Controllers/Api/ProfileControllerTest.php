@@ -5,11 +5,13 @@ namespace Tests\Feature\Http\Controllers\Api;
 use App\Models\User;
 use App\Repositories\UserRepository;
 use App\Services\SmsService;
+use App\Services\SubscriptionService;
 use App\Support\PasswordPolicy;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Testing\TestResponse;
 use Tests\Concerns\CreatesClinicRecords;
 use Tests\TestCase;
 
@@ -155,9 +157,12 @@ class ProfileControllerTest extends TestCase
 
     /**
      * The clinic adds room to its plan itself, in blocks, and can never go
-     * below what its plan comes with. Nothing is charged for it yet.
+     * below what its plan comes with. Taking it on is a payment now
+     * (Tests\Feature\Http\Controllers\Api\OrderControllerTest), so each step
+     * here picks the space and pays for it; what this route still answers is
+     * what the clinic has.
      */
-    public function test_the_clinic_adds_its_own_space_down_to_its_plans_at_least(): void
+    public function test_the_clinic_takes_on_its_own_space_down_to_its_plans_at_least(): void
     {
         $gb = 1024 * 1024 * 1024;
         $this->getJson('/api/user/storage')->assertOk()
@@ -172,7 +177,7 @@ class ProfileControllerTest extends TestCase
             ->assertJsonPath('storage.blocks', 0);
 
         // Two blocks on top of the plan's 5 GB: the clinic's own choice, so it is charged for.
-        $this->putJson('/api/user/storage', ['gb' => 105])->assertOk()
+        $this->takeOn(105)
             ->assertJsonPath('message', 'Your space was saved.')
             ->assertJsonPath('storage.limit', 105 * $gb)
             ->assertJsonPath('storage.blocks', 2);
@@ -181,19 +186,20 @@ class ProfileControllerTest extends TestCase
 
         // Space taken on is not given back here: the floor is now what it has.
         $this->getJson('/api/user/storage')->assertOk()->assertJsonPath('storage.min_gb', 105);
-        foreach ([5, 55, 104.99, 0, -1, 1006, 'lots', 50.555] as $bad) {
-            $this->putJson('/api/user/storage', ['gb' => $bad])->assertUnprocessable();
+        // 105 sells nothing now, the clinic having just taken it on.
+        foreach ([5, 55, 104.99, 105, 0, -1, 1006, 'lots', 50.555] as $bad) {
+            $this->postJson('/api/user/storage', ['gb' => $bad])->assertUnprocessable();
         }
         $saved = $this->user->fresh();
         $this->assertSame([105 * $gb, 2], [(int) $saved->storage_limit, (int) $saved->paid_blocks]);
 
         // Upwards is fine, and the blocks follow.
-        $this->putJson('/api/user/storage', ['gb' => 205])->assertOk()->assertJsonPath('storage.blocks', 4);
+        $this->takeOn(205)->assertJsonPath('storage.blocks', 4);
 
         // Room an administrator gave on top is kept when the clinic buys more.
         $this->user->refresh()->forceFill(['storage_limit' => 900 * $gb])->save();
         $this->app['auth']->forgetGuards(); // the test's app instance keeps the resolved user otherwise
-        $this->putJson('/api/user/storage', ['gb' => 255])->assertOk()
+        $this->takeOn(255)
             ->assertJsonPath('storage.limit', 900 * $gb)   // not reduced to 255
             ->assertJsonPath('storage.blocks', 5);         // but charged for what it chose
 
@@ -207,8 +213,10 @@ class ProfileControllerTest extends TestCase
             ->assertJsonPath('storage.min_gb', 400)       // 150 + the 5 blocks it has
             ->assertJsonPath('storage.max_gb', 1150)
             ->assertJsonPath('storage.plan_price_eur', 49);
-        $this->putJson('/api/user/storage', ['gb' => 150])->assertUnprocessable();
-        $this->putJson('/api/user/storage', ['gb' => 400])->assertOk()->assertJsonPath('storage.blocks', 5);
+        $this->postJson('/api/user/storage', ['gb' => 150])->assertUnprocessable();
+        // 400 GB is the five blocks it already has: nothing to sell, nothing to pay.
+        $this->postJson('/api/user/storage', ['gb' => 400])->assertUnprocessable();
+        $this->assertSame(5, (int) $this->user->fresh()->paid_blocks);
 
         // An administrator may charge it for more blocks than it could add itself;
         // it still can't undercut that rate by saving its own slider lower.
@@ -219,44 +227,159 @@ class ProfileControllerTest extends TestCase
             ->assertJsonPath('storage.max_gb', 2150)   // and no room below it to drop to
             ->assertJsonPath('storage.blocks', 40);
         foreach ([400, 1150, 2149.99] as $under) {
-            $this->putJson('/api/user/storage', ['gb' => $under])->assertUnprocessable();
+            $this->postJson('/api/user/storage', ['gb' => $under])->assertUnprocessable();
         }
         $this->assertSame(40, (int) $this->user->fresh()->paid_blocks);
     }
 
+    /** Take space on the only way there is: pick it, then pay for it. */
+    private function takeOn(float $gb): TestResponse
+    {
+        $token = $this->postJson('/api/user/storage', ['gb' => $gb])->assertOk()->json('order.token');
+
+        return $this->postJson("/api/user/orders/$token/pay")->assertOk();
+    }
+
     /**
-     * SMS are ordered in packages, they add up, they never expire — and the
+     * SMS are bought in packages, they add up, they never expire — and the
      * clinic is only ever told how many it has left, never how many it has
      * sent (that is for the administration pages).
+     *
+     * Buying one is not here: picking a package makes an order that has to be
+     * paid for (Tests\Feature\Http\Controllers\Api\OrderControllerTest), and
+     * what this route answers is only ever what the clinic now has.
      */
-    public function test_the_clinic_orders_sms_and_is_told_only_what_it_has_left(): void
+    public function test_the_clinic_is_told_only_what_it_has_left(): void
     {
         $sms = fn () => $this->getJson('/api/user/sms')->assertOk();
         $sms()->assertJsonPath('sms.left', 0)
             // The packages from plans.txt, in the order they are sold.
             ->assertJsonPath('sms.packages', [
-                ['sms' => 100, 'price_eur' => 6],
-                ['sms' => 500, 'price_eur' => 27],
-                ['sms' => 1000, 'price_eur' => 50],
+                ['sms' => 100, 'price_eur' => 8],
+                ['sms' => 500, 'price_eur' => 38],
+                ['sms' => 1000, 'price_eur' => 72],
             ]);
         $this->assertSame(['left', 'packages'], array_keys($sms()->json('sms')));
 
-        // A package ordered: nothing is charged yet, and they add up.
-        $this->postJson('/api/user/sms', ['sms' => 500])->assertOk()
-            ->assertJsonPath('message', 'Your SMS were added.')->assertJsonPath('sms.left', 500);
-        $this->postJson('/api/user/sms', ['sms' => 100])->assertOk()->assertJsonPath('sms.left', 600);
+        // Packages paid for add up, and what the row holds is what it was given.
+        $this->buy(500);
+        $this->buy(100);
+        $this->assertSame(600, (int) $sms()->json('sms.left'));
         $this->assertSame([600, 0], [(int) $this->user->fresh()->sms_credits, (int) $this->user->fresh()->sms_used]);
 
-        // Only the packages we sell — nothing a clinic makes up for itself.
-        foreach ([0, 50, 600, 1001, -500, 'all of them', null] as $bad) {
-            $this->postJson('/api/user/sms', ['sms' => $bad])->assertUnprocessable();
-        }
-        $this->assertSame(600, (int) $this->user->fresh()->sms_credits);
+        // Picking a package is not being given one: nothing is added until it is paid for.
+        $this->postJson('/api/user/sms', ['sms' => 500])->assertOk();
+        $this->assertSame(600, (int) $sms()->json('sms.left'));
 
         // Messages sent come off what it has left; what it sent stays ours to see.
         app(SmsService::class)->spend($this->user->id, 250);
         $this->assertSame(['left' => 350], array_intersect_key($sms()->json('sms'), ['left' => 0]));
         $this->assertSame(['left', 'packages'], array_keys($sms()->json('sms')));
+    }
+
+    /** Pick a package and pay for it, which is the only way SMS are ever bought. */
+    private function buy(int $sms): void
+    {
+        $token = $this->postJson('/api/user/sms', ['sms' => $sms])->assertOk()->json('order.token');
+        $this->postJson("/api/user/orders/$token/pay")->assertOk()
+            ->assertJsonPath('message', 'Your SMS were added.');
+    }
+
+    /**
+     * The plans the clinic may move to. Moving is a payment
+     * (Tests\Feature\Http\Controllers\Api\OrderControllerTest); this route only
+     * says what is on offer and what each one would cost this clinic — the
+     * space its own files would need on a smaller plan included.
+     */
+    public function test_the_clinic_is_shown_the_three_plans_we_sell_and_what_each_costs_it(): void
+    {
+        $this->getJson('/api/user/plans')->assertOk()
+            ->assertJsonCount(3, 'plans')
+            // In the order they are offered, and the trial is not among them.
+            ->assertJsonPath('plans.0.plan', 'basic')
+            ->assertJsonPath('plans.0.current', true)   // a new account starts on Basic
+            ->assertJsonPath('plans.0.gb', 5)
+            ->assertJsonPath('plans.1.plan', 'clinic')
+            ->assertJsonPath('plans.1.price_eur', 29)
+            ->assertJsonPath('plans.1.monthly_eur', 29)  // nothing stored, so no extra space
+            ->assertJsonPath('plans.1.blocks', 0)
+            ->assertJsonPath('plans.1.too_small', false)
+            ->assertJsonPath('plans.2.plan', 'pro')
+            ->assertJsonPath('plans.2.gb', 150);
+
+        // A block the clinic has bought is the floor of every card: space is
+        // never given up here, so each plan carries it and its price.
+        $this->takeOn(55);
+        $this->getJson('/api/user/plans')->assertOk()
+            ->assertJsonPath('plans.0.blocks', 1)
+            ->assertJsonPath('plans.0.monthly_eur', 19)
+            ->assertJsonPath('plans.2.monthly_eur', 53);
+    }
+
+    /**
+     * The month's trial: one POST, nothing paid, and the day it ends told at
+     * once. The card is offered only while the clinic may still take one.
+     */
+    public function test_the_clinic_starts_its_own_trial_once(): void
+    {
+        $this->getJson('/api/user/plans')->assertOk()
+            ->assertJsonPath('trial.plan', 'trial')
+            ->assertJsonPath('trial.price_eur', 0)
+            ->assertJsonPath('trial.gb', 2);
+
+        $answer = $this->postJson('/api/user/trial')->assertOk()->json();
+        $ends = $answer['subscription']['ends_at'];
+        $this->assertSame('Your trial has started. It ends on '.$ends.'.', $answer['message']);
+        $this->assertSame('trial', (string) $this->user->fresh()->plan);
+        $this->assertNotNull($this->user->fresh()->ends_at);
+
+        // It is working, and the day is on the payload every page reads.
+        $this->getJson('/api/dashboard')->assertOk();
+        $this->getJson('/api/user', $this->stateful)->assertOk()
+            ->assertJsonPath('user.plan', 'trial')
+            ->assertJsonPath('user.ends_at', $ends)
+            ->assertJsonPath('user.ended', false);
+
+        // And it is gone from the card, and refused on the route.
+        $this->getJson('/api/user/plans')->assertOk()->assertJsonPath('trial', null);
+        $this->postJson('/api/user/trial')->assertUnprocessable();
+        // Nothing was ordered for it either.
+        $this->assertSame(0, DB::table('orders')->where('user_id', $this->user->id)->count());
+    }
+
+    /**
+     * Leaving: one POST, nothing paid, and the clinic goes on working until the
+     * day the period it paid for runs out.
+     */
+    public function test_the_clinic_ends_its_own_subscription_and_can_take_it_back(): void
+    {
+        $answer = $this->postJson('/api/user/cancel')->assertOk()
+            ->assertJsonPath('subscription.ended', false)->json();
+        $ends = $answer['subscription']['ends_at'];
+        $this->assertSame('Your subscription will end on '.$ends.'.', $answer['message']);
+        // 60 days of records after it, which is what the clinic is promised.
+        $this->assertSame(60, SubscriptionService::GRACE_DAYS);
+        $this->assertNotNull($answer['subscription']['keeps_until']);
+
+        // It is still working, and the day is on the payload every page reads.
+        $this->getJson('/api/user', $this->stateful)->assertOk()
+            ->assertJsonPath('user.ends_at', $ends)
+            ->assertJsonPath('user.ended', false);
+        $this->getJson('/api/dashboard')->assertOk();
+        // Nothing was ordered and nothing is to be paid for it.
+        $this->assertSame(0, DB::table('orders')->where('user_id', $this->user->id)->count());
+
+        // A second press has nothing left to end.
+        $this->postJson('/api/user/cancel')->assertUnprocessable()
+            ->assertJsonPath('errors.0', 'Your subscription is already ending on '.$ends.'.');
+
+        // And it is taken back with one more.
+        $this->deleteJson('/api/user/cancel')->assertOk()
+            ->assertJsonPath('message', 'Your subscription goes on.')
+            ->assertJsonPath('subscription.ends_at', null);
+        $this->assertNull($this->user->fresh()->ends_at);
+        $this->deleteJson('/api/user/cancel')->assertUnprocessable()
+            ->assertJsonPath('errors.0', 'Your subscription is not ending.');
     }
 
     /**
@@ -280,9 +403,16 @@ class ProfileControllerTest extends TestCase
         $this->assertSame('basic', $bills[0]['plan']);
         $this->assertSame([15.0, 0.0, 0.0, 15.0], $money($bills[0]));
 
-        // A package it orders today counts in this period, at its own price.
-        $this->postJson('/api/user/sms', ['sms' => 100])->assertOk();
-        $this->assertSame([15.0, 0.0, 6.0, 21.0], $money($this->getJson('/api/user/bills')->assertOk()->json('data.0')));
+        // A package it pays for today counts in this period, at its own price.
+        $this->buy(100);
+        $this->assertSame([15.0, 0.0, 8.0, 23.0], $money($this->getJson('/api/user/bills')->assertOk()->json('data.0')));
+
+        // And what it will be charged next month, beside them: Basic again from the
+        // day this period ends, with the package of today left in the period it was
+        // ordered in.
+        $bills = $this->getJson('/api/user/bills')->assertOk();
+        $this->assertSame($money($bills->json('next')), [15.0, 0.0, 0.0, 15.0]);
+        $this->assertSame(date('Y-m-d', (int) strtotime($bills->json('data.0.to').' +1 day')), $bills->json('next.from'));
     }
 
     public function test_settings_need_a_login(): void
@@ -293,9 +423,11 @@ class ProfileControllerTest extends TestCase
         $this->putJson('/api/user/password', [])->assertUnauthorized();
         $this->putJson('/api/user/locale', ['locale' => 'el'])->assertUnauthorized();
         $this->getJson('/api/user/storage')->assertUnauthorized();
-        $this->putJson('/api/user/storage', ['gb' => 100])->assertUnauthorized();
+        $this->postJson('/api/user/storage', ['gb' => 100])->assertUnauthorized();
         $this->getJson('/api/user/sms')->assertUnauthorized();
         $this->getJson('/api/user/bills')->assertUnauthorized();
         $this->postJson('/api/user/sms', ['sms' => 100])->assertUnauthorized();
+        $this->getJson('/api/user/plans')->assertUnauthorized();
+        $this->postJson('/api/user/plan', ['plan' => 'pro'])->assertUnauthorized();
     }
 }

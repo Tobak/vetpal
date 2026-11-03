@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Services\AppointmentService;
 use App\Services\ChargeService;
 use App\Services\LedgerService;
 use App\Services\MedicationService;
@@ -29,8 +30,18 @@ use LogicException;
  * the child is recorded on the record's own card, so a column of links to an empty
  * list is noise),
  * deletable (only records with this status and a 'future' time still ahead can be
- * deleted; 'message' explains it), menu (false: not in the main menu), group (the menu group:
- * 'stock' for materials, 'accounting' for the books),
+ * deleted; 'message' explains it),
+ * keep_first (['message' => …]: the record a 'default_first' field falls back to — the
+ * table's first, App\Services\RecordService::firstId — is never deleted, by the delete
+ * itself or by a merge away from it; renaming it is an ordinary edit, and every record
+ * after it is deleted as usual. It also keeps the list from running out, which is what an
+ * appointment's required room needs),
+ * warner (a class with rowWarnings(array $row): string[] — what is worth saying about a
+ * row that has been saved, without ever refusing it: a room booked twice over. Asked of
+ * the written row, so it has its own id, and only about a save that really happened),
+ * menu (false: not in the main menu), group (the menu group:
+ * 'clinic' for the clinic itself — its vets and its rooms, 'stock' for materials,
+ * 'accounting' for the books; a grouped table is in no other part of the menu),
  * moves_stock (saving or deleting one changes stock: the stored row is passed on
  * to App\Listeners\AdjustStock),
  * ledger (saving or deleting one changes the books — a batch's cost, a charge, a payment:
@@ -60,6 +71,10 @@ use LogicException;
  *   hours, step datetime: the times the form offers ([from, to] hours, minutes between choices)
  *   after       datetime: must be later than this other field (an appointment's end after its start)
  *   min, max, default   integer, decimal: allowed range, and the value when left empty
+ *   default_first   fk: left empty, it takes the table's first record (App\Services\
+ *               RecordService::firstId) — an appointment's room, every clinic having one,
+ *               so a form, a drag and an import need not name it. A stored value is never
+ *               replaced, and nothing has to be matched for it on an import.
  *   decimals    decimal: digits after the point (stored and shown with exactly that many)
  *   money       decimal: an amount of money, so lists show it as the language writes euro
  *               («€1.250,00») rather than as the bare number the column holds — the one
@@ -209,8 +224,10 @@ final class Registry
                     'section' => 'Registry details'],
             ],
         ],
+        // The clinic itself — who works in it and where (menu group 'clinic', with
+        // the rooms below): not animals' records but the practice's own lists.
         'veterinarians' => [
-            'label' => 'Vets', 'singular' => 'Vet',
+            'label' => 'Vets', 'singular' => 'Vet', 'group' => 'clinic',
             'pk' => 'veterinarian_id', 'prefix' => 'V', 'display' => 'name',
             'fields' => [
                 'veterinarian_id' => ['type' => 'text', 'required' => true],
@@ -220,6 +237,24 @@ final class Registry
                 'phone' => ['type' => 'phone', 'show' => 'lg'],
                 'license_number' => ['type' => 'text', 'show' => 'xl'],
                 'status' => ['type' => 'enum', 'options' => ['active' => 'Active', 'inactive' => 'Inactive'], 'required' => true, 'show' => 'md'],
+            ],
+        ],
+        // The clinic's consultation rooms: every appointment is booked into one,
+        // and a clinic always has at least one — made with the account
+        // (App\Services\ReferenceDataService) and kept ('keep_first'). A reference
+        // list of its own, so renaming «Αίθουσα 1» to «Χειρουργείο» is an
+        // ordinary edit and nothing else has to know.
+        'rooms' => [
+            'label' => 'Rooms', 'singular' => 'Room', 'group' => 'clinic',
+            'pk' => 'room_id', 'prefix' => 'W', 'display' => 'name', 'lookup' => true,
+            // The first one is never deleted: it is the room an appointment takes
+            // when the box is left empty, so a clinic that lost it could book
+            // nothing. The rooms added after it are deleted like any other record.
+            'keep_first' => ['message' => 'The first room is the one an appointment is put in when no room is chosen, so it can\'t be deleted. Rename it instead, or delete one of the others.'],
+            'fields' => [
+                'room_id' => ['type' => 'text', 'required' => true],
+                'name' => ['type' => 'text', 'required' => true],
+                'notes' => ['type' => 'textarea', 'show' => 'xl'],
             ],
         ],
         // The columns sms_sent_at and email_sent_at are not fields: they say when
@@ -241,6 +276,8 @@ final class Registry
             // cancelled or deleted (App\Services\NotifyService). Moved to another time
             // or another patient, it is not the thing they were told about any more.
             'notify' => ['about' => 'appointment', 'due' => 'start_time', 'off' => ['status' => 'cancelled'], 'retell' => ['start_time', 'patient_id']],
+            // Booking a room that is already taken at that hour is saved and said, not refused.
+            'warner' => AppointmentService::class,
             'menu' => false, // the calendar is where appointments are read; the list is still reached from a patient (and the dashboard)
             'fields' => [
                 'appointment_id' => ['type' => 'text', 'required' => true, 'show' => 'md'],
@@ -253,6 +290,16 @@ final class Registry
                     'future' => ['when' => 'start_time', 'options' => ['scheduled', 'cancelled']]],
                 'reason' => ['type' => 'text', 'show' => 'lg'],
                 'veterinarian_id' => ['type' => 'fk', 'ref' => 'veterinarians', 'label' => 'Vet', 'show' => 'md'],
+                // Which consultation room it is booked into. Required — every clinic has
+                // at least one room and an empty box takes the first ('default_first') —
+                // but the column is nullable all the same: deleting a room leaves its
+                // appointments standing ('set null'), and such an appointment asks for a
+                // room the next time it is saved. Booking one room twice over is allowed
+                // and only warned about (App\Services\AppointmentService), never refused.
+                // Not in 'retell': the owner is told a pet, a day and an hour, never a
+                // room, so moving one between rooms leaves what they were told true.
+                'room_id' => ['type' => 'fk', 'ref' => 'rooms', 'required' => true, 'default_first' => true,
+                    'on_delete' => 'set null', 'show' => 'xl'],
             ],
         ],
         'clinical_history' => [

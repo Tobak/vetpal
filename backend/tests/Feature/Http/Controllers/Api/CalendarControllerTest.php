@@ -41,6 +41,41 @@ class CalendarControllerTest extends TestCase
         $this->api()->getJson('/api/calendar?week=2026-10-21&vet='.$b->veterinarian_id)->assertJsonCount(1, 'appointments')->assertJsonPath('appointments.0.vet', 'B');
     }
 
+    /** One room's week, exactly as one vet's: the card names its room either way. */
+    public function test_filters_by_room(): void
+    {
+        $patient = $this->makePatient();
+        $surgery = $this->create('rooms', ['name' => 'Χειρουργείο']);
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-10-20 09:00:00',
+            'status' => 'scheduled', 'room_id' => $this->roomId()]);
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-10-21 09:00:00',
+            'status' => 'scheduled', 'room_id' => $surgery->room_id]);
+
+        $this->api()->getJson('/api/calendar?week=2026-10-21')->assertJsonCount(2, 'appointments')
+            ->assertJsonPath('appointments.0.room', 'Room 1');
+        $this->api()->getJson('/api/calendar?week=2026-10-21&room='.$surgery->room_id)
+            ->assertJsonCount(1, 'appointments')->assertJsonPath('appointments.0.room', 'Χειρουργείο');
+    }
+
+    /** Dragged onto an hour its room is already taken at: moved, and said. */
+    public function test_a_drag_into_a_taken_room_is_saved_and_said(): void
+    {
+        $patient = $this->makePatient();
+        $day = now()->addDays(2)->format('Y-m-d');
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => "$day 14:00:00",
+            'end_time' => "$day 14:30:00", 'status' => 'scheduled', 'room_id' => $this->roomId()]);
+        $a = $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => "$day 10:00:00",
+            'end_time' => "$day 10:30:00", 'status' => 'scheduled', 'room_id' => $this->roomId()]);
+
+        $this->api()->patchJson("/api/calendar/appointments/$a->appointment_id", ['start_time' => "$day 14:15"])->assertOk()
+            ->assertJsonPath('data.start_time', "$day 14:15:00")
+            ->assertJsonPath('warnings.0', 'Room «Room 1» is taken 14:00–14:30 (Λούνα).');
+
+        // Out of the way again: nothing to say.
+        $this->api()->patchJson("/api/calendar/appointments/$a->appointment_id", ['start_time' => "$day 16:00"])->assertOk()
+            ->assertJsonPath('warnings', []);
+    }
+
     public function test_invalid_dates_show_the_current_week(): void
     {
         foreach (['garbage', '2026-02-30', ''] as $week) {

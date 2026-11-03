@@ -77,7 +77,7 @@ class NotifyControllerTest extends TestCase
         $untold = $this->stamp('sms_sent_at');
         $this->assertNull($untold);
 
-        $this->api()->postJson('/api/user/sms', ['sms' => 100])->assertOk();
+        $this->buySms(100);
         $this->notify('sms', $about)->assertOk()
             ->assertJsonPath('message', 'SMS sent. 99 left.')
             ->assertJsonPath('about', 'appointment')->assertJsonPath('channel', 'sms')
@@ -195,7 +195,7 @@ class NotifyControllerTest extends TestCase
      */
     public function test_nothing_is_sent_into_the_past_or_at_an_owner_we_cant_reach(): void
     {
-        $this->api()->postJson('/api/user/sms', ['sms' => 100])->assertOk();
+        $this->buySms(100);
 
         // Yesterday's appointment: there is nothing to tell them about now.
         $past = $this->create('appointments', ['patient_id' => $this->patient->patient_id,
@@ -244,7 +244,7 @@ class NotifyControllerTest extends TestCase
     /** Only this clinic's own rows, only the two things we can send about, and only with a login. */
     public function test_nothing_else_can_be_notified(): void
     {
-        $this->api()->postJson('/api/user/sms', ['sms' => 100])->assertOk();
+        $this->buySms(100);
         // Another clinic, with two appointments: every clinic numbers from A001, so
         // the second one's ID is one this clinic doesn't have at all.
         $other = $this->otherClinic();
@@ -342,6 +342,18 @@ class NotifyControllerTest extends TestCase
         $this->api()->getJson('/api/notify/offer/nope/A001')->assertNotFound();
         // Asking costs nothing: no SMS was counted and no stamp was written.
         $this->assertSame(0, (int) $this->user->fresh()->sms_used);
+    }
+
+    /**
+     * Buy a package of SMS the way a clinic does: picking one only makes an
+     * order, and the payment is what credits the account
+     * (App\Services\OrderService). Nothing here is about buying — it is what
+     * these tests need in the account before anything can be sent.
+     */
+    private function buySms(int $sms): void
+    {
+        $token = $this->api()->postJson('/api/user/sms', ['sms' => $sms])->assertOk()->json('order.token');
+        $this->api()->postJson("/api/user/orders/$token/pay")->assertOk();
     }
 
     /** What a record's own card draws its two buttons from (GET /notify/state). */
@@ -458,7 +470,7 @@ class NotifyControllerTest extends TestCase
      */
     public function test_deleting_an_appointment_tells_the_owner_once_it_is_gone(): void
     {
-        $this->api()->postJson('/api/user/sms', ['sms' => 100])->assertOk();
+        $this->buySms(100);
         $delete = fn (string $id, string $notify = '') => $this->api()
             ->deleteJson("/api/records/appointments/$id".($notify === '' ? '' : "?notify=$notify"));
 
@@ -530,7 +542,7 @@ class NotifyControllerTest extends TestCase
     public function test_a_whole_days_messages_go_out_at_once(): void
     {
         $today = $this->thisMorning();
-        $this->api()->postJson('/api/user/sms', ['sms' => 100])->assertOk();
+        $this->buySms(100);
         // Two of today's (the one from setUp is tomorrow's), and one two days off.
         foreach (['09:00:00', '11:00:00'] as $time) {
             $this->create('appointments', ['patient_id' => $this->patient->patient_id,
@@ -590,7 +602,7 @@ class NotifyControllerTest extends TestCase
     public function test_a_days_sending_follows_the_dashboards_vet_filter(): void
     {
         $today = $this->thisMorning();
-        $this->api()->postJson('/api/user/sms', ['sms' => 100])->assertOk();
+        $this->buySms(100);
         $mine = $this->create('veterinarians', ['name' => 'Σοφία Νικολάου', 'status' => 'active'])->veterinarian_id;
         $theirs = $this->create('veterinarians', ['name' => 'Στέλιος Βλάχος', 'status' => 'active'])->veterinarian_id;
         $ours = $this->create('appointments', ['patient_id' => $this->patient->patient_id, 'veterinarian_id' => $mine,
@@ -663,7 +675,7 @@ class NotifyControllerTest extends TestCase
     public function test_the_other_channel_steps_in_for_owners_this_one_cant_reach(): void
     {
         $today = $this->thisMorning();
-        $this->api()->postJson('/api/user/sms', ['sms' => 100])->assertOk();
+        $this->buySms(100);
         // Three owners: a mobile only, an email only (a landline is not textable), and neither.
         $byPhone = $this->owner('Κινητό', '6941234567', null);
         $byEmail = $this->owner('Email', '2109876543', 'owner@example.com');
@@ -704,7 +716,7 @@ class NotifyControllerTest extends TestCase
             $this->create('appointments', ['patient_id' => $this->owner($name, '6941234567', null),
                 'start_time' => "$today 16:00:00", 'status' => 'scheduled']);
         }
-        $this->api()->postJson('/api/user/sms', ['sms' => 100])->assertOk();
+        $this->buySms(100);
         DB::table('users')->where('id', $this->user->id)->update(['sms_credits' => 2]);
         $this->app['auth']->forgetGuards(); // the test's app instance keeps the resolved user otherwise
 
@@ -721,7 +733,7 @@ class NotifyControllerTest extends TestCase
     public function test_a_days_sending_reaches_no_further_than_it_should(): void
     {
         $today = $this->thisMorning();
-        $this->api()->postJson('/api/user/sms', ['sms' => 100])->assertOk();
+        $this->buySms(100);
         // Yesterday is gone, so a day of it has nothing to send at all.
         $yesterday = now()->subDay()->format('Y-m-d');
         $this->create('appointments', ['patient_id' => $this->patient->patient_id,

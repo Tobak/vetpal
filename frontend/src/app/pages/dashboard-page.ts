@@ -18,7 +18,7 @@ interface Dashboard {
   vet: string | null;
   counts: Partial<Record<string, number>>;
   /** `sms_sent_at` / `email_sent_at`: when the owner was last told about it ('Y-m-d H:i'), null until then. */
-  upcoming: { id: string; start_time: string; patient_id: string | null; patient: string | null; reason: string | null; vet: string | null;
+  upcoming: { id: string; start_time: string; patient_id: string | null; patient: string | null; reason: string | null; vet: string | null; room: string | null;
     sms_sent_at: string | null; email_sent_at: string | null; can_sms: boolean; can_email: boolean;
     /** Whether either reaches the owner whatever the time (an email, a Greek or Cypriot mobile). */
     reach_sms: boolean; reach_email: boolean;
@@ -283,6 +283,10 @@ type Channel = 'sms' | 'email';
               <th>{{ i18n.t('Patient') }}</th>
               <th class="d-none d-md-table-cell">{{ i18n.t('Reason') }}</th>
               <th class="d-none d-sm-table-cell">{{ i18n.t('Vet') }}</th>
+              <!-- Where the clinic has more than one room: which one it is in. -->
+              @if (manyRooms()) {
+                <th class="d-none d-lg-table-cell">{{ i18n.t('Room') }}</th>
+              }
               <th class="text-nowrap">SMS</th>
               <th class="text-nowrap">Email</th>
             </tr>
@@ -299,6 +303,9 @@ type Channel = 'sms' | 'email';
                 </td>
                 <td class="d-none d-md-table-cell">{{ a.reason }}</td>
                 <td class="d-none d-sm-table-cell">{{ a.vet }}</td>
+                @if (manyRooms()) {
+                  <td class="d-none d-lg-table-cell">{{ a.room }}</td>
+                }
                 <!-- Telling the owner about this appointment: a tick and «Resend» once they have been told. -->
                 <td class="text-nowrap">
                   <app-notify-button channel="sms" about="appointment" [id]="a.id" (sent)="recount()"
@@ -329,13 +336,39 @@ export class DashboardPage {
   private query = toSignal(this.route.queryParamMap, { requireSync: true });
 
   protected data = signal<Dashboard | null>(null);
+  /**
+   * Whether the clinic has rooms to tell apart at all: with one — which is
+   * every clinic that never adds a second — the appointments below say nothing
+   * about where they are. Read for the column alone; the dashboard's one filter
+   * is the vet.
+   */
+  protected manyRooms = computed(() => this.rooms().length > 1);
+  private rooms = signal<Option[]>([]);
   /** The vets to choose between (the dropdown's own list; «All vets» is no vet at all). */
   protected vets = signal<Option[]>([]);
   /** Also write the other way to the owners one channel can't reach: off until asked for. */
   protected fallback = signal(false);
   /** The channel being sent, while it is: both buttons wait for it. */
   protected busy = signal<Channel | null>(null);
-  protected tables = [...this.meta.names(false), ...this.meta.names(true)];
+  /** The tables as the server defines them, which is the order the cards keep. */
+  private order = Object.keys(this.meta.tables());
+  /**
+   * The counter cards: the main tables, the clinic's own (its vets — a menu
+   * group of their own since the navbar gathered them, which is about the menu
+   * alone and not about what is worth counting here) and the reference lists.
+   * Rooms are left out: a clinic has one of them and a card reading «Rooms 1»
+   * says nothing — they are reached from the menu, like every other reference
+   * list.
+   */
+  protected tables = [
+    // The clinic's own go back among the main tables, in the order the server
+    // defines them in, so gathering them into a menu group leaves the cards
+    // exactly where they were; the reference lists follow, as they always have.
+    ...[...this.meta.names(false), ...this.meta.names('clinic')]
+      .filter(t => t !== 'rooms')
+      .sort((a, b) => this.order.indexOf(a) - this.order.indexOf(b)),
+    ...this.meta.names(true),
+  ];
   protected readonly today = ymd(new Date());
   /** For the space warning. */
   protected size = fileSize;
@@ -374,6 +407,7 @@ export class DashboardPage {
 
   constructor() {
     this.meta.optionsFor('veterinarians').then(v => this.vets.set(v));
+    this.meta.optionsFor('rooms').then(r => this.rooms.set(r));
     effect(() => {
       const [date, vet] = [this.date(), this.vet()];
       untracked(() => this.load(date, vet));

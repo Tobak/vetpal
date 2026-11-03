@@ -1,5 +1,12 @@
 <!-- The header and anything that belongs under it (the bars, and what the app has
-     just saved or refused) scroll as one block and stay at the top of the page. -->
+     just saved or refused) scroll as one block and stay at the top of the page.
+
+     A page that draws its own screen is left without any of it (app.ts's bare()):
+     the payment page is meant to look like the card gateway the clinic was sent
+     to, so not only the navbar but an update bar or a flash message over it would
+     say otherwise. Such a page says what it has to say itself, as the public
+     pages do. -->
+@if (!bare()) {
 <div class="app-top">
 <nav class="navbar navbar-expand-xl bg-body border-bottom">
   <div class="container-fluid">
@@ -8,7 +15,7 @@
     <div class="lang-switch dropdown order-xl-last ms-auto me-2 me-xl-0">
       <button type="button" class="lang-current" aria-haspopup="true" [attr.aria-expanded]="langOpen()"
               [attr.aria-label]="i18n.t('Language') + ': ' + currentLang().name" [title]="i18n.t('Language')"
-              (click)="$event.stopPropagation(); stockOpen.set(false); booksOpen.set(false); langOpen.set(!langOpen())">
+              (click)="$event.stopPropagation(); clinicOpen.set(false); stockOpen.set(false); booksOpen.set(false); langOpen.set(!langOpen())">
         <app-flag [lang]="currentLang().code" /><span>{{ currentLang().code.toUpperCase() }}</span><span class="caret" aria-hidden="true">▾</span>
       </button>
       @if (langOpen()) {
@@ -48,10 +55,26 @@
             <li class="nav-item"><a class="nav-link" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
           }
           <li class="nav-sep d-none d-xl-block"></li>
+          <!-- The clinic itself: who works in it and the rooms they work in. -->
+          <li class="nav-item nav-dropdown">
+            <button type="button" class="nav-link" [class.active]="onClinicPage()" aria-haspopup="true" [attr.aria-expanded]="clinicOpen()"
+                    (click)="$event.stopPropagation(); langOpen.set(false); stockOpen.set(false); booksOpen.set(false); clinicOpen.set(!clinicOpen())">
+              {{ i18n.t('Clinic') }} <span class="caret" aria-hidden="true">▾</span>
+            </button>
+            @if (clinicOpen()) {
+              <ul class="dropdown-menu show">
+                @for (t of meta.names('clinic'); track t) {
+                  @if (meta.table(t)?.menu !== false) {
+                    <li><a class="dropdown-item" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
+                  }
+                }
+              </ul>
+            }
+          </li>
           <!-- Materials: one menu item opening its lists and the controlled-drugs register. -->
           <li class="nav-item nav-dropdown">
             <button type="button" class="nav-link" [class.active]="onStockPage()" aria-haspopup="true" [attr.aria-expanded]="stockOpen()"
-                    (click)="$event.stopPropagation(); langOpen.set(false); booksOpen.set(false); stockOpen.set(!stockOpen())">
+                    (click)="$event.stopPropagation(); langOpen.set(false); clinicOpen.set(false); booksOpen.set(false); stockOpen.set(!stockOpen())">
               {{ i18n.t('Materials') }} <span class="caret" aria-hidden="true">▾</span>
             </button>
             @if (stockOpen()) {
@@ -70,7 +93,7 @@
                entries open newest first, which is the way money is read. -->
           <li class="nav-item nav-dropdown">
             <button type="button" class="nav-link" [class.active]="onBooksPage()" aria-haspopup="true" [attr.aria-expanded]="booksOpen()"
-                    (click)="$event.stopPropagation(); langOpen.set(false); stockOpen.set(false); booksOpen.set(!booksOpen())">
+                    (click)="$event.stopPropagation(); langOpen.set(false); clinicOpen.set(false); stockOpen.set(false); booksOpen.set(!booksOpen())">
               {{ i18n.t('Income and expenses') }} <span class="caret" aria-hidden="true">▾</span>
             </button>
             @if (booksOpen()) {
@@ -117,6 +140,30 @@
     <button type="button" class="btn btn-light btn-sm" (click)="stopImpersonating()">{{ i18n.t('Return to administration') }}</button>
   </div>
 }
+@if (stopped()) {
+  <!-- The clinic has stopped: these few pages are all it can open
+       (core/stopped.ts), so the bar says why and offers the way back. -->
+  <div class="stopped-bar no-print" role="status">
+    <span>
+      {{ auth.user()!.plan === 'trial'
+           ? i18n.t('Your trial has ended. Choose a plan to work in VetPal again.')
+           : i18n.t('Your subscription has ended. Choose a plan to work in VetPal again.') }}
+    </span>
+    <a class="btn btn-light btn-sm" routerLink="/stopped">{{ i18n.t('Come back on a plan') }}</a>
+  </div>
+}
+@if (leaving()) {
+  <!-- Still working, and leaving on a day it has been told: the bar says so
+       wherever it is, since the day it ends is the day everything closes. -->
+  <div class="leaving-bar no-print" role="status">
+    <span>
+      {{ auth.user()!.plan === 'trial'
+           ? i18n.t('Your trial ends on %s.', auth.user()!.ends_at!)
+           : i18n.t('Your subscription ends on %s.', auth.user()!.ends_at!) }}
+    </span>
+    <a class="btn btn-light btn-sm" routerLink="/profile" fragment="plan">{{ i18n.t('Your plan') }}</a>
+  </div>
+}
 @if (updates.available()) {
   <!-- A newer build is out: the next page change loads it; or now. -->
   <div class="update-bar" role="status">
@@ -134,6 +181,7 @@
   </div>
 }
 </div>
+}
 <main class="app-main container-xxl py-3 px-3">
   <router-outlet />
   <!-- Covers the page content (not the menu) while it or its data loads. -->

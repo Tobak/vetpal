@@ -48,9 +48,9 @@ class SmsServiceTest extends TestCase
         $this->assertSame(['left', 'packages'], array_keys($settings));
         $this->assertSame(0, $settings['left']);
         $this->assertSame([
-            ['sms' => 100, 'price_eur' => 6],
-            ['sms' => 500, 'price_eur' => 27],
-            ['sms' => 1000, 'price_eur' => 50],
+            ['sms' => 100, 'price_eur' => 8],
+            ['sms' => 500, 'price_eur' => 38],
+            ['sms' => 1000, 'price_eur' => 72],
         ], $settings['packages']);
     }
 
@@ -109,7 +109,7 @@ class SmsServiceTest extends TestCase
         $sms = $this->service();
 
         $sms->credit($user->fresh(), $admin, 500);          // we gave it some
-        $sms->order($user->fresh(), 100);                   // it ordered a package itself
+        $sms->credit($user->fresh(), $user, 100);           // it paid for a package itself
         $sms->credit($user->fresh(), $admin, 0);            // nothing changed: nothing to log
 
         $rows = DB::table('account_events')->where('user_id', $user->id)->orderBy('id')->get()->all();
@@ -122,25 +122,31 @@ class SmsServiceTest extends TestCase
         $this->assertSame([15, 15], [(int) $rows[0]->monthly_rate_eur, (int) $rows[1]->monthly_rate_eur]);
     }
 
-    public function test_only_the_packages_we_sell_can_be_ordered(): void
+    public function test_only_the_packages_we_sell_can_be_picked(): void
     {
-        $user = User::factory()->create();
-        $sms = $this->service();
-
         foreach ([0, 50, 250, 600, 1001, -100, 100.5, 'many', null, true] as $bad) {
             try {
-                $sms->order($user->fresh(), $bad);
-                $this->fail('ordered '.var_export($bad, true));
+                SmsService::packageSize($bad);
+                $this->fail('picked '.var_export($bad, true));
             } catch (RecordException $e) {
                 $this->assertSame(422, $e->status);
                 $this->assertSame('SMS: one of the packages we sell (100, 500, 1000)', $e->errors[0]);
             }
         }
-        $this->assertSame([0, 0], $this->counts($user->id));
 
-        // And the ones we do sell add up, in the order they were ordered.
-        $this->assertSame(1000, $sms->order($user->fresh(), 1000)['left']);
-        $this->assertSame(1100, $sms->order($user->fresh(), 100)['left']);
+        // The ones we do sell come back as the plain number they are. Buying one
+        // is App\Services\OrderService: it has to be paid for first, and
+        // nothing here credits anybody.
+        $this->assertSame([100, 500, 1000], array_map(SmsService::packageSize(...), ['100', 500, 1000.0]));
+    }
+
+    public function test_the_packages_a_clinic_pays_for_add_up(): void
+    {
+        $user = User::factory()->create();
+        $sms = $this->service();
+
+        $this->assertSame(1000, $sms->credit($user->fresh(), $user, 1000));
+        $this->assertSame(1100, $sms->credit($user->fresh(), $user, 100));
         $this->assertSame([1100, 0], $this->counts($user->id));
     }
 }

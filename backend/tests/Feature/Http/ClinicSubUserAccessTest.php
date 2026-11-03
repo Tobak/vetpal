@@ -91,8 +91,18 @@ class ClinicSubUserAccessTest extends TestCase
         $this->apiAs($this->nurse)->getJson('/api/user/sms')->assertOk();
 
         // The account holder's alone.
-        $this->apiAs($this->nurse)->putJson('/api/user/storage', ['gb' => 100])->assertForbidden();
+        // Buying a package or more space, and every step of paying for either: a
+        // colleague can't start a payment, and can't finish one the owner started.
+        $token = str_repeat('a', 64);
+        $this->apiAs($this->nurse)->postJson('/api/user/storage', ['gb' => 100])->assertForbidden();
         $this->apiAs($this->nurse)->postJson('/api/user/sms', ['sms' => 100])->assertForbidden();
+        // The plan above all: it is the clinic's subscription, and reading what
+        // the plans cost is as much the owner's as moving between them.
+        $this->apiAs($this->nurse)->getJson('/api/user/plans')->assertForbidden();
+        $this->apiAs($this->nurse)->postJson('/api/user/plan', ['plan' => 'pro'])->assertForbidden();
+        $this->apiAs($this->nurse)->getJson("/api/user/orders/$token")->assertForbidden();
+        $this->apiAs($this->nurse)->postJson("/api/user/orders/$token/pay")->assertForbidden();
+        $this->apiAs($this->nurse)->deleteJson("/api/user/orders/$token")->assertForbidden();
         $this->apiAs($this->nurse)->getJson('/api/user/bills')->assertForbidden();
         $this->apiAs($this->nurse)->getJson('/api/user/people')->assertForbidden();
         $this->apiAs($this->nurse)->postJson('/api/user/people', ['email' => 'third@example.com'])->assertForbidden();

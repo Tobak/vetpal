@@ -11,6 +11,19 @@ import { money } from './money';
 
 type Row = Record<string, string | null>;
 
+/**
+ * Where a «Related» link goes when those records are not read on a list at
+ * all: a room's appointments are read on the **calendar**, which narrows to
+ * one room (`?room=W001`) exactly as it narrows to one vet — so «Ραντεβού 57»
+ * beside a room opens its week rather than a list of rows. Keyed
+ * «parent.child»; everything else goes to the child's own list, filtered by
+ * the column that links it (a patient's appointments among them, which are
+ * read as a list on purpose).
+ */
+const READ_AT: Record<string, { link: string; param: string }> = {
+  'rooms.appointments': { link: '/calendar', param: 'room' },
+};
+
 interface Page {
   data: Row[];
   total: number;
@@ -69,7 +82,10 @@ export class RecordTable {
   );
   /** The «Related» links per row — none where the table says its list has no such column. */
   protected children = computed(() => (this.m().related === false
-    ? [] : Object.entries(this.m().children).map(([table, fk]) => ({ table, fk }))));
+    ? [] : Object.entries(this.m().children).map(([table, fk]) => {
+      const at = READ_AT[`${this.table()}.${table}`];
+      return { table, fk: at?.param ?? fk, link: at?.link ?? `/records/${table}` };
+    })));
   protected activeSort = computed<SortState>(() => this.sort() ?? { sort: this.m().pk, dir: this.sortable() ? 'asc' : 'desc' });
   protected hasMore = computed(() => this.rows().length < this.total());
 

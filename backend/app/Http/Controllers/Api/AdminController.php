@@ -45,13 +45,16 @@ class AdminController extends Controller
     public function updateAccount(Request $request, int $id): JsonResponse
     {
         return response()->json(['message' => __('Account updated.'),
-            'data' => $this->accounts->update($request->user(), $id, $request->only(['plan', 'storage_limit', 'paid_blocks', 'notes', 'active', 'add_sms']))]);
+            'data' => $this->accounts->update($request->user(), $id, $request->only(['plan', 'ends_at', 'storage_limit', 'paid_blocks', 'notes', 'active', 'add_sms']))]);
     }
 
-    /** What ($id)'s months come to: the same figures the clinic sees in its own settings. */
+    /** What ($id)'s months come to, `next` included: the same figures the clinic sees in its own settings. */
     public function accountBills(int $id): JsonResponse
     {
-        return response()->json(['data' => $this->accounts->bills($id)]);
+        return response()->json([
+            'data' => $this->accounts->bills($id),
+            'next' => $this->accounts->nextBill($id),
+        ]);
     }
 
     /** What was done to ($id)'s plan, space and SMS, newest first: the log shown in the account's row. */

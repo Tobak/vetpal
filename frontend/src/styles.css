@@ -81,6 +81,13 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 /* An administrator is viewing another account ("log in as"): a standing reminder with the way back. */
 /* Inside .app-top, which is what sticks: the bar only has to look like a bar. */
 .impersonation-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: #8a4b00; color: #fff; font-size: .9rem; }
+/* The clinic has stopped, or is leaving on a day it has been told
+   (core/stopped.ts): the few pages it can still open say so, with the way back.
+   Amber like the impersonation bar above, because it is the same kind of thing
+   — a standing state, not an error. The one it is leaving on is lighter: the
+   clinic is still working, and nothing has closed yet. */
+.stopped-bar, .leaving-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: #8a4b00; color: #fff; font-size: .9rem; }
+.leaving-bar { background: #a66a1f; }
 .lang-current { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .4rem; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-size: .8rem; font-weight: 600; cursor: pointer; }
 .lang-current:hover { border-color: var(--muted); }
 .lang-current .caret { font-size: .65rem; color: var(--muted); }
@@ -450,6 +457,8 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .cal-event strong { display: block; overflow-wrap: anywhere; }
 .cal-event span { display: block; color: var(--muted); overflow-wrap: anywhere; }
 .cal-event.short span { display: none; }
+/* Where the clinic has more than one room: the place, set apart from the reason. */
+.cal-event .cal-room { font-style: italic; }
 .cal-event.status-scheduled { background: #e7f0fd; border-left-color: #3b6fd8; }
 .cal-event.status-completed { background: #e8f6ef; border-left-color: #2f7d6d; }
 .cal-event.status-cancelled, .cal-event.status-no_show { background: #fdecea; border-left-color: #c0392b; }
@@ -601,17 +610,63 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .form-text.confirmed svg { width: 15px; height: 15px; }
 
 /* What the months come to, over the page (pages/profile-page.ts). */
-.bill-panel { width: min(34rem, 100%); max-height: min(80vh, 36rem); overflow: auto; padding: 1.1rem 1.25rem; border-radius: 14px; background: var(--card); box-shadow: 0 18px 48px rgba(29, 35, 48, .28); }
+.bill-panel { width: min(44rem, 100%); max-height: min(80vh, 36rem); overflow: auto; padding: 1.1rem 1.25rem; border-radius: 14px; background: var(--card); box-shadow: 0 18px 48px rgba(29, 35, 48, .28); }
 .bill-head { display: flex; align-items: flex-start; gap: 1rem; margin-bottom: .75rem; }
 .bill-head h2 { flex: 1 1 auto; }
 .bill-total { font-size: 1.3rem; margin-right: .4rem; }
 .bill-note { font-size: .72rem; line-height: 1.3; }
 .bill-panel tbody td { vertical-align: top; }
 
+/* The plans on offer (pages/profile-page.ts): one block each, side by side and
+   stacking on a phone, like the packages of SMS below. The one in use is marked
+   by its edge rather than by a colour — the hues in this app mean state, and a
+   plan is not one (SKILLS §4). */
+.plan-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem; }
+.plan-card { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; padding: .75rem .9rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.plan-card.plan-current { border-color: var(--accent); background: var(--accent-soft); }
+.plan-card > .btn, .plan-card > .tag { margin-top: auto; }
+/* The page a stopped clinic is held on (pages/stopped-page.ts): drawn without
+   the app's navbar, so it is a card in the middle of the page like the login box. */
+.stopped-screen { max-width: 46rem; margin: 2rem auto; }
+.stopped-links { display: flex; flex-wrap: wrap; gap: 1rem; }
+/* Leaving, under the plans (shared/plan-cards.ts): the day it ends, what is
+   kept and the way to keep the subscription instead. */
+.plan-leaving { margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--line); }
+.plan-leaving h3 { margin-bottom: .25rem; }
+/* The month's trial, above them: an offer rather than a card among the plans,
+   so it is set off by its own soft panel and not by a rule. */
+.plan-trial { margin-bottom: 1rem; padding: .9rem 1rem; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); }
+.plan-trial h3 { margin-bottom: .25rem; }
+.plan-trial .plan-features { margin-bottom: .6rem; }
+.plan-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; width: 100%; }
+.plan-head strong { font-size: 1.05rem; }
+.plan-price { white-space: nowrap; }
+.plan-features { margin: 0 0 .6rem; padding-left: 1.1rem; font-size: .82rem; color: var(--muted); }
+
 /* The packages of SMS on offer (pages/profile-page.ts): one button each, side by side, stacking on a phone. */
 .sms-packages { display: flex; flex-wrap: wrap; gap: .5rem; }
 .sms-packages .btn { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; min-width: 8.5rem; text-align: left; }
 .sms-packages .btn small { font-size: .78rem; }
+
+/* Paying for a package (pages/pay-page.ts): a stand-in for the card gateway the
+   clinic is sent to, so it owns the whole window — the app's navbar and bars are
+   left off the page (app.ts's bare()). The background is its own flat grey rather
+   than the app's --bg, so it does not read as a page of VetPal. No z-index: the
+   loading screen has to stay able to paint over it. */
+.pay-screen { position: fixed; inset: 0; overflow-y: auto; padding: 2rem 1rem; background: #eceef1; }
+.pay-card { width: min(26rem, 100%); margin: 0 auto; padding: 1.5rem; border-radius: 14px; background: var(--card); box-shadow: 0 4px 24px rgba(0, 0, 0, .12); }
+.pay-brand { display: flex; flex-direction: column; align-items: center; gap: .15rem; margin-bottom: 1.25rem; }
+.pay-mark { font-size: 1.1rem; font-weight: 700; letter-spacing: .22em; color: #3b4254; }
+.pay-kind { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.pay-rows { margin-bottom: .35rem; border-top: 1px solid var(--line); }
+.pay-row { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
+.pay-row.pay-amount { font-size: 1rem; }
+.pay-row.pay-amount strong { font-size: 1.15rem; color: var(--accent); }
+.pay-pair { display: flex; gap: .75rem; }
+.pay-pair > div { flex: 1 1 0; }
+/* Said above the button, where it is actually read, and not in the small print. */
+.pay-note { padding: .6rem .75rem; border-left: 3px solid var(--muted); border-radius: 4px; background: var(--bg); color: var(--fg); font-size: .78rem; line-height: 1.45; }
+.pay-refused .alert { margin-bottom: .75rem; }
 
 /* Who can sign in to the clinic (pages/profile-page.ts): one row each, the name and
    address on the left and what can be done about them on the right, stacking on a phone. */

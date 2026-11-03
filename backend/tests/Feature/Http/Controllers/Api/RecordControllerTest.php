@@ -174,6 +174,52 @@ class RecordControllerTest extends TestCase
         $this->api()->getJson('/api/meta')->assertJsonPath('tables.appointments.fields.status.future.options', ['scheduled', 'cancelled']);
     }
 
+    /**
+     * A room booked twice over is saved and said: the answer carries the word
+     * beside the message the flash bar shows, and the status is the ordinary one.
+     */
+    public function test_a_second_booking_of_one_room_is_saved_with_a_warning(): void
+    {
+        $patient = $this->makePatient();
+        $base = ['patient_id' => $patient->patient_id, 'status' => 'scheduled'];
+        $this->api()->postJson('/api/records/appointments', $base + ['start_time' => '2026-11-02T10:00', 'end_time' => '2026-11-02T10:30'])
+            ->assertCreated()->assertJsonPath('warnings', []);
+
+        // The room is not named: it takes the clinic's first, where the other one is.
+        $second = $this->api()->postJson('/api/records/appointments', $base + ['start_time' => '2026-11-02T10:15', 'end_time' => '2026-11-02T11:00'])
+            ->assertCreated()
+            ->assertJsonPath('data.room_id', 'W001')
+            ->assertJsonPath('warnings.0', 'Room «Room 1» is taken 10:00–10:30 (Λούνα).')
+            ->json('data.appointment_id');
+
+        // Moved out of the way by an ordinary save: nothing left to say.
+        $this->api()->putJson("/api/records/appointments/$second", $base + ['start_time' => '2026-11-02T12:00', 'end_time' => '2026-11-02T12:30'])
+            ->assertOk()->assertJsonPath('warnings', []);
+    }
+
+    public function test_a_clinic_never_deletes_its_first_room(): void
+    {
+        $this->api()->getJson('/api/records/rooms')->assertOk()->assertJsonPath('total', 1);
+        $refused = 'The first room is the one an appointment is put in when no room is chosen, '
+            ."so it can't be deleted. Rename it instead, or delete one of the others.";
+
+        $this->api()->deleteJson('/api/records/rooms/W001')->assertStatus(409)
+            ->assertJsonPath('errors.0', $refused);
+        $this->assertDatabaseHas('rooms', ['room_id' => 'W001', 'user_id' => $this->user->id]);
+
+        // Renaming it is an ordinary edit; a second room doesn't make the first
+        // one deletable — it is the second that goes.
+        $this->api()->putJson('/api/records/rooms/W001', ['name' => 'Χειρουργείο'])->assertOk();
+        $this->api()->postJson('/api/records/rooms', ['name' => 'Αίθουσα 2'])->assertCreated();
+        $this->api()->deleteJson('/api/records/rooms/W001')->assertStatus(409)->assertJsonPath('errors.0', $refused);
+        $this->api()->deleteJson('/api/records/rooms/W002')->assertOk();
+        $this->assertDatabaseHas('rooms', ['room_id' => 'W001', 'user_id' => $this->user->id]);
+        $this->api()->getJson('/api/meta')->assertJsonPath('tables.rooms.keep_first.message', $refused);
+        // The warner is a class of ours: never handed to the browser.
+        $this->api()->getJson('/api/meta')->assertJsonMissingPath('tables.appointments.warner')
+            ->assertJsonPath('tables.appointments.fields.room_id.default_first', true);
+    }
+
     public function test_appointments_can_be_deleted_only_while_scheduled_and_upcoming(): void
     {
         $patient = $this->makePatient();

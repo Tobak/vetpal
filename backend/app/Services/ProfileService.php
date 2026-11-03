@@ -6,11 +6,16 @@ use App\Exceptions\RecordException;
 use App\Models\User;
 use App\Repositories\AccountEventRepository;
 use App\Repositories\UserRepository;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 
 /**
  * A signed-in user's own settings: name, password, language, how much room
- * its files may take, and the SMS it has left to send. Not its email: that is what the account signs in
+ * its files may take, and the SMS it has left to send. Reading those two is
+ * a setting; buying either is a payment, and that is
+ * App\Services\OrderService — addSpace() and changePlan() below are what its
+ * payment calls (the plan being the third thing it sells, and the only one
+ * that also starts a charging period). Not its email: that is what the account signs in
  * with, set when it is created and changed by us in the database, never
  * through the app (App\Repositories\UserRepository::update drops it).
  * (Checking the current password is done by the request's validation,
@@ -48,12 +53,24 @@ class ProfileService
 
     /**
      * What the clinic's charging periods come to: the one that is running, as
-     * it is heading, and the ones before it — its plan whole, its space by the
-     * time it held it, plus the SMS it ordered (App\Services\BillingService).
+     * it is heading, and the ones before it — its plan whole, its space by whole
+     * months of it, plus the SMS it ordered (App\Services\BillingService).
      */
     public function bills(User $user): array
     {
         return $this->billing->periods($user);
+    }
+
+    /**
+     * And what the month after the one that is running will come to, if
+     * nothing changes — null where there is no next month to charge
+     * (App\Services\BillingService::next).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function nextBill(User $user): ?array
+    {
+        return $this->billing->next($user);
     }
 
     /**
@@ -66,17 +83,6 @@ class ProfileService
         return $this->sms->settings($user);
     }
 
-    /**
-     * A package of SMS the clinic orders for itself. They never expire, and
-     * nothing is charged yet — we get in touch first.
-     *
-     * @throws RecordException 422 if it is not one of the packages we sell
-     */
-    public function orderSms(User $user, mixed $sms): array
-    {
-        return $this->sms->order($user, $sms);
-    }
-
     /** How full the clinic is and the room it can add itself. */
     public function storage(User $user): array
     {
@@ -84,14 +90,18 @@ class ProfileService
     }
 
     /**
-     * The space the clinic asks for, in GB — at least what its plan comes
-     * with. This is the one place that changes what it is charged for: the
-     * blocks above its plan are recorded with the allowance. Nothing is
-     * actually charged yet.
+     * Add the space a clinic has paid for, in GB — at least what its plan
+     * comes with. This is the one place that changes what it is charged for:
+     * the blocks above its plan are recorded with the allowance.
+     *
+     * Only a paid order calls it (App\Services\OrderService::pay): picking
+     * space on the settings page adds nothing, exactly as picking a package
+     * of SMS adds nothing. The event it writes is the clinic's own purchase,
+     * which is what the account's log and its bills are read from.
      *
      * @throws RecordException 422 if it is outside what the clinic may set
      */
-    public function setStorage(User $user, mixed $gb): array
+    public function addSpace(User $user, mixed $gb): array
     {
         $plan = (string) $user->plan;
         $blocks = max(0, (int) $user->paid_blocks);
@@ -109,5 +119,64 @@ class ProfileService
         }
 
         return $this->storage->settings($user->refresh());
+    }
+
+    /**
+     * Move the clinic onto the plan it has paid for, with the blocks of space
+     * its files need on top of it (App\Services\PlanService works both out).
+     * The one place a clinic's own plan is written, as addSpace() is for its own
+     * space, and only a paid order calls it (App\Services\OrderService::pay).
+     *
+     * It also takes back an ending the clinic had put on the subscription it is
+     * leaving (App\Repositories\UserRepository::setPlan clears `ends_at`), which
+     * is what makes buying a plan the way back for a clinic whose subscription
+     * has already ended.
+     *
+     * The change starts a charging period there and then. That takes nothing
+     * but the log line below: App\Services\BillingService reads the day a plan
+     * was entered out of the account's own log, so writing the line IS
+     * starting the period.
+     *
+     * @return array{plan: string, storage: array<string, mixed>}
+     */
+    public function changePlan(User $user, string $plan, int $blocks): array
+    {
+        $wasPlan = (string) $user->plan;
+        $wasBlocks = max(0, (int) $user->paid_blocks);
+        // Buying a plan takes back an ending the clinic had put on its
+        // subscription (UserRepository::setPlan clears it). Written down like
+        // every other change, and not only for the Log: it is the far end of a
+        // stretch the clinic was not subscribed for, which is what keeps
+        // App\Services\BillingService from billing the months it was gone.
+        $wasEnding = $user->ends_at === null ? null
+            : CarbonImmutable::parse((string) $user->ends_at)->subSecond()->format('Y-m-d');
+        // Worked out while the row still reads as it does: an administrator's gift
+        // is the room above what the old plan and blocks paid for.
+        $allowance = PlanService::allowance($user, $plan, $blocks);
+        $this->users->setPlan($user, $plan, $allowance, $blocks);
+        $rate = StorageService::monthlyRate($plan, $blocks);
+        // Two lines where a downgrade took space on, and the SPACE one goes first:
+        // BillingService::steps() reads the log newest first and rewinds one field
+        // per line, so the plan must be the newer of the two. The other way round,
+        // the history it reconstructs pairs the new blocks with the old plan and
+        // prices a period that never existed.
+        if ($blocks !== $wasBlocks) {
+            $this->events->add($user->id, $user, 'space', (string) $wasBlocks, (string) $blocks, $rate);
+        }
+        if ($wasEnding !== null) {
+            $this->events->add($user->id, $user, 'end', $wasEnding, null, $rate);
+        }
+        // The clinic itself, as who did it: its own purchase, which is how the Log
+        // tells it from a plan an administrator set (by_self). Nothing is written
+        // where the plan did not move — a clinic coming back on the plan it left
+        // buys a subscription, not a plan, and the log is a record of changes.
+
+        if ($plan !== $wasPlan) {
+            $this->events->add($user->id, $user, 'plan', $wasPlan, $plan, $rate);
+        }
+
+        // No refresh: setPlan() writes through this very row, so it already reads
+        // as it now stands (unlike addSpace, where what is written is clamped).
+        return ['plan' => $plan, 'storage' => $this->storage->settings($user)];
     }
 }

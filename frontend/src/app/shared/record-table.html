@@ -64,7 +64,7 @@
           @if (children().length) {
             <td class="related d-none d-md-table-cell">
               @for (ch of children(); track ch.table) {
-                <a [routerLink]="['/records', ch.table]" [queryParams]="param(ch.fk, id(row))">
+                <a [routerLink]="ch.link" [queryParams]="param(ch.fk, id(row))">
                   {{ meta.tableLabel(ch.table) }} <span class="count">{{ counts()[ch.table]?.[id(row)] ?? 0 }}</span>
                 </a>
               }

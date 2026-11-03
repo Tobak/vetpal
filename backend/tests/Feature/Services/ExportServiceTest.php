@@ -37,6 +37,7 @@ class ExportServiceTest extends TestCase
         $this->create('patients', ['owner_id' => $nikos->owner_id, 'name' => 'Λούνα', 'species_id' => $this->speciesId('Cat')]);
         $vet = $this->create('veterinarians', ['name' => 'Άννα Κωνσταντίνου', 'status' => 'active']);
         $appointment = $this->create('appointments', ['patient_id' => $luna->patient_id, 'veterinarian_id' => $vet->veterinarian_id,
+            'room_id' => $this->roomId(),
             'start_time' => '2026-09-30 15:30:00', 'end_time' => '2026-09-30 16:00:00', 'status' => 'completed', 'reason' => 'Έλεγχος']);
         $this->create('clinical_history', ['patient_id' => $luna->patient_id, 'appointment_id' => $appointment->appointment_id,
             'visit_date' => '2026-09-30', 'weight_kg' => '18.45', 'diagnosis' => 'Υγιής']);

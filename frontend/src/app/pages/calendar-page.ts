@@ -21,6 +21,8 @@ interface Appointment {
   reason: string | null;
   patient: string | null;
   vet: string | null;
+  /** The room it is booked into, by name; null where its room has been deleted. */
+  room: string | null;
   /** When the owner was last told about it, per channel ('Y-m-d H:i'); null: not yet. */
   sms_sent_at: string | null;
   email_sent_at: string | null;
@@ -75,7 +77,7 @@ const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**
- * /calendar?week=YYYY-MM-DD&vet=V001 — the week (Monday–Sunday) containing
+ * /calendar?week=YYYY-MM-DD&vet=V001&room=W001 — the week (Monday–Sunday) containing
  * any date, in half-hour slots. Clicking an empty slot opens a new
  * appointment at that time; overlapping appointments share the width.
  *
@@ -103,10 +105,26 @@ export class CalendarPage {
   private query = toSignal(this.route.queryParamMap, { requireSync: true });
 
   protected vet = computed(() => this.query().get('vet') ?? '');
+  /** The room the week is narrowed to; empty: every room's. */
+  protected room = computed(() => this.query().get('room') ?? '');
   protected picked = computed(() => this.query().get('week') ?? '');
   protected vets = signal<Option[]>([]);
+  protected rooms = signal<Option[]>([]);
+  /**
+   * Whether the clinic has rooms to tell apart at all. With one — which is
+   * every clinic that never adds a second — there is nothing to choose between
+   * and nothing to say on a card, so neither is drawn.
+   */
+  protected manyRooms = computed(() => this.rooms().length > 1);
+  /**
+   * The room list is also drawn for a clinic with one room while a `?room=` is
+   * in the address — the room's own card links here that way. Without it the
+   * week would be narrowed with nothing on the page saying so, and no way back
+   * to «All rooms».
+   */
+  protected showRooms = computed(() => this.manyRooms() || this.room() !== '');
   protected readonly today = ymd(new Date());
-  /** Weeks already fetched, by "monday|vet" — and in-flight requests, so nothing is fetched twice. */
+  /** Weeks already fetched, by "monday|vet|room" — and in-flight requests, so nothing is fetched twice. */
   private cache = new Map<string, Promise<Week>>();
   /** Weeks whose data has arrived, so they can be shown synchronously. */
   private received = new Map<string, Week>();
@@ -117,7 +135,7 @@ export class CalendarPage {
    * render at once and the appointments simply appear in it — no layout jump.
    */
   protected monday = computed(() => mondayOf(this.picked() || this.today));
-  private key = computed(() => cacheKey(this.monday(), this.vet()));
+  private key = computed(() => cacheKey(this.monday(), this.vet(), this.room()));
   /** The last week received, with the key it was requested for. */
   private loaded = signal<{ key: string; week: Week } | null>(null);
   /** True once this week's appointments are here (also when there are none). */
@@ -165,6 +183,7 @@ export class CalendarPage {
   protected placed = computed(() => {
     const { first, last } = this.hours();
     const total = (last - first) * 60;
+    const rooms = this.manyRooms();
     const byDay: Partial<Record<string, Placed[]>> = {};
     for (const a of this.appointments()) {
       const [start, end] = span(a);
@@ -175,7 +194,8 @@ export class CalendarPage {
         movable: a.status === 'scheduled',
         smsIcon: a.reach_sms || !!a.sms_sent_at,
         href: this.router.serializeUrl(this.router.createUrlTree(['/records/appointments', a.id], { queryParams: this.returnParams() })).slice(1),
-        tooltip: `${time} ${a.patient ?? ''} — ${a.reason ?? ''} (${this.statusLabel(a.status)}${a.vet ? ', ' + a.vet : ''})`,
+        tooltip: `${time} ${a.patient ?? ''} — ${a.reason ?? ''} (${this.statusLabel(a.status)}${a.vet ? ', ' + a.vet : ''}`
+          + `${rooms && a.room ? ', ' + a.room : ''})`,
       });
     }
     for (const events of Object.values(byDay) as Placed[][]) {
@@ -218,14 +238,14 @@ export class CalendarPage {
     return `${from} – ${this.dayMonth(sun)} ${sun.getFullYear()}`;
   });
 
-  /** Link targets, as stable objects (recomputed only when the week or vet changes). */
+  /** Link targets, as stable objects (recomputed only when the week, vet or room changes). */
   protected nav = computed(() => {
-    const vet = this.vet() || null;
+    const [vet, room] = [this.vet() || null, this.room() || null];
     const shift = (days: number) => ymd(addDays(parseYmd(this.monday()), days));
-    return { prev: { week: shift(-7), vet }, today: { week: null, vet }, next: { week: shift(7), vet } };
+    return { prev: { week: shift(-7), vet, room }, today: { week: null, vet, room }, next: { week: shift(7), vet, room } };
   });
-  /** Where an appointment form returns to: this week, this vet. */
-  protected returnParams = computed(() => ({ return: this.calendarUrl(this.monday(), this.vet()) }));
+  /** Where an appointment form returns to: this week, this vet, this room. */
+  protected returnParams = computed(() => ({ return: this.calendarUrl(this.monday(), this.vet(), this.room()) }));
   protected newButtonParams = computed(() => this.newParams(this.monday() >= this.today ? this.monday() : this.today, '09:00'));
 
   /** The date shown in the picker: the picked date if it is in this week, else Monday. */
@@ -237,28 +257,29 @@ export class CalendarPage {
 
   constructor() {
     this.meta.optionsFor('veterinarians').then(v => this.vets.set(v));
+    this.meta.optionsFor('rooms').then(r => this.rooms.set(r));
     effect(() => {
-      const [monday, vet, key] = [this.monday(), this.vet(), this.key()];
-      untracked(() => this.load(monday, vet, key));
+      const [monday, vet, room, key] = [this.monday(), this.vet(), this.room(), this.key()];
+      untracked(() => this.load(monday, vet, room, key));
     });
   }
 
-  private async load(monday: string, vet: string, key: string): Promise<void> {
+  private async load(monday: string, vet: string, room: string, key: string): Promise<void> {
     const ready = this.received.get(key);
     if (ready) {
       // Already fetched (e.g. prefetched neighbour): show it at once, no loading screen.
       this.loaded.set({ key, week: ready });
-      this.prefetchAround(monday, vet);
+      this.prefetchAround(monday, vet, room);
       return;
     }
     // The loading screen covers the wait for the week being shown, even when
     // a background prefetch of it is already under way.
     this.loading.start();
     try {
-      const week = await this.fetch(key, monday, vet);
+      const week = await this.fetch(key, monday, vet, room);
       if (key !== this.key()) return; // navigated on meanwhile
       this.loaded.set({ key, week });
-      this.prefetchAround(monday, vet);
+      this.prefetchAround(monday, vet, room);
     } catch {
       // keep the empty grid; the next navigation retries
     } finally {
@@ -267,18 +288,18 @@ export class CalendarPage {
   }
 
   /** Make ‹ and › instant: fetch the neighbouring weeks in the background. */
-  private prefetchAround(monday: string, vet: string): void {
+  private prefetchAround(monday: string, vet: string, room: string): void {
     for (const days of [-7, 7]) {
       const other = ymd(addDays(parseYmd(monday), days));
-      this.fetch(cacheKey(other, vet), other, vet).catch(() => undefined);
+      this.fetch(cacheKey(other, vet, room), other, vet, room).catch(() => undefined);
     }
   }
 
   /** All calendar requests are background ones; load() decides when the loading screen shows. */
-  private fetch(key: string, date: string, vet: string): Promise<Week> {
+  private fetch(key: string, date: string, vet: string, room: string): Promise<Week> {
     let p = this.cache.get(key);
     if (!p) {
-      p = this.api.get<Week>('calendar', { week: date, vet }, true);
+      p = this.api.get<Week>('calendar', { week: date, vet, room }, true);
       p.then(week => this.received.set(key, week), () => undefined);
       p.catch(() => this.cache.delete(key)); // let a failed week be retried
       this.cache.set(key, p);
@@ -286,7 +307,7 @@ export class CalendarPage {
     return p;
   }
 
-  protected go(params: { week?: string | null; vet?: string | null }): void {
+  protected go(params: { week?: string | null; vet?: string | null; room?: string | null }): void {
     if (params.week === '') return; // half-typed date
     this.router.navigate([], { relativeTo: this.route, queryParams: params, queryParamsHandling: 'merge' });
   }
@@ -422,13 +443,18 @@ export class CalendarPage {
     if (!before) return;
     this.loaded.set({ key: before.key, week: { ...before.week, appointments: before.week.appointments.map(shift) } });
     try {
-      const r = await this.api.patch<{ message: string; data: Appointment }>(`calendar/appointments/${encodeURIComponent(a.id)}`,
+      const r = await this.api.patch<{ message: string; warnings?: string[]; data: Appointment }>(
+        `calendar/appointments/${encodeURIComponent(a.id)}`,
         end ? { start_time: start, end_time: end } : { start_time: start });
       // Only now that it really has moved: the owner is written to about the
       // time it is at, and the card says so again.
       const told = await this.off.tell('appointment', a.id, retell);
-      this.flash.next([r.message, ...told.said].join(' '), told.failed ? 'warning' : 'success');
-      // Other cached weeks and vet filters may show it too: refetch those when visited.
+      // Moved, and still worth a word: the room it has landed in may be taken at
+      // that hour, which is said in amber and never a reason to put it back.
+      const warned = r.warnings ?? [];
+      this.flash.next([r.message, ...warned, ...told.said].join(' '),
+        warned.length || told.failed ? 'warning' : 'success');
+      // Other cached weeks, vets and rooms may show it too: refetch those when visited.
       for (const key of [...this.cache.keys()]) {
         if (key !== before.key) {
           this.cache.delete(key);
@@ -543,14 +569,17 @@ export class CalendarPage {
   private newParams(date: string, time: string): Record<string, string> {
     const [h, m] = time.split(':').map(Number);
     const endMin = h * 60 + m + DEFAULT_DURATION;
-    const params: Record<string, string> = { start_time: `${date}T${time}`, status: 'scheduled', return: this.calendarUrl(date, this.vet()) };
+    const params: Record<string, string> = { start_time: `${date}T${time}`, status: 'scheduled', return: this.calendarUrl(date, this.vet(), this.room()) };
     if (endMin < 24 * 60) params['end_time'] = `${date}T${hhmm(endMin)}`;
     if (this.vet()) params['veterinarian_id'] = this.vet();
+    // Booking into the room being looked at; else the form takes the first one.
+    if (this.room()) params['room_id'] = this.room();
     return params;
   }
 
-  private calendarUrl(week: string, vet: string): string {
-    return this.router.serializeUrl(this.router.createUrlTree(['/calendar'], { queryParams: { week: week || null, vet: vet || null } }));
+  private calendarUrl(week: string, vet: string, room: string): string {
+    return this.router.serializeUrl(this.router.createUrlTree(['/calendar'],
+      { queryParams: { week: week || null, vet: vet || null, room: room || null } }));
   }
 
   private statusLabel(code: string): string {
@@ -593,8 +622,8 @@ function mondayOf(date: string): string {
   return ymd(addDays(valid, -((valid.getDay() + 6) % 7)));
 }
 
-function cacheKey(monday: string, vet: string): string {
-  return `${monday}|${vet}`;
+function cacheKey(monday: string, vet: string, room: string): string {
+  return `${monday}|${vet}|${room}`;
 }
 
 function parseYmd(s: string): Date {

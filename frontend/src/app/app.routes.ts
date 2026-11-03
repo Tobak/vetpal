@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { adminGuard, authGuard, clinicGuard } from './core/auth';
 import { maintenanceGuard } from './core/maintenance';
+import { stoppedGuard, whileStoppedGuard } from './core/stopped';
 import { metaResolver } from './core/meta';
 import { CalendarPage } from './pages/calendar-page';
 import { DashboardPage } from './pages/dashboard-page';
@@ -13,6 +14,15 @@ export const routes: Routes = [
   { path: 'login', component: LoginPage, title: 'VetPal' },
   // Always reachable: it is what maintenanceGuard sends everyone else to.
   { path: 'maintenance', loadComponent: () => import('./pages/maintenance-page').then(m => m.MaintenancePage), title: 'VetPal' },
+  // Where a clinic that has stopped working is held — paused, or its cancelled
+  // subscription run out (core/stopped.ts). Signed in — it is its own account
+  // it is looking at — but outside the shell below, so it waits for no table
+  // definitions it isn't allowed to read, and drawn bare: a menu whose every
+  // entry came straight back here would be a door painted on a wall.
+  {
+    path: 'stopped', canActivate: [maintenanceGuard, authGuard, whileStoppedGuard], data: { bare: true },
+    loadComponent: () => import('./pages/stopped-page').then(m => m.StoppedPage), title: 'VetPal',
+  },
   // Public sign-up is closed: the route and POST /api/register are disabled.
   // To reopen, restore this route (component: SignUpPage) and the API route.
   // The public contact form (for the landing page; no account).
@@ -28,7 +38,9 @@ export const routes: Routes = [
   {
     // Everything else needs a signed-in user and the table definitions.
     path: '',
-    canActivate: [maintenanceGuard, authGuard],
+    // stoppedGuard after authGuard: it reads the plan and the subscription off
+    // the signed-in user.
+    canActivate: [maintenanceGuard, authGuard, stoppedGuard],
     resolve: { meta: metaResolver },
     runGuardsAndResolvers: 'always',
     children: [
@@ -44,6 +56,11 @@ export const routes: Routes = [
       // Import from other software (loaded only when opened).
       { path: 'import', loadComponent: () => import('./pages/import-page').then(m => m.ImportPage), title: 'VetPal' },
       { path: 'profile', loadComponent: () => import('./pages/profile-page').then(m => m.ProfilePage), title: 'VetPal' },
+      // Paying for a package of SMS. Signed in and guarded like everything else
+      // — it is the clinic's own money — but drawn bare (data.bare, read by
+      // app.ts): it stands in for the card gateway the clinic is sent to, so the
+      // app's navbar and bars are left off it.
+      { path: 'pay/:token', data: { bare: true }, loadComponent: () => import('./pages/pay-page').then(m => m.PayPage), title: 'VetPal' },
       { path: 'how-to', loadComponent: () => import('./pages/how-to-page').then(m => m.HowToPage), title: 'VetPal' },
       // Loaded only when opened: the DICOM parser and decoders stay out of the main bundle.
       { path: 'viewer', loadComponent: () => import('./pages/dicom-viewer-page').then(m => m.DicomViewerPage), title: 'VetPal' },

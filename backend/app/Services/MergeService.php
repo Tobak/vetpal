@@ -8,20 +8,24 @@ use App\Support\Registry;
 
 /**
  * Merging duplicate reference records ("Σκυλί" into "Σκύλος", "Labrador"
- * into "Λαμπραντόρ"): everything that links to the one now links to the
- * other, and the one is deleted.
+ * into "Λαμπραντόρ", one «Αίθουσα 1» into another): everything that links to
+ * the one now links to the other, and the one is deleted.
  *
  * - A breed merges only into a breed of the same species (a patient's breed
  *   must be of its species).
+ * - Rooms merge generically, their appointments moving over. The clinic's
+ *   first room is not merged **away**, though: a merge deletes the record it
+ *   is merging, and that one is kept ('keep_first'). Merging another room into
+ *   it is the normal way round and is what the box offers.
  * - A species takes its breeds along: a breed the other species already has
  *   (same Greek or English name) is merged into it, the rest move over.
  */
 class MergeService
 {
     /** What can be merged: the reference lists. */
-    public const TABLES = ['species', 'breeds'];
+    public const TABLES = ['species', 'breeds', 'rooms'];
 
-    public function __construct(private MergeRepository $merge) {}
+    public function __construct(private MergeRepository $merge, private RecordService $records) {}
 
     /**
      * What merging would do, one line each for the confirmation
@@ -108,6 +112,15 @@ class MergeService
         }
         if ($table === 'breeds' && $from['species_id'] !== $to['species_id']) {
             throw new RecordException([__('Only breeds of the same species can be merged.')]);
+        }
+        // Merging deletes the record being merged, and a 'keep_first' list keeps
+        // that one — so it is refused here as the delete refuses it, and in
+        // preview() too, which is where the clinic reads about it first. The
+        // other way round is free: another room merges into it and is the one
+        // that goes.
+        $keep = Registry::get($table)['keep_first'] ?? null;
+        if ($keep && $this->records->isKept($table, $id)) {
+            throw new RecordException([__($keep['message'])]);
         }
 
         return [$from, $to];

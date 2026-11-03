@@ -223,6 +223,50 @@ class RecordServiceTest extends TestCase
             $this->service->childCounts('patients', [$patient->patient_id])['appointments'] ?? []);
     }
 
+    /**
+     * The room an appointment is booked into, end to end: filled in when it is
+     * left out, kept when the record is saved again, and asked for once the room
+     * it had has been deleted.
+     */
+    public function test_the_room_fills_itself_in_and_is_then_kept(): void
+    {
+        $patient = $this->makePatient()->patient_id;
+        $base = ['patient_id' => $patient, 'start_time' => '2026-11-02T10:00', 'status' => 'scheduled'];
+
+        $created = $this->service->create('appointments', $base);
+        $this->assertSame('W001', $created['data']['room_id']);
+        $this->assertSame($this->user->id, (int) Tenant::table('appointments')
+            ->where('appointment_id', $created['id'])->value('room_user_id'));
+
+        // Saved again without naming it: still the room it was in.
+        $surgery = $this->service->create('rooms', ['name' => 'Χειρουργείο'])['id'];
+        $this->service->update('appointments', $created['id'], $base + ['room_id' => $surgery]);
+        $this->assertSame($surgery, $this->service->update('appointments', $created['id'], $base)['room_id']);
+
+        // Its room deleted, the appointment stands — and the next save asks for one.
+        $this->service->delete('rooms', $surgery);
+        $this->assertNull($this->service->show('appointments', $created['id'])['data']['room_id']);
+        $this->assertSame('W001', $this->service->update('appointments', $created['id'], $base)['room_id']);
+    }
+
+    public function test_the_last_room_cannot_be_deleted_but_a_renamed_one_is_an_ordinary_edit(): void
+    {
+        $this->assertSame('Room 1', $this->service->show('rooms', 'W001')['data']['name']);
+        $this->assertSame('Χειρουργείο 1', $this->service->update('rooms', 'W001', ['name' => 'Χειρουργείο 1'])['name']);
+
+        try {
+            $this->service->delete('rooms', 'W001');
+            $this->fail('expected 409');
+        } catch (RecordException $e) {
+            $this->assertSame(409, $e->status);
+        }
+
+        // With a second one there, either may go.
+        $second = $this->service->create('rooms', ['name' => 'Αίθουσα 2'])['id'];
+        $this->service->delete('rooms', $second);
+        $this->assertSame(1, Tenant::table('rooms')->count());
+    }
+
     public function test_dropdown_labels_are_cached_only_for_one_request(): void
     {
         $this->makePatient();

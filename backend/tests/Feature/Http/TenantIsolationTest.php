@@ -69,6 +69,9 @@ class TenantIsolationTest extends TestCase
             $records->create('owners', ['name' => "$name Owner", 'phone' => '6900000001', 'vat_number' => '094019245']);
             $records->create('patients', ['owner_id' => 'O001', 'name' => "$name Pet", 'species_id' => 'S001', 'microchip' => '941000000000001']);
             $records->create('veterinarians', ['name' => "$name Vet", 'status' => 'active', 'license_number' => 'L-1']);
+            // Each clinic is seeded with a «Room 1» of its own: a name of its own
+            // is what makes the leak tests below say anything about rooms.
+            $records->update('rooms', 'W001', ['name' => "$name Room"]);
             $records->create('appointments', ['patient_id' => 'P001', 'veterinarian_id' => 'V001', 'status' => 'scheduled',
                 'start_time' => now()->addDay()->format('Y-m-d').' 10:00', 'reason' => "$name check-up"]);
             $records->create('clinical_history', ['patient_id' => 'P001', 'appointment_id' => 'A001', 'visit_date' => $today,

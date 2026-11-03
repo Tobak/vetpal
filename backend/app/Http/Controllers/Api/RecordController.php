@@ -12,7 +12,9 @@ use Illuminate\Http\Request;
 /**
  * CRUD for every table in App\Support\Registry under /api/records/{table}
  * (the route only matches Registry table names). Problems are thrown by the
- * service as RecordException and rendered as JSON (422 / 404 / 409).
+ * service as RecordException and rendered as JSON (422 / 404 / 409); a save
+ * that went through but is worth a word carries 'warnings' (a room booked
+ * twice over — see RecordService::warnings).
  *
  * RecordService is injected per action, not in the constructor: Laravel keeps
  * controller instances alive, and the service's per-request label cache must
@@ -41,14 +43,16 @@ class RecordController extends Controller
         $created = $records->create($table, $request->all());
 
         return response()->json(['message' => __(':kind :id created.', ['kind' => Registry::kind($table), 'id' => $created['id']]),
-            'data' => $created['data']], 201);
+            'data' => $created['data'], 'warnings' => $records->warnings($table, $created['data'])], 201);
     }
 
     /** PUT /records/{table}/{id} — the ID itself can't change. */
     public function update(Request $request, RecordService $records, string $table, string $id): JsonResponse
     {
+        $data = $records->update($table, $id, $request->all());
+
         return response()->json(['message' => __(':kind :id updated.', ['kind' => Registry::kind($table), 'id' => $id]),
-            'data' => $records->update($table, $id, $request->all())]);
+            'data' => $data, 'warnings' => $records->warnings($table, $data)]);
     }
 
     /** GET /records/{table}/{id}/delete-preview — what deleting it would also delete (for the confirmation). */

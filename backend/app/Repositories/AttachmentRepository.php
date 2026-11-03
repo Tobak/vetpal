@@ -92,6 +92,22 @@ class AttachmentRepository
         return DB::table('attachments')->orderBy('id')->select('id', 'path', 'size', 'sha256')->get()->all();
     }
 
+    /**
+     * One clinic's stored files, by the clinic's id: what has to be deleted
+     * from the disk before its rows go with the account
+     * (php artisan vetpal:purge-ended). Outside the tenant for the reason
+     * everyFile() is — it is site-wide maintenance, reached from the command
+     * line alone — but narrowed to the one clinic it is about.
+     *
+     * @return array<int, object{id: int, path: string, size: int}>
+     */
+    public function filesOf(int $clinicId): array
+    {
+        /** @var array<int, object{id: int, path: string, size: int}> */
+        return DB::table('attachments')->where('user_id', $clinicId)
+            ->orderBy('id')->select('id', 'path', 'size')->get()->all();
+    }
+
     public function delete(int $id): int
     {
         return Tenant::table('attachments')->where('id', $id)->delete();

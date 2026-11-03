@@ -83,4 +83,20 @@ class ImportServiceTest extends TestCase
         $this->assertSame('Owner (code)', $targets['owner_id']['label']);
         $this->assertFalse($targets['patient_id']['required']); // new records get a code
     }
+
+    /**
+     * A field that fills itself in is still offered — a clinic with several rooms
+     * may well have the column — but a file without one is missing nothing.
+     */
+    public function test_a_room_is_offered_but_never_asked_for(): void
+    {
+        app()->setLocale('en');
+        $targets = array_column($this->service()->targets('appointments'), null, 'key');
+
+        $this->assertSame('Room (name)', $targets['room_id:name']['label']);
+        $this->assertFalse($targets['room_id:name']['required']);
+        $this->assertFalse($targets['room_id']['required']);
+        // Beside one that really is required, so the two are told apart here.
+        $this->assertTrue($targets['patient_id:name']['required']);
+    }
 }

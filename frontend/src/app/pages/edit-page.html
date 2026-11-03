@@ -179,6 +179,10 @@
       @if (calendarWeek(); as week) {
         <a class="btn btn-outline-secondary" [routerLink]="['/calendar']" [queryParams]="{ week: week }">{{ i18n.t('Open in Calendar') }}</a>
       }
+      <!-- A saved room: the calendar, narrowed to this room. -->
+      @if (calendarRoom(); as room) {
+        <a class="btn btn-outline-secondary" [routerLink]="['/calendar']" [queryParams]="{ room: room }">{{ i18n.t('Open in Calendar') }}</a>
+      }
       @if (stored(); as s) {
         <!-- Deletes cascade: the dialog lists what goes with it. Some records can't go (a past appointment). -->
         @if (meta.canDelete(table(), s)) {
@@ -201,11 +205,11 @@
     <app-charges [table]="bill.table" [recordId]="bill.id" [returnTo]="cardUrl()" />
   }
 
-  <!-- A duplicate species or breed ("Σκυλί" and "Σκύλος"): merge it into the other one. -->
+  <!-- A duplicate species, breed or room ("Σκυλί" and "Σκύλος"): merge it into the other one. -->
   @if (m.lookup && stored() && mergeOptions().length) {
     <div class="card card-body mb-3">
       <h2 class="h6">{{ i18n.t('Merge') }}</h2>
-      <p class="muted mb-2">{{ i18n.t(table() === 'species' ? 'A duplicate? Merge it into another species: its patients and breeds move there and this one is deleted.' : 'A duplicate? Merge it into another breed of the same species: its patients move there and this one is deleted.') }}</p>
+      <p class="muted mb-2">{{ i18n.t(mergeHelp()) }}</p>
       <div class="d-flex flex-wrap gap-2 align-items-center">
         <label class="visually-hidden" for="merge-into">{{ i18n.t('Merge into') }}</label>
         <select id="merge-into" class="form-select merge-into" [disabled]="merging()" (change)="mergeInto.set($any($event.target).value)">

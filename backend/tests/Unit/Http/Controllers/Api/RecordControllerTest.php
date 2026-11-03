@@ -53,6 +53,10 @@ class RecordControllerTest extends TestCase
         $this->service->shouldReceive('show')->once()->with('owners', 'O001')->andReturn(['data' => ['owner_id' => 'O001'], 'labels' => []]);
         $this->assertSame('O001', $this->controller->show($this->service, 'owners', 'O001')->getData(true)['data']['owner_id']);
 
+        // A save that went through may still be worth a word (a room booked twice
+        // over): the answer carries it, and an owner has nothing to say.
+        $this->service->shouldReceive('warnings')->andReturn([])->byDefault();
+
         $this->service->shouldReceive('create')->once()->with('owners', ['name' => 'Νέος'])->andReturn(['id' => 'O002', 'data' => ['owner_id' => 'O002']]);
         $created = $this->controller->store(Request::create('/api/records/owners', 'POST', ['name' => 'Νέος']), $this->service, 'owners');
         $this->assertSame(201, $created->getStatusCode());
@@ -61,7 +65,8 @@ class RecordControllerTest extends TestCase
 
         $this->service->shouldReceive('update')->once()->with('owners', 'O002', ['name' => 'Άλλος'])->andReturn(['owner_id' => 'O002', 'name' => 'Άλλος']);
         $updated = $this->controller->update(Request::create('/api/records/owners/O002', 'PUT', ['name' => 'Άλλος']), $this->service, 'owners', 'O002');
-        $this->assertSame(['message' => 'Owner O002 updated.', 'data' => ['owner_id' => 'O002', 'name' => 'Άλλος']], $updated->getData(true));
+        $this->assertSame(['message' => 'Owner O002 updated.', 'data' => ['owner_id' => 'O002', 'name' => 'Άλλος'], 'warnings' => []],
+            $updated->getData(true));
 
         $this->service->shouldReceive('delete')->once()->with('owners', 'O002');
         $this->notify->shouldReceive('calledOff')->once()->andReturn(['sent' => [], 'unpaid' => false, 'failed' => false, 'sms_left' => null]);

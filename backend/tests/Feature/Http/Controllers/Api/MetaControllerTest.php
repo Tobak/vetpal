@@ -23,7 +23,12 @@ class MetaControllerTest extends TestCase
             // no «Related» column, and the payments it would have linked to are
             // still the entry's child (its card lists them).
             ->assertJsonPath('tables.ledger_entries.related', false)
-            ->assertJsonPath('tables.ledger_entries.children.payments', 'entry_id');
+            ->assertJsonPath('tables.ledger_entries.children.payments', 'entry_id')
+            // The menu group is the only thing that gathers the clinic's own
+            // lists under one heading in the navbar (Meta.names('clinic')), so
+            // the two of them carry it from here.
+            ->assertJsonPath('tables.veterinarians.group', 'clinic')
+            ->assertJsonPath('tables.rooms.group', 'clinic');
     }
 
     public function test_requires_login(): void

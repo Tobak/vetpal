@@ -5,6 +5,7 @@ namespace Tests\Unit\Services;
 use App\Exceptions\RecordException;
 use App\Models\Appointment;
 use App\Models\Patient;
+use App\Models\Room;
 use App\Models\Veterinarian;
 use App\Repositories\AppointmentRepository;
 use App\Services\CalendarService;
@@ -83,11 +84,12 @@ class CalendarServiceTest extends TestCase
         $this->serviceWith($stored, ['start_time' => '2026-10-24 19:00:00'])->move('A1', '2026-10-24 19:00'); // ends 20:00: fine
     }
 
-    private function serviceExpecting(string $from, string $to, ?string $vet, array $appointments = []): CalendarService
+    private function serviceExpecting(string $from, string $to, ?string $vet, array $appointments = [], ?string $room = null): CalendarService
     {
         $repo = Mockery::mock(AppointmentRepository::class);
         $repo->shouldReceive('between')->once()
-            ->withArgs(fn (DateTimeInterface $f, DateTimeInterface $t, $v) => $f->format('Y-m-d') === $from && $t->format('Y-m-d') === $to && $v === $vet)
+            ->withArgs(fn (DateTimeInterface $f, DateTimeInterface $t, $v, $r) => $f->format('Y-m-d') === $from && $t->format('Y-m-d') === $to
+                && $v === $vet && $r === $room)
             ->andReturn(new Collection($appointments));
 
         return new CalendarService($repo, Mockery::mock(RecordService::class));
@@ -111,15 +113,18 @@ class CalendarServiceTest extends TestCase
         $this->serviceExpecting('2026-10-19', '2026-10-26', 'V001')->week('2026-10-21', 'V001');
     }
 
-    public function test_appointments_are_flattened_with_patient_and_vet_names(): void
+    public function test_appointments_are_flattened_with_patient_vet_and_room_names(): void
     {
         $a = new Appointment(['appointment_id' => 'A001', 'start_time' => '2026-10-20 09:00:00', 'end_time' => null, 'status' => 'completed',
             'reason' => 'Εμβόλιο', 'sms_sent_at' => '2026-10-19 18:04:11']);
         $a->setRelation('patient', new Patient(['name' => 'Λούνα']));
         $a->setRelation('veterinarian', new Veterinarian(['name' => 'Δρ. Κ']));
+        $a->setRelation('room', new Room(['name' => 'Χειρουργείο']));
         $b = new Appointment(['appointment_id' => 'A002', 'start_time' => '2026-10-21 10:00:00', 'end_time' => '2026-10-21 10:30:00', 'status' => 'scheduled', 'reason' => null]);
         $b->setRelation('patient', new Patient(['name' => 'Μίλο']));
         $b->setRelation('veterinarian', null);
+        // Its room was deleted: the appointment stands, in none.
+        $b->setRelation('room', null);
 
         $week = $this->serviceExpecting('2026-10-19', '2026-10-26', null, [$a, $b])->week('2026-10-21', null);
         $this->assertSame([
@@ -127,13 +132,22 @@ class CalendarServiceTest extends TestCase
             // email. Neither can be told anything now: both times are behind us, and
             // these patients have no owner to reach (App\Support\Notifiable).
             ['id' => 'A001', 'start_time' => '2026-10-20 09:00:00', 'end_time' => null, 'status' => 'completed', 'reason' => 'Εμβόλιο',
-                'patient' => 'Λούνα', 'vet' => 'Δρ. Κ', 'can_sms' => false, 'can_email' => false,
+                'patient' => 'Λούνα', 'vet' => 'Δρ. Κ', 'room' => 'Χειρουργείο', 'can_sms' => false, 'can_email' => false,
                 'reach_sms' => false, 'reach_email' => false, 'email_unconfirmed' => false,
                 'sms_sent_at' => '2026-10-19 18:04', 'email_sent_at' => null],
             ['id' => 'A002', 'start_time' => '2026-10-21 10:00:00', 'end_time' => '2026-10-21 10:30:00', 'status' => 'scheduled', 'reason' => null,
-                'patient' => 'Μίλο', 'vet' => null, 'can_sms' => false, 'can_email' => false,
+                'patient' => 'Μίλο', 'vet' => null, 'room' => null, 'can_sms' => false, 'can_email' => false,
                 'reach_sms' => false, 'reach_email' => false, 'email_unconfirmed' => false,
                 'sms_sent_at' => null, 'email_sent_at' => null],
         ], $week['appointments']);
+    }
+
+    /** One room's week: the filter is the repository's, exactly as the vet's is. */
+    public function test_a_room_narrows_the_week_and_an_empty_one_means_all(): void
+    {
+        $this->assertSame('2026-10-19', $this->serviceExpecting('2026-10-19', '2026-10-26', null, [], 'W002')
+            ->week('2026-10-21', null, 'W002')['monday']);
+        $this->assertSame('2026-10-19', $this->serviceExpecting('2026-10-19', '2026-10-26', null, [], null)
+            ->week('2026-10-21', null, '')['monday']);
     }
 }

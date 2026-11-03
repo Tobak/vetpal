@@ -86,6 +86,57 @@ class UserRepository
         $user->save();
     }
 
+    /**
+     * The plan the clinic has bought, with the space that goes with it: the
+     * allowance (null for "whatever the plan comes with") and the blocks
+     * charged for, which a plan change may move along with it
+     * (App\Services\PlanService). Not mass assignable either, for the same
+     * reason as the two above — what an account pays for is never taken from
+     * anything a request could carry.
+     */
+    public function setPlan(User $user, string $plan, ?int $bytes, int $blocks): void
+    {
+        $user->plan = $plan;
+        $user->storage_limit = $bytes;
+        $user->paid_blocks = $blocks;
+        // Buying a plan is a subscription: it takes back an end the clinic had
+        // put on the one it was leaving, and is the only way back once that end
+        // has passed (App\Services\SubscriptionService).
+        $user->ends_at = null;
+        $user->save();
+    }
+
+    /**
+     * When the clinic's subscription ends, or NULL for one that is not ending
+     * (App\Services\SubscriptionService). Set here with plan and space rather
+     * than through update(), for the same reason: what an account is and what
+     * it pays is never taken from anything a request could carry.
+     */
+    public function setEndsAt(User $user, ?string $at): void
+    {
+        $user->ends_at = $at;
+        $user->save();
+    }
+
+    /**
+     * The clinics whose subscription ended before $at: the accounts whose
+     * records may be deleted once the grace period is over
+     * (php artisan vetpal:purge-ended). Owners only — a colleague invited into
+     * a clinic has no subscription of their own — and never an administrator's.
+     *
+     * One of the few queries that read across accounts, like the admin panel's
+     * own: it is site-wide maintenance, not a clinic's work.
+     *
+     * @return array<int, User>
+     */
+    public function endedBefore(string $at, ?int $id = null): array
+    {
+        return User::whereNull('clinic_id')->where('is_admin', false)
+            ->whereNotNull('ends_at')->where('ends_at', '<=', $at)
+            ->when($id !== null, fn ($q) => $q->where('id', $id))
+            ->orderBy('id')->get()->all();
+    }
+
     /** End the user's sessions in other browsers (stored in the database), keeping $keep. Returns how many. */
     public function endOtherSessions(int $userId, string $keep): int
     {
