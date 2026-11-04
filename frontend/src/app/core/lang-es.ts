@@ -90,6 +90,16 @@ export const LANG_ES: Record<string, string> = {
   "Weight (kg)": "Peso (kg)",
   "Every (months)": "Cada (meses)",
   "Every (years)": "Cada (años)",
+  // How often a reminder comes round, said as one phrase on its list (shared/repeat-text.ts).
+  "Repeat": "Repetición",
+  "once": "una vez",
+  "every %s": "cada %s",
+  "day": "día",
+  // "%d days" is the dashboard's own, below.
+  "month": "mes",
+  "%d months": "%d meses",
+  "year": "año",
+  "%d years": "%d años",
   "Until": "Hasta",
   "Drag a scheduled appointment to move it, or its bottom edge to change its length.": "Arrastre una cita programada para moverla, o su borde inferior para cambiar su duración.",
   "Drag to change the end time": "Arrastre para cambiar la hora de fin",

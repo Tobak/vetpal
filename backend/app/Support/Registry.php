@@ -39,6 +39,16 @@ use LogicException;
  * warner (a class with rowWarnings(array $row): string[] — what is worth saying about a
  * row that has been saved, without ever refusing it: a room booked twice over. Asked of
  * the written row, so it has its own id, and only about a save that really happened),
+ * order ([column, direction]: how a list is sorted when the URL asks for nothing.
+ * A list draws no code column, so what it is ordered by has to be something the
+ * reader can see — owners and materials by name, visits and money newest first.
+ * Without it a list falls back to the pk, as every list used to),
+ * computed (list columns the browser works out from the row instead of reading
+ * off it: ['repeat' => ['label' =>, 'kind' =>, 'after' =>, 'from' => [...]]] — the
+ * reminders' three intervals said as one «every 3 months». 'kind' names the
+ * function in frontend/src/app/shared/record-table.ts, 'after' the field the
+ * column follows and 'from' the fields it is made of. Nothing sorts by one,
+ * there being no column to sort, and a form never draws one),
  * menu (false: not in the main menu), group (the menu group:
  * 'clinic' for the clinic itself — its vets and its rooms, 'stock' for materials,
  * 'accounting' for the books; a grouped table is in no other part of the menu),
@@ -81,6 +91,11 @@ use LogicException;
  *               formatting the app already has (frontend/src/app/shared/money.ts)
  *   hint        a note shown under the form field (English; translated in the UI)
  *   list        false: in the form only, not a column of the list (details the list has no room for)
+ *   nowrap      true: its list column is never broken across lines, so the column is at
+ *               least as wide as the value (a microchip's 15 digits, which have nothing
+ *               to break on and read as two numbers when they are wrapped). For a value
+ *               that is read as one thing and is short enough to be given its width —
+ *               never for free text, which would push every other column off the page.
  *   not_before  date: can't be earlier than this other date field (sterilized after birth). Checked
  *               both ways: the error names the date just changed, and the form's calendars keep
  *               each date on its side of the other.
@@ -134,6 +149,7 @@ final class Registry
             // chosen by ringing them, so «Μαρία Παπαδοπούλου (6901234567)» is read off the
             // box itself, and the lists keep the plain name (RecordService::labelsOf).
             'contact' => ['phone', 'email'],  // shown where an owner is referenced
+            'order' => ['name', 'asc'],
             'fields' => [
                 'owner_id' => ['type' => 'text', 'required' => true],
                 'name' => ['type' => 'text', 'required' => true],
@@ -142,8 +158,11 @@ final class Registry
                 'phone' => ['type' => 'phone', 'show' => 'lg'],
                 // What pet.gov.gr also asks for: a landline beside the mobile, the municipality and postal code.
                 'landline' => ['type' => 'phone', 'label' => 'Landline', 'list' => false],
-                'vat_number' => ['type' => 'vat', 'label' => 'VAT number', 'show' => 'md'],
-                'address' => ['type' => 'text', 'show' => 'xl', 'hint' => 'Street and number', 'section' => 'Address'],
+                // The ΑΦΜ and the address are read on the card (and found by the search
+                // box, which reads every field): a list looks an owner up by name,
+                // rings them or writes to them.
+                'vat_number' => ['type' => 'vat', 'label' => 'VAT number', 'list' => false],
+                'address' => ['type' => 'text', 'list' => false, 'hint' => 'Street and number', 'section' => 'Address'],
                 'municipality' => ['type' => 'text', 'label' => 'Municipality', 'list' => false, 'section' => 'Address'],
                 'postal_code' => ['type' => 'text', 'label' => 'Postal code', 'list' => false, 'section' => 'Address'],
             ],
@@ -151,6 +170,7 @@ final class Registry
         'species' => [
             'label' => 'Species', 'singular' => 'Species',
             'pk' => 'species_id', 'prefix' => 'S', 'display' => 'name', 'lookup' => true,
+            'order' => ['name', 'asc'],
             'fields' => [
                 'species_id' => ['type' => 'text', 'required' => true],
                 'name' => ['type' => 'text', 'required' => true],
@@ -160,6 +180,7 @@ final class Registry
         'breeds' => [
             'label' => 'Breeds', 'singular' => 'Breed',
             'pk' => 'breed_id', 'prefix' => 'B', 'display' => 'name', 'lookup' => true,
+            'order' => ['name', 'asc'],
             'fields' => [
                 'breed_id' => ['type' => 'text', 'required' => true],
                 'species_id' => ['type' => 'fk', 'ref' => 'species', 'required' => true, 'label' => 'Species', 'alias' => 'species'],
@@ -171,20 +192,27 @@ final class Registry
             'label' => 'Patients', 'singular' => 'Patient',
             'pk' => 'patient_id', 'prefix' => 'P', 'display' => 'name', 'detail' => 'date_of_birth',
             'option_with' => 'owner_id', // dropdowns: "Λούνα — Μαρία Παπαδοπούλου"
+            'order' => ['name', 'asc'],
             'fields' => [
                 'patient_id' => ['type' => 'text', 'required' => true],
+                // The animal first: the list is read down its own column, and a card is
+                // headed by the pet rather than by whose it is.
+                'name' => ['type' => 'text', 'required' => true],
                 // The owner under the field, as every patient dropdown shows theirs: a
                 // link to the owner and their phone and email, to open or to ring.
                 'owner_id' => ['type' => 'fk', 'ref' => 'owners', 'required' => true, 'show' => 'md', 'show_contact' => true],
-                'name' => ['type' => 'text', 'required' => true],
-                'species_id' => ['type' => 'fk', 'ref' => 'species', 'required' => true, 'label' => 'Species', 'alias' => 'species'],
-                'breed_id' => ['type' => 'fk', 'ref' => 'breeds', 'label' => 'Breed', 'alias' => 'breed', 'depends' => 'species_id', 'show' => 'lg'],
+                // «Παπαγάλος» on one line, not «Παπαγά-λος»: a species is one word and
+                // short enough to be given the width it needs.
+                'species_id' => ['type' => 'fk', 'ref' => 'species', 'required' => true, 'label' => 'Species', 'alias' => 'species', 'nowrap' => true],
+                'breed_id' => ['type' => 'fk', 'ref' => 'breeds', 'label' => 'Breed', 'alias' => 'breed', 'depends' => 'species_id', 'list' => false],
                 // Everything below sterilized is what the National Companion Animal Registry (pet.gov.gr) records.
                 'breed_note' => ['type' => 'text', 'label' => 'Breed details', 'list' => false, 'hint' => 'For a mixed breed: likely breeds or a description'],
-                'sex' => ['type' => 'enum', 'options' => ['Male' => 'Male', 'Female' => 'Female', 'Unknown' => 'Unknown'], 'show' => 'lg'],
+                'sex' => ['type' => 'enum', 'options' => ['Male' => 'Male', 'Female' => 'Female', 'Unknown' => 'Unknown'],
+                    'show' => 'lg', 'nowrap' => true], // «Αρσενικό» on one line, not «Αρσε-νικό»
                 // Spayed / neutered; empty: not recorded.
-                'sterilized' => ['type' => 'enum', 'options' => ['yes' => 'Yes', 'no' => 'No'], 'label' => 'Sterilized', 'show' => 'xl',
-                    'list_shows' => ['yes' => ['field' => 'sterilized_on'], 'no' => ['text' => '–']]],
+                // Read on the card, with the date and the sample beside it: a list of
+                // patients is there to find the animal, not to report on it.
+                'sterilized' => ['type' => 'enum', 'options' => ['yes' => 'Yes', 'no' => 'No'], 'label' => 'Sterilized', 'list' => false],
                 // What pet.gov.gr also asks for: the sterilization date, the colour, the pet passport.
                 'sterilized_on' => ['type' => 'date', 'label' => 'Sterilization date', 'list' => false, 'only_if' => ['sterilized' => 'yes'],
                     'not_before' => 'date_of_birth', 'past' => true],
@@ -192,9 +220,13 @@ final class Registry
                 'sample_sent_on' => ['type' => 'date', 'label' => 'Sample sent on', 'list' => false, 'only_if' => ['sterilized' => 'no'],
                     'not_before' => 'date_of_birth', 'past' => true, 'hint' => 'ΕΦΑΓΥΖΣ sample, for an animal not sterilized'],
                 'sample_code' => ['type' => 'text', 'label' => 'Sample code', 'list' => false, 'only_if' => ['sterilized' => 'no']],
-                'date_of_birth' => ['type' => 'date', 'show' => 'xl', 'past' => true],
-                'color' => ['type' => 'text', 'label' => 'Colour', 'show' => 'xl'],
-                'microchip' => ['type' => 'text', 'show' => 'xl'],
+                // Not a list column either: the age is read on the card, and in a dropdown
+                // it is still what tells two pets of the same name apart ('detail' above).
+                'date_of_birth' => ['type' => 'date', 'list' => false, 'past' => true],
+                'color' => ['type' => 'text', 'label' => 'Colour', 'list' => false],
+                // 15 digits with nothing to break on: the column is given the width of
+                // the number rather than wrapping it over two lines ('nowrap').
+                'microchip' => ['type' => 'text', 'show' => 'xl', 'nowrap' => true],
                 'rabies_vaccinated_on' => ['type' => 'date', 'label' => 'Last rabies vaccination', 'list' => false,
                     'not_before' => 'date_of_birth', 'past' => true, 'section' => 'Health'],
                 // A carrier of a serious disease; empty: none.
@@ -229,13 +261,14 @@ final class Registry
         'veterinarians' => [
             'label' => 'Vets', 'singular' => 'Vet', 'group' => 'clinic',
             'pk' => 'veterinarian_id', 'prefix' => 'V', 'display' => 'name',
+            'order' => ['name', 'asc'],
             'fields' => [
                 'veterinarian_id' => ['type' => 'text', 'required' => true],
                 'name' => ['type' => 'text', 'required' => true],
                 'specialty' => ['type' => 'text', 'show' => 'md'],
                 'email' => ['type' => 'email', 'show' => 'lg'],
                 'phone' => ['type' => 'phone', 'show' => 'lg'],
-                'license_number' => ['type' => 'text', 'show' => 'xl'],
+                'license_number' => ['type' => 'text', 'list' => false],
                 'status' => ['type' => 'enum', 'options' => ['active' => 'Active', 'inactive' => 'Inactive'], 'required' => true, 'show' => 'md'],
             ],
         ],
@@ -247,6 +280,7 @@ final class Registry
         'rooms' => [
             'label' => 'Rooms', 'singular' => 'Room', 'group' => 'clinic',
             'pk' => 'room_id', 'prefix' => 'W', 'display' => 'name', 'lookup' => true,
+            'order' => ['name', 'asc'],
             // The first one is never deleted: it is the room an appointment takes
             // when the box is left empty, so a clinic that lost it could book
             // nothing. The rooms added after it are deleted like any other record.
@@ -254,6 +288,7 @@ final class Registry
             'fields' => [
                 'room_id' => ['type' => 'text', 'required' => true],
                 'name' => ['type' => 'text', 'required' => true],
+                // The one free-text column a list keeps: without it the rooms are a list of names.
                 'notes' => ['type' => 'textarea', 'show' => 'xl'],
             ],
         ],
@@ -270,6 +305,7 @@ final class Registry
             // that one also tells the import to find a record by its parent's name,
             // and an appointment is never «the one of Λούνα» (a pet has many).
             'option_names' => 'patient_id',
+            'order' => ['start_time', 'desc'],
             // Past, completed, cancelled and no-show appointments are the clinic's record: kept.
             'deletable' => ['status' => 'scheduled', 'future' => 'start_time', 'message' => 'Only scheduled appointments that haven\'t started yet can be deleted.'],
             // The owner can be told about one — and told that it is off when it is
@@ -284,7 +320,9 @@ final class Registry
                 'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'show_parent' => 'owner_id'],
                 // Times offered in the form: clinic hours 08:00–20:00 in 15-minute steps.
                 'start_time' => ['type' => 'datetime', 'required' => true, 'hours' => [8, 20], 'step' => 15],
-                'end_time' => ['type' => 'datetime', 'show' => 'xl', 'hours' => [8, 20], 'step' => 15, 'after' => 'start_time'],
+                // Not a list column: the same date over again, and the hour an
+                // appointment ends at is read on the calendar or on its card.
+                'end_time' => ['type' => 'datetime', 'list' => false, 'hours' => [8, 20], 'step' => 15, 'after' => 'start_time'],
                 // Before it starts an appointment can't be completed or a no-show.
                 'status' => ['type' => 'enum', 'options' => ['scheduled' => 'Scheduled', 'completed' => 'Completed', 'cancelled' => 'Cancelled', 'no_show' => 'No-show'], 'required' => true,
                     'future' => ['when' => 'start_time', 'options' => ['scheduled', 'cancelled']]],
@@ -306,6 +344,7 @@ final class Registry
             'label' => 'Clinical History', 'singular' => 'Clinical History',
             'menu' => false, // reached from its patient (and the dashboard), not the main menu
             'pk' => 'record_id', 'prefix' => 'H', 'display' => 'visit_date',
+            'order' => ['visit_date', 'desc'],
             // Dropdowns: the pet and its owner follow the date, as an appointment's
             // hour carries them — a bare date names a visit no better than an hour
             // names an appointment (a charge and an entry both pick one).
@@ -318,13 +357,16 @@ final class Registry
                 // and shared/combobox.ts, as a breed does with its species). A visit of
                 // one pet never belongs to another's appointment, and the server refuses
                 // the pair as well.
-                'appointment_id' => ['type' => 'fk', 'ref' => 'appointments', 'show' => 'xl', 'on_delete' => 'set null', 'depends' => 'patient_id'],
+                'appointment_id' => ['type' => 'fk', 'ref' => 'appointments', 'list' => false, 'on_delete' => 'set null', 'depends' => 'patient_id'],
                 'visit_date' => ['type' => 'date', 'required' => true],
                 'weight_kg' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => 9999.99, 'label' => 'Weight (kg)', 'show' => 'lg'],
                 'complaint' => ['type' => 'text', 'show' => 'md'],
                 'diagnosis' => ['type' => 'text', 'show' => 'lg'],
-                'treatment' => ['type' => 'textarea', 'show' => 'xl'],
-                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+                // What was done and what the vet wrote to themselves are paragraphs: in a
+                // list they make every row as tall as the longest of them, and the
+                // complaint with the diagnosis already says what the visit was.
+                'treatment' => ['type' => 'textarea', 'list' => false],
+                'notes' => ['type' => 'textarea', 'list' => false],
             ],
         ],
         // Recurring reminders: saving one (re)generates its dated rows in the
@@ -332,6 +374,14 @@ final class Registry
         'reminders' => [
             'label' => 'Reminders', 'singular' => 'Reminder',
             'pk' => 'reminder_id', 'prefix' => 'R', 'display' => 'title',
+            'order' => ['start_date', 'desc'],
+            // The three 'every_…' columns read 0 on nearly every row and their titles are
+            // wider than their values, so the list draws one «Repeat» column instead —
+            // «every 3 months», «once» — written by the browser out of those same three
+            // fields, each language saying it its own way («κάθε 3 μήνες»). The fields
+            // themselves are unchanged: this is only how a list says them.
+            'computed' => ['repeat' => ['label' => 'Repeat', 'kind' => 'repeat', 'after' => 'title',
+                'from' => ['every_days', 'every_months', 'every_years']]],
             'validator' => NotificationService::class, // repeat interval and end date (at most 50 years)
             'fields' => [
                 'reminder_id' => ['type' => 'text', 'required' => true, 'show' => 'md'],
@@ -341,13 +391,14 @@ final class Registry
                 // deleted vet only loses the link: the pet is still due its reminder.
                 'veterinarian_id' => ['type' => 'fk', 'ref' => 'veterinarians', 'label' => 'Vet', 'on_delete' => 'set null', 'show' => 'lg'],
                 'start_date' => ['type' => 'date', 'required' => true, 'label' => 'First date'],
-                'every_days' => ['type' => 'integer', 'min' => 0, 'max' => NotificationService::MAX_DAYS, 'default' => 0, 'label' => 'Every (days)', 'show' => 'md'],
-                'every_months' => ['type' => 'integer', 'min' => 0, 'max' => NotificationService::MAX_MONTHS, 'default' => 0, 'label' => 'Every (months)', 'show' => 'md'],
-                'every_years' => ['type' => 'integer', 'min' => 0, 'max' => NotificationService::MAX_YEARS, 'default' => 0, 'label' => 'Every (years)', 'show' => 'md'],
+                // Three columns of their own no longer: the list says them as one ('computed' above).
+                'every_days' => ['type' => 'integer', 'min' => 0, 'max' => NotificationService::MAX_DAYS, 'default' => 0, 'label' => 'Every (days)', 'list' => false],
+                'every_months' => ['type' => 'integer', 'min' => 0, 'max' => NotificationService::MAX_MONTHS, 'default' => 0, 'label' => 'Every (months)', 'list' => false],
+                'every_years' => ['type' => 'integer', 'min' => 0, 'max' => NotificationService::MAX_YEARS, 'default' => 0, 'label' => 'Every (years)', 'list' => false],
                 // Empty: until the end date (at most 50 years); otherwise stops after this many, whichever comes first.
                 'occurrences' => ['type' => 'integer', 'min' => 1, 'max' => NotificationService::MAX_OCCURRENCES, 'label' => 'Number of times', 'show' => 'lg'],
                 'until_date' => ['type' => 'date', 'label' => 'Until', 'show' => 'lg'],
-                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+                'notes' => ['type' => 'textarea', 'list' => false],
             ],
         ],
         // What a patient takes at home; the ones without an end date (or ending
@@ -356,6 +407,7 @@ final class Registry
             'label' => 'Medications', 'singular' => 'Medication',
             'menu' => false, // added and listed on its patient (and visit)
             'pk' => 'medication_id', 'prefix' => 'T', 'display' => 'drug',
+            'order' => ['start_date', 'desc'],
             'validator' => MedicationService::class, // it must end after it starts
             'fields' => [
                 'medication_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
@@ -371,8 +423,8 @@ final class Registry
                 // other, and the error names whichever date was just changed.
                 'end_date' => ['type' => 'date', 'label' => 'Until', 'not_before' => 'start_date', 'hint' => 'Empty: ongoing.'],
                 // The visit that started it (only that patient's visits); deleting the visit keeps it.
-                'record_id' => ['type' => 'fk', 'ref' => 'clinical_history', 'label' => 'Visit', 'depends' => 'patient_id', 'on_delete' => 'set null', 'show' => 'xl'],
-                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+                'record_id' => ['type' => 'fk', 'ref' => 'clinical_history', 'label' => 'Visit', 'depends' => 'patient_id', 'on_delete' => 'set null', 'list' => false],
+                'notes' => ['type' => 'textarea', 'list' => false],
             ],
         ],
         // Materials management (menu group 'stock'). Saving a batch or a use moves
@@ -380,6 +432,7 @@ final class Registry
         'products' => [
             'label' => 'Materials', 'singular' => 'Material', 'group' => 'stock',
             'pk' => 'product_id', 'prefix' => 'M', 'display' => 'name', 'detail' => 'unit',
+            'order' => ['name', 'asc'],
             'fields' => [
                 'product_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
                 'name' => ['type' => 'text', 'required' => true],
@@ -391,13 +444,14 @@ final class Registry
                     'hint' => 'Correct it after a count; new batches and uses in visits change it by themselves.'],
                 'min_stock' => ['type' => 'integer', 'min' => 0, 'max' => StockService::MAX_QUANTITY, 'default' => 0, 'label' => 'Minimum stock', 'show' => 'md',
                     'hint' => 'The dashboard warns when the stock falls to this (0: never).'],
-                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+                'notes' => ['type' => 'textarea', 'list' => false],
             ],
         ],
         'stock_batches' => [
             'label' => 'Batches', 'singular' => 'Batch', 'group' => 'stock', 'moves_stock' => true,
             'ledger' => true, // what it cost becomes an expense
             'pk' => 'batch_id', 'prefix' => 'L', 'display' => 'lot_number', 'detail' => 'expiry_date',
+            'order' => ['expiry_date', 'asc'], // what goes off first is what the clinic is looking for
             // Dropdowns: the material follows the lot number ("LOT-7 — Αμοξικιλλίνη"),
             // which is the only thing that says what a lot is — and where the lots are
             // already narrowed to one material (a visit's use of it), it is what the
@@ -408,14 +462,16 @@ final class Registry
                 'product_id' => ['type' => 'fk', 'ref' => 'products', 'required' => true, 'label' => 'Material'],
                 'lot_number' => ['type' => 'text', 'required' => true, 'label' => 'Lot number'],
                 'expiry_date' => ['type' => 'date', 'label' => 'Expiry date'],
-                'received_date' => ['type' => 'date', 'label' => 'Received', 'show' => 'lg'],
-                'received_quantity' => ['type' => 'integer', 'required' => true, 'min' => 1, 'max' => StockService::MAX_QUANTITY, 'label' => 'Quantity received', 'show' => 'lg'],
+                // The delivery itself is history, read on the batch's card; what a list is
+                // asked is what is left of the lot and when it goes off.
+                'received_date' => ['type' => 'date', 'label' => 'Received', 'list' => false],
+                'received_quantity' => ['type' => 'integer', 'required' => true, 'min' => 1, 'max' => StockService::MAX_QUANTITY, 'label' => 'Quantity received', 'list' => false],
                 'quantity' => ['type' => 'integer', 'min' => 0, 'max' => StockService::MAX_QUANTITY, 'label' => 'Left',
                     'hint' => 'Empty: all of the quantity received.'],
                 'total_cost' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => LedgerService::MAX_AMOUNT,
                     'label' => 'Total cost', 'show' => 'lg', 'money' => true,
                     'hint' => 'What the delivery cost, from the supplier\'s invoice. It becomes an expense, owed until you record the payment.'],
-                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+                'notes' => ['type' => 'textarea', 'list' => false],
             ],
         ],
         'stock_usage' => [
@@ -430,12 +486,13 @@ final class Registry
                 'batch_id' => ['type' => 'fk', 'ref' => 'stock_batches', 'label' => 'Lot', 'depends' => 'product_id', 'on_delete' => 'set null',
                     'hint' => 'The lot number goes on the visit (for the pet passport and recalls).'],
                 'quantity' => ['type' => 'integer', 'required' => true, 'min' => 1, 'max' => StockService::MAX_QUANTITY, 'default' => 1],
-                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+                'notes' => ['type' => 'textarea', 'list' => false],
             ],
         ],
         'services' => [
             'label' => 'Services', 'singular' => 'Service', 'group' => 'accounting',
             'pk' => 'service_id', 'prefix' => 'C', 'display' => 'name', 'detail' => 'price',
+            'order' => ['name', 'asc'],
             'fields' => [
                 'service_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
                 'name' => ['type' => 'text', 'required' => true],
@@ -443,7 +500,7 @@ final class Registry
                     'money' => true, 'hint' => 'What it is charged at, VAT included. A bill can still change it.'],
                 'vat_rate' => ['type' => 'integer', 'min' => 0, 'max' => 100, 'default' => 24, 'label' => 'VAT rate (%)', 'show' => 'lg',
                     'hint' => 'The VAT already inside the price.'],
-                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+                'notes' => ['type' => 'textarea', 'list' => false],
             ],
         ],
         'charges' => [
@@ -462,12 +519,15 @@ final class Registry
                 'price' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => LedgerService::MAX_AMOUNT, 'required' => true,
                     'label' => 'Price each', 'show' => 'md', 'money' => true, 'hint' => 'VAT included.'],
                 'vat_rate' => ['type' => 'integer', 'min' => 0, 'max' => 100, 'default' => 0, 'label' => 'VAT rate (%)', 'show' => 'xl'],
-                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+                'notes' => ['type' => 'textarea', 'list' => false],
             ],
         ],
         'ledger_entries' => [
             'label' => 'Income and expenses', 'singular' => 'Entry', 'group' => 'accounting',
             'pk' => 'entry_id', 'prefix' => 'E', 'display' => 'description', 'detail' => 'entry_date',
+            // Money is read newest first; E001… is the order the entries happened to be
+            // made in, which is why the menu link used to carry this sort itself.
+            'order' => ['entry_date', 'desc'],
             // A payment is recorded on the entry's own card, so a «Related» column of
             // links to a payments list adds a column and says nothing: what has been
             // paid is already here, in Paid and Status.
@@ -499,13 +559,14 @@ final class Registry
                 'record_id' => ['type' => 'fk', 'ref' => 'clinical_history', 'label' => 'Visit', 'on_delete' => 'set null', 'show' => 'xl'],
                 'appointment_id' => ['type' => 'fk', 'ref' => 'appointments', 'on_delete' => 'set null', 'show' => 'xl'],
                 'batch_id' => ['type' => 'fk', 'ref' => 'stock_batches', 'label' => 'Batch', 'on_delete' => 'set null', 'show' => 'xl'],
-                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+                'notes' => ['type' => 'textarea', 'list' => false],
             ],
         ],
         'payments' => [
             'label' => 'Payments', 'singular' => 'Payment', 'group' => 'accounting', 'ledger' => true,
             'menu' => false, // recorded on the entry it pays
             'pk' => 'payment_id', 'prefix' => 'K', 'display' => 'paid_on',
+            'order' => ['paid_on', 'desc'],
             // No validator: a payment larger than the bill is a deposit, which is a real
             // thing, and what is owed is read as GREATEST(amount - paid_amount, 0), so it
             // can never eat into another bill's debt (App\Repositories\AccountingRepository).
@@ -518,7 +579,7 @@ final class Registry
                 'method' => ['type' => 'enum', 'required' => true, 'show' => 'md', 'options' => [
                     'cash' => 'Cash', 'card' => 'Card', 'bank' => 'Bank transfer', 'write_off' => 'Written off', 'other' => 'Other'],
                     'hint' => 'Written off closes a balance nobody is going to pay: it settles the entry and counts in no takings.'],
-                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+                'notes' => ['type' => 'textarea', 'list' => false],
             ],
         ],
     ];

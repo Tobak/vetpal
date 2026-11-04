@@ -46,6 +46,8 @@ export interface FieldMeta {
   not_before?: string;
   /** false: in the form only, not a column of the list. */
   list?: boolean;
+  /** true: its column is never broken across lines, so it is as wide as the value (a microchip). */
+  nowrap?: boolean;
   /** enum: what the list column shows per choice — another field of the row (its value, else the label) or a fixed text. */
   list_shows?: Record<string, { field?: string; text?: string }>;
   /** Only while another field has this value, or one of these ({sterilized: 'yes'}); the server empties it otherwise. */
@@ -97,8 +99,31 @@ export interface TableMeta {
    * to the owner — see core/notify-off.ts.
    */
   notify?: { about: string; due: string; off: Record<string, string>; retell: string[] };
+  /**
+   * How the list is sorted when the URL asks for nothing: [column, direction].
+   * A list draws no code column (shared/record-table.ts), so what it is ordered
+   * by has to be a column the reader can see — owners by name, money newest
+   * first. Without it a list falls back to the pk, as every list used to.
+   */
+  order?: [string, 'asc' | 'desc'];
+  /** List columns the browser works out from the row rather than reads off it. */
+  computed?: Record<string, ComputedMeta>;
   fields: Record<string, FieldMeta>;
   children: Record<string, string>; // child table => its column pointing here
+}
+
+/**
+ * A column of a list that is in no column of the table: the reminders' three
+ * «Every (…)» fields said as one «every 3 months». `kind` picks the function
+ * that writes it (shared/record-table.ts), `after` the field it follows and
+ * `from` the fields it is made of; `label` is its title, in English like every
+ * other string of the metadata and translated by the browser.
+ */
+export interface ComputedMeta {
+  label: string;
+  kind: string;
+  after: string;
+  from: string[];
 }
 
 /** A dropdown choice; 'parent' for dependent lists, 'info' for a linked record shown under the field. */
@@ -190,8 +215,9 @@ export class Meta {
     return f.future && isFuture(values[f.future.when]) ? codes.filter(c => f.future!.options.includes(c) || c === current) : codes;
   }
 
+  /** A list column's classes: the screen it appears on, and whether it may be broken. */
   colClass(f: FieldMeta): string {
-    return f.show ? `d-none d-${f.show}-table-cell` : '';
+    return [f.show ? `d-none d-${f.show}-table-cell` : '', f.nowrap ? 'nowrap' : ''].filter(Boolean).join(' ');
   }
 
   /**

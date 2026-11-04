@@ -55,10 +55,35 @@ class RecordServiceTest extends TestCase
         $this->assertSame(['q' => 'λούνα', 'filters' => ['owner_id' => 'O001'], 'sort' => 'name', 'dir' => 'desc'],
             $this->service->listOptions('patients', ['q' => '  λούνα ', 'owner_id' => 'O001', 'sort' => 'name', 'dir' => 'desc', 'junk' => 'x']));
 
-        $this->assertSame(['q' => '', 'filters' => [], 'sort' => 'patient_id', 'dir' => 'asc'],
+        // Nothing asked for (or nothing that is a column): the table's own order.
+        $this->assertSame(['q' => '', 'filters' => [], 'sort' => 'name', 'dir' => 'asc'],
             $this->service->listOptions('patients', ['q' => ['x'], 'owner_id' => ['O1'], 'name' => 'Λούνα', 'sort' => 'password', 'dir' => 'DROP']));
 
         $this->assertSame(100, mb_strlen($this->service->listOptions('owners', ['q' => str_repeat('α', 500)])['q']));
+    }
+
+    /**
+     * A list draws no code column any more, so what it is sorted by has to be
+     * something the reader can see: a table says so itself (Registry 'order'),
+     * and only where the request asks for nothing.
+     */
+    public function test_a_list_asked_for_no_order_takes_the_tables_own(): void
+    {
+        foreach ([['patients', 'name', 'asc'], ['clinical_history', 'visit_date', 'desc'],
+            ['ledger_entries', 'entry_date', 'desc'], ['stock_batches', 'expiry_date', 'asc']] as [$table, $column, $dir]) {
+            $opt = $this->service->listOptions($table, []);
+            $this->assertSame([$column, $dir], [$opt['sort'], $opt['dir']], $table);
+        }
+
+        // A table with no order of its own goes on sorting by its code, as every list used to.
+        $usage = $this->service->listOptions('stock_usage', []);
+        $this->assertSame(['usage_id', 'asc'], [$usage['sort'], $usage['dir']]);
+
+        // What the reader asked for is never overridden — a column clicked reads
+        // ascending whatever the table's own direction is.
+        $asked = $this->service->listOptions('ledger_entries', ['sort' => 'amount']);
+        $this->assertSame(['amount', 'asc'], [$asked['sort'], $asked['dir']]);
+        $this->assertSame('desc', $this->service->listOptions('patients', ['sort' => 'name', 'dir' => 'desc'])['dir']);
     }
 
     public function test_list_builds_search_and_sort_criteria_for_the_repository(): void
@@ -87,8 +112,11 @@ class RecordServiceTest extends TestCase
         foreach (['+30 690-000 (0001)', 'EL 105.599.184', 'Μαρία 2'] as $q) {
             $this->service->list('owners', ['q' => $q, 'filters' => [], 'sort' => 'owner_id', 'dir' => 'asc'], 0, 25);
         }
-        $this->assertSame(['phone' => '%306900000001%', 'landline' => '%306900000001%', 'vat_number' => '%306900000001%'], $searches[0]['digits']);
-        $this->assertSame(['phone' => '%105599184%', 'landline' => '%105599184%', 'vat_number' => '%105599184%'], $searches[1]['digits']);
+        // The phone alone: a list searches the columns it draws, and the landline and
+        // the ΑΦΜ are read on the owner's card. A row answering a search with nothing
+        // in it matching what was typed cannot be told from a wrong answer.
+        $this->assertSame(['phone' => '%306900000001%'], $searches[0]['digits']);
+        $this->assertSame(['phone' => '%105599184%'], $searches[1]['digits']);
         $this->assertArrayNotHasKey('digits', $searches[2]); // words with a number aren't a phone search
     }
 

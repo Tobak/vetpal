@@ -138,6 +138,9 @@ app-section { display: block; }
 .data-table tbody tr:nth-child(odd) > * { --bs-table-bg: #f1f3f6; }
 .data-table tbody tr:nth-child(even) > * { --bs-table-bg: #fff; }
 .data-table th, .data-table td { white-space: normal; overflow-wrap: anywhere; word-break: normal; hyphens: auto; }
+/* A value read as one thing (a microchip's 15 digits): the column takes the width
+   it needs instead of breaking the number over two lines (Registry 'nowrap'). */
+.data-table td.nowrap, .data-table td.nowrap .tag { white-space: nowrap; overflow-wrap: normal; }
 /* Column titles never wrap or break: each column is at least as wide as its title. */
 .data-table th { font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: #fafbfc; white-space: nowrap; overflow-wrap: normal; hyphens: none; }
 .data-table .tag { display: inline-block; white-space: normal; }
@@ -356,6 +359,11 @@ th.sorted > a { color: var(--fg); }
 .tag.completed, .tag.active { background: #e8f6ef; }
 .tag.scheduled { background: #e7f0fd; }
 .tag.cancelled, .tag.no_show, .tag.inactive { background: #fdecea; }
+/* An animal's sex, the one pill that is not a state: ceil for a male, pink for a
+   female, both pale enough to read on a white and on a striped row. The word is
+   in the pill either way — the colour is only there to be read at a glance. */
+.tag.Male { background: #e8ecfa; }
+.tag.Female { background: #fce8f1; }
 .lazy { text-align: center; padding: .75rem; }
 .filter { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: .4rem .8rem; display: inline-flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
 .filter .clear { color: var(--muted); text-decoration: none; margin-left: .5rem; }

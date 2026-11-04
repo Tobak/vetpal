@@ -90,6 +90,16 @@ export const LANG_EL: Record<string, string> = {
   "Weight (kg)": "Βάρος (kg)",
   "Every (months)": "Κάθε (μήνες)",
   "Every (years)": "Κάθε (έτη)",
+  // How often a reminder comes round, said as one phrase on its list (shared/repeat-text.ts).
+  "Repeat": "Επανάληψη",
+  "once": "μία φορά",
+  "every %s": "κάθε %s",
+  "day": "ημέρα",
+  // "%d days" is the dashboard's own, below.
+  "month": "μήνα",
+  "%d months": "%d μήνες",
+  "year": "χρόνο",
+  "%d years": "%d χρόνια",
   "Until": "Έως",
   "Drag a scheduled appointment to move it, or its bottom edge to change its length.": "Σύρετε ένα προγραμματισμένο ραντεβού για να το μετακινήσετε ή την κάτω άκρη του για να αλλάξετε τη διάρκειά του.",
   "Drag to change the end time": "Σύρετε για να αλλάξετε την ώρα λήξης",

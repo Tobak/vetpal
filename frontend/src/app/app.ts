@@ -127,15 +127,6 @@ export class App {
     this.booksOpen.set(false);
   }
 
-  /**
-   * The books' lists open the way money is read: the entries newest first,
-   * since the generic list otherwise sorts by code, which for E001… is the
-   * order they happened to be made in. The other lists keep their own order.
-   */
-  protected booksOrder(table: string): Record<string, string> | null {
-    return table === 'ledger_entries' ? { sort: 'entry_date', dir: 'desc' } : null;
-  }
-
   protected async logout(): Promise<void> {
     await this.auth.logout();
     goToLogin();

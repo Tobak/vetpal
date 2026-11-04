@@ -4,12 +4,28 @@ import { Api, apiErrors } from '../core/api';
 import { Flash } from '../core/flash';
 import { RecordDelete } from '../core/record-delete';
 import { I18n } from '../core/i18n';
-import { FieldMeta, Meta } from '../core/meta';
+import { ComputedMeta, FieldMeta, Meta } from '../core/meta';
 import { InView, TopScroll } from './directives';
 import { Icon } from './icons';
 import { money } from './money';
+import { repeatText } from './repeat-text';
 
 type Row = Record<string, string | null>;
+
+/** A column of the table: a field of the record, or one the browser works out. */
+interface Column {
+  name: string;
+  f: FieldMeta;
+  computed?: ComputedMeta;
+}
+
+/**
+ * What writes a computed column (Registry: a table's 'computed', by its 'kind').
+ * One so far — a reminder's interval — and a second is a function and a line.
+ */
+const COMPUTED: Record<string, (row: Row, i18n: I18n) => string> = {
+  repeat: repeatText,
+};
 
 /**
  * Where a «Related» link goes when those records are not read on a list at
@@ -77,16 +93,54 @@ export class RecordTable {
   private generation = 0;
 
   protected m = computed(() => this.meta.table(this.table())!);
-  protected columns = computed(() =>
-    Object.entries(this.m().fields).filter(([c, f]) => !(c in this.filters()) && f.list !== false).map(([name, f]) => ({ name, f })),
-  );
+  /**
+   * The columns drawn: the table's fields, less the ones a filter already fixes
+   * and the ones the metadata keeps off a list — and less the **code**, which a
+   * list has never been the place for (SKILLS §4: records are shown by name).
+   * The display column is the link to the card, the pencil opens it too, and the
+   * code is still found by the search box, which reads every field and not only
+   * the columns. A table named by its own code (a use of a material) keeps it:
+   * hiding it would leave the row with nothing to open.
+   * A computed column (a reminder's interval) follows the field it names.
+   */
+  protected columns = computed<Column[]>(() => {
+    const m = this.m();
+    const extra = Object.entries(m.computed ?? {});
+    const out: Column[] = [];
+    for (const [name, f] of Object.entries(m.fields)) {
+      if (name in this.filters() || f.list === false || (name === m.pk && m.display !== m.pk)) {
+        continue;
+      }
+      out.push({ name, f });
+      for (const [key, c] of extra.filter(([, c]) => c.after === name)) {
+        out.push({ name: key, f: { type: 'text' }, computed: c });
+      }
+    }
+    // One whose field is hidden or filtered away still has its say, at the end.
+    for (const [key, c] of extra.filter(([, c]) => !out.some(col => col.computed === c))) {
+      out.push({ name: key, f: { type: 'text' }, computed: c });
+    }
+
+    return out;
+  });
   /** The «Related» links per row — none where the table says its list has no such column. */
   protected children = computed(() => (this.m().related === false
     ? [] : Object.entries(this.m().children).map(([table, fk]) => {
       const at = READ_AT[`${this.table()}.${table}`];
       return { table, fk: at?.param ?? fk, link: at?.link ?? `/records/${table}` };
     })));
-  protected activeSort = computed<SortState>(() => this.sort() ?? { sort: this.m().pk, dir: this.sortable() ? 'asc' : 'desc' });
+  /**
+   * What the list is sorted by: what the page asks for, else the table's own
+   * order (Registry 'order') — by name, or newest first — since the code column
+   * that used to explain the order is no longer drawn. A child list on a card
+   * keeps what it always had: its records newest first, by code.
+   */
+  protected activeSort = computed<SortState>(() => {
+    if (this.sort()) return this.sort()!;
+    const [column, dir] = this.m().order ?? [this.m().pk, 'asc'];
+
+    return this.sortable() ? { sort: column, dir } : { sort: this.m().pk, dir: 'desc' };
+  });
   protected hasMore = computed(() => this.rows().length < this.total());
 
   /** What is being listed; a string, so equal queries (even from new objects) don't reload. */
@@ -164,10 +218,22 @@ export class RecordTable {
     this.sortChange.emit({ sort: col, dir: dir ?? (current.sort === col && current.dir === 'asc' ? 'desc' : 'asc') });
   }
 
+  /** A column's title: its field's, or the computed column's own (translated here). */
+  protected title(c: Column): string {
+    return c.computed ? this.i18n.t(c.computed.label) : this.meta.fieldLabel(this.table(), c.name);
+  }
+
+  /** What a cell says: a computed column is written from the row, the rest read off it. */
+  protected text(row: Row, c: Column): string {
+    return c.computed ? (COMPUTED[c.computed.kind]?.(row, this.i18n) ?? '') : this.cell(row, c.name, c.f);
+  }
+
   protected cell(row: Row, col: string, f: FieldMeta): string {
     const v = row[col];
     if (v == null) return '';
     if (f.type === 'fk') return this.labels()[col]?.[v] ?? v;
+    // A time reads to the minute: the seconds of an appointment are always 00.
+    if (f.type === 'datetime') return v.slice(0, 16);
     if (f.type === 'enum') {
       // A choice shown as something else in the list ("sterilized": its date, or "–" for No).
       const shows = f.list_shows?.[v];
@@ -192,8 +258,7 @@ export class RecordTable {
   private describe(row: Row): string {
     const m = this.m();
     const col = m.display === m.pk && m.fields['product_id'] ? 'product_id' : m.display;
-    let name = this.cell(row, col, m.fields[col]);
-    if (m.fields[col].type === 'datetime') name = name.slice(0, 16);
+    const name = this.cell(row, col, m.fields[col]); // a datetime already reads to the minute
     const patient = col !== 'patient_id' && m.fields['patient_id'] ? this.cell(row, 'patient_id', m.fields['patient_id']) : '';
     return patient ? `${name} — ${patient}` : name || this.id(row);
   }

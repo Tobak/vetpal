@@ -148,16 +148,26 @@ class RecordControllerTest extends TestCase
         $this->api()->getJson('/api/records/patients')->assertJsonPath('counts.appointments.'.$patient->patient_id, 30);
     }
 
-    public function test_owners_are_found_by_phone_or_vat_number_however_typed(): void
+    public function test_owners_are_found_by_phone_however_typed_but_not_by_a_column_the_list_hides(): void
     {
         $this->create('owners', ['name' => 'Μαρία', 'phone' => '306900000001', 'vat_number' => '094019245']);
         $this->create('owners', ['name' => 'Νίκος', 'phone' => '302310555101', 'vat_number' => '090000045']);
 
-        foreach (['306900000001', '690 000 0001', '+30 690-000-0001', '094019245', 'EL 094 019 245', '094.019'] as $q) {
+        foreach (['306900000001', '690 000 0001', '+30 690-000-0001'] as $q) {
             $this->api()->getJson('/api/records/owners?q='.urlencode($q))->assertJsonPath('total', 1)->assertJsonPath('data.0.name', 'Μαρία');
         }
         $this->api()->getJson('/api/records/owners?q='.urlencode('2310 555'))->assertJsonPath('total', 1)->assertJsonPath('data.0.name', 'Νίκος');
         $this->api()->getJson('/api/records/owners?q=30')->assertJsonPath('total', 2);
+
+        // A list searches the columns it draws, and the ΑΦΜ is not one of them: a row
+        // whose every column is unlike what was typed reads as a wrong answer. It is
+        // on the owner's own card, where it was looked up before it was typed in.
+        foreach (['094019245', 'EL 094 019 245', '094.019'] as $q) {
+            $this->api()->getJson('/api/records/owners?q='.urlencode($q))->assertJsonPath('total', 0);
+        }
+        // The code is the exception: its column is drawn on no list, but typing it is
+        // how a record is looked up and the answer it gives is never puzzling.
+        $this->api()->getJson('/api/records/owners?q=O001')->assertJsonPath('total', 1);
     }
 
     public function test_future_appointments_can_only_be_scheduled_or_cancelled(): void
@@ -298,7 +308,9 @@ class RecordControllerTest extends TestCase
     public function test_hostile_query_parameters_are_harmless(): void
     {
         $this->makePatient();
-        $this->api()->getJson('/api/records/patients?sort=name`;DROP TABLE patients;--&dir=asc;DROP')->assertOk()->assertJsonPath('options.sort', 'patient_id');
+        // Not a column of the table, so not used as one: the list falls back to the
+        // order the table carries itself (patients by name), as if nothing was asked.
+        $this->api()->getJson('/api/records/patients?sort=name`;DROP TABLE patients;--&dir=asc;DROP')->assertOk()->assertJsonPath('options.sort', 'name');
         $this->api()->getJson('/api/records/patients?q[]=x&sort[]=y&owner_id[]=z')->assertOk()->assertJsonPath('total', 1);
         $this->api()->getJson("/api/records/patients?q=' OR 1=1 --")->assertOk()->assertJsonPath('total', 0);
         $this->api()->getJson('/api/records/users')->assertNotFound(); // not a Registry table

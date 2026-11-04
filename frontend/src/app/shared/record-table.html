@@ -8,10 +8,11 @@
     <thead>
       <tr>
         @for (c of columns(); track c.name) {
-          @if (sortable()) {
+          <!-- A computed column (a reminder's interval) is in no column of the table, so there is nothing to sort by. -->
+          @if (sortable() && !c.computed) {
             <th class="sortable {{ meta.colClass(c.f) }}" [class.sorted]="activeSort().sort === c.name"
                 [attr.aria-sort]="activeSort().sort === c.name ? (activeSort().dir === 'asc' ? 'ascending' : 'descending') : 'none'">
-              <a href="#" (click)="$event.preventDefault(); setSort(c.name)">{{ meta.fieldLabel(table(), c.name) }}</a>
+              <a href="#" (click)="$event.preventDefault(); setSort(c.name)">{{ title(c) }}</a>
               <span class="arrows">
                 <!-- ▲ largest first (Z→A, newest), ▼ smallest first (A→Z, oldest): values grow in the arrow's direction. -->
                 <a href="#" [class.on]="activeSort().sort === c.name && activeSort().dir === 'desc'" [title]="i18n.t('Sort descending')"
@@ -21,7 +22,7 @@
               </span>
             </th>
           } @else {
-            <th [class]="meta.colClass(c.f)">{{ meta.fieldLabel(table(), c.name) }}</th>
+            <th [class]="meta.colClass(c.f)">{{ title(c) }}</th>
           }
         }
         @if (children().length) {
@@ -35,7 +36,9 @@
         <tr>
           @for (c of columns(); track c.name) {
             <td [class]="meta.colClass(c.f)">
-              @if (c.name === m().pk) {
+              @if (c.computed) {
+                {{ text(row, c) }}
+              } @else if (c.name === m().pk) {
                 <a [routerLink]="['/records', table(), id(row)]" [queryParams]="{ return: returnUrl }">{{ id(row) }}</a>
               } @else if (c.name === m().display && c.f.type !== 'fk' && row[c.name]) {
                 <a [routerLink]="['/records', table(), id(row)]" [queryParams]="{ return: returnUrl }">{{ cell(row, c.name, c.f) }}</a>

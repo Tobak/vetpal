@@ -128,6 +128,50 @@ class RegistryTest extends TestCase
         $this->assertSame(['appointments.room_id'], $found);
     }
 
+    /**
+     * A list's order has to be one of its own columns — it is what the reader
+     * is shown the list sorted by, now that no list draws the code.
+     */
+    public function test_a_tables_own_order_is_a_column_it_draws(): void
+    {
+        $ordered = [];
+        foreach (Registry::TABLES as $table => $m) {
+            if (! isset($m['order'])) {
+                continue;
+            }
+            [$column, $dir] = $m['order'];
+            $ordered[] = $table;
+            $this->assertArrayHasKey($column, $m['fields'], "order of $table");
+            $this->assertNotSame(false, $m['fields'][$column]['list'] ?? null, "$table is ordered by a column it hides: $column");
+            $this->assertContains($dir, ['asc', 'desc'], "order of $table");
+        }
+        // The two lists nobody opens from the menu keep their code order.
+        $this->assertSame(['stock_usage', 'charges'], array_values(array_diff(array_keys(Registry::TABLES), $ordered)));
+    }
+
+    /**
+     * A computed column is written by the browser out of fields of the row —
+     * so the fields have to be there, and the column it follows as well, or it
+     * is drawn at the end of a list nobody meant to put it at the end of.
+     */
+    public function test_a_computed_column_is_made_of_fields_of_its_own_table(): void
+    {
+        $found = [];
+        foreach (Registry::TABLES as $table => $m) {
+            foreach ($m['computed'] ?? [] as $name => $c) {
+                $found[] = "$table.$name";
+                $this->assertArrayNotHasKey($name, $m['fields'], "$table.$name is a column of the table, not a computed one");
+                $this->assertNotSame('', trim($c['label']), "$table.$name");
+                $this->assertArrayHasKey($c['after'], $m['fields'], "$table.$name follows a field that is not there");
+                foreach ($c['from'] as $field) {
+                    $this->assertArrayHasKey($field, $m['fields'], "$table.$name is made of $field");
+                }
+            }
+        }
+        // The only one so far: a reminder's three intervals said as «every 3 months».
+        $this->assertSame(['reminders.repeat'], $found);
+    }
+
     public function test_a_notifiable_table_and_the_notify_map_agree(): void
     {
         $notifiable = array_filter(Registry::TABLES, fn (array $m) => isset($m['notify']));
@@ -205,6 +249,12 @@ class RegistryTest extends TestCase
             // string a table is deleted by is a key of its own in every
             // language — and one the books' four tables came out without.
             $want['Delete the '.strtolower($m['singular']).' «%s»?'] = $table;
+            // A computed column's title is a string of the metadata like any field
+            // label, and the only one that is not inside 'fields': left out here, a
+            // Greek clinic would read «Repeat» at the head of its reminders.
+            foreach ($m['computed'] ?? [] as $c) {
+                $want[$c['label']] = $table;
+            }
             foreach ($m['fields'] as $col => $f) {
                 $want[Registry::fieldLabel($table, $col)] = $table;
                 if (isset($f['hint'])) {

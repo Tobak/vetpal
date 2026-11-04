@@ -59,12 +59,22 @@ class RecordService
             }
         }
         $sort = is_string($params['sort'] ?? null) ? $params['sort'] : '';
+        $asked = isset($m['fields'][$sort]);
+        // Asked for nothing, the list falls back to the table's own order — by name,
+        // or newest first — because it no longer draws the code column that used to
+        // explain why the rows were in the order they were. A column that was asked
+        // for is read ascending unless the request says otherwise, as it always was.
+        [$column, $dir] = $m['order'] ?? [$m['pk'], 'asc'];
 
         return [
             'q' => mb_substr(trim(is_string($params['q'] ?? null) ? $params['q'] : ''), 0, 100),
             'filters' => $filters,
-            'sort' => isset($m['fields'][$sort]) ? $sort : $m['pk'],
-            'dir' => ($params['dir'] ?? '') === 'desc' ? 'desc' : 'asc',
+            'sort' => $asked ? $sort : $column,
+            'dir' => match (true) {
+                ($params['dir'] ?? '') === 'desc' => 'desc',
+                ($params['dir'] ?? '') === 'asc', $asked => 'asc',
+                default => $dir,
+            },
         ];
     }
 
@@ -107,11 +117,19 @@ class RecordService
     }
 
     /**
-     * Search text across all columns: LIKE on text columns (with % and _
-     * taken literally); option columns match their labels in any UI language;
-     * linked columns also match the linked record's name (patients by owner).
-     * Text that looks like a number ("+30 690 000", "EL 105 599 184") also
-     * matches phone and VAT columns by its digits, as those are stored.
+     * Search text across the columns the list **draws**: LIKE on text columns
+     * (with % and _ taken literally); option columns match their labels in any
+     * UI language; linked columns also match the linked record's name (patients
+     * by owner). Text that looks like a number ("+30 690 000", "EL 105 599 184")
+     * also matches phone and VAT columns by its digits, as those are stored.
+     *
+     * A field kept off the list ('list' => false) is not searched: a row coming
+     * back with nothing in it matching what was typed — the word was in a note,
+     * or in an address — reads as a wrong answer, and the reader has no way to
+     * see why it is there. What a clinic cannot see it searches on the record's
+     * own card, or by the column it does see. The **code** is the one exception:
+     * its column is drawn on no list any more (SKILLS §4) but typing P001 is how
+     * people look a record up, and nothing about that answer is puzzling.
      */
     private function searchCriteria(string $table, string $q): ?array
     {
@@ -121,6 +139,9 @@ class RecordService
         $criteria = ['pattern' => '%'.addcslashes($q, '\\%_').'%', 'like' => [], 'in' => [], 'linked' => []];
         $digits = preg_match('/^(EL|GR)?[\d\s+\-.()]+$/i', $q) ? preg_replace('/\D/', '', $q) : '';
         foreach (Registry::get($table)['fields'] as $c => $f) {
+            if (($f['list'] ?? true) === false) {
+                continue;
+            }
             if ($f['type'] === 'fk') {
                 $criteria['linked'][$c] = $f['ref']; // the linked record's name (a patient's owner)
                 $with = ! empty($f['label_with_parent']) ? (Registry::get($f['ref'])['option_with'] ?? null) : null;
