@@ -48,7 +48,17 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Laravel's own GET|PUT /storage/{path} routes, which 'serve' => true
+            // registers for a local disk, are not wanted here: this disk is where
+            // patients' files are kept, and a file of theirs is only ever read
+            // through the logged-in API (App\Support\SendsFiles) — by the clinic
+            // that holds it or by the animal's owner where a vet shared it. Those
+            // routes answer to a signature instead, which no part of VetPal mints
+            // and which carries neither of those two answers with it, so what
+            // they are is an address of their own for the bytes — the one thing
+            // the attachments are built never to have, on S3 and on the disk
+            // alike. The PUT is the worse half: it writes what it is given.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

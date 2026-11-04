@@ -136,6 +136,72 @@ class AttachmentControllerTest extends TestCase
             ['file' => $this->pdf('Ούρα.pdf'), 'kind' => 'lab'], ['Accept' => 'application/json'])->assertCreated();
     }
 
+    /**
+     * A file belongs to the clinic that holds it and to nobody else: every one
+     * of these routes finds its row through App\Support\Tenant, so another
+     * clinic's id is not a row it can see — a 404 like any other unknown one,
+     * which says nothing about whether the file exists.
+     *
+     * The owners' half of the same rule — a file reaches an owner only by the
+     * tick that shares it, and only that animal's owner — is pinned in
+     * PortalControllerTest.
+     */
+    public function test_another_clinic_reaches_none_of_this_clinics_files(): void
+    {
+        $patient = $this->makePatient();
+        $id = $this->api()->postJson("/api/patients/$patient->patient_id/attachments",
+            ['file' => $this->pdf(), 'kind' => 'lab'])->assertCreated()->json('data.id');
+        $this->api()->post("/api/patients/$patient->patient_id/photo", ['file' => $this->png()], ['Accept' => 'application/json'])->assertOk();
+
+        $other = $this->otherClinic();
+        $this->apiAs($other)->get("/api/attachments/$id/file")->assertNotFound();
+        $this->apiAs($other)->get("/api/attachments/$id/file?download=1")->assertNotFound();
+        $this->apiAs($other)->getJson("/api/patients/$patient->patient_id/attachments")->assertNotFound();
+        $this->apiAs($other)->get("/api/patients/$patient->patient_id/photo")->assertNotFound();
+        $this->apiAs($other)->post("/api/patients/$patient->patient_id/attachments",
+            ['file' => $this->pdf(), 'kind' => 'lab'], ['Accept' => 'application/json'])->assertNotFound();
+        $this->apiAs($other)->postJson("/api/patients/$patient->patient_id/attachments/share",
+            ['ids' => [$id], 'shared' => true])->assertNotFound();
+        $this->apiAs($other)->deleteJson("/api/attachments/$id")->assertNotFound();
+        $this->apiAs($other)->deleteJson("/api/patients/$patient->patient_id/studies/1.2.840.1")->assertNotFound();
+        $this->apiAs($other)->deleteJson("/api/patients/$patient->patient_id/photo")->assertNotFound();
+
+        // Nothing was deleted, and nothing was put in anybody's portal.
+        $this->api()->get("/api/attachments/$id/file")->assertOk();
+        $this->assertNull(DB::table('attachments')->where('id', $id)->value('shared_at'));
+        $this->assertCount(2, Storage::disk('local')->allFiles());
+    }
+
+    /** A colleague invited into the clinic reads its files: they work in it (App\Http\Middleware\UseTenant). */
+    public function test_a_colleague_of_the_clinic_reads_its_files(): void
+    {
+        $patient = $this->makePatient();
+        $id = $this->api()->postJson("/api/patients/$patient->patient_id/attachments",
+            ['file' => $this->pdf(), 'kind' => 'lab'])->assertCreated()->json('data.id');
+
+        $this->apiAs($this->subUser())->get("/api/attachments/$id/file")->assertOk();
+    }
+
+    /**
+     * Sharing is asked for on one patient's card, so every id has to be that
+     * patient's: another of the clinic's animals is another owner's business,
+     * and one stray id refuses the lot rather than sharing the rest.
+     */
+    public function test_another_patients_file_cannot_be_shared_from_this_card(): void
+    {
+        $mine = $this->makePatient();
+        $theirs = $this->makePatient(['name' => 'Ρεξ']);
+        $ours = $this->api()->postJson("/api/patients/$mine->patient_id/attachments",
+            ['file' => $this->pdf(), 'kind' => 'lab'])->assertCreated()->json('data.id');
+        $other = $this->api()->postJson("/api/patients/$theirs->patient_id/attachments",
+            ['file' => $this->pdf(), 'kind' => 'lab'])->assertCreated()->json('data.id');
+
+        $this->api()->postJson("/api/patients/$mine->patient_id/attachments/share",
+            ['ids' => [$ours, $other], 'shared' => true])->assertNotFound();
+        $this->assertNull(DB::table('attachments')->where('id', $ours)->value('shared_at'));
+        $this->assertNull(DB::table('attachments')->where('id', $other)->value('shared_at'));
+    }
+
     public function test_everything_needs_a_login_even_without_asking_for_json(): void
     {
         $patient = $this->makePatient();
