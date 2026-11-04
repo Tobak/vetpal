@@ -418,6 +418,7 @@ export const LANG_ES: Record<string, string> = {
   "Week": "Semana",
   "When": "Cuándo",
   "Your session has ended. Please sign in again.": "Su sesión ha caducado. Inicie sesión de nuevo.",
+  "Animal types": "Tipos de animal",
   "Clinic": "Clínica",
   "Materials": "Materiales",
   "Material": "Material",

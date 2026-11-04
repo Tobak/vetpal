@@ -15,7 +15,7 @@
     <div class="lang-switch dropdown order-xl-last ms-auto me-2 me-xl-0">
       <button type="button" class="lang-current" aria-haspopup="true" [attr.aria-expanded]="langOpen()"
               [attr.aria-label]="i18n.t('Language') + ': ' + currentLang().name" [title]="i18n.t('Language')"
-              (click)="$event.stopPropagation(); clinicOpen.set(false); stockOpen.set(false); booksOpen.set(false); langOpen.set(!langOpen())">
+              (click)="$event.stopPropagation(); kindsOpen.set(false); clinicOpen.set(false); stockOpen.set(false); booksOpen.set(false); langOpen.set(!langOpen())">
         <app-flag [lang]="currentLang().code" /><span>{{ currentLang().code.toUpperCase() }}</span><span class="caret" aria-hidden="true">▾</span>
       </button>
       @if (langOpen()) {
@@ -44,21 +44,38 @@
         } @else {
         <ul class="navbar-nav me-auto">
           <li class="nav-item"><a class="nav-link" routerLink="/calendar" routerLinkActive="active">{{ i18n.t('Calendar') }}</a></li>
+          <!-- What a pet is due stands with the diary, not among the records. -->
+          @for (t of calendarTables(); track t) {
+            <li class="nav-item"><a class="nav-link" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
+          }
           <li class="nav-sep d-none d-xl-block"></li>
-          @for (t of meta.names(false); track t) {
+          @for (t of mainTables(); track t) {
             @if (meta.table(t)?.menu !== false) {
               <li class="nav-item"><a class="nav-link" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
             }
           }
           <li class="nav-sep d-none d-xl-block"></li>
-          @for (t of meta.names(true); track t) {
-            <li class="nav-item"><a class="nav-link" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
-          }
+          <!-- What an animal is: the species and the breeds, the reference lists a patient points at. -->
+          <li class="nav-item nav-dropdown">
+            <button type="button" class="nav-link" [class.active]="onKindsPage()" aria-haspopup="true" [attr.aria-expanded]="kindsOpen()"
+                    (click)="$event.stopPropagation(); langOpen.set(false); clinicOpen.set(false); stockOpen.set(false); booksOpen.set(false); kindsOpen.set(!kindsOpen())">
+              {{ i18n.t('Animal types') }} <span class="caret" aria-hidden="true">▾</span>
+            </button>
+            @if (kindsOpen()) {
+              <ul class="dropdown-menu show">
+                @for (t of meta.names(true); track t) {
+                  @if (meta.table(t)?.menu !== false) {
+                    <li><a class="dropdown-item" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
+                  }
+                }
+              </ul>
+            }
+          </li>
           <li class="nav-sep d-none d-xl-block"></li>
           <!-- The clinic itself: who works in it and the rooms they work in. -->
           <li class="nav-item nav-dropdown">
             <button type="button" class="nav-link" [class.active]="onClinicPage()" aria-haspopup="true" [attr.aria-expanded]="clinicOpen()"
-                    (click)="$event.stopPropagation(); langOpen.set(false); stockOpen.set(false); booksOpen.set(false); clinicOpen.set(!clinicOpen())">
+                    (click)="$event.stopPropagation(); langOpen.set(false); kindsOpen.set(false); stockOpen.set(false); booksOpen.set(false); clinicOpen.set(!clinicOpen())">
               {{ i18n.t('Clinic') }} <span class="caret" aria-hidden="true">▾</span>
             </button>
             @if (clinicOpen()) {
@@ -74,7 +91,7 @@
           <!-- Materials: one menu item opening its lists and the controlled-drugs register. -->
           <li class="nav-item nav-dropdown">
             <button type="button" class="nav-link" [class.active]="onStockPage()" aria-haspopup="true" [attr.aria-expanded]="stockOpen()"
-                    (click)="$event.stopPropagation(); langOpen.set(false); clinicOpen.set(false); booksOpen.set(false); stockOpen.set(!stockOpen())">
+                    (click)="$event.stopPropagation(); langOpen.set(false); kindsOpen.set(false); clinicOpen.set(false); booksOpen.set(false); stockOpen.set(!stockOpen())">
               {{ i18n.t('Materials') }} <span class="caret" aria-hidden="true">▾</span>
             </button>
             @if (stockOpen()) {
@@ -93,7 +110,7 @@
                entries open newest first, which is the way money is read. -->
           <li class="nav-item nav-dropdown">
             <button type="button" class="nav-link" [class.active]="onBooksPage()" aria-haspopup="true" [attr.aria-expanded]="booksOpen()"
-                    (click)="$event.stopPropagation(); langOpen.set(false); clinicOpen.set(false); stockOpen.set(false); booksOpen.set(!booksOpen())">
+                    (click)="$event.stopPropagation(); langOpen.set(false); kindsOpen.set(false); clinicOpen.set(false); stockOpen.set(false); booksOpen.set(!booksOpen())">
               {{ i18n.t('Income and expenses') }} <span class="caret" aria-hidden="true">▾</span>
             </button>
             @if (booksOpen()) {

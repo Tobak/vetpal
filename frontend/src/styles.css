@@ -142,13 +142,28 @@ app-section { display: block; }
    it needs instead of breaking the number over two lines (Registry 'nowrap'). */
 .data-table td.nowrap, .data-table td.nowrap .tag { white-space: nowrap; overflow-wrap: normal; }
 /* Column titles never wrap or break: each column is at least as wide as its title. */
-.data-table th { font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: #fafbfc; white-space: nowrap; overflow-wrap: normal; hyphens: none; }
+.data-table th { font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: #fafbfc; white-space: nowrap; overflow-wrap: normal; hyphens: none; text-align: center; }
+/* Values sit under the middle of their column, as the titles do. The row's edit
+   and delete icons keep their own alignment (.row-actions, below). */
+.data-table td { text-align: center; }
+/* Dotted lines between the cells: something to follow a row across a wide table
+   by, faint enough not to compete with the striping. The outer edges are left to
+   the box's own border, or the frame itself reads as dotted at the corners. */
+.data-table th, .data-table td { border: 1px dotted #c7cdd8; }
+.data-table th:first-child, .data-table td:first-child { border-left: 0; }
+.data-table th:last-child, .data-table td:last-child { border-right: 0; }
+.data-table thead th { border-top: 0; }
+.data-table tbody tr:last-child > * { border-bottom: 0; }
 .data-table .tag { display: inline-block; white-space: normal; }
 th.sortable > a { color: inherit; text-decoration: none; }
 th.sorted > a { color: var(--fg); }
 .arrows { display: inline-flex; flex-direction: column; vertical-align: middle; margin-left: .3rem; line-height: .7; font-size: .6rem; overflow-wrap: normal; }
 .arrows a { color: #c3c8d2; text-decoration: none; }
 .arrows a:hover, .arrows a.on { color: var(--accent); }
+/* The links keep clear of the edit and delete icons beside them: last on the row,
+   they would otherwise end hard against the pencil and read as part of it.
+   Written as td.related to outweigh Bootstrap's own cell padding. */
+.data-table td.related { padding-right: 1.5rem; }
 .related a { display: inline-block; margin-right: .6rem; text-decoration: none; overflow-wrap: normal; }
 .count { display: inline-block; min-width: 1.4em; padding: 0 .35em; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: .8rem; text-align: center; }
 .data-table .row-actions { white-space: nowrap; overflow-wrap: normal; width: 1%; text-align: right; }
@@ -437,6 +452,11 @@ th.sorted > a { color: var(--fg); }
 /* Loading screen: covers the page content under the menu (and blocks clicks
    there) while a page or its data loads. Shown by app.html after a short
    delay; the same markup in index.html covers app start-up (whole window). */
+/* A little wider than Bootstrap's container-xxl (1320px), and the same on every
+   page: enough that a list's «Σχετικά» links sit on one line instead of spilling
+   onto a second by a few pixels, while the page is still a reading width and not
+   the whole of a wide screen. */
+@media (min-width: 1500px) { .app-main.container-xxl { max-width: 1440px; } }
 .app-main { position: relative; min-height: calc(100vh - 57px); }
 /* Transparent: the page stays visible; only the indicator shows on top (clicks on the content are blocked). */
 .loading-screen { position: absolute; inset: 0; z-index: 1010; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .5rem; padding-top: min(25vh, 12rem); background: transparent; color: var(--muted); font-size: .85rem; }

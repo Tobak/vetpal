@@ -33,10 +33,20 @@ export class App {
   protected readonly petGovUrl = PET_GOV_URL;
   protected menuOpen = signal(false);
   protected langOpen = signal(false);
+  protected kindsOpen = signal(false);
   protected clinicOpen = signal(false);
   protected stockOpen = signal(false);
   protected booksOpen = signal(false);
   protected url = signal('');
+  /**
+   * Read beside the calendar rather than among the records: what a pet is due is
+   * a date to come, so «Υπενθυμίσεις» stands with «Ημερολόγιο» in the navbar's
+   * first group instead of after the owners and the patients. It is the **menu**
+   * that says so and nothing else — the table keeps no `group` in the Registry,
+   * so it stays an ordinary clinical table on the dashboard's counters and in
+   * the colour of its own page heading, which a group would have changed ([138]).
+   */
+  private readonly WITH_CALENDAR = ['reminders'];
   /**
    * The page open draws its own screen, so the app's own top — navbar, the
    * impersonation and update bars, the flash message — is left off it
@@ -62,6 +72,16 @@ export class App {
     return !!user && !!user.ends_at && !user.ended;
   });
   /** A page of the clinic's own lists is open: the Clinic menu item shows as current. */
+  /**
+   * A species or a breed page is open: «Είδη ζώων» shows as current. They are the
+   * Registry's `lookup` tables that are in no group of their own — what an animal
+   * *is*, kept as lists so a patient can point at them — which is `names(true)`
+   * and so needs nothing said here when another such list is added.
+   */
+  protected onKindsPage = computed(() => {
+    const url = this.url();
+    return this.meta.names(true).some(t => url.startsWith(`/records/${t}`));
+  });
   protected onClinicPage = computed(() => {
     const url = this.url();
     return this.meta.names('clinic').some(t => url.startsWith(`/records/${t}`));
@@ -76,6 +96,9 @@ export class App {
     const url = this.url();
     return url.startsWith('/accounting/') || this.meta.names('accounting').some(t => url.startsWith(`/records/${t}`));
   });
+  /** The tables standing with the calendar, and the rest of the main ones after them. */
+  protected calendarTables = (): string[] => this.WITH_CALENDAR.filter(t => this.meta.table(t));
+  protected mainTables = (): string[] => this.meta.names(false).filter(t => !this.WITH_CALENDAR.includes(t));
   protected currentLang = computed(() => LANGS.find(l => l.code === this.i18n.lang()) ?? LANGS[0]);
   /** Until the first page is ready (sign-in check, table definitions), the start-up screen stays up. */
   protected booting = signal(true);
@@ -86,6 +109,7 @@ export class App {
     // Close the mobile menu after choosing a page.
     this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(e => {
       this.menuOpen.set(false);
+      this.kindsOpen.set(false);
       this.clinicOpen.set(false);
       this.stockOpen.set(false);
       this.booksOpen.set(false);
@@ -117,11 +141,12 @@ export class App {
     this.auth.saveLocale(code).catch(() => undefined); // signed in: the account keeps it (best effort)
   }
 
-  /** The language list and the three menu groups close on any click elsewhere, or Escape. */
+  /** The language list and the menu's dropdowns close on any click elsewhere, or Escape. */
   @HostListener('document:click')
   @HostListener('document:keydown.escape')
   protected closeLang(): void {
     this.langOpen.set(false);
+    this.kindsOpen.set(false);
     this.clinicOpen.set(false);
     this.stockOpen.set(false);
     this.booksOpen.set(false);

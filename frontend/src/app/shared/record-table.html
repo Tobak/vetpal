@@ -67,9 +67,10 @@
           @if (children().length) {
             <td class="related d-none d-md-table-cell">
               @for (ch of children(); track ch.table) {
-                <a [routerLink]="ch.link" [queryParams]="param(ch.fk, id(row))">
-                  {{ meta.tableLabel(ch.table) }} <span class="count">{{ counts()[ch.table]?.[id(row)] ?? 0 }}</span>
-                </a>
+                <!-- Written on one line on purpose: the indentation of a tag of its own
+                     puts a space inside the link, before the name and after the count,
+                     and four links' worth of it is 18px the row has not got. -->
+                <a [routerLink]="ch.link" [queryParams]="param(ch.fk, id(row))">{{ meta.tableLabel(ch.table) }} <span class="count">{{ counts()[ch.table]?.[id(row)] ?? 0 }}</span></a>
               }
             </td>
           }
