@@ -1,0 +1,182 @@
+<?php
+
+namespace Tests\Feature\Repositories;
+
+use App\Repositories\PortalRepository;
+use App\Support\PortalOwner;
+use App\Support\Tenant;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\CreatesClinicRecords;
+use Tests\TestCase;
+
+/**
+ * The portal's reads against a real database, with two clinics in it: what an
+ * owner's address finds, and — the point of the whole class — what it does
+ * not.
+ */
+class PortalRepositoryTest extends TestCase
+{
+    use CreatesClinicRecords, RefreshDatabase;
+
+    private const EMAIL = 'maria@example.com';
+
+    private PortalRepository $portal;
+
+    private object $mine;
+
+    private object $neighbours;
+
+    private int $otherId;
+
+    private object $atTheOther;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->portal = app(PortalRepository::class);
+        $this->seedClinic();
+
+        // Her own pet at this clinic, and a neighbour's pet at the same one.
+        $hers = $this->create('owners', ['name' => 'Μαρία Παπαδοπούλου', 'email' => self::EMAIL]);
+        $this->mine = $this->create('patients', ['owner_id' => $hers->owner_id, 'name' => 'Λούνα',
+            'species_id' => $this->speciesId('Dog')]);
+        $neighbour = $this->create('owners', ['name' => 'Γείτονας', 'email' => 'neighbour@example.com']);
+        $this->neighbours = $this->create('patients', ['owner_id' => $neighbour->owner_id, 'name' => 'Ρεξ',
+            'species_id' => $this->speciesId('Dog')]);
+
+        // And a pet of hers at a second practice, which lists the same address.
+        $other = $this->otherClinic();
+        $this->otherId = (int) $other->id;
+        $this->atTheOther = Tenant::act($this->otherId, function () {
+            $hers = $this->create('owners', ['name' => 'Μαρία Παπαδοπούλου', 'email' => self::EMAIL]);
+
+            return $this->create('patients', ['owner_id' => $hers->owner_id, 'name' => 'Μίκα',
+                'species_id' => $this->speciesId('Cat')]);
+        });
+    }
+
+    private function who(bool $openOnly = true): PortalOwner
+    {
+        return PortalOwner::of(self::EMAIL, $this->portal->ownersByEmail(self::EMAIL, $openOnly));
+    }
+
+    public function test_the_address_finds_every_clinic_that_lists_it(): void
+    {
+        $who = $this->who();
+
+        $this->assertCount(2, $who->pairs());
+        // Both practices. Which comes first is the clinic's **name**, and the
+        // factory gives each a made-up one, so the ids are compared as a set.
+        $ids = array_column($who->clinics(), 'id');
+        sort($ids);
+        $this->assertSame([(int) $this->user->id, $this->otherId], $ids);
+    }
+
+    public function test_the_address_is_matched_whatever_case_it_was_typed_in(): void
+    {
+        Tenant::table('owners')->where('email', self::EMAIL)->update(['email' => 'Maria@Example.COM']);
+
+        $this->assertCount(2, $this->who()->pairs());
+    }
+
+    public function test_an_address_nobody_lists_finds_nothing(): void
+    {
+        $this->assertSame([], $this->portal->ownersByEmail('nobody@example.com'));
+    }
+
+    public function test_a_closed_clinic_is_left_out_of_what_is_shown_but_not_of_who_lists_them(): void
+    {
+        $this->user->ends_at = now()->subDay();
+        $this->user->save();
+
+        $this->assertCount(1, $this->who()->pairs(), 'what the portal shows');
+        $this->assertCount(2, $this->who(openOnly: false)->pairs(), 'whether the account still belongs to anybody');
+    }
+
+    public function test_a_deactivated_clinic_is_left_out_as_well(): void
+    {
+        $this->user->active = false;
+        $this->user->save();
+
+        $this->assertCount(1, $this->who()->pairs());
+        $this->assertCount(2, $this->who(openOnly: false)->pairs());
+    }
+
+    public function test_her_pets_are_hers_at_both_practices_and_nobody_elses(): void
+    {
+        $names = array_map(fn (object $p) => (string) $p->name, $this->portal->pets($this->who()));
+        sort($names);
+
+        $this->assertSame(['Λούνα', 'Μίκα'], $names);
+    }
+
+    public function test_a_pet_is_the_clinic_and_the_code_together(): void
+    {
+        $who = $this->who();
+
+        $this->assertSame('Λούνα', $this->portal->pet($who, $this->user->id, $this->mine->patient_id)->name);
+        $this->assertSame('Μίκα', $this->portal->pet($who, $this->otherId, $this->atTheOther->patient_id)->name);
+        // The neighbour's code at her own clinic: not hers.
+        $this->assertNull($this->portal->pet($who, $this->user->id, $this->neighbours->patient_id));
+    }
+
+    public function test_the_neighbours_records_are_never_among_hers(): void
+    {
+        $this->travelTo(now()->startOfDay()->addHours(8));
+        foreach ([$this->mine->patient_id => 'Δικό της', $this->neighbours->patient_id => 'Του γείτονα'] as $pet => $why) {
+            $this->create('appointments', ['patient_id' => $pet, 'room_id' => $this->roomId(),
+                'start_time' => now()->addDay()->format('Y-m-d 10:00:00'), 'status' => 'scheduled', 'reason' => $why]);
+            $this->create('clinical_history', ['patient_id' => $pet, 'visit_date' => now()->format('Y-m-d'), 'complaint' => $why]);
+        }
+
+        $reasons = array_map(fn (object $a) => $a->reason, $this->portal->appointments($this->who(), null, true, 50));
+        $complaints = array_map(fn (object $v) => $v->complaint, $this->portal->visits($this->who(), null, 50));
+
+        $this->assertSame(['Δικό της'], $reasons);
+        $this->assertSame(['Δικό της'], $complaints);
+    }
+
+    public function test_an_appointment_gone_by_is_read_apart_from_one_still_ahead(): void
+    {
+        $this->travelTo(now()->startOfDay()->addHours(12));
+        $this->create('appointments', ['patient_id' => $this->mine->patient_id, 'room_id' => $this->roomId(),
+            'start_time' => now()->addDay()->format('Y-m-d 10:00:00'), 'status' => 'scheduled', 'reason' => 'Μελλοντικό']);
+        $this->create('appointments', ['patient_id' => $this->mine->patient_id, 'room_id' => $this->roomId(),
+            'start_time' => now()->subDay()->format('Y-m-d 10:00:00'), 'status' => 'completed', 'reason' => 'Περασμένο']);
+
+        $this->assertSame(['Μελλοντικό'], array_map(fn (object $a) => $a->reason,
+            $this->portal->appointments($this->who(), null, true, 50)));
+        $this->assertSame(['Περασμένο'], array_map(fn (object $a) => $a->reason,
+            $this->portal->appointments($this->who(), null, false, 50)));
+    }
+
+    public function test_a_reminder_due_today_still_counts(): void
+    {
+        $this->travelTo(now()->startOfDay()->addHours(8));
+        $reminder = $this->create('reminders', ['patient_id' => $this->mine->patient_id, 'title' => 'Σήμερα',
+            'start_date' => now()->format('Y-m-d'), 'every_days' => 0, 'every_months' => 0, 'every_years' => 0]);
+        Tenant::table('notifications')->insert(Tenant::row('notifications', ['reminder_id' => $reminder->reminder_id,
+            'patient_id' => $this->mine->patient_id, 'due_date' => now()->format('Y-m-d')]));
+        Tenant::table('notifications')->insert(Tenant::row('notifications', ['reminder_id' => $reminder->reminder_id,
+            'patient_id' => $this->mine->patient_id, 'due_date' => now()->subDay()->format('Y-m-d')]));
+
+        $due = $this->portal->dueReminders($this->who(), null, 50);
+
+        $this->assertCount(1, $due);
+        $this->assertSame(now()->format('Y-m-d'), $due[0]->due_date);
+        $this->assertSame('Σήμερα', $due[0]->title);
+    }
+
+    public function test_a_reader_no_clinic_lists_reads_nothing_at_all(): void
+    {
+        $nobody = PortalOwner::of('nobody@example.com', []);
+
+        $this->assertSame([], $this->portal->pets($nobody));
+        $this->assertSame([], $this->portal->appointments($nobody, null, true, 50));
+        $this->assertSame([], $this->portal->visits($nobody, null, 50));
+        $this->assertSame([], $this->portal->dueReminders($nobody, null, 50));
+        $this->assertSame([], $this->portal->sharedFiles($nobody, null, 50));
+        $this->assertNull($this->portal->findSharedFile($nobody, 1));
+        $this->assertNull($this->portal->pet($nobody, $this->user->id, $this->mine->patient_id));
+    }
+}

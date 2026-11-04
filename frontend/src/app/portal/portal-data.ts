@@ -1,0 +1,158 @@
+import { BACKEND } from '../core/api';
+import { Lang } from '../core/i18n';
+
+/**
+ * What the portal's two reads hand over (App\Services\PortalService), and the
+ * few things both its pages do with it.
+ *
+ * Every row carries the clinic it belongs to, because that is what makes it
+ * one record rather than another: codes repeat between practices, so
+ * `clinic_id` and the code together are a pet, a visit or an appointment, and
+ * both are in every link the portal draws.
+ */
+
+export interface PortalClinic {
+  id: number;
+  name: string;
+  email: string;
+}
+
+export interface PortalPet {
+  clinic_id: number;
+  id: string;
+  name: string;
+  species: string;
+  breed: string;
+  breed_note?: string | null;
+  sex: string | null;
+  date_of_birth: string | null;
+  microchip: string | null;
+  color: string | null;
+  sterilized: string | null;
+  rabies_vaccinated_on: string | null;
+  passport_number: string | null;
+  died_on: string | null;
+  /** The attachment id of the animal's picture, if the clinic has one; null: none. */
+  photo_id: number | null;
+}
+
+export interface PortalAppointment {
+  clinic_id: number;
+  id: string;
+  patient_id: string;
+  patient: string;
+  start_time: string;
+  end_time: string | null;
+  status: string;
+  reason: string | null;
+  vet: string | null;
+}
+
+export interface PortalReminder {
+  clinic_id: number;
+  id: number;
+  patient_id: string;
+  patient: string;
+  due_date: string;
+  title: string;
+}
+
+export interface PortalVisit {
+  clinic_id: number;
+  id: string;
+  patient_id: string;
+  patient: string;
+  visit_date: string;
+  weight_kg: string | null;
+  complaint: string | null;
+  diagnosis: string | null;
+  treatment: string | null;
+}
+
+export interface PortalFile {
+  clinic_id: number;
+  id: number;
+  patient_id: string;
+  patient: string;
+  kind: string;
+  title: string;
+  document_date: string | null;
+  original_name: string;
+  mime: string;
+  size: number;
+  shared_at: string;
+  /** DICOM: what makes a study one line of the list and one load of the viewer. */
+  study_uid?: string | null;
+  series_uid?: string | null;
+  instance_number?: number | null;
+  modality?: string | null;
+  body_part?: string | null;
+}
+
+export interface PortalHomePayload {
+  clinics: PortalClinic[];
+  pets: PortalPet[];
+  appointments: PortalAppointment[];
+  reminders: PortalReminder[];
+  files: PortalFile[];
+  /** The names of the kinds of file, in English; the browser's dictionaries translate them. */
+  kinds: Record<string, string>;
+}
+
+export interface PortalPetPayload {
+  pet: PortalPet;
+  clinic: PortalClinic;
+  appointments: PortalAppointment[];
+  past_appointments: PortalAppointment[];
+  reminders: PortalReminder[];
+  visits: PortalVisit[];
+  files: PortalFile[];
+  kinds: Record<string, string>;
+}
+
+/** The animal's picture, served by the portal's own signed-in route (never a public address). */
+export function petPhotoUrl(pet: Pick<PortalPet, 'clinic_id' | 'id' | 'photo_id'>): string {
+  return `${BACKEND}/api/portal/pets/${pet.clinic_id}/${encodeURIComponent(pet.id)}/photo?v=${pet.photo_id}`;
+}
+
+/** A shared file, likewise: the API streams it, the bucket stays private. */
+export function fileUrl(id: number): string {
+  return `${BACKEND}/api/portal/files/${id}`;
+}
+
+/**
+ * A date as the reader's language writes it («2 Νοεμβρίου 2026»). The app's own
+ * dates come from Intl everywhere (core/i18n.ts), and an owner reads a day, not
+ * a code, so nothing here shows a bare Y-m-d.
+ */
+export function longDate(date: string, lang: Lang): string {
+  const at = new Date(`${date.slice(0, 10)}T00:00:00`);
+  if (isNaN(at.getTime())) {
+    return date;
+  }
+
+  return at.toLocaleDateString(locale(lang), { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/** A day and an hour, for an appointment («2 Νοεμβρίου 2026, 11:00»). */
+export function dayAndTime(at: string, lang: Lang): string {
+  const when = new Date(at.replace(' ', 'T'));
+  if (isNaN(when.getTime())) {
+    return at;
+  }
+
+  return `${longDate(at, lang)}, ${when.toLocaleTimeString(locale(lang), { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+/** How many days from today, for a badge: 0 is today, below 0 is gone by. */
+export function daysFromToday(date: string): number {
+  const day = new Date(`${date.slice(0, 10)}T00:00:00`);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  return Math.round((day.getTime() - today.getTime()) / 86400000);
+}
+
+function locale(lang: Lang): string {
+  return { en: 'en-GB', el: 'el-GR', es: 'es-ES', it: 'it-IT' }[lang];
+}

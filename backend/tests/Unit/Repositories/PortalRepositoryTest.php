@@ -1,0 +1,169 @@
+<?php
+
+namespace Tests\Unit\Repositories;
+
+use App\Repositories\PortalRepository;
+use App\Support\PortalOwner;
+use Tests\Concerns\CapturesQueries;
+use Tests\TestCase;
+
+/**
+ * The portal's queries, as prepared: the one place in VetPal that reads
+ * across clinics, so what is checked here is that every query is narrowed to
+ * the reader's own (clinic, owner) pairs — **both** halves, every time — and
+ * that nothing of theirs travels as anything but a binding.
+ */
+class PortalRepositoryTest extends TestCase
+{
+    use CapturesQueries;
+
+    private PortalRepository $portal;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->portal = new PortalRepository;
+    }
+
+    private function who(): PortalOwner
+    {
+        return PortalOwner::of('maria@example.com', [
+            (object) ['user_id' => 1, 'owner_id' => 'O001', 'clinic' => 'A', 'clinic_email' => 'a@example.com'],
+            (object) ['user_id' => 7, 'owner_id' => 'O004', 'clinic' => 'B', 'clinic_email' => 'b@example.com'],
+        ]);
+    }
+
+    private function nobody(): PortalOwner
+    {
+        return PortalOwner::of('maria@example.com', []);
+    }
+
+    public function test_the_address_finds_the_clinics_and_travels_as_a_binding(): void
+    {
+        $queries = $this->captureQueries(fn () => $this->portal->ownersByEmail('maria@example.com'));
+
+        $sql = $this->sqlOf($queries);
+        $this->assertStringContainsString('from `owners` as `o`', $sql);
+        $this->assertStringContainsString('inner join `users` as `u` on `u`.`id` = `o`.`user_id`', $sql);
+        $this->assertStringContainsString('`o`.`email` = ?', $sql);
+        // What the portal shows: only a clinic that is open.
+        $this->assertStringContainsString('`u`.`active` = ?', $sql);
+        $this->assertStringContainsString('`u`.`ends_at` is null', $sql);
+        $this->assertContains('maria@example.com', $this->bindingsOf($queries));
+    }
+
+    public function test_every_clinic_counts_when_asking_whether_anybody_lists_the_address(): void
+    {
+        $sql = $this->sqlOf($this->captureQueries(fn () => $this->portal->ownersByEmail('maria@example.com', openOnly: false)));
+
+        $this->assertStringNotContainsString('`u`.`active`', $sql);
+        $this->assertStringNotContainsString('`ends_at`', $sql);
+    }
+
+    /**
+     * Each read, narrowed to the pairs: the clinic and the owner together. A
+     * clinic alone would hand over another client's records, and an owner code
+     * alone another practice's — codes repeat between them.
+     */
+    public function test_every_read_is_narrowed_to_the_clinic_and_the_owner(): void
+    {
+        foreach ($this->reads() as $what => $read) {
+            $queries = $this->captureQueries($read);
+            $sql = $this->sqlOf($queries);
+            $bindings = $this->bindingsOf($queries);
+
+            $this->assertStringContainsString('`user_id` = ?', $sql, "$what: narrowed by clinic");
+            $this->assertStringContainsString('`owner_id` = ?', $sql, "$what: narrowed by owner");
+            $this->assertContains(1, $bindings, "$what: the clinic");
+            $this->assertContains('O001', $bindings, "$what: the owner there");
+        }
+    }
+
+    /** A read across their practices carries every pair; one about a single record, that pair alone. */
+    public function test_a_read_across_their_practices_carries_every_pair(): void
+    {
+        foreach (['pets', 'appointments ahead', 'reminders', 'visits', 'shared files', 'one shared file'] as $what) {
+            $bindings = $this->bindingsOf($this->captureQueries($this->reads()[$what]));
+
+            $this->assertContains(7, $bindings, "$what: the second clinic");
+            $this->assertContains('O004', $bindings, "$what: the owner there");
+        }
+    }
+
+    /** A table hanging off a patient is narrowed through the join to patients, on both halves of the link. */
+    public function test_a_pets_records_are_reached_through_the_patient(): void
+    {
+        $sql = $this->sqlOf($this->captureQueries(fn () => $this->portal->visits($this->who(), 'P001', 50)));
+
+        $this->assertStringContainsString('inner join `patients` as `p` on `p`.`patient_id` = `h`.`patient_id` and `p`.`user_id` = `h`.`user_id`', $sql);
+        $this->assertStringContainsString('`h`.`patient_id` = ?', $sql);
+        $this->assertStringContainsString('`p`.`owner_id` = ?', $sql);
+    }
+
+    /**
+     * No pairs matches nothing, rather than everything: an empty nested where()
+     * would add no SQL at all and hand the asker every clinic's records.
+     */
+    public function test_a_reader_no_clinic_lists_matches_nothing(): void
+    {
+        foreach (['pets' => fn () => $this->portal->pets($this->nobody()),
+            'visits' => fn () => $this->portal->visits($this->nobody(), null, 50),
+            'files' => fn () => $this->portal->sharedFiles($this->nobody(), null, 50),
+            'file' => fn () => $this->portal->findSharedFile($this->nobody(), 3)] as $what => $read) {
+            $queries = $this->captureQueries($read);
+            $this->assertStringContainsString('`user_id` = ?', $this->sqlOf($queries), $what);
+            $this->assertContains(-1, $this->bindingsOf($queries), "$what: an id no row can have");
+        }
+    }
+
+    public function test_a_cancelled_appointment_and_an_unshared_file_are_left_out(): void
+    {
+        $appointments = $this->sqlOf($this->captureQueries(fn () => $this->portal->appointments($this->who(), null, true, 20)));
+        $this->assertStringContainsString('`x`.`status` != ?', $appointments);
+        $this->assertStringContainsString('`x`.`start_time` >= ?', $appointments);
+        // The room is never read: an owner is told a pet, a day and an hour.
+        $this->assertStringNotContainsString('room', $appointments);
+
+        $files = $this->sqlOf($this->captureQueries(fn () => $this->portal->sharedFiles($this->who(), null, 20)));
+        $this->assertStringContainsString('`a`.`shared_at` is not null', $files);
+        $this->assertStringContainsString('`a`.`kind` != ?', $files);
+    }
+
+    /** A visit's notes are where a clinic writes to itself: never selected. */
+    public function test_a_visits_notes_are_not_read(): void
+    {
+        $sql = $this->sqlOf($this->captureQueries(fn () => $this->portal->visits($this->who(), null, 50)));
+
+        $this->assertStringContainsString('`h`.`diagnosis`', $sql);
+        $this->assertStringNotContainsString('`h`.`notes`', $sql);
+    }
+
+    public function test_a_page_about_one_clinic_asks_about_that_clinic_alone(): void
+    {
+        $queries = $this->captureQueries(fn () => $this->portal->pet($this->who(), 7, 'P001'));
+
+        $bindings = $this->bindingsOf($queries);
+        $this->assertContains(7, $bindings);
+        $this->assertContains('O004', $bindings);
+        $this->assertNotContains('O001', $bindings, 'the other clinic has no part in this page');
+        $this->assertContains('P001', $bindings);
+    }
+
+    /** @return array<string, callable> */
+    private function reads(): array
+    {
+        $who = $this->who();
+
+        return [
+            'pets' => fn () => $this->portal->pets($who),
+            'pet' => fn () => $this->portal->pet($who, 1, 'P001'),
+            'appointments ahead' => fn () => $this->portal->appointments($who, null, true, 20),
+            'appointments past' => fn () => $this->portal->appointments($who, 'P001', false, 20),
+            'reminders' => fn () => $this->portal->dueReminders($who, null, 20),
+            'visits' => fn () => $this->portal->visits($who, null, 50),
+            'shared files' => fn () => $this->portal->sharedFiles($who, null, 50),
+            'one shared file' => fn () => $this->portal->findSharedFile($who, 3),
+            'a photo' => fn () => $this->portal->petPhoto($who, 1, 'P001'),
+        ];
+    }
+}

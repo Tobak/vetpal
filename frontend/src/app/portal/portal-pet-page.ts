@@ -1,0 +1,252 @@
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { Api, apiErrors } from '../core/api';
+import { I18n } from '../core/i18n';
+import { Section } from '../shared/section';
+import { PortalPetPayload, dayAndTime, daysFromToday, longDate, petPhotoUrl } from './portal-data';
+import { PortalFiles } from './portal-files';
+
+/** How the clinic's codes read to an owner, who has never seen them. */
+const SEX: Record<string, string> = { Male: 'Male', Female: 'Female', Unknown: 'Unknown' };
+
+/**
+ * /portal/pets/:clinic/:id — one animal, at one practice: who it is, what is
+ * coming, what has happened, and the documents its vet has shared.
+ *
+ * The parts fold, as a record's card does in the clinic's app
+ * (shared/section.ts) — but **open**, not folded: a reader who has just
+ * pressed their pet's name came to read it, and there are only five parts.
+ *
+ * The clinic is in the address because a code alone is not a pet: every
+ * practice numbers from P001. The server checks it against the clinics that
+ * list this reader, so anything that is not theirs is a 404 like any other
+ * unknown code.
+ */
+@Component({
+  selector: 'app-portal-pet-page',
+  imports: [PortalFiles, RouterLink, Section],
+  template: `
+    @if (errors().length) {
+      <div class="alert alert-danger"><ul class="mb-0">
+        @for (e of errors(); track $index) { <li>{{ i18n.t(e) }}</li> }
+      </ul></div>
+      <p><a routerLink="/portal">{{ i18n.t('My animals') }}</a></p>
+    }
+
+    @if (data(); as d) {
+      <div class="portal-pet-head">
+        @if (d.pet.photo_id) {
+          <img class="portal-pet-photo big" [src]="photo()" alt="" width="120" height="120">
+        }
+        <div>
+          <h1 class="h3 mb-1">{{ d.pet.name }}</h1>
+          <p class="muted mb-0">{{ about() }}</p>
+          <p class="muted mb-0">{{ d.clinic.name }}</p>
+          @if (d.pet.died_on) {
+            <p class="muted mb-0">{{ i18n.t('Died on %s', longDate(d.pet.died_on, i18n.lang())) }}</p>
+          }
+        </div>
+      </div>
+
+      <app-section [heading]="i18n.t('About %s', d.pet.name)" [open]="true">
+        <dl class="portal-facts">
+          @if (d.pet.sex) { <div><dt>{{ i18n.t('Sex') }}</dt><dd>{{ i18n.t(sexOf(d.pet.sex)) }}</dd></div> }
+          @if (d.pet.date_of_birth) { <div><dt>{{ i18n.t('Date of birth') }}</dt><dd>{{ longDate(d.pet.date_of_birth, i18n.lang()) }}</dd></div> }
+          @if (d.pet.color) { <div><dt>{{ i18n.t('Colour') }}</dt><dd>{{ d.pet.color }}</dd></div> }
+          @if (d.pet.microchip) { <div><dt>{{ i18n.t('Microchip') }}</dt><dd>{{ d.pet.microchip }}</dd></div> }
+          @if (d.pet.passport_number) { <div><dt>{{ i18n.t('Passport number') }}</dt><dd>{{ d.pet.passport_number }}</dd></div> }
+          @if (d.pet.sterilized) { <div><dt>{{ i18n.t('Sterilized') }}</dt><dd>{{ d.pet.sterilized === 'yes' ? i18n.t('Yes') : i18n.t('No') }}</dd></div> }
+          @if (d.pet.rabies_vaccinated_on) {
+            <div><dt>{{ i18n.t('Last rabies vaccination') }}</dt><dd>{{ longDate(d.pet.rabies_vaccinated_on, i18n.lang()) }}</dd></div>
+          }
+        </dl>
+      </app-section>
+
+      <app-section [heading]="i18n.t('Next appointments')" [count]="d.appointments.length" [open]="true">
+        @if (d.appointments.length) {
+          <div class="data-table table-responsive">
+            <table class="table table-sm align-middle">
+              <thead><tr>
+                <th>{{ i18n.t('When') }}</th>
+                <th>{{ i18n.t('Reason') }}</th>
+                <th class="d-none d-md-table-cell">{{ i18n.t('Vet') }}</th>
+              </tr></thead>
+              <tbody>
+                @for (a of d.appointments; track a.id) {
+                  <tr>
+                    <td class="text-nowrap">
+                      {{ dayAndTime(a.start_time, i18n.lang()) }}
+                      @if (badge(a.start_time); as b) { <span class="badge" [class]="b.css">{{ b.text }}</span> }
+                    </td>
+                    <td>{{ a.reason }}</td>
+                    <td class="d-none d-md-table-cell">{{ a.vet }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="muted mb-0">{{ i18n.t('No appointment is booked at the moment.') }}</p>
+        }
+      </app-section>
+
+      <!-- One animal's page, so the plural of the first page («What your animals
+           are due») would be wrong here: the clinic's own word for them. -->
+      <app-section [heading]="i18n.t('Reminders')" [count]="d.reminders.length" [open]="true">
+        @if (d.reminders.length) {
+          <div class="data-table table-responsive">
+            <table class="table table-sm align-middle">
+              <thead><tr><th>{{ i18n.t('When') }}</th><th>{{ i18n.t('What') }}</th></tr></thead>
+              <tbody>
+                @for (r of d.reminders; track r.id) {
+                  <tr>
+                    <td class="text-nowrap">
+                      {{ longDate(r.due_date, i18n.lang()) }}
+                      @if (badge(r.due_date); as b) { <span class="badge" [class]="b.css">{{ b.text }}</span> }
+                    </td>
+                    <td>{{ r.title }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="muted mb-0">{{ i18n.t('Nothing is due at the moment.') }}</p>
+        }
+      </app-section>
+
+      <app-section [heading]="i18n.t('Visits')" [count]="d.visits.length" [open]="true">
+        @if (d.visits.length) {
+          <div class="data-table table-responsive">
+            <table class="table table-sm align-middle">
+              <thead><tr>
+                <th>{{ i18n.t('When') }}</th>
+                <th>{{ i18n.t('Why') }}</th>
+                <th>{{ i18n.t('What the vet found') }}</th>
+                <th class="d-none d-md-table-cell">{{ i18n.t('What was done') }}</th>
+                <th class="d-none d-lg-table-cell">{{ i18n.t('Weight') }}</th>
+              </tr></thead>
+              <tbody>
+                @for (v of d.visits; track v.id) {
+                  <tr>
+                    <td class="text-nowrap">{{ longDate(v.visit_date, i18n.lang()) }}</td>
+                    <td>{{ v.complaint }}</td>
+                    <td>{{ v.diagnosis }}</td>
+                    <td class="d-none d-md-table-cell">{{ v.treatment }}</td>
+                    <td class="d-none d-lg-table-cell text-nowrap">{{ v.weight_kg ? v.weight_kg + ' kg' : '' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="muted mb-0">{{ i18n.t('No visit has been recorded yet.') }}</p>
+        }
+      </app-section>
+
+      <!-- No count beside the headline: a DICOM study is one line and many
+           images, so a number of files would say 162 of a list of two — and
+           the clinic's own Files part carries no count either. -->
+      <app-section [heading]="i18n.t('Shared with you')" [open]="true">
+        <!-- Read the way the clinic reads its own: a picture over the page, a
+             DICOM study in the viewer, anything else in a new tab. -->
+        <app-portal-files [files]="d.files" [kinds]="d.kinds"
+                          [empty]="i18n.t('Your vet has not shared any document about this animal.')" />
+      </app-section>
+
+      <app-section [heading]="i18n.t('Appointments that have been')" [count]="d.past_appointments.length">
+        @if (d.past_appointments.length) {
+          <div class="data-table table-responsive">
+            <table class="table table-sm align-middle">
+              <thead><tr>
+                <th>{{ i18n.t('When') }}</th>
+                <th>{{ i18n.t('Reason') }}</th>
+                <th class="d-none d-md-table-cell">{{ i18n.t('Vet') }}</th>
+              </tr></thead>
+              <tbody>
+                @for (a of d.past_appointments; track a.id) {
+                  <tr>
+                    <td class="text-nowrap">{{ dayAndTime(a.start_time, i18n.lang()) }}</td>
+                    <td>{{ a.reason }}</td>
+                    <td class="d-none d-md-table-cell">{{ a.vet }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="muted mb-0">{{ i18n.t('Nothing yet.') }}</p>
+        }
+      </app-section>
+
+      <p class="mt-3"><a routerLink="/portal">{{ i18n.t('My animals') }}</a></p>
+    }
+  `,
+})
+export class PortalPetPage {
+  protected i18n = inject(I18n);
+  private api = inject(Api);
+  private route = inject(ActivatedRoute);
+
+  private params = toSignal(this.route.paramMap, { requireSync: true });
+  protected clinicId = computed(() => Number(this.params().get('clinic') ?? 0));
+  protected petId = computed(() => this.params().get('id') ?? '');
+
+  protected data = signal<PortalPetPayload | null>(null);
+  protected errors = signal<string[]>([]);
+  protected readonly longDate = longDate;
+  protected readonly dayAndTime = dayAndTime;
+
+  constructor() {
+    // The pet in the address is the whole of what this page is about, so it is
+    // read again whenever that changes (untracked: the load is not a dependency).
+    effect(() => {
+      const [clinic, pet] = [this.clinicId(), this.petId()];
+      untracked(() => void this.load(clinic, pet));
+    });
+  }
+
+  protected photo(): string {
+    const pet = this.data()!.pet;
+
+    return petPhotoUrl(pet);
+  }
+
+  /** The species and breed as the clinic wrote them: data, never translated. */
+  protected about(): string {
+    const pet = this.data()!.pet;
+
+    return [pet.species, pet.breed, pet.breed_note].filter(Boolean).join(' · ');
+  }
+
+  protected sexOf(code: string): string {
+    return SEX[code] ?? code;
+  }
+
+  /**
+   * Today, tomorrow, or within the week — the same words and the same colours
+   * the clinic's dashboard puts on the very same dates, so an owner ringing
+   * about one is looking at what the clinic is looking at.
+   */
+  protected badge(date: string): { text: string; css: string } | null {
+    const days = daysFromToday(date);
+    if (days < 0 || days > 7) {
+      return null;
+    }
+    const text = days === 0 ? this.i18n.t('today')
+      : days === 1 ? this.i18n.t('tomorrow') : this.i18n.t('in %d days', days);
+
+    return { text, css: days === 0 ? 'text-bg-danger' : days <= 2 ? 'text-bg-warning' : 'text-bg-secondary' };
+  }
+
+  private async load(clinic: number, pet: string): Promise<void> {
+    this.errors.set([]);
+    try {
+      this.data.set(await this.api.get<PortalPetPayload>(`portal/pets/${clinic}/${encodeURIComponent(pet)}`));
+    } catch (e) {
+      this.data.set(null);
+      this.errors.set(apiErrors(e));
+    }
+  }
+}

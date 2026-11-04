@@ -1,0 +1,77 @@
+<?php
+
+namespace Tests\Unit\Support;
+
+use App\Support\PortalOwner;
+use Tests\TestCase;
+
+/**
+ * Who a portal reader is in the clinics' own terms: the (clinic, owner) pairs
+ * carrying their address, which is what every query the portal makes is
+ * narrowed to.
+ */
+class PortalOwnerTest extends TestCase
+{
+    /** @param array<int, array{int, string, string}> $rows [clinic id, owner code, clinic name] */
+    private function who(string $email, array $rows): PortalOwner
+    {
+        return PortalOwner::of($email, array_map(fn (array $r) => (object) [
+            'user_id' => $r[0], 'owner_id' => $r[1], 'clinic' => $r[2], 'clinic_email' => 'clinic@example.com',
+        ], $rows));
+    }
+
+    public function test_the_address_is_kept_as_it_is_stored(): void
+    {
+        $this->assertSame('maria@example.com', $this->who('  Maria@Example.COM ', [])->email);
+    }
+
+    public function test_nobody_listing_the_address_is_empty(): void
+    {
+        $this->assertTrue($this->who('maria@example.com', [])->isEmpty());
+        $this->assertSame([], $this->who('maria@example.com', [])->pairs());
+        $this->assertSame([], $this->who('maria@example.com', [])->clinics());
+    }
+
+    public function test_the_pairs_are_what_a_query_is_narrowed_to(): void
+    {
+        $who = $this->who('maria@example.com', [[1, 'O001', 'A'], [7, 'O004', 'B']]);
+
+        $this->assertFalse($who->isEmpty());
+        $this->assertSame([
+            ['user_id' => 1, 'owner_id' => 'O001'],
+            ['user_id' => 7, 'owner_id' => 'O004'],
+        ], $who->pairs());
+    }
+
+    public function test_which_owner_they_are_at_a_clinic(): void
+    {
+        $who = $this->who('maria@example.com', [[1, 'O001', 'A'], [7, 'O004', 'B']]);
+
+        $this->assertSame('O001', $who->ownerAt(1));
+        $this->assertSame('O004', $who->ownerAt(7));
+        $this->assertNull($who->ownerAt(99), 'no client of a clinic that does not list them');
+    }
+
+    public function test_one_clinic_alone_for_a_page_about_one_record(): void
+    {
+        $who = $this->who('maria@example.com', [[1, 'O001', 'A'], [7, 'O004', 'B']]);
+
+        $this->assertSame([['user_id' => 7, 'owner_id' => 'O004']], $who->at(7)->pairs());
+        // A clinic they are no client of narrows to nothing at all, which matches no row.
+        $this->assertTrue($who->at(99)->isEmpty());
+        $this->assertSame('maria@example.com', $who->at(99)->email);
+    }
+
+    public function test_the_clinics_are_named_once_each(): void
+    {
+        // Two owner rows at one clinic (a duplicate the clinic has not merged yet).
+        $who = $this->who('maria@example.com', [[1, 'O001', 'A'], [1, 'O009', 'A'], [7, 'O004', 'B']]);
+
+        $this->assertSame([
+            ['id' => 1, 'name' => 'A', 'email' => 'clinic@example.com'],
+            ['id' => 7, 'name' => 'B', 'email' => 'clinic@example.com'],
+        ], $who->clinics());
+        // Both rows still count as theirs, so both are read.
+        $this->assertCount(3, $who->pairs());
+    }
+}

@@ -16,6 +16,8 @@ use App\Http\Controllers\Api\NotifyController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\OwnerEmailController;
 use App\Http\Controllers\Api\OwnerMessageController;
+use App\Http\Controllers\Api\PortalAuthController;
+use App\Http\Controllers\Api\PortalController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\RecordController;
 use App\Http\Controllers\Api\StatusController;
@@ -26,6 +28,7 @@ use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureClinicOpen;
 use App\Http\Middleware\EnsureClinicOwner;
 use App\Http\Middleware\EnsureNotInMaintenance;
+use App\Http\Middleware\EnsurePortalSession;
 use App\Http\Middleware\UseTenant;
 use App\Services\MergeService;
 use App\Support\Registry;
@@ -60,6 +63,42 @@ Route::middleware('throttle:30,1')->group(function () {
 Route::middleware('throttle:10,1')->group(function () {
     Route::get('/invitation/{token}', [ClinicUserController::class, 'show'])->where('token', '[0-9a-f]{64}');
     Route::post('/invitation/{token}/accept', [ClinicUserController::class, 'accept'])->where('token', '[0-9a-f]{64}');
+});
+
+// The owners' portal: an animal's owner reading their own pets' records, at
+// every clinic that lists their email address. A world of its own — the
+// 'portal' guard, not Sanctum's 'web' (config/auth.php), so a portal session
+// reaches none of the clinic API below and a clinic session none of this; and
+// no UseTenant, because an owner works in no clinic. What they may see is
+// worked out from their address on every request (App\Support\PortalOwner).
+Route::prefix('portal')->group(function () {
+    // The public four. Throttled harder than a clinic's routes: there is an
+    // account at the end of them and no session to hold a guess down. The token
+    // is pinned to the shape it is minted in, so anything else is a 404 from the
+    // route and never reaches a query.
+    Route::middleware('throttle:10,1')->group(function () {
+        Route::post('/password-link', [PortalAuthController::class, 'link']);
+        Route::get('/password/{token}', [PortalAuthController::class, 'look'])->where('token', '[0-9a-f]{64}');
+        Route::post('/password/{token}', [PortalAuthController::class, 'setPassword'])->where('token', '[0-9a-f]{64}');
+        Route::post('/login', [PortalAuthController::class, 'login']);
+    });
+
+    // Signed in as an owner. EnsurePortalSession turns away a session older than
+    // the account's password, which is how a password set or reset signs the
+    // other devices out; maintenance closes the portal as it closes the clinics.
+    Route::middleware(['auth:portal', EnsurePortalSession::class, EnsureNotInMaintenance::class])->group(function () {
+        Route::post('/logout', [PortalAuthController::class, 'logout'])->withoutMiddleware(EnsureNotInMaintenance::class);
+        Route::get('/me', [PortalAuthController::class, 'me'])->withoutMiddleware(EnsureNotInMaintenance::class);
+        Route::put('/me', [PortalAuthController::class, 'details']);
+        Route::put('/me/locale', [PortalAuthController::class, 'locale']);
+        Route::put('/me/password', [PortalAuthController::class, 'password']);
+        Route::delete('/me', [PortalAuthController::class, 'close']);
+
+        Route::get('/pets', [PortalController::class, 'pets']);
+        Route::get('/pets/{clinic}/{id}', [PortalController::class, 'pet'])->whereNumber('clinic');
+        Route::get('/pets/{clinic}/{id}/photo', [PortalController::class, 'photo'])->whereNumber('clinic');
+        Route::get('/files/{id}', [PortalController::class, 'file'])->whereNumber('id');
+    });
 });
 
 // Everything else needs a login, and reads and writes only that user's clinic.
@@ -183,6 +222,9 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
         Route::get('/attachments/{id}/file', 'show')->whereNumber('id');
         Route::delete('/attachments/{id}', 'destroy')->whereNumber('id');
         Route::delete('/patients/{id}/studies/{uid}', 'destroyStudy')->where('uid', '[0-9A-Za-z.\-]{1,64}');
+        // Sharing a patient's files with the animal's owner, or stopping: the tick
+        // on the card, and the only thing that puts a file in the owners' portal.
+        Route::post('/patients/{id}/attachments/share', 'share');
         Route::get('/patients/{id}/photo', 'photo');
         Route::post('/patients/{id}/photo', 'setPhoto');
         Route::delete('/patients/{id}/photo', 'removePhoto');

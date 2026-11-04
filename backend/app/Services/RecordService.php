@@ -272,9 +272,12 @@ class RecordService
         }
         // The stored row goes to the listeners that compare against it: stock
         // movements, a charge or payment moved to another record (both entries
-        // have to be worked out again), and a changed time or patient that
-        // makes a told owner untold.
-        $compared = ! empty($m['moves_stock']) || ! empty($m['ledger']) || ! empty($m['notify']['retell']);
+        // have to be worked out again), a changed time or patient that makes a
+        // told owner untold, and the address an owner's portal account hangs
+        // off ('confirm': only the row as it was says which address to look for
+        // elsewhere — App\Listeners\ForgetPortalAccount).
+        $compared = ! empty($m['moves_stock']) || ! empty($m['ledger']) || ! empty($m['notify']['retell'])
+            || Registry::confirmField($table) !== null;
         RecordSaved::dispatch($table, $id, $compared ? $stored : []);
 
         return $this->records->find($table, $id);
@@ -338,7 +341,11 @@ class RecordService
         if (! $deleted) {
             throw RecordException::notFound();
         }
-        RecordDeleted::dispatch($table, $id, $files, empty($m['moves_stock']) && empty($m['ledger']) ? [] : $row);
+        // The deleted row itself for the listeners that need it: stock to give
+        // back, the books to work out again, and the address a portal account
+        // hangs off — a deleted owner takes their way in with them.
+        $wanted = ! empty($m['moves_stock']) || ! empty($m['ledger']) || Registry::confirmField($table) !== null;
+        RecordDeleted::dispatch($table, $id, $files, $wanted ? $row : []);
     }
 
     /**

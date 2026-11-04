@@ -219,6 +219,46 @@ class AttachmentService
         $this->remove($this->attachments->photo($patientId) ?? throw RecordException::notFound());
     }
 
+    /**
+     * Share a patient's files with the animal's owner, or stop sharing them:
+     * the tick on the patient's card, which is the only thing that puts a file
+     * in the owners' portal (App\Services\PortalService).
+     *
+     * A list of ids rather than one, because a DICOM study is many rows and one
+     * line of the list: the clinic shares the study it sees, in one request.
+     *
+     * The patient is checked, and so is every id against that patient — a file
+     * of another of the clinic's patients is not this owner's business, and an
+     * id of another clinic's is not in the tenant at all.
+     *
+     * A photo is never shared: the animal's picture is shown in the portal as
+     * its picture, so a tick on it would promise something it doesn't do.
+     *
+     * @param  array<int|string>  $ids
+     * @return int how many files changed hands
+     *
+     * @throws RecordException 404 unknown patient or file, 422 nothing to share
+     */
+    public function share(string $patientId, array $ids, bool $shared, ?int $userId = null): int
+    {
+        $this->patientOrFail($patientId);
+        $wanted = array_values(array_unique(array_map('intval', array_filter($ids, 'is_numeric'))));
+        if ($wanted === []) {
+            throw new RecordException([__('No file was chosen.')]);
+        }
+        $rows = $this->attachments->ofPatient($patientId, $wanted);
+        if (count($rows) !== count($wanted)) {
+            throw RecordException::notFound();
+        }
+        foreach ($rows as $row) {
+            if ($row->kind === 'photo') {
+                throw new RecordException([__('The animal\'s photo is shown in the portal by itself; it is not shared as a file.')]);
+            }
+        }
+
+        return $this->attachments->setShared($wanted, $shared ? now()->format('Y-m-d H:i:s') : null, $shared ? $userId : null);
+    }
+
     /** Remove stored files whose rows are already gone (deleted with their patient). */
     public function removeStoredFiles(array $paths): void
     {
@@ -250,6 +290,21 @@ class AttachmentService
     public function photo(string $patientId): array
     {
         return $this->located($this->attachments->photo($patientId));
+    }
+
+    /**
+     * Where a row's file is, when the row has already been found and the
+     * finding was the authorization: the owners' portal reads a shared file by
+     * its own rules (App\Services\PortalService), and must not then look the
+     * row up again through a clinic's tenant, which it is not in.
+     *
+     * @return array{disk: FilesystemAdapter, path: string, mime: string, name: string, size: int}
+     *
+     * @throws RecordException 404 if the file is missing from the disk
+     */
+    public function fileOf(object $row): array
+    {
+        return $this->located($row);
     }
 
     /** @return array{disk: FilesystemAdapter, path: string, mime: string, name: string, size: int} */

@@ -67,15 +67,105 @@ class OwnerEmailServiceTest extends TestCase
         }, $transport->messages()->all());
     }
 
-    /** The token out of the last message, as the owner has it in their mail. */
+    /**
+     * The messages carrying a confirmation link. Not every message is one:
+     * confirming an address also offers the owner the portal
+     * (App\Services\PortalAuthService::offerThePortal), so what these tests
+     * count and read is this kind alone.
+     *
+     * @return list<string> the token in each, oldest first
+     */
+    private function confirmations(): array
+    {
+        $tokens = [];
+        foreach ($this->sent() as $message) {
+            if (preg_match('~https://vetpal\.net/confirm-email/([0-9a-f]{64})~', (string) $message->getHtmlBody(), $m) === 1) {
+                $tokens[] = $m[1];
+            }
+        }
+
+        return $tokens;
+    }
+
+    /** The token out of the last confirmation, as the owner has it in their mail. */
     private function tokenSent(): string
     {
-        $sent = $this->sent();
-        $this->assertNotEmpty($sent, 'nothing was sent');
-        $html = (string) end($sent)->getHtmlBody();
-        $this->assertSame(1, preg_match('~https://vetpal\.net/confirm-email/([0-9a-f]{64})~', $html, $m), $html);
+        $tokens = $this->confirmations();
+        $this->assertNotEmpty($tokens, 'no confirmation link was sent');
 
-        return $m[1];
+        return (string) end($tokens);
+    }
+
+    /** The links offering the owners' portal, which confirming an address sends. @return list<string> */
+    private function portalOffers(): array
+    {
+        $links = [];
+        foreach ($this->sent() as $message) {
+            if (preg_match('~https://vetpal\.net/portal/password/([0-9a-f]{64})~', (string) $message->getHtmlBody(), $m) === 1) {
+                $links[] = $m[1];
+            }
+        }
+
+        return $links;
+    }
+
+    /* ------------------------------ confirming offers the owners' portal */
+
+    /**
+     * The owner has just proved they read mail at an address a clinic lists,
+     * which is the whole of what the portal asks of anybody — so the way in
+     * goes out by itself rather than waiting to be discovered.
+     */
+    public function test_confirming_an_address_sends_the_owner_the_portal_as_well(): void
+    {
+        $this->save(['name' => 'Μαρία Παπαδοπούλου', 'email' => 'maria@example.com']);
+        $this->assertSame([], $this->portalOffers(), 'nothing before they have answered');
+
+        $this->emails->confirm($this->tokenSent());
+
+        $this->assertCount(1, $this->portalOffers());
+        $offer = $this->sent()[1];
+        $this->assertSame(['maria@example.com'], array_map(fn ($a) => $a->getAddress(), $offer->getTo()));
+        // The link it carries is a live one: its hash is the row's.
+        $this->assertDatabaseHas('portal_links', ['email' => 'maria@example.com',
+            'token' => hash('sha256', $this->portalOffers()[0])]);
+    }
+
+    /**
+     * An owner who already reads the portal is told where to read rather than
+     * sent a one-time link: that message is the forgotten-password one, and
+     * «somebody asked for a new password» is an alarming thing to receive for
+     * having confirmed an address.
+     */
+    public function test_an_owner_who_already_has_a_portal_account_is_told_where_to_read(): void
+    {
+        $this->portalUser('maria@example.com');
+        $this->save(['name' => 'Μαρία Παπαδοπούλου', 'email' => 'maria@example.com']);
+
+        $this->emails->confirm($this->tokenSent());
+
+        $this->assertSame([], $this->portalOffers(), 'no password link');
+        $this->assertCount(2, $this->sent(), 'the confirmation, and a word about the portal');
+        $sent = $this->sent()[1];
+        $this->assertSame('Your email address is confirmed', $sent->getSubject());
+        $this->assertStringContainsString('https://vetpal.net/portal', (string) $sent->getHtmlBody());
+        $this->assertSame(['maria@example.com'], array_map(fn ($a) => $a->getAddress(), $sent->getTo()));
+    }
+
+    /** A confirmation that did not happen offers nothing. */
+    public function test_an_address_changed_since_the_link_went_out_offers_nothing(): void
+    {
+        $owner = $this->save(['name' => 'Μαρία Παπαδοπούλου', 'email' => 'maria@example.com']);
+        $token = $this->tokenSent();
+        Tenant::table('owners')->where('owner_id', $owner)->update(['email' => 'maria@work.example.com']);
+
+        try {
+            $this->emails->confirm($token);
+            $this->fail('an address that had changed was confirmed');
+        } catch (RecordException $e) {
+            $this->assertSame(409, $e->status);
+        }
+        $this->assertSame([], $this->portalOffers());
     }
 
     public function test_a_saved_address_is_unconfirmed_and_gets_its_link(): void
@@ -129,7 +219,7 @@ class OwnerEmailServiceTest extends TestCase
         $this->assertSame('maria@example.com', $row['email_confirmed_as']); // what she did confirm, still true
         $this->assertFalse(Notifiable::byEmail($row['email'], $row['email_confirmed_as']));
         $this->assertSame('maria@work.example.com', $row['email_token_for']);
-        $this->assertCount(2, $this->sent());
+        $this->assertCount(2, $this->confirmations());
 
         // And the new address is confirmed by its own link.
         $this->emails->confirm($this->tokenSent());
@@ -148,7 +238,7 @@ class OwnerEmailServiceTest extends TestCase
         $row = $this->row($owner);
         $this->assertTrue(Notifiable::byEmail($row['email'], $row['email_confirmed_as']));
         // And nothing is asked about it: it is already hers.
-        $this->assertCount(2, $this->sent());
+        $this->assertCount(2, $this->confirmations());
     }
 
     /**

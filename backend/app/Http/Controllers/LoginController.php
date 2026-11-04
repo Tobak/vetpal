@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\RecordException;
 use App\Services\AuthService;
+use App\Services\PortalAuthService;
 use App\Services\SettingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -22,11 +23,19 @@ use Illuminate\Support\Facades\Validator;
  * ("/vetpal/" served by Apache, "/" under `ng serve`) and the page that asked
  * for the login. Both are paths of our own or they are ignored, so this can
  * never redirect off the site.
+ *
+ * The owners' portal signs in here too (portal(), posted to /portal-login),
+ * on the 'portal' guard and landing inside the portal: the same shape, so the
+ * two can't drift apart in how they redirect, and the base and return paths
+ * are checked by the same two methods.
  */
 class LoginController extends Controller
 {
     /** Where a non-administrator lands while the site is in maintenance (app route). */
     private const MAINTENANCE = 'maintenance';
+
+    /** The owners' portal, below the app's own base (app route). */
+    private const PORTAL = 'portal';
 
     /** A path of ours: one leading slash, then the characters a path may hold. */
     private const PATH = '#^/(?!/)[A-Za-z0-9._~\-/]*$#';
@@ -68,6 +77,64 @@ class LoginController extends Controller
         }
 
         return $this->toApp($this->base($request).$this->wanted($request));
+    }
+
+    /**
+     * The owners' portal's login, posted by the browser for the reason the
+     * clinic's is: a password manager offers to save only a form it saw
+     * submitted and landed on.
+     *
+     * It is the same shape, on the other guard — so the two can't drift apart
+     * in how they redirect, and an owner can never be signed in to a clinic by
+     * posting to the wrong address. Where it lands is the portal's own page,
+     * below the app's base, and only ever a path of ours.
+     */
+    public function portal(Request $request, PortalAuthService $portal): RedirectResponse
+    {
+        $fields = Validator::make($request->all(), [
+            'email' => ['required', 'string', 'email', 'max:255'],
+            'password' => ['required', 'string', 'max:255'],
+        ]);
+        if ($fields->fails()) {
+            return $this->backToPortal($request, '1');
+        }
+        $credentials = $fields->validated();
+        try {
+            $user = $portal->login($request, $credentials['email'], $credentials['password']);
+        } catch (RecordException) { // no clinic lists the address any more
+            return $this->backToPortal($request, 'unlisted');
+        }
+        if (! $user) {
+            return $this->backToPortal($request, '1');
+        }
+        // In maintenance the portal is closed as the clinics are, and its own page
+        // says so; there is no administrator among owners to let through.
+        if ($this->settings->maintenance()) {
+            return $this->toApp($this->base($request).self::MAINTENANCE);
+        }
+
+        return $this->toApp($this->base($request).$this->portalWanted($request));
+    }
+
+    /** The portal's login page again, saying what went wrong. */
+    private function backToPortal(Request $request, string $failed): RedirectResponse
+    {
+        $query = ['failed' => $failed];
+        if (($wanted = $this->portalWanted($request)) !== self::PORTAL) {
+            $query['return'] = '/'.$wanted;
+        }
+
+        return $this->toApp($this->base($request).self::PORTAL.'/login?'.http_build_query($query));
+    }
+
+    /** Where they were headed inside the portal; the portal's own first page by default. */
+    private function portalWanted(Request $request): string
+    {
+        $wanted = $this->wanted($request);
+
+        // Only ever a page of the portal: an owner's session must not be sent into
+        // the clinic app, where every request of theirs would be refused anyway.
+        return $wanted === self::PORTAL || str_starts_with($wanted, self::PORTAL.'/') ? $wanted : self::PORTAL;
     }
 
     /** The login page again, saying what went wrong, keeping where they were headed. */

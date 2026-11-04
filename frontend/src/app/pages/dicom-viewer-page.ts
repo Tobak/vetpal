@@ -7,6 +7,7 @@ import { DicomImage, Frame, parseDicom, renderFrame } from '../core/dicom';
 import { safeReturn } from '../core/flash';
 import { BACKGROUND } from '../core/loading';
 import { I18n } from '../core/i18n';
+import { fileUrl as portalFileUrl } from '../portal/portal-data';
 import { attachmentUrl } from '../shared/attachments';
 import { Icon, Spinner } from '../shared/icons';
 
@@ -288,6 +289,15 @@ export class DicomViewerPage {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private query = toSignal(this.route.queryParamMap, { requireSync: true });
+  /**
+   * Which world this is standing in: the clinic's own card, or an animal
+   * owner reading a study their vet shared with them (`data.portal` on the
+   * route). The two are authorized completely differently and neither
+   * session can use the other's address for a file, so the page is told
+   * rather than left to guess — and the way out follows it.
+   */
+  private readonly portal = this.route.snapshot.data['portal'] === true;
+  private readonly fileUrl = this.portal ? portalFileUrl : attachmentUrl;
   private stage = viewChild.required<ElementRef<HTMLDivElement>>('stage');
   private canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
 
@@ -305,7 +315,7 @@ export class DicomViewerPage {
   protected current = computed<Item | null>(() => this.items()[this.index()] ?? null);
 
   private ids = computed(() => (this.query().get('files') ?? '').split(',').map(Number).filter(n => Number.isInteger(n) && n > 0).slice(0, 500));
-  private returnUrl = computed(() => safeReturn(this.query().get('return'), '/'));
+  private returnUrl = computed(() => safeReturn(this.query().get('return'), this.portal ? '/portal' : '/'));
   /** Turned a quarter at a time, and mirrored, as a radiologist orients a film. */
   protected rot = signal(0);
   protected flipX = signal(false);
@@ -366,7 +376,7 @@ export class DicomViewerPage {
         try {
           // BACKGROUND: the viewer says what it is doing itself, over the image —
           // the app's loading screen on top of it would hide the study.
-          const buffer = await firstValueFrom(this.http.get(attachmentUrl(id),
+          const buffer = await firstValueFrom(this.http.get(this.fileUrl(id),
             { responseType: 'arraybuffer', context: new HttpContext().set(BACKGROUND, true) }));
           return { id, image: parseDicom(buffer), error: null };
         } catch {
@@ -1059,7 +1069,7 @@ export class DicomViewerPage {
   }
 
   protected download(id: number): string {
-    return attachmentUrl(id) + '?download=1';
+    return this.fileUrl(id) + '?download=1';
   }
 
   protected modality(img: DicomImage): string {

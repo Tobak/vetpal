@@ -14,6 +14,9 @@
 // Those emails REALLY GO OUT now (SES SMTP), to whatever MAIL_TO_ADDRESS says while that
 // is set — two per language, and none at all for a row already told. Set MAIL_MAILER=log
 // in backend/.env first if you would rather they didn't leave at all.
+// The owners' portal shot wants a portal account as well, since it is a session of its
+// own: PORTAL_EMAIL=… PORTAL_PASSWORD=… for an owner this clinic lists (see the recipe
+// itself for how to make one). Without them that one shot is left out.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -268,6 +271,11 @@ try {
     // Current medications (a card of its own, never folded) with the files opened under it.
     await openSection(lang === 'el' ? 'Αρχεία' : 'Files');
     await scrollTo(`document.querySelector('app-current-medications')`); await sleep(400); await shot(name('patient-files'));
+    // The share button on a file's row, which is the whole of putting a file in
+    // the owners' portal. Only the files table, scrolled to and not pressed:
+    // pressing it would really show that file to that owner.
+    await scrollTo(`document.querySelector('app-attachments .data-table')`);
+    await sleep(300); await shot(name('portal-share'));
     // The lists of related records, opened: a folded headline shows nothing of them.
     await openSection(lang === 'el' ? 'Ιατρικό ιστορικό' : 'Clinical History');
     await openAt(lang === 'el' ? 'Ραντεβού' : 'Appointments');
@@ -351,6 +359,30 @@ try {
       await sleep(400); await shot(name('bills'));
     } else {
       console.log('    (this account has no charging periods: bills left out)');
+    }
+    // The owners' portal, which is a session of its own: signed into through its
+    // own login form, with an account for an owner this clinic lists. Make one
+    // first (the link flow is by email, so the shot can't ask for it):
+    //   php artisan tinker --execute="App\Models\PortalUser::create(['name' => 'Μαρία Παπαδοπούλου', 'email' => 'maria@example.com', 'password' => '…', 'password_set_at' => now()]);"
+    // then run with PORTAL_EMAIL=… PORTAL_PASSWORD=…. Without them it is left out.
+    if (process.env.PORTAL_EMAIL && process.env.PORTAL_PASSWORD) {
+      await go('/portal/login');
+      await waitFor(`!!document.querySelector('#portal-email')`, 8000);
+      await evaluate(`(() => { document.querySelector('#portal-email').value = ${JSON.stringify(process.env.PORTAL_EMAIL)};
+        document.querySelector('#portal-password').value = ${JSON.stringify(process.env.PORTAL_PASSWORD)};
+        document.querySelector('form').requestSubmit(); })()`);
+      // The pets arrive with the page: its own read, not the clinic's metadata.
+      if (await waitFor(`location.pathname.startsWith('/vetpal/portal') && !!document.querySelector('.portal-pets')`, 10000)
+        .then(() => true, () => false)) {
+        await settled(); await shot(name('portal'));
+      } else {
+        console.log('    (the portal account could not sign in: portal left out)');
+      }
+      // Back to the clinic's own session for whatever follows: the two are
+      // different guards on the one cookie, so signing in here signed nobody out.
+      await go('/');
+    } else {
+      console.log('    (no PORTAL_EMAIL / PORTAL_PASSWORD given: portal left out)');
     }
     if (dicomIds === '-') continue;
     await go(`/viewer?files=${dicomIds}&return=/records/patients/P024`);

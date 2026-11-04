@@ -2,8 +2,10 @@
 
 namespace Tests\Concerns;
 
+use App\Models\PortalUser;
 use App\Models\User;
 use App\Repositories\RecordRepository;
+use App\Services\PortalAuthService;
 use App\Services\ReferenceDataService;
 use App\Support\Tenant;
 
@@ -51,6 +53,33 @@ trait CreatesClinicRecords
     protected function api(): static
     {
         return $this->actingAs($this->user, 'sanctum');
+    }
+
+    /**
+     * An animal's owner with a portal account (App\Services\PortalAuthService).
+     * The address is the whole of the link to a clinic's records, so it has to
+     * be the one some clinic has on an owner's row.
+     */
+    protected function portalUser(string $email = 'maria@example.com', string $name = 'Μαρία Παπαδοπούλου'): PortalUser
+    {
+        // The same address is the same account — the column is unique, and a test
+        // asking for the owner twice means the one owner.
+        return PortalUser::firstWhere('email', $email)
+            ?? PortalUser::factory()->create(['email' => $email, 'name' => $name]);
+    }
+
+    /**
+     * API requests as an owner reading the portal: the 'portal' guard, never
+     * Sanctum's — and with the moment the session began, which a real sign-in
+     * writes and App\Http\Middleware\EnsurePortalSession insists on.
+     */
+    protected function portal(?PortalUser $owner = null): static
+    {
+        // From the app's own origin, or Sanctum starts no session at all for an API
+        // request — and the portal's session is where the moment it began is kept.
+        return $this->withHeaders(['Referer' => 'http://localhost/'])
+            ->withSession([PortalAuthService::SINCE => now()->format('Y-m-d H:i:s')])
+            ->actingAs($owner ?? $this->portalUser(), 'portal');
     }
 
     /** API requests as someone else — a colleague of the clinic, or another clinic. */

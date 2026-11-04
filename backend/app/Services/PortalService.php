@@ -1,0 +1,252 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\RecordException;
+use App\Models\PortalUser;
+use App\Repositories\PortalRepository;
+use App\Support\PortalOwner;
+use Illuminate\Filesystem\FilesystemAdapter;
+
+/**
+ * What an animal's owner reads in the portal.
+ *
+ * Everything here is grouped by **clinic**, because that is the shape of the
+ * truth: an owner is a client of however many practices, each keeps its own
+ * records, and codes and even pets' names repeat between them. So a pet is
+ * «Λούνα, at Κτηνιατρείο Αθηνών», and nothing of one practice is ever shown
+ * beside another's as though it were the same file.
+ *
+ * It reads and nothing else. There is no method here that writes into a
+ * clinic's records, and the portal has no route that could: an owner asking
+ * for an appointment, or correcting their phone number, is the clinic's work
+ * and would have to be the clinic's decision to accept.
+ *
+ * What is **not** shown is as deliberate as what is:
+ *   a cancelled appointment       — they were told it is off
+ *   a visit's notes               — where the clinic writes to itself
+ *   a file nobody shared          — the tick is the whole of the sharing
+ *   the room an appointment is in  — an owner is told a pet, a day and an hour
+ */
+class PortalService
+{
+    /** How much of a list a page carries. An owner's records are a handful, not a report. */
+    public const ROWS = 100;
+
+    /** How much the first page shows of what is coming, across every pet. */
+    public const AHEAD = 20;
+
+    /**
+     * How many shared **files** a page carries. It is counted in files and not
+     * in documents on purpose: a DICOM study is one line of the list and many
+     * hundreds of images, so a cap of twenty would hand over a third of a study
+     * and the row would say «19 images» of a study that has 161. The clinic's
+     * own card has no cap at all (App\Repositories\AttachmentRepository::forPatient);
+     * this one is a backstop against a page of thousands, not a page size.
+     */
+    public const FILES = 2000;
+
+    public function __construct(
+        private PortalRepository $portal,
+        private PortalAccountService $accounts,
+        private AttachmentService $attachments,
+    ) {}
+
+    /**
+     * The first page: their pets at every practice, what is coming for all of
+     * them together, and the practices themselves.
+     *
+     * @return array<string, mixed>
+     */
+    public function home(PortalOwner $who): array
+    {
+        return [
+            'clinics' => $who->clinics(),
+            'pets' => array_map(fn (object $pet) => $this->pet($pet), $this->portal->pets($who)),
+            'appointments' => array_map(fn (object $row) => $this->appointment($row),
+                $this->portal->appointments($who, null, ahead: true, limit: self::AHEAD)),
+            'reminders' => array_map(fn (object $row) => $this->reminder($row),
+                $this->portal->dueReminders($who, null, limit: self::AHEAD)),
+            'files' => array_map(fn (object $row) => $this->file($row),
+                $this->portal->sharedFiles($who, null, limit: self::FILES)),
+            'kinds' => AttachmentService::KINDS,
+        ];
+    }
+
+    /**
+     * One pet's page: the animal, what is coming for it, what has happened,
+     * and the documents its vet has shared.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws RecordException 404 anything that is not one of their pets
+     */
+    public function petPage(PortalOwner $who, int $clinicId, string $patientId): array
+    {
+        $pet = $this->portal->pet($who, $clinicId, $patientId) ?? throw RecordException::notFound();
+        $at = $who->at($clinicId);
+
+        return [
+            'pet' => $this->pet($pet),
+            'clinic' => $this->clinicOf($who, $clinicId),
+            'appointments' => array_map(fn (object $row) => $this->appointment($row),
+                $this->portal->appointments($at, $patientId, ahead: true, limit: self::ROWS)),
+            'past_appointments' => array_map(fn (object $row) => $this->appointment($row),
+                $this->portal->appointments($at, $patientId, ahead: false, limit: self::ROWS)),
+            'reminders' => array_map(fn (object $row) => $this->reminder($row),
+                $this->portal->dueReminders($at, $patientId, limit: self::ROWS)),
+            'visits' => array_map(fn (object $row) => $this->visit($row),
+                $this->portal->visits($at, $patientId, limit: self::ROWS)),
+            'files' => array_map(fn (object $row) => $this->file($row),
+                $this->portal->sharedFiles($at, $patientId, limit: self::FILES)),
+            // The names of the kinds, in English as every other piece of metadata
+            // leaves the server: the browser's dictionaries translate them.
+            'kinds' => AttachmentService::KINDS,
+        ];
+    }
+
+    /**
+     * A file a vet shared, to send it. Found by the portal's own rules and by
+     * nothing else: the finding **is** the authorization, so the row goes
+     * straight to the disk rather than being looked up again in a clinic's
+     * tenant, which the portal is not in.
+     *
+     * @return array{disk: FilesystemAdapter, path: string, mime: string, name: string, size: int}
+     *
+     * @throws RecordException 404 not theirs, not shared any more, or missing from the disk
+     */
+    public function sharedFile(PortalOwner $who, int $id): array
+    {
+        return $this->attachments->fileOf($this->portal->findSharedFile($who, $id) ?? throw RecordException::notFound());
+    }
+
+    /**
+     * One of their pets' photo, to show beside its name. Not a shared file:
+     * the picture of the animal is the animal's, so the tick has no say in it.
+     *
+     * @return array{disk: FilesystemAdapter, path: string, mime: string, name: string, size: int}
+     *
+     * @throws RecordException 404 not their pet, or it has no photo
+     */
+    public function petPhoto(PortalOwner $who, int $clinicId, string $patientId): array
+    {
+        return $this->attachments->fileOf(
+            $this->portal->petPhoto($who, $clinicId, $patientId) ?? throw RecordException::notFound());
+    }
+
+    /** Who the signed-in reader is in the clinics' terms (App\Support\PortalOwner). */
+    public function who(PortalUser $user): PortalOwner
+    {
+        return $this->accounts->who($user);
+    }
+
+    /** @return array<string, mixed> */
+    private function pet(object $row): array
+    {
+        return [
+            'clinic_id' => (int) $row->user_id,
+            'id' => (string) $row->patient_id,
+            'name' => (string) $row->name,
+            'species' => (string) ($row->species ?? ''),
+            'breed' => (string) ($row->breed ?? ''),
+            'breed_note' => isset($row->breed_note) ? (string) $row->breed_note : null,
+            'sex' => $row->sex === null ? null : (string) $row->sex,
+            'date_of_birth' => $row->date_of_birth === null ? null : (string) $row->date_of_birth,
+            'microchip' => $row->microchip === null ? null : (string) $row->microchip,
+            'color' => $row->color === null ? null : (string) $row->color,
+            'sterilized' => $row->sterilized === null ? null : (string) $row->sterilized,
+            'rabies_vaccinated_on' => $row->rabies_vaccinated_on === null ? null : (string) $row->rabies_vaccinated_on,
+            'passport_number' => $row->passport_number === null ? null : (string) $row->passport_number,
+            // A pet that has died is still read — its records are its owner's — and
+            // the date is what says so rather than the list quietly leaving it out.
+            'died_on' => $row->died_on === null ? null : (string) $row->died_on,
+            'photo_id' => $row->photo_id === null ? null : (int) $row->photo_id,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function appointment(object $row): array
+    {
+        return [
+            'clinic_id' => (int) $row->user_id,
+            'id' => (string) $row->appointment_id,
+            'patient_id' => (string) $row->patient_id,
+            'patient' => (string) $row->patient,
+            'start_time' => (string) $row->start_time,
+            'end_time' => $row->end_time === null ? null : (string) $row->end_time,
+            'status' => (string) $row->status,
+            'reason' => $row->reason === null ? null : (string) $row->reason,
+            'vet' => $row->vet === null ? null : (string) $row->vet,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function reminder(object $row): array
+    {
+        return [
+            'clinic_id' => (int) $row->user_id,
+            'id' => (int) $row->id,
+            'patient_id' => (string) $row->patient_id,
+            'patient' => (string) $row->patient,
+            'due_date' => (string) $row->due_date,
+            'title' => (string) $row->title,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function visit(object $row): array
+    {
+        return [
+            'clinic_id' => (int) $row->user_id,
+            'id' => (string) $row->record_id,
+            'patient_id' => (string) $row->patient_id,
+            'patient' => (string) $row->patient,
+            'visit_date' => (string) $row->visit_date,
+            'weight_kg' => $row->weight_kg === null ? null : (string) $row->weight_kg,
+            'complaint' => $row->complaint === null ? null : (string) $row->complaint,
+            'diagnosis' => $row->diagnosis === null ? null : (string) $row->diagnosis,
+            'treatment' => $row->treatment === null ? null : (string) $row->treatment,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function file(object $row): array
+    {
+        return [
+            'clinic_id' => (int) $row->user_id,
+            'id' => (int) $row->id,
+            'patient_id' => (string) $row->patient_id,
+            'patient' => (string) $row->patient,
+            'kind' => (string) $row->kind,
+            'title' => (string) $row->title,
+            'document_date' => $row->document_date === null ? null : (string) $row->document_date,
+            'original_name' => (string) $row->original_name,
+            'mime' => (string) $row->mime,
+            'size' => (int) $row->size,
+            'shared_at' => (string) $row->shared_at,
+            // What makes a DICOM study one line of the list and one viewer-load,
+            // as it is on the clinic's own card.
+            'study_uid' => $row->study_uid === null ? null : (string) $row->study_uid,
+            'series_uid' => $row->series_uid === null ? null : (string) $row->series_uid,
+            'instance_number' => $row->instance_number === null ? null : (int) $row->instance_number,
+            'modality' => $row->modality === null ? null : (string) $row->modality,
+            'body_part' => $row->body_part === null ? null : (string) $row->body_part,
+        ];
+    }
+
+    /**
+     * The practice a page is about, by its id.
+     *
+     * @return array{id: int, name: string, email: string}
+     */
+    private function clinicOf(PortalOwner $who, int $clinicId): array
+    {
+        foreach ($who->clinics() as $clinic) {
+            if ($clinic['id'] === $clinicId) {
+                return $clinic;
+            }
+        }
+
+        throw RecordException::notFound();
+    }
+}

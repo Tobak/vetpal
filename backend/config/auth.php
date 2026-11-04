@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\PortalUser;
 use App\Models\User;
 
 return [
@@ -42,6 +43,19 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // An animal's owner reading their pets' records in the portal
+        // (App\Models\PortalUser). A guard of its own rather than a kind of
+        // user: a clinic login is a clinic (users.clinic_id, the seam every
+        // query goes through — App\Support\Tenant), and an owner is in none.
+        // config/sanctum.php stays at ['web'], which is what keeps the two
+        // apart: a portal session reaches no clinic route, and a clinic
+        // session no portal one. They share the session cookie, so the same
+        // person may be signed in as both.
+        'portal' => [
+            'driver' => 'session',
+            'provider' => 'portal_users',
+        ],
     ],
 
     /*
@@ -71,6 +85,11 @@ return [
         //     'driver' => 'database',
         //     'table' => 'users',
         // ],
+
+        'portal_users' => [
+            'driver' => 'eloquent',
+            'model' => PortalUser::class,
+        ],
     ],
 
     /*

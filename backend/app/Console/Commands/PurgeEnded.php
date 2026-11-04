@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\User;
 use App\Repositories\AttachmentRepository;
 use App\Services\AttachmentService;
+use App\Services\PortalAccountService;
 use App\Services\StorageService;
 use App\Services\SubscriptionService;
 use Illuminate\Console\Command;
@@ -28,6 +29,11 @@ use Illuminate\Console\Command;
  *
  * What never goes: an administrator's account, a clinic that has not ended,
  * and one still inside its grace period.
+ *
+ * It ends by sweeping the owners' portal: an account whose address no clinic
+ * lists any more (App\Services\PortalAccountService::forgetOrphans). That is
+ * the same rule App\Listeners\ForgetPortalAccount keeps when a clinic edits an
+ * owner, caught up with here because the cascade above fires no listener.
  */
 class PurgeEnded extends Command
 {
@@ -39,7 +45,7 @@ class PurgeEnded extends Command
     protected $description = 'Delete the records of clinics whose subscription ended more than the grace period ago';
 
     public function handle(SubscriptionService $subscriptions, AttachmentRepository $attachments,
-        AttachmentService $files): int
+        AttachmentService $files, PortalAccountService $portalAccounts): int
     {
         $id = $this->option('id');
         $clinics = $subscriptions->purgeable($id === null ? null : (int) $id);
@@ -80,6 +86,14 @@ class PurgeEnded extends Command
             $gone += $this->purge($clinic, $rows[(int) $clinic->id]['paths'], $files) ? 1 : 0;
         }
         $this->info(sprintf('%d of %d account(s) deleted.', $gone, count($clinics)));
+        // The owners' portal accounts of those clinics' clients: a row deleted by
+        // a cascade fires no listener (App\Listeners\ForgetPortalAccount), so the
+        // accounts whose address no clinic lists any more are swept up here rather
+        // than left holding a password hash for a portal that could show nothing.
+        $orphans = $portalAccounts->forgetOrphans();
+        if ($orphans > 0) {
+            $this->info(sprintf('%d portal account(s) of their owners deleted as well.', $orphans));
+        }
 
         return $gone === count($clinics) ? self::SUCCESS : self::FAILURE;
     }

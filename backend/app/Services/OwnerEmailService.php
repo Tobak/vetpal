@@ -38,6 +38,13 @@ use Throwable;
  * and one address of five hundred failing would take the import with it.
  * Imported addresses arrive unconfirmed, and the button on the owner's card
  * sends the link.
+ *
+ * Confirming is also the moment the owners' portal is offered: the owner has
+ * just proved they read mail at an address a clinic lists, which is the whole
+ * of what the portal asks of anybody, so the link that sets a password goes
+ * out by itself rather than waiting to be discovered
+ * (App\Services\PortalAuthService::offerThePortal — nothing to an owner who
+ * already has an account, and never a reason for the confirmation to fail).
  */
 class OwnerEmailService
 {
@@ -47,7 +54,7 @@ class OwnerEmailService
     /** The page of the app the link opens, which spends the token itself. */
     public const PAGE = 'confirm-email/';
 
-    public function __construct(private OwnerEmailRepository $owners) {}
+    public function __construct(private OwnerEmailRepository $owners, private PortalAuthService $portal) {}
 
     /**
      * Send the owner a link to confirm the address now in their record, as
@@ -133,6 +140,12 @@ class OwnerEmailService
         if (! $done) {
             throw new RecordException([__('The address has been changed since this link was sent. Ask the clinic for a new one.')], 409);
         }
+        // They have just proved they can read mail at an address a clinic lists,
+        // which is exactly what the owners' portal asks of anybody: so the way in
+        // is offered here rather than left for them to discover. It sends nothing
+        // to an owner who already has an account, and never throws — the address
+        // is confirmed either way (App\Services\PortalAuthService::offerThePortal).
+        $this->portal->offerThePortal((string) $link->email_token_for);
 
         return self::answer($link, true);
     }

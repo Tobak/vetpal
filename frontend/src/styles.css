@@ -688,3 +688,45 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 
 /* The contact form's "are you human?" answer: a short number. */
 .contact-check { max-width: 6rem; }
+
+/* ── The owners' portal (src/app/portal) ──────────────────────────────────────
+   Its own top, because the clinic's navbar is a menu of work and every entry of
+   it would be a door painted on a wall for a reader who is a client. The pages
+   are drawn bare (app.ts's bare()), so this stands in for .app-top — sticky in
+   the same way, and holding the same flash bar. */
+.portal-top { position: sticky; top: 0; z-index: 1030; margin: -1rem -1rem 1rem; background: var(--bg); }
+.portal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .6rem 1rem; background: var(--card); border-bottom: 1px solid var(--line); }
+.portal-brand { display: inline-flex; align-items: center; gap: .4rem; font-size: 1.1rem; font-weight: 700; color: var(--fg); }
+.portal-nav { display: flex; flex-wrap: wrap; gap: .25rem; margin-right: auto; }
+.portal-nav a { padding: .3rem .6rem; border-radius: 6px; color: var(--fg); }
+.portal-nav a:hover, .portal-nav a:focus-visible { background: var(--bg); }
+.portal-nav a.active { background: var(--accent-soft); color: var(--accent); }
+.portal-who { display: inline-flex; align-items: center; gap: .3rem; max-width: 14rem; overflow: hidden; color: var(--muted); font-size: .9rem; white-space: nowrap; text-overflow: ellipsis; }
+
+/* The animals: one card each, with the clinic that keeps its records on it —
+   which is the answer to "who do I ring about this?". */
+.portal-pets { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; margin-bottom: 1.5rem; }
+.portal-pet { display: flex; align-items: center; gap: .75rem; padding: .75rem; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--fg); }
+.portal-pet:hover, .portal-pet:focus-visible { border-color: var(--accent); box-shadow: 0 2px 10px rgba(29, 35, 48, .08); }
+.portal-pet-what { display: flex; flex-direction: column; min-width: 0; }
+.portal-pet-what strong { font-size: 1.05rem; }
+.portal-pet-what small { overflow-wrap: anywhere; }
+.portal-pet-photo { flex: none; width: 72px; height: 72px; border-radius: 10px; object-fit: cover; box-shadow: 0 0 0 1px var(--line); }
+.portal-pet-photo.big { width: 120px; height: 120px; }
+.portal-pet-photo.empty { display: flex; align-items: center; justify-content: center; background: var(--bg); border: 1px dashed var(--line); font-size: 1.8rem; }
+.portal-pet-head { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: .5rem; }
+
+/* One animal's own facts, as a list of pairs rather than a form it cannot fill in. */
+.portal-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .5rem 1.5rem; margin: 0; }
+.portal-facts > div { min-width: 0; }
+.portal-facts dt { color: var(--muted); font-size: .78rem; font-weight: 400; text-transform: uppercase; letter-spacing: .03em; }
+.portal-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* What the vet has shared, and the practices themselves. */
+.portal-files, .portal-clinics { list-style: none; margin: 0 0 1rem; padding: 0; }
+.portal-files > li, .portal-clinics > li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; padding: .5rem 0; border-top: 1px solid var(--line); }
+.portal-files > li:first-child, .portal-clinics > li:first-child { border-top: 0; }
+.portal-files .icon-btn { margin-left: auto; }
+
+/* A file shared with the animal's owner: the tick on the patient's card filled in. */
+.icon-btn.shared { color: var(--accent); background: var(--accent-soft); }

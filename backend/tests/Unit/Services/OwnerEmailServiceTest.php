@@ -6,6 +6,7 @@ use App\Exceptions\RecordException;
 use App\Mail\OwnerEmailConfirmation;
 use App\Repositories\OwnerEmailRepository;
 use App\Services\OwnerEmailService;
+use App\Services\PortalAuthService;
 use App\Support\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
@@ -25,6 +26,9 @@ class OwnerEmailServiceTest extends TestCase
     /** @var MockInterface&OwnerEmailRepository */
     private MockInterface $owners;
 
+    /** @var MockInterface&PortalAuthService */
+    private MockInterface $portal;
+
     private OwnerEmailService $service;
 
     protected function setUp(): void
@@ -36,7 +40,11 @@ class OwnerEmailServiceTest extends TestCase
         $this->owners = Mockery::mock(OwnerEmailRepository::class);
         $this->owners->shouldReceive('clinic')->with(7)
             ->andReturn((object) ['name' => 'Κτηνιατρείο Αθηνών', 'email' => 'clinic@example.com', 'locale' => 'el'])->byDefault();
-        $this->service = new OwnerEmailService($this->owners);
+        // Confirming an address offers the owner the portal; what that does is
+        // App\Services\PortalAuthService's own business and its own tests.
+        $this->portal = Mockery::mock(PortalAuthService::class);
+        $this->portal->shouldReceive('offerThePortal')->byDefault();
+        $this->service = new OwnerEmailService($this->owners, $this->portal);
     }
 
     protected function tearDown(): void
@@ -166,7 +174,7 @@ class OwnerEmailServiceTest extends TestCase
             $owners->shouldReceive('find')->with('O001')->andReturn($this->owner($row));
             $owners->shouldNotReceive('setToken');
 
-            (new OwnerEmailService($owners))->afterSave('O001');
+            (new OwnerEmailService($owners, $this->portal))->afterSave('O001');
             $this->assertCount(0, Mail::sent(OwnerEmailConfirmation::class), $why);
         }
     }
@@ -229,6 +237,29 @@ class OwnerEmailServiceTest extends TestCase
         $done = $this->service->confirm(self::TOKEN);
         $this->assertTrue($done['confirmed']);
         $this->assertSame('maria@example.com', $done['email']);
+    }
+
+    /** The one moment an owner has proved they read mail at an address a clinic lists. */
+    public function test_confirming_offers_the_owner_the_portal(): void
+    {
+        Carbon::setTestNow('2026-10-29 12:00:00');
+        $this->link(['email_token_at' => '2026-10-28 09:00:00']);
+        $this->owners->shouldReceive('confirm')->once()->andReturnTrue();
+        $this->portal->shouldReceive('offerThePortal')->once()->with('maria@example.com');
+
+        $this->service->confirm(self::TOKEN);
+    }
+
+    /** A confirmation that did not happen offers nothing. */
+    public function test_an_address_changed_since_the_link_went_out_offers_nothing(): void
+    {
+        Carbon::setTestNow('2026-10-29 12:00:00');
+        $this->link(['email_token_at' => '2026-10-28 09:00:00']);
+        $this->owners->shouldReceive('confirm')->once()->andReturnFalse();
+        $this->portal->shouldNotReceive('offerThePortal');
+
+        $this->expectException(RecordException::class);
+        $this->service->confirm(self::TOKEN);
     }
 
     public function test_a_token_nobody_holds_is_not_found(): void

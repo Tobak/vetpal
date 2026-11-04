@@ -27,6 +27,17 @@ import { Component, input } from '@angular/core';
         @case ('eye') {
           <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
         }
+        @case ('share') {
+          <!-- Shared with the animal's owner, or not yet: an open hand holding
+               something out, filled in when it has been shared ('shared'). -->
+          <circle cx="18" cy="6" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18" r="2.6"/>
+          <path d="M8.3 10.8l7.4-3.6M8.3 13.2l7.4 3.6"/>
+        }
+        @case ('shared') {
+          <circle cx="18" cy="6" r="2.6" fill="currentColor"/><circle cx="6" cy="12" r="2.6" fill="currentColor"/>
+          <circle cx="18" cy="18" r="2.6" fill="currentColor"/>
+          <path d="M8.3 10.8l7.4-3.6M8.3 13.2l7.4 3.6"/>
+        }
         @case ('eye-off') {
           <path d="M9.9 5.2A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.6 3.6"/>
           <path d="M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/>
@@ -37,7 +48,7 @@ import { Component, input } from '@angular/core';
   `,
 })
 export class Icon {
-  readonly name = input.required<'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'close' | 'chart' | 'user' | 'copy' | 'check' | 'alert' | 'sms' | 'email'>();
+  readonly name = input.required<'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'close' | 'chart' | 'user' | 'copy' | 'check' | 'alert' | 'sms' | 'email' | 'share' | 'shared'>();
 }
 
 /** Loading indicator: two circular arrows, spinning (animation in styles.css: .spin-arrows). */

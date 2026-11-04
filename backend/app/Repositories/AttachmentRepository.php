@@ -11,7 +11,10 @@ class AttachmentRepository
     /** Columns sent to the browser: everything but the storage path and checksum. */
     private const PUBLIC_COLUMNS = ['a.id', 'a.patient_id', 'a.record_id', 'a.kind', 'a.title', 'a.document_date',
         'a.original_name', 'a.mime', 'a.size', 'a.source', 'a.source_url', 'a.created_at',
-        'a.study_uid', 'a.series_uid', 'a.instance_number', 'a.modality', 'a.body_part'];
+        'a.study_uid', 'a.series_uid', 'a.instance_number', 'a.modality', 'a.body_part',
+        // When it was shared with the animal's owner, if it has been: the tick on
+        // the patient's card, and the one thing that puts a file in the portal.
+        'a.shared_at'];
 
     /**
      * A patient's files, newest first (by document date, then upload), with
@@ -64,6 +67,35 @@ class AttachmentRepository
     {
         return Tenant::table('attachments')->whereIn('patient_id', $patientIds)->where('kind', 'photo')
             ->distinct()->pluck('patient_id')->all();
+    }
+
+    /**
+     * Those of a patient's files among the given ids — the clinic's own, by
+     * the tenant. Fewer rows than ids means one of them is not this patient's
+     * (App\Services\AttachmentService::share refuses the lot then).
+     *
+     * @param  array<int>  $ids
+     * @return array<int, object>
+     */
+    public function ofPatient(string $patientId, array $ids): array
+    {
+        return Tenant::table('attachments')->where('patient_id', $patientId)
+            ->whereIn('id', $ids)->orderBy('id')->get(['id', 'kind', 'title', 'original_name'])->all();
+    }
+
+    /**
+     * Share files with the animal's owner, or stop: the date is when, and who
+     * did it, and null is not shared at all. Returns how many rows changed.
+     *
+     * By id alone, the rows having just been read through the tenant — and
+     * still inside it, so a stray id of another clinic's changes nothing.
+     *
+     * @param  array<int>  $ids
+     */
+    public function setShared(array $ids, ?string $at, ?int $userId): int
+    {
+        return Tenant::table('attachments')->whereIn('id', $ids)
+            ->update(['shared_at' => $at, 'shared_by' => $at === null ? null : $userId]);
     }
 
     /** Insert a row; returns its ID. */

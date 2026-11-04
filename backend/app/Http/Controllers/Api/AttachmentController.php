@@ -4,11 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\AttachmentService;
-use Illuminate\Filesystem\FilesystemAdapter;
+use App\Support\SendsFiles;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
-use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -18,10 +16,14 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *   GET    /attachments/{id}/file[?download=1]          the file, shown in the browser (or saved: download)
  *   DELETE /attachments/{id}
  *   DELETE /patients/{id}/studies/{uid}                  every image of a DICOM study
+ *   POST   /patients/{id}/attachments/share             share files with the animal's owner, or stop ({ids, shared})
  *   GET|POST|DELETE /patients/{id}/photo
  */
 class AttachmentController extends Controller
 {
+    // How the bytes leave, shared with the owners' portal (App\Support\SendsFiles).
+    use SendsFiles;
+
     public function index(Request $request, AttachmentService $attachments, string $id): JsonResponse
     {
         $record = $request->query('record_id');
@@ -55,7 +57,7 @@ class AttachmentController extends Controller
 
     public function show(Request $request, AttachmentService $attachments, int $id): StreamedResponse
     {
-        return $this->send($attachments->file($id), $request->boolean('download'), immutable: true);
+        return $this->sendFile($attachments->file($id), $request->boolean('download'), immutable: true);
     }
 
     public function destroy(AttachmentService $attachments, int $id): JsonResponse
@@ -68,7 +70,7 @@ class AttachmentController extends Controller
     /** ?v=… (the photo's attachment ID, as the app links it) names one photo; without it, whichever is current. */
     public function photo(Request $request, AttachmentService $attachments, string $id): StreamedResponse
     {
-        return $this->send($attachments->photo($id), immutable: $request->query('v') !== null);
+        return $this->sendFile($attachments->photo($id), immutable: $request->query('v') !== null);
     }
 
     public function setPhoto(Request $request, AttachmentService $attachments, string $id): JsonResponse
@@ -86,32 +88,20 @@ class AttachmentController extends Controller
     }
 
     /**
-     * Shown in the browser (inline) or saved (attachment) under its original
-     * name; the type is the checked one, never sniffed. Streamed off whichever
-     * disk holds it (AttachmentService::file), so the file never has to be a
-     * local one and nothing is read into memory whole.
-     * $immutable: the address always means this file (an attachment's ID never gets
-     * other content), so the user's browser may keep it a year instead of loading it
-     * on every view — private, so no shared cache (proxy, CDN) ever stores it.
-     * Otherwise SecurityHeaders makes it no-store, like all API data.
-     *
-     * @param  array{disk: FilesystemAdapter, path: string, mime: string, name: string, size: int}  $file
+     * Share files with the animal's owner (the tick on the patient's card), or
+     * stop sharing them: that tick is the only thing that puts a file in the
+     * owners' portal. A list of ids, so a DICOM study — many rows, one line of
+     * the list — is shared in one request.
      */
-    private function send(array $file, bool $download = false, bool $immutable = false): StreamedResponse
+    public function share(Request $request, AttachmentService $attachments, string $id): JsonResponse
     {
-        $response = $file['disk']->response($file['path'], $file['name'], [
-            'Content-Type' => $file['mime'],
-            // The plain-ASCII fallback name may not contain % / \ or quotes.
-            'Content-Disposition' => HeaderUtils::makeDisposition($download ? 'attachment' : 'inline', str_replace(['/', '\\'], '_', $file['name']),
-                preg_replace('/[^\x20-\x7E]|[%\/\\\\"]/', '_', Str::ascii($file['name'])) ?: 'file'),
-            // The size is in the row already: on S3 it spares the bucket a HEAD per view.
-            ...($file['size'] > 0 ? ['Content-Length' => (string) $file['size']] : []),
-        ]);
-        if ($immutable) {
-            // Set after construction: a file response makes itself public by default.
-            $response->setPrivate()->setMaxAge(31536000)->setImmutable();
-        }
+        $ids = $request->input('ids');
+        $shared = $request->boolean('shared');
+        $count = $attachments->share($id, is_array($ids) ? $ids : [], $shared, $request->user()?->id);
+        $message = $shared
+            ? ($count === 1 ? __('The owner can now read this file in the portal.') : __(':count files are now in the portal.', ['count' => $count]))
+            : ($count === 1 ? __('The file is no longer in the portal.') : __(':count files are no longer in the portal.', ['count' => $count]));
 
-        return $response;
+        return response()->json(['message' => $message, 'shared' => $shared, 'count' => $count]);
     }
 }

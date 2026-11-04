@@ -9,6 +9,7 @@ import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Lightbox } from '../core/lightbox';
 import { DatePicker } from './date-picker';
+import { FileRow, fileRows } from './file-rows';
 import { Icon } from './icons';
 
 export interface Attachment {
@@ -21,6 +22,12 @@ export interface Attachment {
   mime: string;
   size: number;
   created_at: string;
+  /**
+   * When it was shared with the animal's owner, so they can read it in the
+   * owners' portal; null: not shared, which is what every file is until the
+   * clinic says otherwise.
+   */
+  shared_at?: string | null;
   visit_date?: string | null;
   /** DICOM images: the study and series they belong to, their number, modality (DX, US…) and body part. */
   study_uid?: string | null;
@@ -28,14 +35,6 @@ export interface Attachment {
   instance_number?: number | null;
   modality?: string | null;
   body_part?: string | null;
-}
-
-/** A row of the files list: one file, or all the images of a DICOM study. */
-interface FileRow {
-  first: Attachment;
-  files: Attachment[];
-  study: boolean;
-  size: number;
 }
 
 export interface AttachmentList {
@@ -188,6 +187,14 @@ export function attachmentUrl(id: number): string {
                 }
                 <td class="d-none d-md-table-cell text-nowrap">{{ size(r.size) }}</td>
                 <td class="row-actions">
+                  <!-- Share it with the animal's owner, or stop: the tick is the only
+                       thing that puts a file in the owners' portal, and a whole DICOM
+                       study (one row, many images) goes in one request. -->
+                  <button type="button" class="icon-btn" [class.shared]="!!a.shared_at" [disabled]="sharing() === a.id"
+                          [title]="a.shared_at ? i18n.t('The owner can read this in the portal — click to stop sharing it') : i18n.t('Share with the owner')"
+                          [attr.aria-pressed]="!!a.shared_at"
+                          [attr.aria-label]="(a.shared_at ? i18n.t('Stop sharing with the owner') : i18n.t('Share with the owner')) + ' · ' + a.title"
+                          (click)="share(r, !a.shared_at)"><app-icon [name]="a.shared_at ? 'shared' : 'share'" /></button>
                   @if (r.files.length === 1) {
                     <!-- Saved under its original name (the title opens it instead). -->
                     <a class="icon-btn" [href]="url(a) + '?download=1'" [attr.download]="a.original_name"
@@ -243,32 +250,13 @@ export class Attachments {
   /** What the last upload kept, so the count below the zone says the right thing. */
   protected kept = signal<Keep>('all');
   /** One row per file, but one per DICOM study (its images in series and number order). */
-  protected rows = computed<FileRow[]>(() => {
-    const out: FileRow[] = [];
-    const studies = new Map<string, FileRow>();
-    for (const a of this.files()) {
-      const uid = a.study_uid;
-      if (!uid) {
-        out.push({ first: a, files: [a], study: false, size: a.size });
-      } else if (studies.has(uid)) {
-        const row = studies.get(uid)!;
-        row.files.push(a);
-        row.size += a.size;
-      } else {
-        const row: FileRow = { first: a, files: [a], study: true, size: a.size };
-        studies.set(uid, row);
-        out.push(row);
-      }
-    }
-    for (const row of studies.values()) {
-      row.files.sort((x, y) => (x.series_uid ?? '').localeCompare(y.series_uid ?? '')
-        || (x.instance_number ?? 0) - (y.instance_number ?? 0) || x.id - y.id);
-    }
-    return out;
-  });
+  // One line per file, except a DICOM study, which is one line and many images
+  // — the same rows the owners' portal builds (shared/file-rows.ts).
+  protected rows = computed(() => fileRows(this.files()));
   protected kind = signal('lab');
   protected date = signal<string | null>(null);
   protected busy = signal<string | null>(null); // the file being uploaded
+  protected sharing = signal<number | null>(null); // the row whose sharing is being changed
   protected dragging = signal(false);
   protected errors = signal<string[]>([]);
   protected loaded = signal(false);
@@ -401,7 +389,7 @@ export class Attachments {
   }
 
   /** Delete a file — or a DICOM study, all its images. */
-  protected async remove(row: FileRow): Promise<void> {
+  protected async remove(row: FileRow<Attachment>): Promise<void> {
     const a = row.first;
     const many = row.study && row.files.length > 1;
     const ok = await this.dialog.confirm({
@@ -421,8 +409,34 @@ export class Attachments {
     }
   }
 
+  /**
+   * Share a file with the animal's owner, or stop: the tick is the only thing
+   * that puts a file in the owners' portal, so it says plainly what it has
+   * done rather than only changing colour.
+   *
+   * A DICOM study is one row and many images, and goes in one request — the
+   * reader shares the study they are looking at.
+   */
+  protected async share(row: FileRow<Attachment>, shared: boolean): Promise<void> {
+    this.sharing.set(row.first.id);
+    this.errors.set([]);
+    try {
+      const r = await this.api.post<{ message: string; shared: boolean }>(
+        `patients/${encodeURIComponent(this.patientId())}/attachments/share`,
+        { ids: row.files.map(f => f.id), shared });
+      this.flash.next(r.message);
+      const touched = new Set(row.files.map(f => f.id));
+      const at = new Date().toISOString().slice(0, 19).replace('T', ' ');
+      this.files.update(files => files.map(f => touched.has(f.id) ? { ...f, shared_at: shared ? at : null } : f));
+    } catch (e) {
+      this.errors.set(apiErrors(e));
+    } finally {
+      this.sharing.set(null);
+    }
+  }
+
   /** The viewer with the study's images, returning here. */
-  protected viewerParams(row: FileRow): Record<string, string> {
+  protected viewerParams(row: FileRow<Attachment>): Record<string, string> {
     return { files: row.files.map(f => f.id).join(','), return: this.router.url };
   }
 

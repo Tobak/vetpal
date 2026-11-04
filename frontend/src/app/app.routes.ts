@@ -31,6 +31,12 @@ export const routes: Routes = [
   // vet sent them: public, since they have no account here, and the token in the
   // address is the whole of it.
   { path: 'confirm-email/:token', loadComponent: () => import('./pages/confirm-email-page').then(m => m.ConfirmEmailPage), title: 'VetPal' },
+  // The owners' portal: an animal's owner reading their own pets' records, at
+  // every clinic that lists their email address. Outside the guarded shell
+  // below, because its reader is in no clinic and has none of the table
+  // definitions; its own session, its own top, and lazy, so none of it is in
+  // the bundle a clinic loads.
+  { path: 'portal', loadChildren: () => import('./portal/portal.routes').then(m => m.PORTAL_ROUTES) },
   // Someone a clinic has asked to work in it, out of the message it sent them:
   // public, since the account is what the link is for, and the token is the
   // whole of it. They are signed in once they have filled the form in.
