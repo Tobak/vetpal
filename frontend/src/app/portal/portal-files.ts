@@ -2,8 +2,10 @@ import { Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { I18n } from '../core/i18n';
 import { Lightbox } from '../core/lightbox';
+import { SaveFiles, savedFileName } from '../core/save-files';
 import { FileRow, fileRows } from '../shared/file-rows';
 import { Icon } from '../shared/icons';
+import { SavingFiles } from '../shared/saving-files';
 import { fileSize } from '../shared/sizes';
 import { PortalFile, fileUrl, longDate } from './portal-data';
 
@@ -23,9 +25,11 @@ import { PortalFile, fileUrl, longDate } from './portal-data';
  */
 @Component({
   selector: 'app-portal-files',
-  imports: [Icon, RouterLink],
+  imports: [Icon, RouterLink, SavingFiles],
   template: `
     @if (rows().length) {
+      <!-- A study's images being written into the chosen folder, one by one. -->
+      <app-saving-files />
       <div class="data-table table-responsive">
         <table class="table table-sm table-hover align-middle">
           <thead>
@@ -75,6 +79,13 @@ import { PortalFile, fileUrl, longDate } from './portal-data';
                     <a class="icon-btn" [href]="url(f) + '?download=1'" [attr.download]="f.original_name"
                        [title]="i18n.t('Download') + ' · ' + f.original_name"
                        [attr.aria-label]="i18n.t('Download') + ' ' + f.title"><app-icon name="download" /></a>
+                  } @else {
+                    <!-- A study is many images: they go into a folder the reader
+                         chooses, exactly as the clinic saves its own. -->
+                    <button type="button" class="icon-btn" [disabled]="!!save.what()"
+                            [title]="i18n.t('Save the %d images in a folder', r.files.length)"
+                            [attr.aria-label]="i18n.t('Save the %d images in a folder', r.files.length) + ' · ' + f.title"
+                            (click)="download(r)"><app-icon name="download-folder" /></button>
                   }
                 </td>
               </tr>
@@ -91,6 +102,8 @@ export class PortalFiles {
   protected i18n = inject(I18n);
   private lightbox = inject(Lightbox);
   private router = inject(Router);
+  /** Saving a study's images into a folder the reader chooses. */
+  protected save = inject(SaveFiles);
 
   readonly files = input.required<PortalFile[]>();
   /** The names of the kinds, in English as the server hands them; translated here. */
@@ -115,6 +128,15 @@ export class PortalFiles {
   /** The file, through the portal's own logged-in route (never a public address). */
   protected url(file: PortalFile): string {
     return fileUrl(file.id);
+  }
+
+  /**
+   * A study's images, saved into a folder the reader chooses — the same button
+   * the clinic has on its own list (core/save-files.ts), reading the bytes
+   * through the portal's own address.
+   */
+  protected async download(row: FileRow<PortalFile>): Promise<void> {
+    await this.save.save(row.files.map(f => ({ url: this.url(f), name: savedFileName(f.original_name, f.mime) })), row.first.title);
   }
 
   /** The viewer with the study's images, coming back to this page. */

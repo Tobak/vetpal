@@ -13,6 +13,12 @@ import { Component, input } from '@angular/core';
           <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/>
         }
         @case ('download') { <path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/> }
+        @case ('download-folder') {
+          <!-- Several files saved into a folder the reader chooses (a DICOM
+               study's images): the download arrow, inside the folder. -->
+          <path d="M3 6h5l2 2.5h11V19a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6z"/>
+          <path d="M12 10.5v5"/><path d="M9.5 13l2.5 2.5 2.5-2.5"/>
+        }
         @case ('chart') { <path d="M4 4v16h16"/><path d="M7 15l4-4 3 3 5-6"/> }
         @case ('copy') { <rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/> }
         @case ('check') { <path d="M5 12l5 5 9-10"/> }
@@ -48,7 +54,7 @@ import { Component, input } from '@angular/core';
   `,
 })
 export class Icon {
-  readonly name = input.required<'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'close' | 'chart' | 'user' | 'copy' | 'check' | 'alert' | 'sms' | 'email' | 'share' | 'shared'>();
+  readonly name = input.required<'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'download-folder' | 'close' | 'chart' | 'user' | 'copy' | 'check' | 'alert' | 'sms' | 'email' | 'share' | 'shared'>();
 }
 
 /** Loading indicator: two circular arrows, spinning (animation in styles.css: .spin-arrows). */

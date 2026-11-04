@@ -8,9 +8,11 @@ import { Dialog } from '../core/dialog';
 import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Lightbox } from '../core/lightbox';
+import { SaveFiles, savedFileName } from '../core/save-files';
 import { DatePicker } from './date-picker';
 import { FileRow, fileRows } from './file-rows';
 import { Icon } from './icons';
+import { SavingFiles } from './saving-files';
 
 export interface Attachment {
   id: number;
@@ -77,7 +79,7 @@ export function attachmentUrl(id: number): string {
  */
 @Component({
   selector: 'app-attachments',
-  imports: [RouterLink, DatePicker, Icon],
+  imports: [RouterLink, DatePicker, Icon, SavingFiles],
   template: `
     @if (errors().length) {
       <div class="alert alert-danger py-2">
@@ -137,6 +139,9 @@ export function attachmentUrl(id: number): string {
                               : i18n.t("Skipped %d files that can't be attached.", skipped()) }}
       </div>
     }
+
+    <!-- A study's images being written into the chosen folder, one by one. -->
+    <app-saving-files />
 
     @if (loaded()) {
       <div class="data-table table-responsive mt-2">
@@ -199,6 +204,13 @@ export function attachmentUrl(id: number): string {
                     <!-- Saved under its original name (the title opens it instead). -->
                     <a class="icon-btn" [href]="url(a) + '?download=1'" [attr.download]="a.original_name"
                        [title]="i18n.t('Download') + ' · ' + a.original_name" [attr.aria-label]="i18n.t('Download') + ' ' + a.title"><app-icon name="download" /></a>
+                  } @else {
+                    <!-- A study is many images: they go into a folder the reader
+                         chooses, each under its own name (core/save-files.ts). -->
+                    <button type="button" class="icon-btn" [disabled]="!!save.what()"
+                            [title]="i18n.t('Save the %d images in a folder', r.files.length)"
+                            [attr.aria-label]="i18n.t('Save the %d images in a folder', r.files.length) + ' · ' + a.title"
+                            (click)="download(r)"><app-icon name="download-folder" /></button>
                   }
                   <button type="button" class="icon-btn danger" [title]="i18n.t('Delete')" [attr.aria-label]="i18n.t('Delete') + ' ' + a.title"
                           (click)="remove(r)"><app-icon name="delete" /></button>
@@ -220,6 +232,8 @@ export class Attachments {
   private dialog = inject(Dialog);
   private lightbox = inject(Lightbox);
   private router = inject(Router);
+  /** Saving a study's images into a folder the reader chooses. */
+  protected save = inject(SaveFiles);
 
   readonly patientId = input.required<string>();
   /** Only this visit's files (and new ones are tied to it). */
@@ -433,6 +447,15 @@ export class Attachments {
     } finally {
       this.sharing.set(null);
     }
+  }
+
+  /**
+   * A study's images, saved into a folder the reader chooses — the download
+   * button of a row that is many files. They keep their own names, with .dcm
+   * added where an export folder left it off (core/save-files.ts).
+   */
+  protected async download(row: FileRow<Attachment>): Promise<void> {
+    await this.save.save(row.files.map(f => ({ url: this.url(f), name: savedFileName(f.original_name, f.mime) })), row.first.title);
   }
 
   /** The viewer with the study's images, returning here. */

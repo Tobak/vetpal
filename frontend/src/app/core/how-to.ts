@@ -167,6 +167,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Pictures open in a viewer with a download button; PDFs open in a new tab.',
         'DICOM images from the X-ray or ultrasound machine: drop the .dcm files, or click Choose a DICOM folder and pick the exported folder — other files in it are skipped.',
         'A study shows as one row with a DICOM badge. Click its title to open it in the viewer.',
+        'A whole study is saved with the folder arrow on its row: you choose a folder on your computer and every image is written into it under its own name — to burn on a disc or to send on to a specialist. A single file has the plain arrow instead. Firefox and Safari can\'t ask for a folder, so there the images go to the browser\'s own downloads folder, which it says before it starts.',
         'In the viewer: Contrast (drag up/down for brightness, left/right for contrast) and Move, then + / − or the mouse wheel to zoom, Fit to screen, Invert and Reset. The numbers on the left change image, ← → step through the frames of a loop (▶ plays it), Esc closes.',
         'Measuring and marking: Measure (drag between two points — in mm when the image records its size, otherwise in pixels), Angle (three clicks: one arm, the corner, the other arm — for a tibial plateau angle or a spinal reading), Ellipse (the values inside it), and Arrow and Note to point something out. What you draw stays on that image while the viewer is open.',
         'The ? button, top right, opens the instructions over the image: every tool, what to drag and its key (W contrast, M move, D measure, G angle, Y ellipse, J arrow, T note). Esc closes the panel first, then the viewer.',
@@ -174,7 +175,10 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       tips: ['Images in JPEG 2000 or JPEG-LS can\'t be shown yet: the viewer says so and offers the file to download.',
         'The share button on a file\'s row shows it to the animal\'s owner in the owners\' portal, and pressing it again takes it back. Nothing is shown to an owner until it is pressed.',
       ],
-      shots: [{ name: 'viewer', caption: 'The DICOM viewer with a measurement (example image).' }],
+      shots: [
+        { name: 'save-study', caption: 'Saving a whole study: the folder arrow on its row.' },
+        { name: 'viewer', caption: 'The DICOM viewer with a measurement (example image).' },
+      ],
     },
     {
       id: 'reminders', title: 'Reminders',
@@ -230,7 +234,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'An animal\'s page carries what is coming (appointments, and the reminders it is due), the visits with the reason, the diagnosis and the treatment, and the documents you have shared.',
         'To share a document, open the patient\'s card, go to Files and press the share button on its row. It turns green: from then on the owner can read that file. Press it again and it leaves the portal.',
         'A DICOM study is one row and many images: sharing it shares the whole study, and the owner opens it in the same viewer you use — the images, the contrast and the measurements, in their own browser.',
-        'They read a shared file the way you read your own: a picture opens over the page, an X-ray or scan opens in the viewer, anything else opens in a new tab, and the arrow beside it saves the file.',
+        'They read a shared file the way you read your own: a picture opens over the page, an X-ray or scan opens in the viewer, anything else opens in a new tab, and the arrow beside it saves the file — a study\'s images into a folder they choose, as you save your own.',
         'My details, in the portal\'s own menu, is all an owner has: their name, the language they read in, their password, and closing their way in. Their email is shown and cannot be changed there — it is what you have on their card.',
       ],
       tips: [
@@ -524,6 +528,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Οι φωτογραφίες ανοίγουν σε προβολή με κουμπί λήψης· τα PDF σε νέα καρτέλα.',
         'Εικόνες DICOM από το ακτινολογικό ή τον υπέρηχο: αφήστε τα αρχεία .dcm, ή πατήστε Επιλογή φακέλου DICOM και διαλέξτε τον φάκελο εξαγωγής — τα άλλα αρχεία του παραλείπονται.',
         'Μια μελέτη εμφανίζεται ως μία γραμμή με την ένδειξη DICOM. Κάντε κλικ στον τίτλο για να ανοίξει στο πρόγραμμα προβολής.',
+        'Ολόκληρη η μελέτη αποθηκεύεται με το βελάκι φακέλου στη γραμμή της: διαλέγετε φάκελο στον υπολογιστή σας και κάθε εικόνα γράφεται μέσα του με το δικό της όνομα — για να γραφτούν σε δίσκο ή να σταλούν σε ειδικό. Ένα μεμονωμένο αρχείο έχει στη θέση του το απλό βελάκι. Ο Firefox και ο Safari δεν μπορούν να ζητήσουν φάκελο, οπότε εκεί οι εικόνες πηγαίνουν στον φάκελο λήψεων του προγράμματος περιήγησης, κάτι που λέγεται πριν ξεκινήσει.',
         'Στο πρόγραμμα προβολής: Αντίθεση (σύρετε πάνω/κάτω για φωτεινότητα, αριστερά/δεξιά για αντίθεση) και Μετακίνηση, μετά + / − ή ροδέλα για μεγέθυνση, Προσαρμογή στην οθόνη, Αντιστροφή και Επαναφορά. Οι αριθμοί αριστερά αλλάζουν εικόνα, τα ← → περνούν τα καρέ (το ▶ τα παίζει), το Esc κλείνει.',
         'Μετρήσεις και σημάνσεις: Μέτρηση (σύρετε από σημείο σε σημείο — σε mm όταν η εικόνα έχει το μέγεθός της, αλλιώς σε pixel), Γωνία (τρία κλικ: ο ένας βραχίονας, η κορυφή, ο άλλος βραχίονας — για γωνία κνημιαίου πλατώ ή σπονδυλική μέτρηση), Έλλειψη (οι τιμές μέσα της), και Βέλος και Σημείωση για να δείξετε κάτι. Ό,τι σχεδιάσετε μένει σε εκείνη την εικόνα όσο είναι ανοιχτό το πρόγραμμα προβολής.',
         'Το κουμπί ? επάνω δεξιά ανοίγει τις οδηγίες πάνω από την εικόνα: κάθε εργαλείο, τι να σύρετε και το πλήκτρο του (W αντίθεση, M μετακίνηση, D μέτρηση, G γωνία, Y έλλειψη, J βέλος, T σημείωση). Το Esc κλείνει πρώτα τις οδηγίες και μετά το πρόγραμμα προβολής.',
@@ -531,7 +536,10 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       tips: ['Εικόνες σε JPEG 2000 ή JPEG-LS δεν εμφανίζονται ακόμη: το πρόγραμμα το αναφέρει και προσφέρει λήψη του αρχείου.',
         'Το κουμπί κοινοποίησης στη γραμμή ενός αρχείου το δείχνει στον ιδιοκτήτη του ζώου, στη σελίδα των ιδιοκτητών· πατώντας το ξανά το αποσύρετε. Τίποτα δεν φαίνεται σε ιδιοκτήτη αν δεν πατηθεί.',
       ],
-      shots: [{ name: 'viewer', caption: 'Το πρόγραμμα προβολής DICOM με μια μέτρηση (εικόνα παραδείγματος).' }],
+      shots: [
+        { name: 'save-study', caption: 'Αποθήκευση ολόκληρης μελέτης: το βελάκι φακέλου στη γραμμή της.' },
+        { name: 'viewer', caption: 'Το πρόγραμμα προβολής DICOM με μια μέτρηση (εικόνα παραδείγματος).' },
+      ],
     },
     {
       id: 'reminders', title: 'Υπενθυμίσεις',
@@ -587,7 +595,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Η σελίδα ενός ζώου έχει όσα έρχονται (ραντεβού και υπενθυμίσεις που του αναλογούν), τις επισκέψεις με την αιτία, τη διάγνωση και την αντιμετώπιση, και τα αρχεία που του έχετε κοινοποιήσει.',
         'Για να κοινοποιήσετε ένα αρχείο, ανοίξτε την καρτέλα του ασθενή, πηγαίνετε στα Αρχεία και πατήστε το κουμπί κοινοποίησης στη γραμμή του. Γίνεται πράσινο: από εκείνη τη στιγμή ο ιδιοκτήτης μπορεί να το διαβάσει. Πατήστε το ξανά και φεύγει από τη σελίδα του.',
         'Μια μελέτη DICOM είναι μία γραμμή και πολλές εικόνες: η κοινοποίηση αφορά όλη τη μελέτη και ο ιδιοκτήτης την ανοίγει στον ίδιο προβολέα που χρησιμοποιείτε κι εσείς — εικόνες, αντίθεση και μετρήσεις, στο δικό του πρόγραμμα περιήγησης.',
-        'Διαβάζει ένα κοινοποιημένο αρχείο όπως διαβάζετε κι εσείς τα δικά σας: μια φωτογραφία ανοίγει πάνω από τη σελίδα, μια ακτινογραφία ή τομογραφία στον προβολέα, οτιδήποτε άλλο σε νέα καρτέλα, και το βελάκι δίπλα του το αποθηκεύει.',
+        'Διαβάζει ένα κοινοποιημένο αρχείο όπως διαβάζετε κι εσείς τα δικά σας: μια φωτογραφία ανοίγει πάνω από τη σελίδα, μια ακτινογραφία ή τομογραφία στον προβολέα, οτιδήποτε άλλο σε νέα καρτέλα, και το βελάκι δίπλα του το αποθηκεύει· τις εικόνες μιας μελέτης σε φάκελο που διαλέγει ο ίδιος, όπως αποθηκεύετε κι εσείς τις δικές σας.',
         'Τα στοιχεία μου, στο μενού της σελίδας, είναι όλα όσα έχει ένας ιδιοκτήτης: το όνομά του, τη γλώσσα που διαβάζει, τον κωδικό του και το κλείσιμο της πρόσβασής του. Το email του εμφανίζεται και δεν αλλάζει από εκεί — είναι αυτό που έχετε εσείς στην καρτέλα του.',
       ],
       tips: [
@@ -881,6 +889,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Las fotos se abren en un visor con botón de descarga; los PDF en una pestaña nueva.',
         'Imágenes DICOM del equipo de rayos X o ecografía: suelte los archivos .dcm, o pulse Elegir una carpeta DICOM y elija la carpeta exportada; los demás archivos se omiten.',
         'Un estudio aparece como una fila con la etiqueta DICOM. Haga clic en el título para abrirlo en el visor.',
+        'Un estudio completo se guarda con la flecha de carpeta de su fila: elija una carpeta en su ordenador y cada imagen se escribe en ella con su propio nombre — para grabarlas en un disco o enviarlas a un especialista. Un archivo suelto tiene en su lugar la flecha sencilla. Firefox y Safari no pueden pedir una carpeta, así que allí las imágenes van a la carpeta de descargas del navegador, lo que se avisa antes de empezar.',
         'En el visor: Contraste (arrastre arriba/abajo para el brillo, izquierda/derecha para el contraste) y Mover, luego + / − o la rueda para el zoom, Ajustar a la pantalla, Invertir y Restablecer. Los números a la izquierda cambian de imagen, ← → pasan los fotogramas (▶ los reproduce), Esc cierra.',
         'Medir y marcar: Medir (arrastre entre dos puntos — en mm cuando la imagen indica su tamaño, si no en píxeles), Ángulo (tres clics: un brazo, el vértice, el otro brazo — para un ángulo de meseta tibial o una medición vertebral), Elipse (los valores de su interior), y Flecha y Nota para señalar algo. Lo que dibuje se queda en esa imagen mientras el visor esté abierto.',
         'El botón ?, arriba a la derecha, abre las instrucciones sobre la imagen: cada herramienta, qué arrastrar y su tecla (W contraste, M mover, D medir, G ángulo, Y elipse, J flecha, T nota). Esc cierra primero el panel y luego el visor.',
@@ -888,7 +897,10 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       tips: ['Las imágenes en JPEG 2000 o JPEG-LS aún no se pueden mostrar: el visor lo indica y ofrece descargar el archivo.',
         'El botón de compartir de la fila de un archivo lo muestra al propietario del animal, en la página de los propietarios; al pulsarlo otra vez se retira. Nada se muestra a un propietario hasta que se pulsa.',
       ],
-      shots: [{ name: 'viewer', caption: 'El visor DICOM con una medición (imagen de ejemplo).' }],
+      shots: [
+        { name: 'save-study', caption: 'Guardar un estudio completo: la flecha de carpeta de su fila.' },
+        { name: 'viewer', caption: 'El visor DICOM con una medición (imagen de ejemplo).' },
+      ],
     },
     {
       id: 'reminders', title: 'Recordatorios',
@@ -944,7 +956,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'La página de un animal recoge lo que viene (citas y los recordatorios que le tocan), las visitas con el motivo, el diagnóstico y el tratamiento, y los documentos que usted ha compartido.',
         'Para compartir un documento, abra la ficha del paciente, vaya a Archivos y pulse el botón de compartir de su fila. Se pone verde: desde ese momento el propietario puede leer ese archivo. Púlselo otra vez y sale de su página.',
         'Un estudio DICOM es una fila y muchas imágenes: compartirlo comparte todo el estudio, y el propietario lo abre en el mismo visor que usa usted — las imágenes, el contraste y las mediciones, en su propio navegador.',
-        'Lee un archivo compartido igual que lee usted los suyos: una foto se abre sobre la página, una radiografía o un TAC en el visor, cualquier otra cosa en una pestaña nueva, y la flecha de al lado guarda el archivo.',
+        'Lee un archivo compartido igual que lee usted los suyos: una foto se abre sobre la página, una radiografía o un TAC en el visor, cualquier otra cosa en una pestaña nueva, y la flecha de al lado guarda el archivo; las imágenes de un estudio, en una carpeta que él elige, igual que guarda usted las suyas.',
         'Mis datos, en el menú de la página, es todo lo que tiene un propietario: su nombre, el idioma en que lee, su contraseña y el cierre de su acceso. Su correo electrónico se muestra y no se cambia ahí — es el que usted tiene en su ficha.',
       ],
       tips: [
@@ -1238,6 +1250,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Le foto si aprono in un visualizzatore con il pulsante di download; i PDF in una nuova scheda.',
         'Immagini DICOM dall\'apparecchio radiologico o ecografico: trascini i file .dcm, o prema Scegli una cartella DICOM e scelga la cartella esportata; gli altri file vengono saltati.',
         'Uno studio appare come una riga con l\'etichetta DICOM. Faccia clic sul titolo per aprirlo nel visualizzatore.',
+        'Uno studio intero si salva con la freccia della cartella sulla sua riga: scelga una cartella sul suo computer e ogni immagine viene scritta al suo interno con il proprio nome — da masterizzare su un disco o da inviare a uno specialista. Un singolo file ha al suo posto la freccia semplice. Firefox e Safari non possono chiedere una cartella, quindi lì le immagini vanno nella cartella dei download del browser, cosa che viene detta prima di iniziare.',
         'Nel visualizzatore: Contrasto (trascini su/giù per la luminosità, sinistra/destra per il contrasto) e Sposta, poi + / − o la rotellina per lo zoom, Adatta allo schermo, Inverti e Ripristina. I numeri a sinistra cambiano immagine, ← → passano i fotogrammi (▶ li riproduce), Esc chiude.',
         'Misurare e segnare: Misura (trascini tra due punti — in mm quando l\'immagine ne indica la dimensione, altrimenti in pixel), Angolo (tre clic: un braccio, il vertice, l\'altro braccio — per un angolo del piatto tibiale o una misura vertebrale), Ellisse (i valori al suo interno), e Freccia e Nota per indicare qualcosa. Ciò che disegna resta su quell\'immagine finché il visualizzatore è aperto.',
         'Il pulsante ?, in alto a destra, apre le istruzioni sopra l\'immagine: ogni strumento, cosa trascinare e il suo tasto (W contrasto, M sposta, D misura, G angolo, Y ellisse, J freccia, T nota). Esc chiude prima il pannello e poi il visualizzatore.',
@@ -1245,7 +1258,10 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       tips: ['Le immagini in JPEG 2000 o JPEG-LS non si possono ancora mostrare: il visualizzatore lo indica e propone di scaricare il file.',
         'Il pulsante di condivisione sulla riga di un file lo mostra al proprietario dell\'animale, nella pagina dei proprietari; premendolo di nuovo lo ritira. Nulla è mostrato a un proprietario finché non viene premuto.',
       ],
-      shots: [{ name: 'viewer', caption: 'Il visualizzatore DICOM con una misura (immagine di esempio).' }],
+      shots: [
+        { name: 'save-study', caption: 'Salvare uno studio intero: la freccia della cartella sulla sua riga.' },
+        { name: 'viewer', caption: 'Il visualizzatore DICOM con una misura (immagine di esempio).' },
+      ],
     },
     {
       id: 'reminders', title: 'Promemoria',
@@ -1301,7 +1317,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'La pagina di un animale porta ciò che arriva (appuntamenti e i promemoria che lo riguardano), le visite con il motivo, la diagnosi e il trattamento, e i documenti che lei ha condiviso.',
         'Per condividere un documento, apra la scheda del paziente, vada su File e prema il pulsante di condivisione sulla sua riga. Diventa verde: da quel momento il proprietario può leggere quel file. Lo prema di nuovo e il file esce dalla sua pagina.',
         'Uno studio DICOM è una riga e molte immagini: condividerlo condivide tutto lo studio, e il proprietario lo apre nello stesso visualizzatore che usa lei — le immagini, il contrasto e le misure, nel suo browser.',
-        'Legge un file condiviso come lei legge i suoi: una foto si apre sopra la pagina, una radiografia o una TAC nel visualizzatore, tutto il resto in una nuova scheda, e la freccia accanto salva il file.',
+        'Legge un file condiviso come lei legge i suoi: una foto si apre sopra la pagina, una radiografia o una TAC nel visualizzatore, tutto il resto in una nuova scheda, e la freccia accanto salva il file; le immagini di uno studio in una cartella che sceglie lui, come lei salva le sue.',
         'I miei dati, nel menu della pagina, è tutto ciò che ha un proprietario: il suo nome, la lingua in cui legge, la sua password e la chiusura del suo accesso. La sua email è mostrata e non si cambia lì — è quella che lei ha sulla sua scheda.',
       ],
       tips: [

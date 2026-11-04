@@ -276,6 +276,31 @@ try {
     // pressing it would really show that file to that owner.
     await scrollTo(`document.querySelector('app-attachments .data-table')`);
     await sleep(300); await shot(name('portal-share'));
+    // Saving a whole study: the folder arrow on the row of a DICOM study, which
+    // is one row and many images. The button is hovered (so it is lit in the
+    // shot) and never pressed — pressing it opens the browser's own folder
+    // dialog, which nothing here could answer. Close up on the row itself: at
+    // the width of the page the arrow this step is about is a few pixels.
+    const saving = await evaluate(`(() => {
+      // The row's buttons are share (which carries aria-pressed), this one, and delete (.danger).
+      const b = [...document.querySelectorAll('app-attachments .row-actions button.icon-btn:not(.danger)')]
+        .find(x => !x.hasAttribute('aria-pressed'));
+      if (!b) return null;
+      const box = b.getBoundingClientRect();
+      const row = b.closest('tr').getBoundingClientRect();
+      const head = document.querySelector('app-attachments thead').getBoundingClientRect();
+      const table = document.querySelector('app-attachments .data-table').getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2,
+        clip: { x: Math.round(table.x) - 8, y: Math.round(head.top) - 8,
+          width: Math.round(table.width) + 16, height: Math.round(row.bottom - head.top) + 16 } };
+    })()`);
+    if (saving) {
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: saving.x, y: saving.y });
+      await sleep(400); await shot(name('save-study'), saving.clip);
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 }); // off the button again
+    } else {
+      console.log('    (no DICOM study of several images on this patient: save-study left out)');
+    }
     // The lists of related records, opened: a folded headline shows nothing of them.
     await openSection(lang === 'el' ? 'Ιατρικό ιστορικό' : 'Clinical History');
     await openAt(lang === 'el' ? 'Ραντεβού' : 'Appointments');
