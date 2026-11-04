@@ -66,6 +66,29 @@ class PortalAuthServiceTest extends TestCase
         });
     }
 
+    /**
+     * The owner is written to by whichever clinic saved their row, so the link
+     * can't come from the request: PORTAL_URL says where the portal is, and a
+     * clinic working on the developer's XAMPP sends the same address as the
+     * live site does.
+     */
+    public function test_the_link_points_at_the_portal_the_env_names(): void
+    {
+        Mail::fake();
+        config(['app.portal_url' => 'https://vetpal.net/portal', 'app.url' => 'http://localhost/vetpal/backend/public']);
+        $this->portalAccounts->shouldReceive('listed')->once()->andReturn(true);
+        $this->accounts->shouldReceive('byEmail')->once()->andReturn(null);
+        $this->accounts->shouldReceive('remember')->once();
+
+        $this->service->requestLink('maria@example.com');
+
+        Mail::assertSent(PortalPasswordLink::class, function (PortalPasswordLink $mail) {
+            $this->assertStringStartsWith('https://vetpal.net/portal/password/', $mail->link);
+
+            return true;
+        });
+    }
+
     public function test_nothing_goes_out_for_an_address_nobody_lists(): void
     {
         Mail::fake();

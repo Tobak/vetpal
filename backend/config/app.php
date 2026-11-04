@@ -69,6 +69,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The Owners' Portal
+    |--------------------------------------------------------------------------
+    |
+    | Where the animals' owners read their own pets, for the links they are
+    | emailed (App\Support\AppUrl::portal): "https://portal.vetpal.net", the
+    | portal's own name, which serves the portal at its root (the clinics' name
+    | serves it below /portal, and that address is as good: either opens).
+    | It is the one address that cannot be read off the request — the owner is
+    | written to by whichever clinic saved their row, and one working on the
+    | developer's XAMPP would otherwise send them a localhost link.
+    | Left empty, it is the "portal" page below the app's own base.
+    |
+    */
+
+    'portal_url' => env('PORTAL_URL', ''),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { CanActivateFn } from '@angular/router';
 import { Api } from './api';
 import { I18n, Lang } from './i18n';
+import { portalPage, portalRoute } from './portal-host';
 
 /** Whoever is signed in to the owners' portal — an animal's owner, in no clinic at all. */
 export interface PortalUser {
@@ -118,15 +119,21 @@ export class PortalAuth {
  */
 export function goToPortalLogin(params: Record<string, string> = {}): void {
   const query = new URLSearchParams(params).toString();
-  location.assign(new URL(`portal/login${query ? '?' + query : ''}`, document.baseURI).href);
+  location.assign(new URL(`${portalPage('login')}${query ? '?' + query : ''}`, document.baseURI).href);
 }
 
-/** The portal's pages: otherwise to its login page, then back here. */
+/**
+ * The portal's pages: otherwise to its login page, then back here. The page
+ * they were headed for is sent as the route table has it (portalRoute), since
+ * it travels through the backend's own form post, which answers in terms of
+ * /portal (LoginController::portalWanted) and not of the shorter address the
+ * portal's own name shows.
+ */
 export const portalGuard: CanActivateFn = async (_route, state) => {
   if (await inject(PortalAuth).check()) {
     return true;
   }
-  goToPortalLogin({ return: state.url });
+  goToPortalLogin({ return: portalRoute(state.url) });
 
   return false;
 };

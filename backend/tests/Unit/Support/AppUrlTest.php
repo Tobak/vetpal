@@ -52,6 +52,31 @@ class AppUrlTest extends TestCase
         $this->assertSame('https://vetpal.net/confirm-email/abc', AppUrl::page('/confirm-email/abc'));
     }
 
+    /**
+     * The owners' portal is read by nobody in the clinic, so the request can't
+     * say where it is: PORTAL_URL does, and a trailing slash on it is nobody's
+     * business but ours.
+     */
+    public function test_the_portal_is_where_the_configured_url_says(): void
+    {
+        $this->asking('http://localhost/vetpal/backend/public/api/records/owners');
+        config(['app.portal_url' => 'https://vetpal.net/portal']);
+        $this->assertSame('https://vetpal.net/portal', AppUrl::portal());
+        $this->assertSame('https://vetpal.net/portal/password/abc', AppUrl::portal('password/abc'));
+
+        config(['app.portal_url' => 'https://vetpal.net/portal/']);
+        $this->assertSame('https://vetpal.net/portal/password/abc', AppUrl::portal('/password/abc'));
+    }
+
+    /** Nothing set: the portal below the app's own base, worked out as every other page is. */
+    public function test_without_one_the_portal_is_a_page_of_the_app_like_any_other(): void
+    {
+        $this->asking('http://localhost/vetpal/backend/public/api/records/owners');
+        config(['app.portal_url' => '']);
+        $this->assertSame('http://localhost/vetpal/portal', AppUrl::portal());
+        $this->assertSame('http://localhost/vetpal/portal/password/abc', AppUrl::portal('password/abc'));
+    }
+
     /** The request being answered, as Apache hands it over. */
     private function asking(string $url): void
     {

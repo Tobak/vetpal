@@ -21,9 +21,21 @@ namespace App\Support;
  * With no such request to go by (a command, a test), APP_URL is read the same
  * way — it points at the API too — and APP_BASE below the host is the last
  * resort.
+ *
+ * The owners' **portal** is the one page that is not read by the clinic, and
+ * so the one address that cannot be worked out from the request: an owner is
+ * written to by whichever clinic saved their row, and a practice working on
+ * the developer's XAMPP (or on any address that is not the live one) would
+ * otherwise send them a link into a site they cannot reach. So PORTAL_URL
+ * (config `app.portal_url`) says where the portal is, once, for every message
+ * an owner is sent; left empty it is worked out as everything else here is,
+ * which is what keeps the tests and a local run honest.
  */
 final class AppUrl
 {
+    /** Where the owners' portal sits inside the app, when nothing says otherwise. */
+    public const PORTAL = 'portal';
+
     /** Where the pages of the app are served from, ending in a slash. */
     public static function base(): string
     {
@@ -43,5 +55,19 @@ final class AppUrl
     public static function page(string $path): string
     {
         return self::base().ltrim($path, '/');
+    }
+
+    /**
+     * The owners' portal, plus a page of it ("password/abc123…") — PORTAL_URL
+     * where one is set, else the portal below the app's own base.
+     */
+    public static function portal(string $path = ''): string
+    {
+        $set = trim((string) config('app.portal_url'));
+        $base = rtrim($set !== '' ? $set : self::page(self::PORTAL), '/');
+        $path = ltrim($path, '/');
+
+        // The portal itself is a page of its own, so it keeps no trailing slash either.
+        return $path === '' ? $base : $base.'/'.$path;
     }
 }

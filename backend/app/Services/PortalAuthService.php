@@ -56,11 +56,11 @@ class PortalAuthService
     /** How long a link is good for. Long enough for mail read at the weekend. */
     public const DAYS = 7;
 
-    /** The page of the app the link opens, which spends the token itself. */
-    public const PAGE = 'portal/password/';
-
-    /** The portal's own first page, for a message that carries no token. */
-    public const HOME = 'portal';
+    /**
+     * The page of the portal the link opens, which spends the token itself —
+     * below wherever the portal is (App\Support\AppUrl::portal, PORTAL_URL).
+     */
+    public const PAGE = 'password/';
 
     /** Where a session keeps the moment it began, so an older one can be turned away. */
     public const SINCE = 'portal_since';
@@ -130,7 +130,7 @@ class PortalAuthService
                 return;
             }
             Mail::to($address)->locale(OutgoingMail::language(null))
-                ->send(new PortalSignIn(address: $address, link: AppUrl::page(self::HOME)));
+                ->send(new PortalSignIn(address: $address, link: AppUrl::portal()));
         } catch (Throwable $e) {
             report($e);
         }
@@ -323,7 +323,7 @@ class PortalAuthService
         $exists = $this->accounts->byEmail($address) !== null;
         Mail::to($address)->locale(OutgoingMail::language(null))->send(new PortalPasswordLink(
             address: $address,
-            link: AppUrl::page(self::PAGE.$token),
+            link: AppUrl::portal(self::PAGE.$token),
             days: self::DAYS,
             exists: $exists,
         ));
