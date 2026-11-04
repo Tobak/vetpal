@@ -7,6 +7,15 @@
     <a class="btn btn-outline-secondary btn-sm" [routerLink]="[]" [queryParams]="nav().next"
        [title]="i18n.t('Next week')" [attr.aria-label]="i18n.t('Next week')">›</a>
   </nav>
+  <!-- The whole week, or the one day. Seven columns on a phone leave about
+       fifty pixels each, which no name and no reason fits in, so a narrow
+       screen opens on the day by itself until this says otherwise. -->
+  <nav class="btn-group" [attr.aria-label]="i18n.t('Week')">
+    <a class="btn btn-outline-secondary btn-sm" [class.active]="view() === 'week'" [attr.aria-current]="view() === 'week' ? 'true' : null"
+       [routerLink]="[]" [queryParams]="{ view: 'week' }" queryParamsHandling="merge">{{ i18n.t('Week') }}</a>
+    <a class="btn btn-outline-secondary btn-sm" [class.active]="view() === 'day'" [attr.aria-current]="view() === 'day' ? 'true' : null"
+       [routerLink]="[]" [queryParams]="{ view: 'day' }" queryParamsHandling="merge">{{ i18n.t('Day') }}</a>
+  </nav>
   <div class="cal-filter d-flex flex-wrap gap-2">
     <!-- Any date: the backend shows the week (Monday–Sunday) that contains it. -->
     <app-date-picker [small]="true" [required]="true" [value]="pickerValue()" [ariaLabel]="i18n.t('Go to date')"
@@ -35,7 +44,7 @@
 <!-- No grid (day headings, lines) until this week's appointments have arrived. -->
 @if (ready()) {
 <div class="cal-scroll" appTopScroll>
-  <div class="cal">
+  <div class="cal" [class.one-day]="view() === 'day'">
     <div class="cal-corner"></div>
     @for (d of grid(); track d.date) {
       <div class="cal-dayname" [class.today]="d.date === today">
@@ -98,6 +107,12 @@
   </div>
 </div>
 }
+<!-- Booking the slot that was clicked, over the week rather than instead of it. -->
+@if (booking(); as slot) {
+  <app-quick-appointment [date]="slot.date" [time]="slot.time" [vets]="vets()" [rooms]="rooms()"
+                         [forVet]="vet()" [forRoom]="room()"
+                         (booked)="bookedOne($event)" (details)="bookInFull($event)" (closed)="booking.set(null)" />
+}
 @if (noAppointments()) {
-  <p class="muted mt-2">{{ i18n.t('No appointments this week.') }}</p>
+  <p class="muted mt-2">{{ view() === 'day' ? i18n.t('No appointments on this day.') : i18n.t('No appointments this week.') }}</p>
 }

@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, model, signal, untracked } from '@angular/core';
+import { Component, effect, inject, input, model, output, signal, untracked } from '@angular/core';
 import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
 import { Meta, Option } from '../core/meta';
@@ -58,6 +58,14 @@ export class VisitMaterials {
   /** The saved visit whose uses to load; null for a new one. */
   readonly recordId = input<string | null>(null);
   readonly rows = model<MaterialRow[]>([]);
+  /**
+   * The rows as they were **stored**, said once they are here. The card holding
+   * this form has to know what the visit used before anybody touched it, or it
+   * cannot tell a material added by the reader from one that was always there —
+   * and asking «leave without saving?» over the rows we loaded ourselves would
+   * be a question about nothing.
+   */
+  readonly loaded = output<MaterialRow[]>();
   protected products = signal<Option[]>([]);
   protected batches = signal<Option[]>([]);
 
@@ -73,12 +81,15 @@ export class VisitMaterials {
   private async load(id: string | null): Promise<void> {
     if (!id) {
       this.rows.set([]);
+      this.loaded.emit([]);
       return;
     }
     const r = await this.api.get<{ data: Record<string, string | number | null>[] }>('records/stock_usage', { record_id: id, limit: 100, sort: 'usage_id' }, true);
-    this.rows.set(r.data.map(u => ({
+    const rows = r.data.map(u => ({
       usage_id: String(u['usage_id']), product_id: str(u['product_id']), batch_id: str(u['batch_id']), quantity: str(u['quantity']),
-    })));
+    }));
+    this.rows.set(rows);
+    this.loaded.emit(rows);
   }
 
   protected add(): void {

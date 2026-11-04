@@ -18,6 +18,19 @@
 .form-control, .form-select { background-color: var(--card); }
 .form-control[readonly], .form-control:disabled, .form-select:disabled { background-color: var(--bg); }
 .form-control:focus, .form-select:focus { border-color: #8fc0b5; box-shadow: 0 0 0 .2rem rgba(47, 125, 109, .2); }
+/* A field the card itself refused (pages/edit-page.ts validate()): the box is
+   outlined and the reason sits under it, in the clinic's own language. Not
+   Bootstrap's .is-invalid, which draws its mark as a data: URI background the
+   CSP has no reason to allow — the colour is the app's own --danger either way.
+   The class is on the field's column, so one rule covers every kind of box,
+   the combobox's input included. */
+.field-bad .form-control, .field-bad .form-select, .field-bad .combo input { border-color: var(--danger); }
+.field-bad .form-control:focus, .field-bad .form-select:focus, .field-bad .combo input:focus {
+  border-color: var(--danger); box-shadow: 0 0 0 .2rem rgba(192, 57, 43, .2);
+}
+.field-error { margin-top: .25rem; font-size: .875em; color: var(--danger); font-weight: 600; }
+/* An empty list offers the way to start it, instead of saying only that it is empty. */
+.list-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .5rem 0; }
 .muted { color: var(--muted); }
 /* Links are bold instead of underlined; link-built blocks (buttons, menus, calendar cards,
    counters) keep their own weight. */
@@ -47,6 +60,22 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 }
 .nav-sep { width: 1px; background: var(--line); margin: .35rem .4rem; }
 .lang-switch { position: relative; }
+/* One box for the whole clinic (shared/global-search.ts): a button in the bar,
+   and a panel over the page. Near the top rather than in the middle of the
+   screen — it is a way in, so it stands where the reader is already looking,
+   and the answers grow downwards into the page instead of pushing the box
+   about. The backdrop and the panel's own shadow are the dialog's, which is
+   what every other thing drawn over a page here looks like. */
+.search-open { display: inline-flex; align-items: center; padding: .2rem .45rem; }
+.search-backdrop { align-items: flex-start; padding-top: 4.5rem; }
+.search-palette { width: min(34rem, 100%); padding: .75rem; border-radius: 14px; background: var(--card); box-shadow: 0 18px 48px rgba(29, 35, 48, .28); }
+.search-hits { list-style: none; margin: .5rem 0 0; padding: 0; max-height: min(60vh, 24rem); overflow-y: auto; }
+.search-hit { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; padding: .45rem .6rem; border-radius: 8px; color: var(--fg); }
+/* The one the arrow keys are on reads like a hovered one: there is only ever one of either. */
+.search-hit:hover, .search-hit:focus-visible, .search-hit.active { background: var(--accent-soft); }
+.search-hit-label { overflow-wrap: anywhere; }
+.search-hit small { flex: none; font-weight: 400; }
+.search-none { padding: .5rem .6rem; font-size: .9rem; }
 /* Messages — server replies, errors, warnings: a card in the app's style with a coloured
    edge and a round ✓ / ! mark (restyles Bootstrap's .alert everywhere). */
 .alert { --kind: var(--accent); position: relative; padding: .7rem 1rem .7rem 2.9rem; border: 1px solid var(--line); border-left: 4px solid var(--kind); border-radius: 10px; background: var(--card); color: var(--fg); box-shadow: 0 2px 8px rgba(29, 35, 48, .07); }
@@ -76,7 +105,17 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 .dialog-choices .form-check-input { flex: none; float: none; margin: 0; width: 1.3rem; height: 1.3rem; border: 2px solid var(--muted); cursor: pointer; }
 .dialog-choices .form-check-input:checked { border-color: var(--accent); background-color: var(--accent); }
 .dialog-choices .form-check-label { margin-left: .55rem; cursor: pointer; }
-.dialog-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: .5rem; margin-top: .9rem; }
+.dialog-actions { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: .5rem; margin-top: .9rem; }
+/* Booking from a calendar slot (shared/quick-appointment.ts): the dialog's own
+   card, without the round mark a confirmation carries — this one asks for
+   something rather than about something, so the boxes start at the left edge. */
+.quick-book { grid-template-columns: minmax(0, 1fr); width: min(28rem, 100%); }
+.quick-fields { display: flex; flex-direction: column; gap: .6rem; }
+.quick-book .dialog-text h2 { margin-top: 0; }
+/* Links are bold and never underlined, and a link-looking button is no
+   exception — Bootstrap underlines .btn-link, hover included. On one line too:
+   wrapped over two it reads as two things to press. */
+.quick-more, .quick-more:hover, .quick-more:focus { font-weight: 600; text-decoration: none; white-space: nowrap; }
 .update-bar { display: flex; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--accent); color: #fff; font-size: .9rem; }
 /* An administrator is viewing another account ("log in as"): a standing reminder with the way back. */
 /* Inside .app-top, which is what sticks: the bar only has to look like a bar. */
@@ -379,6 +418,13 @@ th.sorted > a { color: var(--fg); }
    in the pill either way — the colour is only there to be read at a glance. */
 .tag.Male { background: #e8ecfa; }
 .tag.Female { background: #fce8f1; }
+/* A list already on screen being asked a second question — a search, a sort,
+   another page: a small mark over the end of its column titles, where there is
+   nothing to cover, instead of the page's own loading screen, which blocks
+   every click on the rows underneath it for as long as it is up. */
+.table-live { position: relative; }
+.table-busy { position: absolute; z-index: 2; top: .3rem; right: .5rem; display: flex; align-items: center; padding: .2rem; border-radius: 999px; background: var(--card); box-shadow: 0 1px 6px rgba(29, 35, 48, .2); }
+.table-busy .spin-arrows { width: 1rem; height: 1rem; }
 .lazy { text-align: center; padding: .75rem; }
 .filter { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: .4rem .8rem; display: inline-flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
 .filter .clear { color: var(--muted); text-decoration: none; margin-left: .5rem; }
@@ -430,8 +476,15 @@ th.sorted > a { color: var(--fg); }
 /* --slot-h is the height of one half-hour row: tall enough for a 30-minute
    block to show its time, patient and reason. */
 .cal { --slot-h: 48px; display: grid; grid-template-columns: 3.25rem repeat(7, minmax(0, 1fr)); }
+/* One day instead of the week: the hours keep their gutter and the day takes
+   the rest, which is the whole of the difference between the two views. */
+.cal.one-day { grid-template-columns: 3.25rem minmax(0, 1fr); }
 @media (max-width: 767.98px) {
   .cal { --slot-h: 64px; grid-template-columns: 2.5rem repeat(7, minmax(0, 1fr)); }
+  .cal.one-day { grid-template-columns: 2.5rem minmax(0, 1fr); }
+  /* A day has room for what a week on a phone has not: the hour and the reason. */
+  .cal.one-day .cal-event { font-size: .75rem; }
+  .cal.one-day .cal-event time { display: inline; }
   .cal-dayname { padding: .3rem .2rem; font-size: .7rem; text-align: center; }
   .cal-dayname strong { display: block; }
   .cal-hour { padding: 0 .2rem; font-size: .65rem; }

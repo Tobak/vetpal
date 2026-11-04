@@ -43,8 +43,26 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Appointments are read on the Calendar, and visits (clinical history) and medications are opened from their patient, so none of the three is in the menu. Each also has a list of its own on the patient\'s card.',
         'Each account is a clinic of its own: no other account can see or change its records or files. A new one is made with Create an account on the sign-in page, and starts empty but for the standard species and breeds.',
         'Your name at the top right opens your Profile: change your name, your email (with your current password), your password — which signs you out on every other device — and the language VetPal opens in wherever you sign in.',
+        'Nothing you type is lost by accident: leaving a record you have filled in without saving asks you first, and if a save is refused the card opens the part the field is in, outlines it and says what is wrong under it.',
       ],
       shots: [{ name: 'dashboard', caption: 'The dashboard: record counts, notifications, stock alerts and upcoming appointments.' }],
+    },
+    {
+      id: 'search', title: 'Finding a record',
+      intro: 'One box searches the whole clinic: the pets, their owners, the appointments and the materials at once, so you never have to open the right list first.',
+      steps: [
+        'Press the magnifier beside the VetPal name, or type / anywhere in the app (Ctrl+K works too), and Search everything… opens over the page.',
+        'Type at least two letters: a pet\'s or an owner\'s name, a phone number, or a record\'s code (P001). Each answer says what kind of record it is, and a pet says whose it is — «Λούνα — Μαρία Παπαδοπούλου».',
+        'Click an answer, or walk the list with ↑ ↓ and press Enter, to open its card. Cancel on that card brings you back to the page you were on.',
+        'Esc closes the box.',
+      ],
+      tips: [
+        'It looks in the same columns the lists show, so an owner is found by their name, their mobile or their code. A note written inside a visit is read on that record\'s own card, not here.',
+        'It shows a few of each kind, being a way in rather than a list. For everything of one kind — sorted, filtered or printed — open that list from the menu and use the search box on it.',
+        'An owner\'s surname finds their pets as well as the owner, because a patient\'s list shows whose it is.',
+      ],
+      // `search` is a recipe in scripts/how-to-shots.mjs waiting to be run.
+      shots: [],
     },
     {
       id: 'dashboard', title: 'The dashboard',
@@ -64,7 +82,8 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       intro: 'Book, move and resize appointments on the weekly calendar.',
       steps: [
         'Open Calendar. Use ‹ Today › or the date box to change week, and the vet list to see one vet only.',
-        'Click an empty slot to book an appointment at that time, or use + New appointment.',
+        'Week and Day, beside ‹ Today ›: Week shows the seven days, Day shows the one you are on, and ‹ › then step a day at a time. On a phone or a narrow window the calendar opens on the day by itself, where seven columns leave no room to read a name in; the choice stays in the address, so a link you share opens the same view.',
+        'Click an empty slot and a small box opens over the week for that day and hour: choose the patient (the owner and their phone show under it), write the reason, pick the vet and the room, and press Book — the calendar stays where it is and the appointment appears in it. The appointment lasts half an hour unless you give it an end time. More details… opens the full card instead, with what you have typed already in it; + New appointment goes straight there.',
         'In the form choose the patient (type part of its name or its owner\'s), the vet, the room, the times and the reason, then Save.',
         'Rooms: every appointment is in one. A clinic starts with a single room, so there is nothing to choose and nothing to see. Open Clinic ▸ Rooms to rename it — «Surgery», «Room 2» — or to add another; from then on the calendar gets a room list beside the vet one, every card says which room it is in, and a new appointment is offered the room you are looking at. In the Rooms list, Appointments beside a room opens the calendar on that room, and the room\'s own card has Open in Calendar for the same thing.',
         'Drag a scheduled appointment to move it; drag its bottom edge to make it longer or shorter.',
@@ -405,8 +424,25 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Τα ραντεβού διαβάζονται στο Ημερολόγιο, και οι επισκέψεις (ιατρικό ιστορικό) και η φαρμακευτική αγωγή ανοίγουν από τον ασθενή, γι\' αυτό κανένα από τα τρία δεν είναι στο μενού. Καθένα έχει και τη δική του λίστα στην καρτέλα του ασθενή.',
         'Κάθε λογαριασμός είναι ένα ξεχωριστό ιατρείο: κανένας άλλος λογαριασμός δεν βλέπει ούτε αλλάζει τις εγγραφές ή τα αρχεία του. Νέος λογαριασμός δημιουργείται με το Δημιουργήστε λογαριασμό στη σελίδα σύνδεσης και ξεκινά άδειος, με μόνο τα συνηθισμένα είδη και ράτσες.',
         'Το όνομά σας επάνω δεξιά ανοίγει το Προφίλ: αλλάξτε το όνομα, το email (με τον τρέχοντα κωδικό), τον κωδικό — που σας αποσυνδέει από κάθε άλλη συσκευή — και τη γλώσσα στην οποία ανοίγει το VetPal όπου κι αν συνδεθείτε.',
+        'Τίποτα από όσα γράφετε δεν χάνεται κατά λάθος: αν φύγετε από μια εγγραφή που συμπληρώσατε χωρίς να την αποθηκεύσετε, θα ερωτηθείτε πρώτα, και αν η αποθήκευση απορριφθεί η καρτέλα ανοίγει το μέρος όπου βρίσκεται το πεδίο, το επισημαίνει και λέει από κάτω τι φταίει.',
       ],
       shots: [{ name: 'dashboard', caption: 'Ο πίνακας ελέγχου: πλήθος εγγραφών, ειδοποιήσεις, απόθεμα και επερχόμενα ραντεβού.' }],
+    },
+    {
+      id: 'search', title: 'Εύρεση εγγραφής',
+      intro: 'Ένα πλαίσιο αναζητά σε όλο το ιατρείο: τα ζώα, τους ιδιοκτήτες τους, τα ραντεβού και τα υλικά μαζί, χωρίς να χρειάζεται να ανοίξετε πρώτα τη σωστή λίστα.',
+      steps: [
+        'Πατήστε τον μεγεθυντικό φακό δίπλα στο όνομα VetPal, ή γράψτε / οπουδήποτε στην εφαρμογή (και το Ctrl+K λειτουργεί): ανοίγει η Αναζήτηση σε όλα… πάνω από τη σελίδα.',
+        'Γράψτε τουλάχιστον δύο γράμματα: όνομα ζώου ή ιδιοκτήτη, τηλέφωνο, ή κωδικό εγγραφής (P001). Κάθε απάντηση λέει τι είδους εγγραφή είναι, και ένα ζώο λέει και σε ποιον ανήκει — «Λούνα — Μαρία Παπαδοπούλου».',
+        'Κάντε κλικ σε μια απάντηση, ή μετακινηθείτε με τα ↑ ↓ και πατήστε Enter, για να ανοίξει η καρτέλα της. Η Ακύρωση σε εκείνη την καρτέλα σας επιστρέφει στη σελίδα όπου ήσασταν.',
+        'Το Esc κλείνει το πλαίσιο.',
+      ],
+      tips: [
+        'Ψάχνει στις ίδιες στήλες που δείχνουν οι λίστες, άρα ένας ιδιοκτήτης βρίσκεται από το όνομα, το κινητό ή τον κωδικό του. Μια σημείωση γραμμένη μέσα σε μια επίσκεψη διαβάζεται στην καρτέλα εκείνης της εγγραφής, όχι εδώ.',
+        'Δείχνει λίγες από κάθε είδος, γιατί είναι τρόπος πρόσβασης και όχι λίστα. Για όλες τις εγγραφές ενός είδους — ταξινομημένες, φιλτραρισμένες ή εκτυπωμένες — ανοίξτε εκείνη τη λίστα από το μενού και χρησιμοποιήστε τη δική της αναζήτηση.',
+        'Το επώνυμο ενός ιδιοκτήτη βρίσκει και τα ζώα του εκτός από τον ίδιο, επειδή η λίστα των ασθενών δείχνει σε ποιον ανήκει καθένας.',
+      ],
+      shots: [],
     },
     {
       id: 'dashboard', title: 'Ο πίνακας ελέγχου',
@@ -426,7 +462,8 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       intro: 'Κλείστε, μετακινήστε και αλλάξτε τη διάρκεια των ραντεβού στο εβδομαδιαίο ημερολόγιο.',
       steps: [
         'Ανοίξτε το Ημερολόγιο. Με τα ‹ Σήμερα › ή το πεδίο ημερομηνίας αλλάζετε εβδομάδα, και με τη λίστα κτηνιάτρων βλέπετε έναν μόνο.',
-        'Κάντε κλικ σε κενό διάστημα για ραντεβού εκείνη την ώρα, ή πατήστε + Νέο ραντεβού.',
+        'Εβδομάδα και Ημέρα, δίπλα στα ‹ Σήμερα ›: η Εβδομάδα δείχνει τις επτά ημέρες, η Ημέρα μόνο εκείνη που βλέπετε, και τότε τα ‹ › μετακινούνται μία ημέρα τη φορά. Σε κινητό ή σε στενό παράθυρο το ημερολόγιο ανοίγει από μόνο του στην ημέρα, εκεί όπου επτά στήλες δεν αφήνουν χώρο να διαβαστεί ένα όνομα· η επιλογή μένει στη διεύθυνση, άρα ένας σύνδεσμος που μοιράζεστε ανοίγει την ίδια προβολή.',
+        'Κάντε κλικ σε κενό διάστημα και ανοίγει ένα μικρό πλαίσιο πάνω από την εβδομάδα για εκείνη την ημέρα και ώρα: επιλέξτε τον ασθενή (ο ιδιοκτήτης και το τηλέφωνό του φαίνονται από κάτω), γράψτε την αιτία, διαλέξτε κτηνίατρο και αίθουσα και πατήστε Κράτηση — το ημερολόγιο μένει εκεί που είναι και το ραντεβού εμφανίζεται μέσα του. Το ραντεβού κρατά μισή ώρα, εκτός αν δώσετε ώρα λήξης. Το Περισσότερα στοιχεία… ανοίγει την πλήρη καρτέλα, με όσα έχετε ήδη γράψει μέσα· το + Νέο ραντεβού πηγαίνει κατευθείαν εκεί.',
         'Στη φόρμα επιλέξτε τον ασθενή (γράψτε μέρος του ονόματός του ή του ιδιοκτήτη), τον κτηνίατρο, την αίθουσα, τις ώρες και την αιτία, και πατήστε Αποθήκευση.',
         'Αίθουσες: κάθε ραντεβού γίνεται σε μία. Το κτηνιατρείο ξεκινά με μία μόνο αίθουσα, οπότε δεν υπάρχει τίποτα να επιλέξετε και τίποτα να δείτε. Ανοίξτε Κτηνιατρείο ▸ Αίθουσες για να τη μετονομάσετε — «Χειρουργείο», «Αίθουσα 2» — ή για να προσθέσετε άλλη· από εκεί και πέρα το ημερολόγιο αποκτά λίστα αιθουσών δίπλα σε αυτήν των κτηνιάτρων, κάθε κάρτα λέει σε ποια αίθουσα είναι, και σε νέο ραντεβού προτείνεται η αίθουσα που βλέπετε. Στη λίστα Αίθουσες, το Ραντεβού δίπλα σε μια αίθουσα ανοίγει το ημερολόγιο σε αυτήν, και η καρτέλα της αίθουσας έχει το Άνοιγμα στο ημερολόγιο για το ίδιο.',
         'Σύρετε ένα προγραμματισμένο ραντεβού για να το μετακινήσετε· σύρετε την κάτω άκρη του για να αλλάξετε τη διάρκεια.',
@@ -767,8 +804,25 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Las citas se consultan en el Calendario, y las visitas (historial clínico) y la medicación se abren desde su paciente, por eso ninguna de las tres está en el menú. Cada una tiene además su propia lista en la ficha del paciente.',
         'Cada cuenta es una clínica propia: ninguna otra cuenta ve ni cambia sus registros o archivos. Una nueva se crea con Cree una cuenta en la página de acceso, y empieza vacía salvo las especies y razas habituales.',
         'Su nombre arriba a la derecha abre su Perfil: cambie su nombre, su email (con su contraseña actual), su contraseña —lo que cierra la sesión en todos los demás dispositivos— y el idioma en que se abre VetPal dondequiera que inicie sesión.',
+        'Nada de lo que escribe se pierde por descuido: si sale de un registro que ha rellenado sin guardarlo, se le pregunta primero, y si un guardado se rechaza la ficha abre la parte donde está el campo, lo resalta y dice debajo qué ocurre.',
       ],
       shots: [{ name: 'dashboard', caption: 'El panel: número de registros, notificaciones, stock y próximas citas.' }],
+    },
+    {
+      id: 'search', title: 'Encontrar un registro',
+      intro: 'Una sola caja busca en toda la clínica: los animales, sus propietarios, las citas y los materiales a la vez, sin tener que abrir antes la lista correcta.',
+      steps: [
+        'Pulse la lupa junto al nombre VetPal, o escriba / en cualquier parte de la aplicación (Ctrl+K también vale): Buscar en todo… se abre sobre la página.',
+        'Escriba al menos dos letras: el nombre de un animal o de un propietario, un teléfono, o el código de un registro (P001). Cada respuesta dice de qué tipo de registro se trata, y un animal dice de quién es — «Luna — María Papadopoulou».',
+        'Haga clic en una respuesta, o recórralas con ↑ ↓ y pulse Enter, para abrir su ficha. Cancelar en esa ficha le devuelve a la página en la que estaba.',
+        'Esc cierra la caja.',
+      ],
+      tips: [
+        'Busca en las mismas columnas que muestran las listas, así que un propietario se encuentra por su nombre, su móvil o su código. Una nota escrita dentro de una visita se lee en la ficha de ese registro, no aquí.',
+        'Muestra unos pocos de cada tipo, porque es una entrada y no una lista. Para todos los registros de un tipo —ordenados, filtrados o impresos— abra esa lista desde el menú y use su propio buscador.',
+        'El apellido de un propietario encuentra también sus animales, porque la lista de pacientes muestra de quién es cada uno.',
+      ],
+      shots: [],
     },
     {
       id: 'dashboard', title: 'El panel',
@@ -788,7 +842,8 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       intro: 'Reserve, mueva y cambie la duración de las citas en el calendario semanal.',
       steps: [
         'Abra Calendario. Con ‹ Hoy › o la casilla de fecha cambia de semana, y con la lista de veterinarios ve solo a uno.',
-        'Haga clic en un hueco libre para reservar a esa hora, o use + Nueva cita.',
+        'Semana y Día, junto a ‹ Hoy ›: Semana muestra los siete días, Día solo aquel en el que está, y entonces ‹ › avanzan de día en día. En un móvil o en una ventana estrecha el calendario se abre en el día por sí mismo, donde siete columnas no dejan sitio para leer un nombre; la elección queda en la dirección, así que un enlace que comparta abre la misma vista.',
+        'Haga clic en un hueco libre y se abre una pequeña caja sobre la semana para ese día y esa hora: elija el paciente (debajo aparecen el propietario y su teléfono), escriba el motivo, elija el veterinario y la sala y pulse Reservar — el calendario se queda donde está y la cita aparece en él. La cita dura media hora salvo que le dé una hora de fin. Más datos… abre la ficha completa, con lo que ya haya escrito; + Nueva cita va directamente allí.',
         'En el formulario elija el paciente (escriba parte de su nombre o del propietario), el veterinario, la sala, las horas y el motivo, y pulse Guardar.',
         'Salas: cada cita está en una. La clínica empieza con una sola sala, así que no hay nada que elegir ni nada que ver. Abra Clínica ▸ Salas para cambiarle el nombre — «Quirófano», «Sala 2» — o para añadir otra; desde entonces el calendario tiene una lista de salas junto a la de veterinarios, cada ficha dice en qué sala está, y una cita nueva recibe la sala que está viendo. En la lista Salas, Citas junto a una sala abre el calendario en esa sala, y la ficha de la sala tiene Abrir en el calendario para lo mismo.',
         'Arrastre una cita programada para moverla; arrastre su borde inferior para alargarla o acortarla.',
@@ -1129,8 +1184,25 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Gli appuntamenti si leggono nel Calendario, e le visite (cartella clinica) e le terapie si aprono dal loro paziente, per questo nessuno dei tre è nel menu. Ognuno ha anche il proprio elenco nella scheda del paziente.',
         'Ogni account è una clinica a sé: nessun altro account ne vede o ne cambia i record o i file. Uno nuovo si crea con Crei un account nella pagina di accesso, e parte vuoto tranne le specie e razze abituali.',
         'Il suo nome in alto a destra apre il Profilo: cambi il nome, l\'email (con la password attuale), la password — che la disconnette da tutti gli altri dispositivi — e la lingua in cui si apre VetPal ovunque acceda.',
+        'Niente di quanto scrive va perduto per distrazione: se lascia un record che ha compilato senza salvarlo le viene chiesto prima, e se un salvataggio viene rifiutato la scheda apre la parte in cui si trova il campo, lo evidenzia e dice sotto che cosa non va.',
       ],
       shots: [{ name: 'dashboard', caption: 'Il pannello: numero di record, notifiche, scorte e prossimi appuntamenti.' }],
+    },
+    {
+      id: 'search', title: 'Trovare un record',
+      intro: 'Una sola casella cerca in tutta la clinica: gli animali, i loro proprietari, gli appuntamenti e i materiali insieme, senza dover aprire prima l\'elenco giusto.',
+      steps: [
+        'Prema la lente accanto al nome VetPal, oppure scriva / in qualunque punto dell\'applicazione (va bene anche Ctrl+K): Cerca in tutto… si apre sopra la pagina.',
+        'Scriva almeno due lettere: il nome di un animale o di un proprietario, un telefono, o il codice di un record (P001). Ogni risposta dice di che tipo di record si tratta, e un animale dice di chi è — «Luna — Maria Papadopoulou».',
+        'Faccia clic su una risposta, o le percorra con ↑ ↓ e prema Invio, per aprirne la scheda. Annulla su quella scheda la riporta alla pagina da cui veniva.',
+        'Esc chiude la casella.',
+      ],
+      tips: [
+        'Cerca nelle stesse colonne che mostrano gli elenchi, così un proprietario si trova dal nome, dal cellulare o dal codice. Una nota scritta dentro una visita si legge nella scheda di quel record, non qui.',
+        'Mostra pochi record di ogni tipo, essendo una via d\'accesso e non un elenco. Per tutti i record di un tipo — ordinati, filtrati o stampati — apra quell\'elenco dal menu e usi la sua ricerca.',
+        'Il cognome di un proprietario trova anche i suoi animali, perché l\'elenco dei pazienti mostra di chi è ciascuno.',
+      ],
+      shots: [],
     },
     {
       id: 'dashboard', title: 'Il pannello',
@@ -1150,7 +1222,8 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       intro: 'Prenoti, sposti e cambi la durata degli appuntamenti nel calendario settimanale.',
       steps: [
         'Apra Calendario. Con ‹ Oggi › o il campo data cambia settimana, e con l\'elenco dei veterinari ne vede uno solo.',
-        'Faccia clic su uno spazio libero per prenotare a quell\'ora, o usi + Nuovo appuntamento.',
+        'Settimana e Giorno, accanto a ‹ Oggi ›: Settimana mostra i sette giorni, Giorno solo quello in cui si trova, e allora ‹ › si spostano di un giorno alla volta. Su un telefono o in una finestra stretta il calendario si apre sul giorno da sé, dove sette colonne non lasciano spazio per leggere un nome; la scelta resta nell\'indirizzo, così un link che condivide apre la stessa vista.',
+        'Faccia clic su uno spazio libero e si apre una piccola casella sopra la settimana per quel giorno e quell\'ora: scelga il paziente (sotto compaiono il proprietario e il suo telefono), scriva il motivo, scelga il veterinario e la sala e prema Prenota — il calendario resta dov\'è e l\'appuntamento compare al suo interno. L\'appuntamento dura mezz\'ora se non gli dà un\'ora di fine. Più dati… apre la scheda completa, con quanto ha già scritto; + Nuovo appuntamento va direttamente là.',
         'Nel modulo scelga il paziente (scriva parte del suo nome o del proprietario), il veterinario, la sala, gli orari e il motivo, poi Salva.',
         'Sale: ogni appuntamento è in una. La clinica parte con una sola sala, quindi non c\'è nulla da scegliere né nulla da vedere. Apra Clinica ▸ Sale per rinominarla — «Sala operatoria», «Sala 2» — o per aggiungerne un\'altra; da allora il calendario ha un elenco di sale accanto a quello dei veterinari, ogni scheda dice in quale sala si trova, e un nuovo appuntamento riceve la sala che sta guardando. Nell\'elenco Sale, Appuntamenti accanto a una sala apre il calendario su quella sala, e la scheda della sala ha Apri nel calendario per lo stesso.',
         'Trascini un appuntamento in programma per spostarlo; trascini il bordo inferiore per allungarlo o accorciarlo.',

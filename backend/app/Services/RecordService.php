@@ -179,6 +179,43 @@ class RecordService
      * With 'label_with_parent' the linked record's parent follows its name
      * ("Λούνα — Μαρία Παπαδοπούλου").
      */
+    /**
+     * The first few records of one table matching what somebody typed, as a
+     * search box reads them: the id, and the name a list would show for it —
+     * «Λούνα — Μαρία Παπαδοπούλου», «2026-11-02 11:00:00 — Λούνα».
+     *
+     * Neither of the two things that already name records would do here.
+     * list() carries childCounts(), a COUNT … GROUP BY per child table, which
+     * over four tables on every keystroke is the one thing that would make
+     * this slow; and optionLabels() reads **every** row of the table to label
+     * a dropdown, which is right for a dropdown and hopeless for a question
+     * asked letter by letter. So this works from the ids it found and no
+     * others: one page of rows, their labels, and one hop to whatever the
+     * table says names it (`option_names`, else `option_with`) — the pet an
+     * appointment is for, the owner a patient belongs to.
+     *
+     * @return list<array{id: string, label: string}>
+     */
+    public function search(string $table, string $q, int $limit): array
+    {
+        $criteria = $this->searchCriteria($table, $q);
+        if ($criteria === null) {
+            return [];
+        }
+        $m = Registry::get($table);
+        [$column, $dir] = $m['order'] ?? [$m['pk'], 'asc'];
+        $page = $this->records->paginate($table, [], $criteria, $this->sortOrder($table, $column, $dir), 0, $limit);
+        $ids = array_map('strval', array_column($page['rows'], $m['pk']));
+        $labels = $this->labelsOf($table, $ids);
+        $names = $m['option_names'] ?? $m['option_with'] ?? null;
+        $parents = $names && $ids ? $this->records->parentLabels($table, $names, $ids) : [];
+
+        return array_map(fn (string $id) => [
+            'id' => $id,
+            'label' => ($labels[$id] ?? $id).(isset($parents[$id]) ? ' — '.$parents[$id] : ''),
+        ], $ids);
+    }
+
     public function labelsFor(string $table, array $rows): array
     {
         $out = [];

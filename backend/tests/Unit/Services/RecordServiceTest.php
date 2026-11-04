@@ -169,6 +169,38 @@ class RecordServiceTest extends TestCase
         $this->assertSame(['appointments' => ['P001' => 3], 'clinical_history' => [], 'reminders' => [], 'medications' => []], $page['counts']);
     }
 
+    /* --------------------------------------------------------- searching */
+
+    public function test_search_names_each_hit_and_asks_for_no_child_counts(): void
+    {
+        $this->repo->shouldReceive('paginate')->once()
+            ->with('patients', [], Mockery::on(fn (array $c) => $c['pattern'] === '%Λού%' && in_array('name', $c['like'], true)),
+                ['column' => 'name', 'dir' => 'asc'], 0, 5)
+            ->andReturn(['rows' => [['patient_id' => 'P001'], ['patient_id' => 'P002']], 'total' => 2]);
+        $this->repo->shouldReceive('labelRowsFor')->with('patients', ['P001', 'P002'])->andReturn([
+            (object) ['id' => 'P001', 'label' => 'Λούνα', 'detail' => null, 'namesakes' => 1],
+            (object) ['id' => 'P002', 'label' => 'Λουκάνικο', 'detail' => null, 'namesakes' => 1],
+        ]);
+        // One hop to what the table says names it ('option_with': the owner).
+        $this->repo->shouldReceive('parentLabels')->once()->with('patients', 'owner_id', ['P001', 'P002'])
+            ->andReturn(['P001' => 'Μαρία Παπαδοπούλου']);
+        // The whole point of not going through list(): a box asked letter by
+        // letter counts nobody's children.
+        $this->repo->shouldNotReceive('countsBy');
+
+        $this->assertSame([
+            ['id' => 'P001', 'label' => 'Λούνα — Μαρία Παπαδοπούλου'],
+            ['id' => 'P002', 'label' => 'Λουκάνικο'],
+        ], $this->service->search('patients', 'Λού', 5));
+    }
+
+    public function test_search_for_nothing_asks_the_repository_nothing(): void
+    {
+        $this->repo->shouldNotReceive('paginate');
+
+        $this->assertSame([], $this->service->search('patients', '', 5));
+    }
+
     /* ------------------------------------------------- dropdown options */
 
     public function test_option_labels_tell_namesakes_apart_and_are_cached(): void

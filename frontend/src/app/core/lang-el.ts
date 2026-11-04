@@ -4,6 +4,27 @@
  * original app’s lang_el.php, plus strings added in the Angular version.
  */
 export const LANG_EL: Record<string, string> = {
+  // Booking from a calendar slot, over the week.
+  "New appointment at %s": "Νέο ραντεβού στις %s",
+  "More details…": "Περισσότερα στοιχεία…",
+  "Book": "Κράτηση",
+  // The calendar as one day instead of the week.
+  "Day": "Ημέρα",
+  "No appointments on this day.": "Δεν υπάρχουν ραντεβού αυτήν την ημέρα.",
+  // One box for the whole clinic.
+  "Search everything…": "Αναζήτηση σε όλα…",
+  "Nothing found": "Δεν βρέθηκε καμία εγγραφή",
+  "Type a name, a phone number or a code.": "Γράψτε ένα όνομα, ένα τηλέφωνο ή έναν κωδικό.",
+  // Leaving a card with work on it, and what the card itself refuses.
+  "Leave without saving?": "Έξοδος χωρίς αποθήκευση;",
+  "What you typed will be lost.": "Όσα γράψατε θα χαθούν.",
+  "Leave": "Έξοδος",
+  "Check «%s».": "Ελέγξτε το «%s».",
+  "%d fields need your attention.": "%d πεδία χρειάζονται προσοχή.",
+  "This field needs filling in.": "Το πεδίο είναι υποχρεωτικό.",
+  "Check this value.": "Ελέγξτε την τιμή.",
+  "Nothing here yet.": "Δεν υπάρχει ακόμη καμία εγγραφή.",
+  "Add the first one": "Προσθήκη της πρώτης εγγραφής",
   "Only for %s.": "Μόνο για %s.",
   "Details": "Στοιχεία",
   "Health": "Υγεία",

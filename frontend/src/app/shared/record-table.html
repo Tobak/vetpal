@@ -3,6 +3,13 @@
 }
 <!-- Nothing (not even the column titles) until this table's rows have arrived. -->
 @if (ready()) {
+<div class="table-live">
+<!-- A list already on screen being asked again — a search, a sort, another page
+     — says so here rather than under the whole page's loading screen, which
+     would cover the rows being read and the click about to be made on one. -->
+@if (loading()) {
+  <div class="table-busy" role="status" [attr.aria-label]="i18n.t('Loading…')"><app-spinner /></div>
+}
 <div class="data-table table-responsive" appTopScroll>
   <table class="table table-sm table-hover align-middle">
     <thead>
@@ -89,11 +96,27 @@
       } @empty {
         @if (!loading()) {
           <!-- …the fields, the actions, and the «Related» column where there is one. -->
-          <tr><td [attr.colspan]="columns().length + (children().length ? 2 : 1)" class="muted">{{ i18n.t('No records.') }}</td></tr>
+          <tr><td [attr.colspan]="columns().length + (children().length ? 2 : 1)" class="muted">
+            <!-- A list of its own, empty because the table is, offers the way to
+                 start it: a page saying only that it is empty leaves the reader
+                 to find the button above it. Under a search that matched nothing
+                 — or on a card's child list, which has its own «+ Add» in the
+                 headline beside it — it stays the bare sentence. -->
+            @if (nothingYet()) {
+              <div class="list-empty">
+                <span>{{ i18n.t('Nothing here yet.') }}</span>
+                <a class="btn btn-primary btn-sm" [routerLink]="['/records', table(), 'new']"
+                   [queryParams]="{ return: returnUrl }">+ {{ i18n.t('Add the first one') }}</a>
+              </div>
+            } @else {
+              {{ i18n.t('No records.') }}
+            }
+          </td></tr>
         }
       }
     </tbody>
   </table>
+</div>
 </div>
 @if (lazy() && (hasMore() || loadFailed())) {
   <div class="lazy" (appInView)="loadMore()">

@@ -3,6 +3,7 @@ import { adminGuard, authGuard, clinicGuard } from './core/auth';
 import { maintenanceGuard } from './core/maintenance';
 import { stoppedGuard, whileStoppedGuard } from './core/stopped';
 import { metaResolver } from './core/meta';
+import { unsavedGuard } from './core/unsaved';
 import { CalendarPage } from './pages/calendar-page';
 import { DashboardPage } from './pages/dashboard-page';
 import { EditPage } from './pages/edit-page';
@@ -71,8 +72,9 @@ export const routes: Routes = [
       // Loaded only when opened: the DICOM parser and decoders stay out of the main bundle.
       { path: 'viewer', loadComponent: () => import('./pages/dicom-viewer-page').then(m => m.DicomViewerPage), title: 'VetPal' },
       { path: 'records/:table', component: ListPage, title: 'VetPal' },
-      { path: 'records/:table/new', component: EditPage, title: 'VetPal' },
-      { path: 'records/:table/:id', component: EditPage, title: 'VetPal' },
+      // A card that has been typed into asks before it is left (core/unsaved.ts).
+      { path: 'records/:table/new', component: EditPage, canDeactivate: [unsavedGuard], title: 'VetPal' },
+      { path: 'records/:table/:id', component: EditPage, canDeactivate: [unsavedGuard], title: 'VetPal' },
     ],
   },
   { path: '**', redirectTo: '' },

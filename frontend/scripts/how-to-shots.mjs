@@ -235,7 +235,38 @@ try {
     await evaluate(`localStorage.setItem('vetpal.lang', '${lang}')`);
     await go('/'); await shot(name('dashboard'));
     await scrollTo(heading(lang === 'el' ? 'Χαμηλό απόθεμα' : 'Low stock')); await sleep(300); await shot(name('dashboard-stock'));
+    // One box for the whole clinic, opened from the bar with a pet's name typed
+    // into it: the answers are a pet, whose it is and its hours at once. Closed
+    // again afterwards, so the next shot is not taken through it.
+    await go('/');
+    await evaluate(`document.querySelector('.search-open')?.click()`);
+    await sleep(300);
+    await evaluate(`(() => {
+      const box = document.querySelector('.search-palette input');
+      if (!box) return;
+      box.value = ${JSON.stringify('Λού')};
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await waitFor(`document.querySelectorAll('.search-hit').length > 0`);
+    await sleep(300); await shot(name('search'));
+    await evaluate(`document.querySelector('.search-backdrop')?.click()`);
     await go('/calendar?week=2026-10-21'); await shot(name('calendar'));
+    // Booking from a slot, over the week: the little box the calendar opens,
+    // with a pet chosen so the owner and their phone show under it.
+    await evaluate(`document.querySelector('.cal-day[data-date="2026-10-27"] .cal-slot[data-time="10:00"]')?.click()`);
+    await waitFor(`document.querySelector('.quick-book')`);
+    await evaluate(`(() => {
+      const box = document.querySelector('#quick-patient');
+      if (!box) return;
+      box.focus();
+      box.value = ${JSON.stringify('Λούνα')};
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await sleep(300);
+    await evaluate(`document.querySelector('.combo-list li')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))`);
+    await sleep(400); await shot(name('quick-appointment'));
+    await evaluate(`document.querySelector('.dialog-backdrop')?.click()`);
+    await sleep(300);
     await go('/records/appointments/new?start_time=2026-10-27T10:00'); await shot(name('appointment-new'));
     // An owner's card, open on its details: where their email address stands with
     // them (confirmed, or waiting with the link to send again). Nothing is written.

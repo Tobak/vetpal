@@ -12,6 +12,7 @@ import { DatePicker } from '../shared/date-picker';
 import { TopScroll } from '../shared/directives';
 import { Icon } from '../shared/icons';
 import { NotifyButton } from '../shared/notify-button';
+import { Booked, QuickAppointment } from '../shared/quick-appointment';
 
 interface Appointment {
   id: string;
@@ -89,7 +90,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  */
 @Component({
   selector: 'app-calendar-page',
-  imports: [RouterLink, TopScroll, DatePicker, Icon, NotifyButton],
+  imports: [RouterLink, TopScroll, DatePicker, Icon, NotifyButton, QuickAppointment],
   templateUrl: './calendar-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -108,6 +109,24 @@ export class CalendarPage {
   /** The room the week is narrowed to; empty: every room's. */
   protected room = computed(() => this.query().get('room') ?? '');
   protected picked = computed(() => this.query().get('week') ?? '');
+  /** What the address itself says about week or day — null when it says nothing. */
+  private urlView = computed(() => {
+    const v = this.query().get('view');
+
+    return v === 'day' || v === 'week' ? v : null;
+  });
+  /**
+   * Whether one day is drawn instead of the whole week. The address is the
+   * state, as it is for the week, the vet and the room — but with nothing in
+   * it a screen too narrow for seven columns opens on the day by itself: a
+   * week on a phone is seven columns of about fifty pixels, and a name and a
+   * reason cannot be read in one. Only the toggle ever writes it, so a link
+   * shared from a desktop still opens the week on a phone.
+   */
+  private readonly narrow = typeof matchMedia === 'function' && matchMedia('(max-width: 767.98px)').matches;
+  protected view = computed<'week' | 'day'>(() => this.urlView() ?? (this.narrow ? 'day' : 'week'));
+  /** How many days are drawn, which is also how far ‹ and › step. */
+  protected days = computed(() => (this.view() === 'day' ? 1 : 7));
   protected vets = signal<Option[]>([]);
   protected rooms = signal<Option[]>([]);
   /**
@@ -135,12 +154,30 @@ export class CalendarPage {
    * render at once and the appointments simply appear in it — no layout jump.
    */
   protected monday = computed(() => mondayOf(this.picked() || this.today));
+  /**
+   * The first day drawn: Monday, or the day itself. A day view fetches and
+   * caches the **week** it is in all the same (the payload is the same one),
+   * so `view` is deliberately no part of the key below: stepping between the
+   * two draws what is already here.
+   */
+  private from = computed(() => (this.view() === 'day' ? (this.picked() || this.today) : this.monday()));
   private key = computed(() => cacheKey(this.monday(), this.vet(), this.room()));
   /** The last week received, with the key it was requested for. */
   private loaded = signal<{ key: string; week: Week } | null>(null);
   /** True once this week's appointments are here (also when there are none). */
   protected ready = computed(() => this.loaded()?.key === this.key());
-  private appointments = computed(() => (this.ready() ? this.loaded()!.week.appointments : []));
+  private all = computed(() => (this.ready() ? this.loaded()!.week.appointments : []));
+  /**
+   * The ones actually drawn: the week's, or one day's of it. The hours the
+   * grid covers and the blocks in it are both read off this, so a day view is
+   * as tall as that day needs and says «nothing today» about that day alone.
+   */
+  private appointments = computed(() => {
+    if (this.view() !== 'day') return this.all();
+    const day = this.from();
+
+    return this.all().filter(a => a.start_time.slice(0, 10) === day);
+  });
   protected noAppointments = computed(() => this.ready() && !this.appointments().length);
   private loading = inject(Loading);
 
@@ -166,9 +203,11 @@ export class CalendarPage {
     const times: string[] = [];
     for (let min = first * 60; min < last * 60; min += SLOT_MINUTES) times.push(hhmm(min));
     const newLabel = this.i18n.t('New appointment');
-    return Array.from({ length: 7 }, (_, i) => {
-      const d = addDays(parseYmd(this.monday()), i);
-      const name = this.i18n.t(DAY_NAMES[i]);
+    return Array.from({ length: this.days() }, (_, i) => {
+      const d = addDays(parseYmd(this.from()), i);
+      // By the date's own weekday, not by its place in the row: a day view
+      // draws whichever day it is on, and only a week starts on a Monday.
+      const name = this.i18n.t(DAY_NAMES[(d.getDay() + 6) % 7]);
       const dayMonth = this.dayMonth(d);
       return {
         date: ymd(d),
@@ -231,6 +270,11 @@ export class CalendarPage {
   });
 
   protected title = computed(() => {
+    if (this.view() === 'day') {
+      const d = parseYmd(this.from());
+
+      return `${this.i18n.t(DAY_NAMES[(d.getDay() + 6) % 7])} ${this.dayMonth(d)} ${d.getFullYear()}`;
+    }
     const mon = parseYmd(this.monday());
     const sun = addDays(mon, 6);
     const from = mon.getFullYear() !== sun.getFullYear() ? `${this.dayMonth(mon)} ${mon.getFullYear()}`
@@ -241,8 +285,11 @@ export class CalendarPage {
   /** Link targets, as stable objects (recomputed only when the week, vet or room changes). */
   protected nav = computed(() => {
     const [vet, room] = [this.vet() || null, this.room() || null];
-    const shift = (days: number) => ymd(addDays(parseYmd(this.monday()), days));
-    return { prev: { week: shift(-7), vet, room }, today: { week: null, vet, room }, next: { week: shift(7), vet, room } };
+    // A week at a time, or a day at a time — and `view` only as the address
+    // already holds it, so stepping never writes a view nobody asked for.
+    const shift = (steps: number) => ymd(addDays(parseYmd(this.from()), steps * this.days()));
+    const view = this.urlView();
+    return { prev: { week: shift(-1), vet, room, view }, today: { week: null, vet, room, view }, next: { week: shift(1), vet, room, view } };
   });
   /** Where an appointment form returns to: this week, this vet, this room. */
   protected returnParams = computed(() => ({ return: this.calendarUrl(this.monday(), this.vet(), this.room()) }));
@@ -250,6 +297,7 @@ export class CalendarPage {
 
   /** The date shown in the picker: the picked date if it is in this week, else Monday. */
   protected pickerValue = computed(() => {
+    if (this.view() === 'day') return this.from(); // the day drawn is the day picked
     const p = this.picked();
     const mon = this.monday();
     return p && p >= mon && p < ymd(addDays(parseYmd(mon), 7)) ? p : mon;
@@ -307,7 +355,7 @@ export class CalendarPage {
     return p;
   }
 
-  protected go(params: { week?: string | null; vet?: string | null; room?: string | null }): void {
+  protected go(params: { week?: string | null; vet?: string | null; room?: string | null; view?: string | null }): void {
     if (params.week === '') return; // half-typed date
     this.router.navigate([], { relativeTo: this.route, queryParams: params, queryParamsHandling: 'merge' });
   }
@@ -559,11 +607,47 @@ export class CalendarPage {
   }
 
   /** One listener per day column: a click on an empty slot opens a new appointment at that time. */
+  /**
+   * An empty slot: the booking is asked for over the week
+   * (shared/quick-appointment.ts) instead of changing the page for the whole
+   * card. The slot already knows the day and the hour, which is most of what a
+   * booking is; «More details…» in the dialog opens the card after all, with
+   * what was typed carried into it.
+   */
   protected onDayClick(event: MouseEvent, date: string): void {
     const slot = (event.target as HTMLElement).closest<HTMLElement>('.cal-slot');
     if (slot?.dataset['time']) {
-      this.router.navigate(['/records/appointments/new'], { queryParams: this.newParams(date, slot.dataset['time']) });
+      this.booking.set({ date, time: slot.dataset['time'] });
     }
+  }
+
+  /** The slot being booked into, while the dialog is open. */
+  protected booking = signal<{ date: string; time: string } | null>(null);
+
+  /** Saved: the week is read again (in the background) so the card appears in it. */
+  protected async bookedOne(booked: Booked): Promise<void> {
+    this.booking.set(null);
+    this.flash.next([booked.message, ...booked.warnings].join(' '), booked.warnings.length ? 'warning' : 'success');
+    const [monday, vet, room, key] = [this.monday(), this.vet(), this.room(), this.key()];
+    // Every cached week may now be out of date for this one's appointment —
+    // another vet's and another room's included, as a move already does.
+    this.cache.clear();
+    this.received.clear();
+    try {
+      const week = await this.fetch(key, monday, vet, room);
+      if (key === this.key()) this.loaded.set({ key, week });
+    } catch {
+      // the week on screen is one appointment behind; the next navigation reads it again
+    }
+  }
+
+  /** «More details…»: the full card, with what the dialog had in it. */
+  protected bookInFull(values: Record<string, string>): void {
+    const slot = this.booking();
+    this.booking.set(null);
+    if (!slot) return;
+    this.router.navigate(['/records/appointments/new'],
+      { queryParams: { ...this.newParams(slot.date, slot.time), ...values } });
   }
 
   private newParams(date: string, time: string): Record<string, string> {
@@ -579,7 +663,9 @@ export class CalendarPage {
 
   private calendarUrl(week: string, vet: string, room: string): string {
     return this.router.serializeUrl(this.router.createUrlTree(['/calendar'],
-      { queryParams: { week: week || null, vet: vet || null, room: room || null } }));
+      // `view` as the address holds it, so coming back from a form comes back
+      // to the day that was being read and not to its week.
+      { queryParams: { week: week || null, vet: vet || null, room: room || null, view: this.urlView() } }));
   }
 
   private statusLabel(code: string): string {

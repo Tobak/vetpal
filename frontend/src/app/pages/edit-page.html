@@ -16,7 +16,12 @@
     </div>
   }
 
-  <form class="card card-body mb-3" (submit)="save($event)">
+  <!-- novalidate: the card checks itself (edit-page.ts validate()) and says which
+       field and why in the clinic's language. The browser's own refusal was in
+       whatever language it was set to, in a bubble naming nothing, and it never
+       reached this handler at all. The boxes keep their required / pattern / min
+       for the asterisk and for anything reading the page aloud. -->
+  <form class="card card-body mb-3" novalidate (submit)="save($event)">
     <!-- A saved patient's card: the photo beside the fields. -->
     <div class="form-layout" [class.with-photo]="photoFor()">
     @if (photoFor(); as patient) {
@@ -31,7 +36,7 @@
                    [foldable]="g.folds" [open]="isNew()" [keepOpen]="g.mustFill">
       <div class="row g-3">
       @for (fd of g.fields; track fd.name) {
-        <div [class]="fd.f.type === 'textarea' ? 'col-12' : 'col-md-6'">
+        <div [class]="fd.f.type === 'textarea' ? 'col-12' : 'col-md-6'" [class.field-bad]="badFields().has(fd.name)">
           <label class="form-label" [for]="'f-' + fd.name">
             {{ meta.fieldLabel(table(), fd.name) }}
             @if (fd.f.required && fd.name !== m.pk) {
@@ -60,6 +65,7 @@
               @case ('fk') {
                 <app-combobox [inputId]="'f-' + fd.name" [options]="options()[fd.name] ?? []" [required]="!!fd.f.required"
                               [value]="values()[fd.name] ?? null" (valueChange)="set(fd.name, $event)"
+                              (unmatched)="setUnmatched(fd.name, $event)"
                               [parentValue]="parentOf(fd.f)" (parentPick)="set(fd.f.depends!, $event)" />
                 @if (fd.f.show_parent && infoFor(fd.name); as info) {
                   <div class="form-text parent-info">
@@ -131,6 +137,12 @@
                        [value]="values()[fd.name] ?? ''" (input)="set(fd.name, $any($event.target).value)">
               }
             }
+            <!-- What this card refused about the box above, under the box itself
+                 (edit-page.ts validate()). The part holding it is open whatever
+                 the reader had folded, or the message would be behind a headline. -->
+            @if (badFields().get(fd.name); as problem) {
+              <div class="field-error">{{ i18n.t(problem) }}</div>
+            }
             @if (fd.f.hint) {
               <div class="form-text">{{ i18n.t(fd.f.hint) }}</div>
             }
@@ -169,7 +181,7 @@
     @if (isVisit()) {
       <!-- The materials used, saved with the visit: a folding part of its card like the rest. -->
       <app-section [heading]="meta.tableLabel('stock_usage')" [count]="materials().length">
-        <app-visit-materials [recordId]="id()" [(rows)]="materials" />
+        <app-visit-materials [recordId]="id()" [(rows)]="materials" (loaded)="materialsLoaded($event)" />
       </app-section>
     }
     <div class="d-flex gap-2 mt-3">

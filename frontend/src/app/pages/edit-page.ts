@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
 import { Flash, safeReturn } from '../core/flash';
 import { Dialog } from '../core/dialog';
+import { MayLeave } from '../core/unsaved';
 import { RecordDelete } from '../core/record-delete';
 import { I18n } from '../core/i18n';
 import { FieldMeta, Meta, Option } from '../core/meta';
@@ -54,7 +55,7 @@ const CONFIRM_POLL_MS = 15_000;
     PetGovSummary, WeightChart, Charges],
   templateUrl: './edit-page.html',
 })
-export class EditPage {
+export class EditPage implements MayLeave {
   protected meta = inject(Meta);
   protected i18n = inject(I18n);
   private api = inject(Api);
@@ -105,7 +106,10 @@ export class EditPage {
         fields,
         folds: section !== '' || this.table() === 'patients',
         filled: fields.filter(fd => (this.values()[fd.name] ?? '') !== '').length,
-        mustFill: loaded && fields.some(fd => fd.f.required && !this.values()[fd.name]),
+        // …and one holding a field the card has just refused, for the same
+        // reason: folded away, the message under the box says nothing to anybody.
+        mustFill: (loaded && fields.some(fd => fd.f.required && !this.values()[fd.name]))
+          || fields.some(fd => this.badFields().has(fd.name)),
       };
     });
   });
@@ -119,6 +123,29 @@ export class EditPage {
   protected returnLink = computed(() => this.router.parseUrl(this.returnUrl()));
 
   protected values = signal<Values>({});
+  /**
+   * The boxes as the card filled them in — the stored record, or a new one's
+   * pre-fill from the URL. What `dirty()` compares against, so a calendar
+   * slot's hour and a child record's link are not "unsaved work" and leaving
+   * an untouched card asks nothing.
+   */
+  private baseline = signal<Values>({});
+  /** The same for a visit's materials, which are saved with the record itself. */
+  private materialsBaseline = signal<MaterialRow[]>([]);
+  /**
+   * On the way out for good (saved, deleted, merged): the question has either
+   * been asked already or there is nothing left to ask about. Cleared by
+   * `load()`, which is also what a merge lands in.
+   */
+  private leaving = false;
+  /**
+   * The fields this card refused, and what is wrong with each — read by the
+   * template for the message under the box, and by `groups()`, which opens the
+   * folding part holding one. Cleared field by field as they are typed into.
+   */
+  protected badFields = signal<Map<string, string>>(new Map());
+  /** Linked boxes left holding text that names no record (shared/combobox.ts). */
+  private unmatchedFields = signal<Set<string>>(new Set());
   protected stored = signal<Values | null>(null);
   protected nextId = signal('');
   protected options = signal<Partial<Record<string, Option[]>>>({});
@@ -223,12 +250,57 @@ export class EditPage {
     };
   });
 
+  /**
+   * Whether anything on the card has been typed into since it was loaded or
+   * last saved — the one question `mayLeave()` and the `beforeunload` below
+   * both turn on.
+   */
+  protected dirty = computed(() => {
+    const [values, baseline] = [this.values(), this.baseline()];
+    const changed = [...new Set([...Object.keys(values), ...Object.keys(baseline)])]
+      .some(name => (values[name] ?? '') !== (baseline[name] ?? ''));
+
+    return changed
+      || (this.isVisit() && JSON.stringify(this.materials()) !== JSON.stringify(this.materialsBaseline()));
+  });
+
   constructor() {
     effect(() => {
       const [table, id] = [this.table(), this.id()];
       untracked(() => this.load(table, id));
     });
     this.watchConfirmation();
+    this.watchUnload();
+  }
+
+  /**
+   * Leaving the card with work on it asks first (core/unsaved.ts registers the
+   * router's half of this on the route). False keeps the reader where they are
+   * with everything they typed still in the boxes.
+   */
+  mayLeave(): boolean | Promise<boolean> {
+    if (this.leaving || !this.dirty()) return true;
+
+    return this.dialog.confirm({
+      title: this.i18n.t('Leave without saving?'),
+      message: this.i18n.t('What you typed will be lost.'),
+      confirm: this.i18n.t('Leave'),
+      danger: true,
+    });
+  }
+
+  /**
+   * The other half, for a closed tab, a reload or an address typed over the
+   * one in the bar — where the router never hears about it. The browser words
+   * the question itself and ignores anything we would put in it; `preventDefault`
+   * is the whole of our say in it.
+   */
+  private watchUnload(): void {
+    const ask = (e: BeforeUnloadEvent) => {
+      if (!this.leaving && this.dirty()) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', ask);
+    this.destroy.onDestroy(() => window.removeEventListener('beforeunload', ask));
   }
 
   /**
@@ -273,6 +345,9 @@ export class EditPage {
     this.errors.set([]);
     this.stored.set(null);
     this.childTotals.set({});
+    this.badFields.set(new Map());
+    this.unmatchedFields.set(new Set());
+    this.leaving = false; // a merge lands here, on the record it was merged into
     const m = this.meta.table(table);
     if (!m) {
       this.router.navigate(['/']);
@@ -291,7 +366,12 @@ export class EditPage {
         // never on a saved record, where an empty box means its room was deleted
         // and the reader should see that it has to pick one.
         if (id === null && f.default_first && !this.values()[name] && opts.length) {
-          this.set(name, opts.map(o => o.id).sort()[0]);
+          const first = opts.map(o => o.id).sort()[0];
+          this.set(name, first);
+          // The card filled this in, not the reader: it is part of what the
+          // boxes started as, or a new appointment would be "unsaved work"
+          // before anybody had touched it.
+          this.baseline.update(b => ({ ...b, [name]: first }));
         }
       });
     }
@@ -303,6 +383,7 @@ export class EditPage {
         else if (f.default !== undefined) prefill[name] = String(f.default);
       }
       this.values.set(prefill);
+      this.baseline.set(prefill);
       this.api.get<{ id: string }>(`records/${table}/next-id`).then(r => this.nextId.set(r.id));
     } else {
       try {
@@ -310,6 +391,7 @@ export class EditPage {
         const v: Values = {};
         for (const [name, f] of Object.entries(m.fields)) v[name] = toInput(f, r.data[name]);
         this.values.set(v);
+        this.baseline.set(v);
         this.stored.set(r.data);
         this.mergeInto.set('');
         this.mergeOptions.set([]);
@@ -343,6 +425,35 @@ export class EditPage {
 
   protected set(name: string, value: string | null): void {
     this.values.update(v => ({ ...v, [name]: value }));
+    // Typing into a refused field takes the message away: it was about what
+    // was in the box, and the box has changed.
+    if (this.badFields().has(name)) {
+      this.badFields.update(b => {
+        const left = new Map(b);
+        left.delete(name);
+
+        return left;
+      });
+    }
+  }
+
+  /** A linked box left holding text that names no record (shared/combobox.ts). */
+  protected setUnmatched(name: string, bad: boolean): void {
+    this.unmatchedFields.update(s => {
+      const now = new Set(s);
+      if (bad) {
+        now.add(name);
+      } else {
+        now.delete(name);
+      }
+
+      return now;
+    });
+  }
+
+  /** A visit's materials as they were stored, said by the form that loaded them. */
+  protected materialsLoaded(rows: MaterialRow[]): void {
+    this.materialsBaseline.set(rows);
   }
 
   /** Date-and-time fields are held as "YYYY-MM-DDTHH:mm" and edited as a date plus a time. */
@@ -457,6 +568,7 @@ export class EditPage {
     this.errors.set([]);
     try {
       if (await this.deleter.confirmAndDelete(this.table(), this.id()!, this.describeStored())) {
+        this.leaving = true; // the record is gone: nothing to save and nothing to ask
         this.router.navigateByUrl(this.returnUrl());
       }
     } catch (e) {
@@ -500,6 +612,7 @@ export class EditPage {
       const r = await this.api.post<{ message: string; id: string }>(url, { into });
       ['species', 'breeds', 'patients'].forEach(t => this.meta.invalidate(t));
       this.flash.next(r.message);
+      this.leaving = true; // this record has been merged away; load() clears the flag
       this.router.navigate(['/records', this.table(), r.id]);
     } catch (e) {
       this.errors.set(apiErrors(e));
@@ -551,9 +664,52 @@ export class EditPage {
     }
   }
 
+  /**
+   * What the form itself refuses, before anything is sent: a required box left
+   * empty, a linked box holding text that names no record, and a value that
+   * doesn't fit its kind of field. The browser used to do this — the form
+   * carries `novalidate` now — and it said so in its own language and its own
+   * bubble, naming nothing a reader could act on. This says which field and
+   * why, in the clinic's language, opens the folding part holding it (through
+   * `groups()`'s `mustFill`) and puts the reader in the box.
+   *
+   * It pre-empts the browser and no more: lengths, dates against each other
+   * and every cross-field rule stay the server's, which is the only place they
+   * can be trusted anyway.
+   */
+  private validate(): boolean {
+    const bad = new Map<string, string>();
+    for (const fd of this.fields()) {
+      const value = (this.values()[fd.name] ?? '').trim();
+      if (fd.name === this.m().pk) continue;
+      if (this.unmatchedFields().has(fd.name)) {
+        bad.set(fd.name, 'Choose an option from the list');
+      } else if (fd.f.required && value === '') {
+        bad.set(fd.name, 'This field needs filling in.');
+      } else if (value !== '' && !fits(fd.f, value)) {
+        bad.set(fd.name, 'Check this value.');
+      }
+    }
+    this.badFields.set(bad);
+    if (!bad.size) return true;
+    const first = [...bad.keys()][0];
+    this.flash.next(bad.size === 1
+      ? this.i18n.t('Check «%s».', this.meta.fieldLabel(this.table(), first))
+      : this.i18n.t('%d fields need your attention.', bad.size), 'danger');
+    // After the part holding it has been opened, which is this same change.
+    setTimeout(() => {
+      const box = document.getElementById(`f-${first}`);
+      box?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      box?.focus();
+    });
+
+    return false;
+  }
+
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
     if (this.saving()) return;
+    if (!this.validate()) return;
     this.saving.set(true);
     this.errors.set([]);
     const table = this.table();
@@ -583,6 +739,7 @@ export class EditPage {
       const warned = r.warnings ?? [];
       this.flash.next([r.message, ...warned, ...told.said].join(' '),
         warned.length || told.failed ? 'warning' : 'success');
+      this.leaving = true; // saved: nothing left to ask about on the way out
       this.router.navigateByUrl(this.returnUrl());
     } catch (e) {
       this.errors.set(apiErrors(e));
@@ -670,6 +827,31 @@ export class EditPage {
 
 function hhmm(min: number): string {
   return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Whether a typed value is the shape its kind of field takes — exactly what
+ * the browser checked off the `type`, `pattern`, `min` and `max` the boxes
+ * still carry, now that the form tells it to keep quiet (`novalidate`). The
+ * boxes already refuse most of this as it is typed (`setDigits`,
+ * `setDecimal`), so this is the last word rather than the first, and anything
+ * it lets through the server still checks.
+ */
+function fits(f: FieldMeta, v: string): boolean {
+  switch (f.type) {
+    case 'email':
+      return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+    case 'phone':
+      return /^\d{3,20}$/.test(v);
+    case 'vat':
+      return /^\d{9}$/.test(v);
+    case 'integer':
+      return /^\d+$/.test(v) && Number(v) >= (f.min ?? 0) && (f.max === undefined || Number(v) <= f.max);
+    case 'decimal':
+      return new RegExp(`^\\d+([.,]\\d{1,${f.decimals ?? 2}})?$`).test(v);
+    default:
+      return true;
+  }
 }
 
 /** Database value → form value (date-and-time fields are held as "YYYY-MM-DDTHH:mm"). */

@@ -39,6 +39,14 @@ export class Combobox {
   readonly required = input(false);
   readonly inputId = input('combo');
   readonly parentPick = output<string>();
+  /**
+   * Whether the box has been left holding text that names no option — «Λουνα»
+   * where the pet is «Λούνη». The form asks for this because it validates
+   * itself now (the browser's own refusal was in the browser's language), and
+   * the typed text lives only here: `value` went null the moment it was typed,
+   * so from outside an unmatched box and an empty one look exactly alike.
+   */
+  readonly unmatched = output<boolean>();
 
   private box = viewChild.required<ElementRef<HTMLInputElement>>('box');
   protected open = signal(false);
@@ -117,6 +125,7 @@ export class Combobox {
     } else {
       this.typing.set(typed !== ''); // keep showing unmatched text so it can be corrected
       this.box().nativeElement.setCustomValidity(typed ? this.i18n.t('Choose an option from the list') : '');
+      this.unmatched.emit(typed !== '');
     }
   }
 
@@ -125,6 +134,7 @@ export class Combobox {
     this.typing.set(false);
     this.open.set(false);
     this.box().nativeElement.setCustomValidity('');
+    this.unmatched.emit(false);
     if (this.parentValue() === null && o.parent) {
       this.parentPick.emit(o.parent); // picking a breed first fills in its species
     }

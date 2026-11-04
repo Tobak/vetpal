@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\PortalAuthController;
 use App\Http\Controllers\Api\PortalController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\RecordController;
+use App\Http\Controllers\Api\SearchController;
 use App\Http\Controllers\Api\StatusController;
 use App\Http\Controllers\Api\StockController;
 use App\Http\Controllers\Api\VisitController;
@@ -204,6 +205,9 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     });
 
     Route::get('/meta', MetaController::class);
+    // One box for the whole clinic: the records matching what was typed, a few
+    // of each table (App\Services\SearchService).
+    Route::get('/search', SearchController::class);
     Route::get('/dashboard', DashboardController::class);
     Route::get('/calendar', CalendarController::class);
     Route::patch('/calendar/appointments/{id}', [CalendarController::class, 'move']);

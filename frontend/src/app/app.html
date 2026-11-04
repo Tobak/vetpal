@@ -11,6 +11,13 @@
 <nav class="navbar navbar-expand-xl bg-body border-bottom">
   <div class="container-fluid">
     <a class="navbar-brand fw-bold" routerLink="/"><img class="logo" src="favicon.svg?v=2" alt="" width="28" height="28">VetPal</a>
+    <!-- One box for the whole clinic (shared/global-search.ts). Outside the
+         folding menu on purpose: it is how a clinic with the phone in its hand
+         finds a pet, and behind the ☰ button it would be two clicks again.
+         Not for an administrator, who has no clinic to search. -->
+    @if (auth.user() && !auth.user()!.is_admin) {
+      <app-global-search class="me-2" />
+    }
     <!-- Language: the current one's flag, drawn by the one piece the owners'
          portal uses as well (shared/lang-switch.ts). -->
     <app-lang-switch class="order-xl-last ms-auto me-2 me-xl-0" (opened)="closeMenus()" (chosen)="keepLang($event)" />

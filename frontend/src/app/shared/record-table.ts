@@ -6,7 +6,7 @@ import { RecordDelete } from '../core/record-delete';
 import { I18n } from '../core/i18n';
 import { ComputedMeta, FieldMeta, Meta } from '../core/meta';
 import { InView, TopScroll } from './directives';
-import { Icon } from './icons';
+import { Icon, Spinner } from './icons';
 import { money } from './money';
 import { repeatText } from './repeat-text';
 
@@ -60,7 +60,7 @@ export interface SortState {
  */
 @Component({
   selector: 'app-record-table',
-  imports: [RouterLink, Icon, TopScroll, InView],
+  imports: [RouterLink, Icon, Spinner, TopScroll, InView],
   templateUrl: './record-table.html',
 })
 export class RecordTable {
@@ -142,6 +142,15 @@ export class RecordTable {
     return this.sortable() ? { sort: column, dir } : { sort: this.m().pk, dir: 'desc' };
   });
   protected hasMore = computed(() => this.rows().length < this.total());
+  /**
+   * Whether an empty list is empty because the **table** is, and so is worth
+   * offering the way to start it. Narrowed by a search or a filter it is not:
+   * «nothing here yet» would be untrue, and a «+ Add the first one» under a
+   * search that matched nothing answers a question nobody asked. A card's
+   * child list says nothing either — it has its own «+ Add» in the headline
+   * beside it.
+   */
+  protected nothingYet = computed(() => this.sortable() && !this.q() && !Object.keys(this.filters()).length);
 
   /** What is being listed; a string, so equal queries (even from new objects) don't reload. */
   private queryKey = computed(() => JSON.stringify([this.table(), this.filters(), this.q(), this.activeSort()]));
@@ -182,11 +191,20 @@ export class RecordTable {
     const key = this.dataKey();
     this.loading.set(true);
     this.loadFailed.set(false);
+    // Which question this is. A **first** load of this table and these filters
+    // draws nothing at all until the rows are here, so it keeps the loading
+    // screen: that is what §4's rules are about, a page never seen half-drawn.
+    // A search, a sort or another page of a list **already on screen** is a
+    // second question about rows the reader is looking at, and the screen is
+    // `position: absolute; inset: 0` over the whole page: it would cover those
+    // rows and swallow a click on one of them for as long as it is up — every
+    // 300 ms, letter by letter, while somebody searches. Those go in the
+    // background, with a mark of their own over the table instead.
+    const again = !first || this.shownKey() === key;
     try {
-      // The first page shows the loading screen; "load more" has its own button indicator.
       const page = await this.api.get<Page>(`records/${this.table()}`, {
         ...this.filters(), q: this.q(), ...this.activeSort(), offset: first ? 0 : this.rows().length, limit: this.meta.pageSize,
-      }, !first);
+      }, again);
       if (gen !== this.generation) return; // a newer reload started meanwhile
       if (first) {
         this.rows.set(page.data);

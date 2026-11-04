@@ -4,6 +4,27 @@
  * English string.
  */
 export const LANG_ES: Record<string, string> = {
+  // Booking from a calendar slot, over the week.
+  "New appointment at %s": "Nueva cita a las %s",
+  "More details…": "Más datos…",
+  "Book": "Reservar",
+  // The calendar as one day instead of the week.
+  "Day": "Día",
+  "No appointments on this day.": "No hay citas este día.",
+  // One box for the whole clinic.
+  "Search everything…": "Buscar en todo…",
+  "Nothing found": "No se ha encontrado nada",
+  "Type a name, a phone number or a code.": "Escriba un nombre, un teléfono o un código.",
+  // Leaving a card with work on it, and what the card itself refuses.
+  "Leave without saving?": "¿Salir sin guardar?",
+  "What you typed will be lost.": "Lo que ha escrito se perderá.",
+  "Leave": "Salir",
+  "Check «%s».": "Revise «%s».",
+  "%d fields need your attention.": "%d campos necesitan su atención.",
+  "This field needs filling in.": "Este campo es obligatorio.",
+  "Check this value.": "Revise este valor.",
+  "Nothing here yet.": "Todavía no hay nada aquí.",
+  "Add the first one": "Añadir la primera",
   "Only for %s.": "Solo para %s.",
   "Details": "Datos",
   "Health": "Salud",
