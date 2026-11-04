@@ -148,7 +148,7 @@ export function attachmentUrl(id: number): string {
         <table class="table table-sm table-hover align-middle">
           <thead>
             <tr>
-              <th>{{ i18n.t('Title') }}</th>
+              <th class="text-start">{{ i18n.t('Title') }}</th>
               <th class="d-none d-sm-table-cell">{{ i18n.t('Type') }}</th>
               <th>{{ i18n.t('Date') }}</th>
               @if (!recordId()) { <th class="d-none d-md-table-cell">{{ i18n.t('Visit') }}</th> }
@@ -160,7 +160,9 @@ export function attachmentUrl(id: number): string {
             @for (r of rows(); track r.first.id) {
               @let a = r.first;
               <tr>
-                <td>
+                <!-- The title reads down the column: the thumbnails line up and the names
+                     start at one edge, which centring a column of free text cannot do. -->
+                <td class="text-start">
                   @if (r.study) {
                     <!-- A DICOM study: its images in the viewer. -->
                     <a class="attach-title" [routerLink]="['/viewer']" [queryParams]="viewerParams(r)" [title]="i18n.t('Open in the viewer')">

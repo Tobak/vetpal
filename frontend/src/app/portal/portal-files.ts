@@ -34,7 +34,7 @@ import { PortalFile, fileUrl, longDate } from './portal-data';
         <table class="table table-sm table-hover align-middle">
           <thead>
             <tr>
-              <th>{{ i18n.t('Title') }}</th>
+              <th class="text-start">{{ i18n.t('Title') }}</th>
               @if (withPatient()) { <th>{{ i18n.t('Animal') }}</th> }
               <th class="d-none d-sm-table-cell">{{ i18n.t('Type') }}</th>
               <th>{{ i18n.t('Date') }}</th>
@@ -46,7 +46,9 @@ import { PortalFile, fileUrl, longDate } from './portal-data';
             @for (r of rows(); track r.first.id) {
               @let f = r.first;
               <tr>
-                <td>
+                <!-- Left, as in the clinic's own list: the thumbnails line up and the
+                     names start at one edge, which centring free text cannot do. -->
+                <td class="text-start">
                   @if (r.study) {
                     <!-- A DICOM study: its images in the viewer, which comes back here. -->
                     <a class="attach-title" [routerLink]="['/portal/viewer']" [queryParams]="viewerParams(r)"
