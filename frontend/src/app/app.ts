@@ -3,7 +3,7 @@ import { NavigationCancel, NavigationEnd, NavigationError, Router, RouterLink, R
 import { filter } from 'rxjs';
 import { Auth, goToLogin } from './core/auth';
 import { Flash } from './core/flash';
-import { I18n, LANGS, Lang } from './core/i18n';
+import { I18n, Lang } from './core/i18n';
 import { Loading } from './core/loading';
 import { Meta } from './core/meta';
 import { PET_GOV_URL } from './core/pet-gov';
@@ -12,12 +12,13 @@ import { Updates } from './core/updates';
 import { stopped } from './core/stopped';
 import { ConfirmDialog } from './shared/confirm-dialog';
 import { Lightbox } from './shared/lightbox';
-import { Flag, Icon, Spinner } from './shared/icons';
+import { LangSwitch } from './shared/lang-switch';
+import { Icon, Spinner } from './shared/icons';
 
 /** Page frame: navbar (collapses on small screens), language flags, messages, loading screen. */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Flag, Icon, Spinner, ConfirmDialog, Lightbox],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, Spinner, ConfirmDialog, Lightbox],
   templateUrl: './app.html',
 })
 export class App {
@@ -29,10 +30,8 @@ export class App {
   protected updates = inject(Updates);
   private scroll = inject(ScrollMemory);
   private router = inject(Router);
-  protected readonly langs = LANGS;
   protected readonly petGovUrl = PET_GOV_URL;
   protected menuOpen = signal(false);
-  protected langOpen = signal(false);
   protected kindsOpen = signal(false);
   protected clinicOpen = signal(false);
   protected stockOpen = signal(false);
@@ -99,7 +98,6 @@ export class App {
   /** The tables standing with the calendar, and the rest of the main ones after them. */
   protected calendarTables = (): string[] => this.WITH_CALENDAR.filter(t => this.meta.table(t));
   protected mainTables = (): string[] => this.meta.names(false).filter(t => !this.WITH_CALENDAR.includes(t));
-  protected currentLang = computed(() => LANGS.find(l => l.code === this.i18n.lang()) ?? LANGS[0]);
   /** Until the first page is ready (sign-in check, table definitions), the start-up screen stays up. */
   protected booting = signal(true);
 
@@ -135,17 +133,18 @@ export class App {
     return route.data['bare'] === true;
   }
 
-  protected chooseLang(code: Lang): void {
-    this.i18n.lang.set(code);
-    this.langOpen.set(false);
-    this.auth.saveLocale(code).catch(() => undefined); // signed in: the account keeps it (best effort)
+  /**
+   * The switcher (shared/lang-switch.ts) has already changed what is read; a
+   * signed-in account keeps it too (best effort).
+   */
+  protected keepLang(code: Lang): void {
+    this.auth.saveLocale(code).catch(() => undefined);
   }
 
-  /** The language list and the menu's dropdowns close on any click elsewhere, or Escape. */
+  /** The menu's dropdowns close on any click elsewhere, or Escape — and when the languages open. */
   @HostListener('document:click')
   @HostListener('document:keydown.escape')
-  protected closeLang(): void {
-    this.langOpen.set(false);
+  protected closeMenus(): void {
     this.kindsOpen.set(false);
     this.clinicOpen.set(false);
     this.stockOpen.set(false);

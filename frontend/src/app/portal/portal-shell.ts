@@ -1,9 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Flash } from '../core/flash';
-import { I18n, LANGS, Lang } from '../core/i18n';
+import { I18n, Lang } from '../core/i18n';
 import { PortalAuth, goToPortalLogin } from '../core/portal-auth';
-import { Flag, Icon } from '../shared/icons';
+import { LangSwitch } from '../shared/lang-switch';
+import { Icon } from '../shared/icons';
 
 /**
  * The owners' portal's own top, and the only `router-outlet` its pages hang
@@ -21,7 +22,7 @@ import { Flag, Icon } from '../shared/icons';
  */
 @Component({
   selector: 'app-portal-shell',
-  imports: [Flag, Icon, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [Icon, LangSwitch, RouterLink, RouterLinkActive, RouterOutlet],
   template: `
     <div class="portal-top">
       <div class="portal-bar">
@@ -32,26 +33,9 @@ import { Flag, Icon } from '../shared/icons';
           <a routerLink="/portal" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">{{ i18n.t('My animals') }}</a>
           <a routerLink="/portal/settings" routerLinkActive="active">{{ i18n.t('My details') }}</a>
         </nav>
-        <!-- The language: the current one's flag, as the clinic's navbar has it. -->
-        <div class="lang-switch dropdown">
-          <button type="button" class="lang-current" aria-haspopup="true" [attr.aria-expanded]="langOpen()"
-                  [attr.aria-label]="i18n.t('Language') + ': ' + currentLang().name" [title]="i18n.t('Language')"
-                  (click)="langOpen.set(!langOpen())">
-            <app-flag [lang]="currentLang().code" /><span>{{ currentLang().code.toUpperCase() }}</span><span class="caret" aria-hidden="true">▾</span>
-          </button>
-          @if (langOpen()) {
-            <ul class="dropdown-menu dropdown-menu-end show" [attr.aria-label]="i18n.t('Language')">
-              @for (l of langs; track l.code) {
-                <li>
-                  <a href="#" class="dropdown-item" [class.active]="i18n.lang() === l.code" [attr.hreflang]="l.code" [attr.lang]="l.code"
-                     [attr.aria-current]="i18n.lang() === l.code ? 'true' : null" (click)="$event.preventDefault(); chooseLang(l.code)">
-                    <app-flag [lang]="l.code" /><span>{{ l.name }}</span>
-                  </a>
-                </li>
-              }
-            </ul>
-          }
-        </div>
+        <!-- The language, the one piece the clinic's navbar and the portal's own
+             public pages draw as well (shared/lang-switch.ts). -->
+        <app-lang-switch (chosen)="keepLang($event)" />
         <span class="portal-who">
           <app-icon name="user" />
           <span>{{ auth.user()?.name }}</span>
@@ -72,14 +56,10 @@ export class PortalShell {
   protected i18n = inject(I18n);
   protected auth = inject(PortalAuth);
   protected flash = inject(Flash);
-  protected readonly langs = LANGS;
-  protected langOpen = signal(false);
-  protected currentLang = computed(() => LANGS.find(l => l.code === this.i18n.lang()) ?? LANGS[0]);
 
-  protected chooseLang(code: Lang): void {
-    this.i18n.lang.set(code);
-    this.langOpen.set(false);
-    this.auth.saveLocale(code).catch(() => undefined); // the account keeps it (best effort)
+  /** The switcher has already changed what is read; the account keeps it too (best effort). */
+  protected keepLang(code: Lang): void {
+    this.auth.saveLocale(code).catch(() => undefined);
   }
 
   /**

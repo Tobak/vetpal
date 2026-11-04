@@ -5,6 +5,7 @@ import { apiErrors, apiStatus } from '../core/api';
 import { offerToSavePassword } from '../core/credentials';
 import { I18n } from '../core/i18n';
 import { PortalAuth } from '../core/portal-auth';
+import { LangSwitch } from '../shared/lang-switch';
 import { Icon } from '../shared/icons';
 
 /** What the link is for, as the server reads it off the token. */
@@ -31,10 +32,17 @@ interface Link {
  */
 @Component({
   selector: 'app-portal-password-page',
-  imports: [Icon],
+  imports: [Icon, LangSwitch],
   template: `
     <div class="login-box card card-body">
-      <h1 class="h4 mb-1"><img class="logo" src="favicon.svg?v=2" alt="" width="32" height="32">VetPal</h1>
+      <!-- The language sits with the title. This page and the one the message's
+           link opens are the only ones an owner reads before there is a top to
+           carry it (shared/lang-switch.ts), and the message that brought them
+           here was written in their clinic's language, which need not be theirs. -->
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <h1 class="h4 mb-1"><img class="logo" src="favicon.svg?v=2" alt="" width="32" height="32">VetPal</h1>
+        <app-lang-switch />
+      </div>
 
       @if (loading()) {
         <p class="muted mb-0">{{ i18n.t('Loading…') }}</p>

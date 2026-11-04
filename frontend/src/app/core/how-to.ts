@@ -235,7 +235,8 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'To share a document, open the patient\'s card, go to Files and press the share button on its row. It turns green: from then on the owner can read that file. Press it again and it leaves the portal.',
         'A DICOM study is one row and many images: sharing it shares the whole study, and the owner opens it in the same viewer you use — the images, the contrast and the measurements, in their own browser.',
         'They read a shared file the way you read your own: a picture opens over the page, an X-ray or scan opens in the viewer, anything else opens in a new tab, and the arrow beside it saves the file — a study\'s images into a folder they choose, as you save your own.',
-        'My details, in the portal\'s own menu, is all an owner has: their name, the language they read in, their password, and closing their way in. Their email is shown and cannot be changed there — it is what you have on their card.',
+        'My details, in the portal\'s own menu, is all an owner has: their name, their password, and closing their way in. Their email is shown and cannot be changed there — it is what you have on their card.',
+        'The flag at the top changes the language they read in — on the sign-in page and on the page the link opens as well, so an owner reads VetPal in their own language from the very first screen, whatever language your clinic works in.',
       ],
       tips: [
         'The address is the whole of the link. Change an owner\'s email and your clinic drops out of their portal by itself; once no clinic anywhere lists the old address, the account is deleted with it. They can set a password again on the new address whenever they like.',
@@ -596,7 +597,8 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Για να κοινοποιήσετε ένα αρχείο, ανοίξτε την καρτέλα του ασθενή, πηγαίνετε στα Αρχεία και πατήστε το κουμπί κοινοποίησης στη γραμμή του. Γίνεται πράσινο: από εκείνη τη στιγμή ο ιδιοκτήτης μπορεί να το διαβάσει. Πατήστε το ξανά και φεύγει από τη σελίδα του.',
         'Μια μελέτη DICOM είναι μία γραμμή και πολλές εικόνες: η κοινοποίηση αφορά όλη τη μελέτη και ο ιδιοκτήτης την ανοίγει στον ίδιο προβολέα που χρησιμοποιείτε κι εσείς — εικόνες, αντίθεση και μετρήσεις, στο δικό του πρόγραμμα περιήγησης.',
         'Διαβάζει ένα κοινοποιημένο αρχείο όπως διαβάζετε κι εσείς τα δικά σας: μια φωτογραφία ανοίγει πάνω από τη σελίδα, μια ακτινογραφία ή τομογραφία στον προβολέα, οτιδήποτε άλλο σε νέα καρτέλα, και το βελάκι δίπλα του το αποθηκεύει· τις εικόνες μιας μελέτης σε φάκελο που διαλέγει ο ίδιος, όπως αποθηκεύετε κι εσείς τις δικές σας.',
-        'Τα στοιχεία μου, στο μενού της σελίδας, είναι όλα όσα έχει ένας ιδιοκτήτης: το όνομά του, τη γλώσσα που διαβάζει, τον κωδικό του και το κλείσιμο της πρόσβασής του. Το email του εμφανίζεται και δεν αλλάζει από εκεί — είναι αυτό που έχετε εσείς στην καρτέλα του.',
+        'Τα στοιχεία μου, στο μενού της σελίδας, είναι όλα όσα έχει ένας ιδιοκτήτης: το όνομά του, τον κωδικό του και το κλείσιμο της πρόσβασής του. Το email του εμφανίζεται και δεν αλλάζει από εκεί — είναι αυτό που έχετε εσείς στην καρτέλα του.',
+        'Η σημαία επάνω αλλάζει τη γλώσσα που διαβάζει — και στη σελίδα σύνδεσης και σε εκείνη που ανοίγει ο σύνδεσμος, ώστε ο ιδιοκτήτης να διαβάζει το VetPal στη γλώσσα του από την πρώτη κιόλας οθόνη, σε όποια γλώσσα κι αν δουλεύετε εσείς.',
       ],
       tips: [
         'Η διεύθυνση είναι όλος ο σύνδεσμος. Αν αλλάξετε το email ενός ιδιοκτήτη, το κτηνιατρείο σας φεύγει από μόνο του από τη σελίδα του· όταν κανένα κτηνιατρείο δεν έχει πια την παλιά διεύθυνση, ο λογαριασμός διαγράφεται μαζί της. Μπορεί να ορίσει ξανά κωδικό με τη νέα διεύθυνση όποτε θέλει.',
@@ -957,7 +959,8 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Para compartir un documento, abra la ficha del paciente, vaya a Archivos y pulse el botón de compartir de su fila. Se pone verde: desde ese momento el propietario puede leer ese archivo. Púlselo otra vez y sale de su página.',
         'Un estudio DICOM es una fila y muchas imágenes: compartirlo comparte todo el estudio, y el propietario lo abre en el mismo visor que usa usted — las imágenes, el contraste y las mediciones, en su propio navegador.',
         'Lee un archivo compartido igual que lee usted los suyos: una foto se abre sobre la página, una radiografía o un TAC en el visor, cualquier otra cosa en una pestaña nueva, y la flecha de al lado guarda el archivo; las imágenes de un estudio, en una carpeta que él elige, igual que guarda usted las suyas.',
-        'Mis datos, en el menú de la página, es todo lo que tiene un propietario: su nombre, el idioma en que lee, su contraseña y el cierre de su acceso. Su correo electrónico se muestra y no se cambia ahí — es el que usted tiene en su ficha.',
+        'Mis datos, en el menú de la página, es todo lo que tiene un propietario: su nombre, su contraseña y el cierre de su acceso. Su correo electrónico se muestra y no se cambia ahí — es el que usted tiene en su ficha.',
+        'La bandera de arriba cambia el idioma en que lee — también en la página de acceso y en la que abre el enlace, de modo que lee VetPal en su idioma desde la primera pantalla, sea cual sea el idioma en que trabaja su clínica.',
       ],
       tips: [
         'La dirección es todo el vínculo. Si cambia el correo electrónico de un propietario, su clínica desaparece por sí sola de su página; cuando ninguna clínica tiene ya la dirección antigua, la cuenta se elimina con ella. Puede volver a establecer una contraseña con la dirección nueva cuando quiera.',
@@ -1318,7 +1321,8 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Per condividere un documento, apra la scheda del paziente, vada su File e prema il pulsante di condivisione sulla sua riga. Diventa verde: da quel momento il proprietario può leggere quel file. Lo prema di nuovo e il file esce dalla sua pagina.',
         'Uno studio DICOM è una riga e molte immagini: condividerlo condivide tutto lo studio, e il proprietario lo apre nello stesso visualizzatore che usa lei — le immagini, il contrasto e le misure, nel suo browser.',
         'Legge un file condiviso come lei legge i suoi: una foto si apre sopra la pagina, una radiografia o una TAC nel visualizzatore, tutto il resto in una nuova scheda, e la freccia accanto salva il file; le immagini di uno studio in una cartella che sceglie lui, come lei salva le sue.',
-        'I miei dati, nel menu della pagina, è tutto ciò che ha un proprietario: il suo nome, la lingua in cui legge, la sua password e la chiusura del suo accesso. La sua email è mostrata e non si cambia lì — è quella che lei ha sulla sua scheda.',
+        'I miei dati, nel menu della pagina, è tutto ciò che ha un proprietario: il suo nome, la sua password e la chiusura del suo accesso. La sua email è mostrata e non si cambia lì — è quella che lei ha sulla sua scheda.',
+        'La bandiera in alto cambia la lingua in cui legge — anche nella pagina di accesso e in quella che apre il collegamento, così legge VetPal nella sua lingua fin dalla prima schermata, qualunque sia la lingua in cui lavora la sua clinica.',
       ],
       tips: [
         'L\'indirizzo è tutto il legame. Se cambia l\'email di un proprietario, la sua clinica esce da sola dalla pagina di quel proprietario; quando nessuna clinica ha più il vecchio indirizzo, l\'account viene eliminato con esso. Potrà impostare di nuovo una password con il nuovo indirizzo quando vuole.',

@@ -11,26 +11,9 @@
 <nav class="navbar navbar-expand-xl bg-body border-bottom">
   <div class="container-fluid">
     <a class="navbar-brand fw-bold" routerLink="/"><img class="logo" src="favicon.svg?v=2" alt="" width="28" height="28">VetPal</a>
-    <!-- Language: the current one's flag; opens the list (one button whatever the number of languages). -->
-    <div class="lang-switch dropdown order-xl-last ms-auto me-2 me-xl-0">
-      <button type="button" class="lang-current" aria-haspopup="true" [attr.aria-expanded]="langOpen()"
-              [attr.aria-label]="i18n.t('Language') + ': ' + currentLang().name" [title]="i18n.t('Language')"
-              (click)="$event.stopPropagation(); kindsOpen.set(false); clinicOpen.set(false); stockOpen.set(false); booksOpen.set(false); langOpen.set(!langOpen())">
-        <app-flag [lang]="currentLang().code" /><span>{{ currentLang().code.toUpperCase() }}</span><span class="caret" aria-hidden="true">▾</span>
-      </button>
-      @if (langOpen()) {
-        <ul class="dropdown-menu dropdown-menu-end show" [attr.aria-label]="i18n.t('Language')">
-          @for (l of langs; track l.code) {
-            <li>
-              <a href="#" class="dropdown-item" [class.active]="i18n.lang() === l.code" [attr.hreflang]="l.code" [attr.lang]="l.code"
-                 [attr.aria-current]="i18n.lang() === l.code ? 'true' : null" (click)="$event.preventDefault(); chooseLang(l.code)">
-                <app-flag [lang]="l.code" /><span>{{ l.name }}</span>
-              </a>
-            </li>
-          }
-        </ul>
-      }
-    </div>
+    <!-- Language: the current one's flag, drawn by the one piece the owners'
+         portal uses as well (shared/lang-switch.ts). -->
+    <app-lang-switch class="order-xl-last ms-auto me-2 me-xl-0" (opened)="closeMenus()" (chosen)="keepLang($event)" />
     @if (auth.user()) {
       <button class="navbar-toggler" type="button" aria-controls="main-nav" [attr.aria-expanded]="menuOpen()"
               [attr.aria-label]="i18n.t('Menu')" (click)="menuOpen.set(!menuOpen())">
@@ -58,7 +41,7 @@
           <!-- What an animal is: the species and the breeds, the reference lists a patient points at. -->
           <li class="nav-item nav-dropdown">
             <button type="button" class="nav-link" [class.active]="onKindsPage()" aria-haspopup="true" [attr.aria-expanded]="kindsOpen()"
-                    (click)="$event.stopPropagation(); langOpen.set(false); clinicOpen.set(false); stockOpen.set(false); booksOpen.set(false); kindsOpen.set(!kindsOpen())">
+                    (click)="$event.stopPropagation(); clinicOpen.set(false); stockOpen.set(false); booksOpen.set(false); kindsOpen.set(!kindsOpen())">
               {{ i18n.t('Animal types') }} <span class="caret" aria-hidden="true">▾</span>
             </button>
             @if (kindsOpen()) {
@@ -75,7 +58,7 @@
           <!-- The clinic itself: who works in it and the rooms they work in. -->
           <li class="nav-item nav-dropdown">
             <button type="button" class="nav-link" [class.active]="onClinicPage()" aria-haspopup="true" [attr.aria-expanded]="clinicOpen()"
-                    (click)="$event.stopPropagation(); langOpen.set(false); kindsOpen.set(false); stockOpen.set(false); booksOpen.set(false); clinicOpen.set(!clinicOpen())">
+                    (click)="$event.stopPropagation(); kindsOpen.set(false); stockOpen.set(false); booksOpen.set(false); clinicOpen.set(!clinicOpen())">
               {{ i18n.t('Clinic') }} <span class="caret" aria-hidden="true">▾</span>
             </button>
             @if (clinicOpen()) {
@@ -91,7 +74,7 @@
           <!-- Materials: one menu item opening its lists and the controlled-drugs register. -->
           <li class="nav-item nav-dropdown">
             <button type="button" class="nav-link" [class.active]="onStockPage()" aria-haspopup="true" [attr.aria-expanded]="stockOpen()"
-                    (click)="$event.stopPropagation(); langOpen.set(false); kindsOpen.set(false); clinicOpen.set(false); booksOpen.set(false); stockOpen.set(!stockOpen())">
+                    (click)="$event.stopPropagation(); kindsOpen.set(false); clinicOpen.set(false); booksOpen.set(false); stockOpen.set(!stockOpen())">
               {{ i18n.t('Materials') }} <span class="caret" aria-hidden="true">▾</span>
             </button>
             @if (stockOpen()) {
@@ -110,7 +93,7 @@
                entries open newest first, which is the way money is read. -->
           <li class="nav-item nav-dropdown">
             <button type="button" class="nav-link" [class.active]="onBooksPage()" aria-haspopup="true" [attr.aria-expanded]="booksOpen()"
-                    (click)="$event.stopPropagation(); langOpen.set(false); kindsOpen.set(false); clinicOpen.set(false); stockOpen.set(false); booksOpen.set(!booksOpen())">
+                    (click)="$event.stopPropagation(); kindsOpen.set(false); clinicOpen.set(false); stockOpen.set(false); booksOpen.set(!booksOpen())">
               {{ i18n.t('Income and expenses') }} <span class="caret" aria-hidden="true">▾</span>
             </button>
             @if (booksOpen()) {
