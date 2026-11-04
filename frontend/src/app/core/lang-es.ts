@@ -448,6 +448,7 @@ export const LANG_ES: Record<string, string> = {
   "Vaccine": "Vacuna",
   "Medicine": "Medicamento",
   "Controlled drug": "Medicamento controlado",
+  "Controlled drugs": "Medicamentos controlados",
   "Consumable": "Consumible",
   "Food": "Alimento",
   "Correct it after a count; new batches and uses in visits change it by themselves.": "Corríjalo tras un recuento; los lotes nuevos y los usos en visitas lo cambian solos.",

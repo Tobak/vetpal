@@ -51,6 +51,11 @@ class DashboardService
         foreach (array_keys(Registry::TABLES) as $table) {
             $counts[$table] = $this->records->count($table);
         }
+        // The one counter card that is not a table but a category of one: the
+        // controlled drugs the clinic keeps, which it is answerable for by law
+        // and reads in their own register. Keyed by the enum's own code, so it
+        // can't be mistaken for a table.
+        $counts['controlled'] = $this->records->count('products', ['category' => 'controlled']);
         $upcoming = $this->appointments->upcoming($this->listFrom($from), self::UPCOMING, $vet)
             ->map(fn (Appointment $a) => [
                 'id' => $a->appointment_id,

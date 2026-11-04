@@ -112,12 +112,12 @@ type Channel = 'sms' | 'email';
         @for (t of tables; track t) {
           <div class="col-6 col-md-4 col-lg-3 col-xl">
             <!-- Each card opens its own list; the appointments one wears a calendar,
-                 so it opens the calendar on the week shown (cardLink). -->
-            <a class="card card-body stat h-100" [routerLink]="cardLink(t)"
-               [queryParams]="t === 'appointments' ? calendarParams() : null">
+                 so it opens the calendar on the week shown, and the last two open
+                 their reports — the register and the books (cardLink/cardParams). -->
+            <a class="card card-body stat h-100" [routerLink]="cardLink(t)" [queryParams]="cardParams(t)">
               <app-table-emblem [table]="t" />
               <strong>{{ d.counts[t] ?? 0 }}</strong>
-              <span>{{ meta.tableLabel(t) }}</span>
+              <span>{{ cardLabel(t) }}</span>
             </a>
           </div>
         }
@@ -211,7 +211,9 @@ type Channel = 'sms' | 'email';
               <thead>
                 <tr>
                   <th>{{ i18n.t('Material') }}</th>
-                  <th>{{ i18n.t('In stock') }}</th>
+                  <!-- Left, unlike the rest of a .data-table: the cell is a badge with
+                       the unit beside it, and centred it sits differently in every row. -->
+                  <th class="text-start">{{ i18n.t('In stock') }}</th>
                   <th class="text-end">{{ i18n.t('Minimum') }}</th>
                 </tr>
               </thead>
@@ -219,7 +221,7 @@ type Channel = 'sms' | 'email';
                 @for (p of d.stock.low; track p.product_id) {
                   <tr>
                     <td><a [routerLink]="['/records/products', p.product_id]" [queryParams]="returnParams()">{{ p.name }}</a></td>
-                    <td class="text-nowrap">
+                    <td class="text-start text-nowrap">
                       <span class="badge" [class]="p.stock === 0 ? 'text-bg-danger' : 'text-bg-warning'">{{ p.stock }}</span>
                       @if (p.unit) { <span class="muted small"> {{ p.unit }}</span> }
                     </td>
@@ -241,16 +243,18 @@ type Channel = 'sms' | 'email';
             <table class="table table-sm table-hover align-middle">
               <thead>
                 <tr>
-                  <th>{{ i18n.t('Expiry date') }}</th>
+                  <!-- Left for the same reason, this column and Left both: a date with a
+                       badge after it, a quantity with its unit after it. -->
+                  <th class="text-start">{{ i18n.t('Expiry date') }}</th>
                   <th>{{ i18n.t('Material') }}</th>
                   <th>{{ i18n.t('Lot') }}</th>
-                  <th class="text-end">{{ i18n.t('Left') }}</th>
+                  <th class="text-start">{{ i18n.t('Left') }}</th>
                 </tr>
               </thead>
               <tbody>
                 @for (b of d.stock.expiring; track b.batch_id) {
                   <tr>
-                    <td class="text-nowrap">
+                    <td class="text-start text-nowrap">
                       {{ b.expiry_date }}
                       <span class="badge" [class]="b.days_left < 0 ? 'text-bg-danger' : b.days_left <= 30 ? 'text-bg-warning' : 'text-bg-secondary'">
                         {{ b.days_left < 0 ? i18n.t('expired') : b.days_left === 0 ? i18n.t('today') : i18n.t('in %d days', b.days_left) }}
@@ -258,7 +262,7 @@ type Channel = 'sms' | 'email';
                     </td>
                     <td><a [routerLink]="['/records/products', b.product_id]" [queryParams]="returnParams()">{{ b.name }}</a></td>
                     <td><a [routerLink]="['/records/stock_batches', b.batch_id]" [queryParams]="returnParams()">{{ b.lot_number }}</a></td>
-                    <td class="text-end text-nowrap">{{ b.quantity }}@if (b.unit) { <span class="muted small"> {{ b.unit }}</span> }</td>
+                    <td class="text-start text-nowrap">{{ b.quantity }}@if (b.unit) { <span class="muted small"> {{ b.unit }}</span> }</td>
                   </tr>
                 } @empty {
                   <tr><td colspan="4" class="muted">{{ i18n.t('Nothing expires in the next %d days.', expiryDays) }}</td></tr>
@@ -350,25 +354,53 @@ export class DashboardPage {
   protected fallback = signal(false);
   /** The channel being sent, while it is: both buttons wait for it. */
   protected busy = signal<Channel | null>(null);
-  /** The tables as the server defines them, which is the order the cards keep. */
-  private order = Object.keys(this.meta.tables());
+  /** The card counting one category of materials, which has no table of its own. */
+  private static readonly CONTROLLED = 'controlled';
   /**
-   * The counter cards: the main tables, the clinic's own (its vets — a menu
-   * group of their own since the navbar gathered them, which is about the menu
-   * alone and not about what is worth counting here) and the reference lists.
-   * Rooms are left out: a clinic has one of them and a card reading «Rooms 1»
-   * says nothing — they are reached from the menu, like every other reference
-   * list.
+   * The cards that don't open their own list: appointments are worked on in
+   * the calendar (their list stays linked from Upcoming appointments), and the
+   * controlled drugs and the books are read as reports — the register of what
+   * came in and went out, and what the months came to.
+   */
+  private static readonly ELSEWHERE: Record<string, string[]> = {
+    appointments: ['/calendar'],
+    controlled: ['/stock/register'],
+    ledger_entries: ['/accounting/report'],
+  };
+  /**
+   * The counter cards, in the order they are read in: the clinic's day first
+   * (whose animal, which animal, when it is coming, what it is due), then the
+   * practice's own people, then what an animal is, and last the two the
+   * clinic is answerable for — its books and the controlled drugs it keeps.
+   *
+   * Named one by one rather than taken from the metadata, because this is a
+   * choice of what is worth a glance and not a list of tables: a clinic's
+   * visits, its home treatments and its rooms are all read from the animal's
+   * own card or from the menu, and a counter of them on the way in says
+   * nothing a clinic acts on. So a new table gets a card by being added here,
+   * and nowhere else.
+   *
+   * `controlled` is the one card that is not a table: it is the materials of
+   * that category, counted by the server under the enum's code.
+   *
+   * Those last two are the only cards that open a **report** rather than a
+   * list (cardLink), because that is how either is read: the controlled drugs
+   * are answered for by their register of receipts and uses, and the books by
+   * what the months came to. The number on the card is still the count — how
+   * many drugs are under control, how many entries the books hold — since
+   * that is what a counter card says, and the report is where it is gone into.
    */
   protected tables = [
-    // The clinic's own go back among the main tables, in the order the server
-    // defines them in, so gathering them into a menu group leaves the cards
-    // exactly where they were; the reference lists follow, as they always have.
-    ...[...this.meta.names(false), ...this.meta.names('clinic')]
-      .filter(t => t !== 'rooms')
-      .sort((a, b) => this.order.indexOf(a) - this.order.indexOf(b)),
-    ...this.meta.names(true),
-  ];
+    'owners',
+    'patients',
+    'appointments',
+    'reminders',
+    'veterinarians',
+    'species',
+    'breeds',
+    'controlled',
+    'ledger_entries',
+  ].filter(t => t === DashboardPage.CONTROLLED || !!this.meta.table(t));
   protected readonly today = ymd(new Date());
   /** For the space warning. */
   protected size = fileSize;
@@ -474,13 +506,24 @@ export class DashboardPage {
     this.data.set(await this.api.get<Dashboard>('dashboard', { date: this.date(), vet: this.vet() }, true));
   }
 
-  /**
-   * Where a card opens: its own list — except appointments, whose emblem is a
-   * calendar and which opens the weekly calendar, where appointments are
-   * actually worked on. Its list stays linked from Upcoming appointments.
-   */
+  /** Where a card opens: its own list, unless it is one of the three read elsewhere. */
   protected cardLink(table: string): string[] {
-    return table === 'appointments' ? ['/calendar'] : ['/records', table];
+    return DashboardPage.ELSEWHERE[table] ?? ['/records', table];
+  }
+
+  /**
+   * What the card carries with it: the week and the vet being read, for the
+   * calendar alone. The two reports are asked for nothing — each opens on the
+   * period it defaults to (the register this month, the books the last twelve)
+   * and has its own two date pickers to be moved from there.
+   */
+  protected cardParams(table: string): Record<string, string | null> | null {
+    return table === 'appointments' ? this.calendarParams() : null;
+  }
+
+  /** The table's own label, or the category's for the one card that has no table. */
+  protected cardLabel(table: string): string {
+    return table === DashboardPage.CONTROLLED ? this.i18n.t('Controlled drugs') : this.meta.tableLabel(table);
   }
 
   protected setDate(date: string): void {

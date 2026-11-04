@@ -20,6 +20,9 @@ use Tests\TestCase;
 
 class DashboardServiceTest extends TestCase
 {
+    /** What the repository answers for the controlled drugs, told apart from the table counts. */
+    private const CONTROLLED = 99;
+
     /**
      * A service whose repositories expect the notifications of $from (Y-m-d, start of day) and `upcoming`
      * from $listFrom (Y-m-d H:i:s), the current hour when $from is today and its midnight otherwise.
@@ -32,6 +35,8 @@ class DashboardServiceTest extends TestCase
         foreach (array_keys(Registry::TABLES) as $i => $table) {
             $records->shouldReceive('count')->with($table)->andReturn($i);
         }
+        // The dashboard's one card that is a category and not a table.
+        $records->shouldReceive('count')->with('products', ['category' => 'controlled'])->andReturn(self::CONTROLLED);
         $repo = Mockery::mock(AppointmentRepository::class);
         $repo->shouldReceive('upcoming')->once()
             ->withArgs(fn (DateTimeInterface $f, int $limit, ?string $v) => $f->format('Y-m-d H:i:s') === $listFrom && $limit === 10 && $v === $vet)
@@ -61,7 +66,7 @@ class DashboardServiceTest extends TestCase
 
         $summary = $this->serviceListingFrom(now()->format('Y-m-d'), [$a])->summary();
         $this->assertSame(now()->format('Y-m-d'), $summary['date']);
-        $this->assertSame(array_flip(array_keys(Registry::TABLES)), $summary['counts']);
+        $this->assertSame([...array_flip(array_keys(Registry::TABLES)), 'controlled' => self::CONTROLLED], $summary['counts']);
         // With what the owner has been told about it (by email, not by SMS) and
         // whether anything more can be: not with that time behind us and no owner
         // to reach (App\Support\Notifiable).

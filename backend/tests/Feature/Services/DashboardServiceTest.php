@@ -24,7 +24,9 @@ class DashboardServiceTest extends TestCase
         $summary = $service->summary();
         $this->assertSame(['owners' => 1, 'species' => 8, 'breeds' => 46, 'patients' => 1, 'veterinarians' => 0, 'rooms' => 1, 'appointments' => 12, 'clinical_history' => 0, 'reminders' => 0, 'medications' => 0,
             'products' => 0, 'stock_batches' => 0, 'stock_usage' => 0,
-            'services' => 0, 'charges' => 0, 'ledger_entries' => 0, 'payments' => 0], $summary['counts']);
+            'services' => 0, 'charges' => 0, 'ledger_entries' => 0, 'payments' => 0,
+            // Not a table but the dashboard's own card: the materials under control.
+            'controlled' => 0], $summary['counts']);
         $this->assertSame(['low' => [], 'expiring' => []], $summary['stock']);
         $this->assertCount(10, $summary['upcoming']);
         $this->assertSame(now()->addDay()->format('Y-m-d 09:00'), $summary['upcoming'][0]['start_time']);
@@ -33,6 +35,24 @@ class DashboardServiceTest extends TestCase
         $fromDay5 = $service->summary(now()->addDays(5)->format('Y-m-d'));
         $this->assertCount(8, $fromDay5['upcoming']); // days 5..12
         $this->assertSame(now()->addDays(5)->format('Y-m-d 09:00'), $fromDay5['upcoming'][0]['start_time']);
+    }
+
+    /**
+     * The controlled drugs are counted as a card of their own — the materials
+     * of that one category and no others, which is the number the card's own
+     * link opens as a list.
+     */
+    public function test_the_controlled_drugs_are_counted_apart_from_the_other_materials(): void
+    {
+        $this->seedClinic();
+        $this->create('products', ['name' => 'Κεταμίνη', 'category' => 'controlled']);
+        $this->create('products', ['name' => 'Βουπρενορφίνη', 'category' => 'controlled']);
+        $this->create('products', ['name' => 'Αμοξικιλλίνη', 'category' => 'medicine']);
+        $this->create('products', ['name' => 'Γάζες', 'category' => 'consumable']);
+
+        $counts = app(DashboardService::class)->summary()['counts'];
+        $this->assertSame(4, $counts['products']);
+        $this->assertSame(2, $counts['controlled']);
     }
 
     /**

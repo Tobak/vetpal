@@ -106,6 +106,14 @@ class RecordRepositoryTest extends TestCase
         $this->assertSame([$t, 'Mixed', 'Mixed', 'S001', $t, 'P001', 'P002', $t], $this->bindingsOf($q));
     }
 
+    /** The dashboard's controlled-drugs card: the category is a binding, never spelt into the SQL. */
+    public function test_count_narrowed_to_a_column_binds_its_value(): void
+    {
+        $q = $this->captureQueries(fn () => $this->repo->count('products', ['category' => 'controlled']));
+        $this->assertStringContainsString('select count(*) as aggregate from `products` where `products`.`user_id` = ? and `category` = ?', $this->sqlOf($q));
+        $this->assertSame([self::TENANT, 'controlled'], $this->bindingsOf($q));
+    }
+
     public function test_counts_by_without_ids_runs_no_query(): void
     {
         $this->assertSame([], $this->captureQueries(fn () => $this->assertSame([], $this->repo->countsBy('appointments', 'patient_id', []))));

@@ -94,6 +94,18 @@ import { Component, computed, input } from '@angular/core';
               <path fill-rule="evenodd" d="M32 9a14.5 14.5 0 1 0 0 29 14.5 14.5 0 1 0 0-29z
                 M32 18.5a5 5 0 1 0 0 10 5 5 0 1 0 0-10z"/>
             }
+            @case ('ledger_entries') {
+              <!-- Coins: the money the books count, stacked. -->
+              <ellipse cx="32" cy="17" rx="19" ry="7.5"/>
+              <path d="M13 24c0 4.1 8.5 7.5 19 7.5s19-3.4 19-7.5v7c0 4.1-8.5 7.5-19 7.5s-19-3.4-19-7.5z"/>
+              <path d="M13 38c0 4.1 8.5 7.5 19 7.5s19-3.4 19-7.5v7c0 4.1-8.5 7.5-19 7.5s-19-3.4-19-7.5z"/>
+            }
+            @case ('controlled') {
+              <!-- Padlock, its keyhole punched out: the drugs kept under lock and answered for. -->
+              <path d="M32 6a13 13 0 0 1 13 13v8h-8v-8a5 5 0 0 0-10 0v8h-8v-8A13 13 0 0 1 32 6z"/>
+              <path fill-rule="evenodd" d="M16 27h32a5 5 0 0 1 5 5v21a5 5 0 0 1-5 5H16a5 5 0 0 1-5-5V32a5 5 0 0 1 5-5z
+                M32 36a4.5 4.5 0 0 0-2.5 8.3V49a2.5 2.5 0 0 0 5 0v-4.7A4.5 4.5 0 0 0 32 36z"/>
+            }
             @default {
               <!-- A record type without its own mark yet: a plain bookmark. -->
               <path d="M20 9h24a6 6 0 0 1 6 6v40l-18-9.5L14 55V15a6 6 0 0 1 6-6z"/>

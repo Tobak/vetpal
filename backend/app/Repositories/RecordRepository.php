@@ -131,9 +131,20 @@ class RecordRepository
         return Tenant::table($table)->where(Registry::get($table)['pk'], $id)->value($column);
     }
 
-    public function count(string $table): int
+    /**
+     * How many rows the table holds, or how many of them a column's exact
+     * value — the dashboard counts the materials of one category this way.
+     *
+     * @param  array<string, string>  $filters  column => exact value, as paginate() takes them
+     */
+    public function count(string $table, array $filters = []): int
     {
-        return Tenant::table($table)->count();
+        $query = Tenant::table($table);
+        foreach ($filters as $column => $value) {
+            $query->where($column, $value);
+        }
+
+        return $query->count();
     }
 
     /* ---------------------------------------------------------- writes */

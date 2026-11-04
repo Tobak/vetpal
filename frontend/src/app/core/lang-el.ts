@@ -448,6 +448,7 @@ export const LANG_EL: Record<string, string> = {
   "Vaccine": "Εμβόλιο",
   "Medicine": "Φάρμακο",
   "Controlled drug": "Ελεγχόμενο φάρμακο",
+  "Controlled drugs": "Ελεγχόμενα φάρμακα",
   "Consumable": "Αναλώσιμο",
   "Food": "Τροφή",
   "Correct it after a count; new batches and uses in visits change it by themselves.": "Διορθώστε το μετά από καταμέτρηση· οι νέες παρτίδες και οι χρήσεις στις επισκέψεις το αλλάζουν μόνες τους.",
