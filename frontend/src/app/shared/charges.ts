@@ -120,7 +120,7 @@ interface Entry {
           <div>
             <strong>{{ euro(+e.amount) }}</strong>
             <span class="muted">{{ i18n.t('billed') }}</span>
-            <span class="tag ms-2">{{ statusLabel(e.status) }}</span>
+            <span class="tag ms-2" [class]="e.status">{{ statusLabel(e.status) }}</span>
           </div>
           <div class="muted small">
             {{ i18n.t('Paid %s of %s.', euro(+e.paid_amount), euro(+e.amount)) }}

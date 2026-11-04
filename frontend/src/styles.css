@@ -410,9 +410,18 @@ th.sorted > a { color: var(--fg); }
 .icon-btn:hover, .icon-btn:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none; }
 .icon-btn.danger:hover, .icon-btn.danger:focus-visible { background: #fdecea; color: var(--danger); }
 .tag { padding: .1rem .5rem; border-radius: 999px; font-size: .8rem; background: #e6e9ee; } /* shows on white and striped rows */
-.tag.completed, .tag.active { background: #e8f6ef; }
+/* The books' Έσοδο / Έξοδο ride on the same two tints as the states, in the
+   same plain black letters: which way the money went is read off the colour of
+   the pill at a glance and off the word in it for certain. The figures beside
+   it keep the accent and the orange of .money-in/.money-out below — those are
+   a colour and nothing else, with no word to fall back on. */
+.tag.completed, .tag.active, .tag.paid, .tag.income { background: #e8f6ef; }
 .tag.scheduled { background: #e7f0fd; }
-.tag.cancelled, .tag.no_show, .tag.inactive { background: #fdecea; }
+.tag.cancelled, .tag.no_show, .tag.inactive, .tag.unpaid, .tag.expense { background: #fdecea; }
+/* A bill partly paid: between the two, as the dashboard's "in 2 days" is amber
+   between its red and its grey. Pale to the same degree as the others, so the
+   three read as one set of states on a white and on a striped row. */
+.tag.partly { background: #fbefd9; }
 /* An animal's sex, the one pill that is not a state: ceil for a male, pink for a
    female, both pale enough to read on a white and on a striped row. The word is
    in the pill either way — the colour is only there to be read at a glance. */

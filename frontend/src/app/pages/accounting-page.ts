@@ -175,7 +175,7 @@ interface Report {
               <tbody>
                 @for (c of d.categories; track c.kind + c.category) {
                   <tr>
-                    <td><span class="tag">{{ kindLabel(c.kind) }}</span></td>
+                    <td><span class="tag" [class]="c.kind">{{ kindLabel(c.kind) }}</span></td>
                     <td>{{ categoryLabel(c.category) }}</td>
                     <td class="text-end">{{ c.entries }}</td>
                     <td class="text-end text-nowrap" [class]="c.kind === 'income' ? 'money-in' : 'money-out'">{{ euro(c.gross_eur) }}</td>
@@ -207,7 +207,7 @@ interface Report {
               <tbody>
                 @for (t of d.taken; track t.kind + t.method) {
                   <tr>
-                    <td><span class="tag">{{ kindLabel(t.kind) }}</span></td>
+                    <td><span class="tag" [class]="t.kind">{{ kindLabel(t.kind) }}</span></td>
                     <td>{{ methodLabel(t.method) }}</td>
                     <td class="text-end">{{ t.payments }}</td>
                     <td class="text-end text-nowrap" [class]="t.kind === 'income' ? 'money-in' : 'money-out'">{{ euro(t.taken_eur) }}</td>

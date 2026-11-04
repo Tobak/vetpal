@@ -535,7 +535,10 @@ final class Registry
             'validator' => LedgerService::class, // the category has to belong to the kind
             'fields' => [
                 'entry_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
-                'kind' => ['type' => 'enum', 'required' => true, 'options' => ['income' => 'Income', 'expense' => 'Expense']],
+                // «Έσοδο» on one line, not «Έσο-δο»: two short words read down the
+                // column at a glance, and the column is as wide as the longer of them.
+                'kind' => ['type' => 'enum', 'required' => true, 'nowrap' => true,
+                    'options' => ['income' => 'Income', 'expense' => 'Expense']],
                 'entry_date' => ['type' => 'date', 'required' => true, 'label' => 'Date'],
                 'category' => ['type' => 'enum', 'required' => true, 'show' => 'md', 'options' => [
                     'services' => 'Services', 'products' => 'Products sold', 'income_other' => 'Other income',
