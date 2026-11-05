@@ -9,6 +9,7 @@ import { RecordDelete } from '../core/record-delete';
 import { I18n } from '../core/i18n';
 import { FieldMeta, Meta, Option } from '../core/meta';
 import { NotifyOff } from '../core/notify-off';
+import { CONFIRM_POLL_MS, pollWhileVisible } from '../core/poll';
 import { Combobox } from '../shared/combobox';
 import { CurrentMedications } from '../shared/current-medications';
 import { DatePicker } from '../shared/date-picker';
@@ -30,15 +31,6 @@ interface Saved {
   message: string;
   warnings?: string[];
 }
-
-/**
- * How often an open card with an address waiting to be confirmed asks whether
- * the owner has answered. It is the one thing on a card that changes without
- * anybody at the clinic touching it — the owner follows the link in their own
- * time, often while the clinic is on the phone to them — so it is worth
- * asking, and worth asking no more than this.
- */
-const CONFIRM_POLL_MS = 15_000;
 
 /**
  * /records/:table/new and /records/:table/:id — the form, built from the
@@ -313,14 +305,7 @@ export class EditPage implements MayLeave {
    * written. A page kept open on a confirmed address asks nothing at all.
    */
   private watchConfirmation(): void {
-    const timer = setInterval(() => this.checkConfirmation(), CONFIRM_POLL_MS);
-    // Back to the tab after reading the mail on the phone, or after the owner rang back.
-    const onVisible = () => document.visibilityState === 'visible' && this.checkConfirmation();
-    document.addEventListener('visibilitychange', onVisible);
-    this.destroy.onDestroy(() => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
-    });
+    pollWhileVisible(() => this.checkConfirmation(), CONFIRM_POLL_MS);
   }
 
   /** One such question, in the background (no loading screen, and silent if it fails). */

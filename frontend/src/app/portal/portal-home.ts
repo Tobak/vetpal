@@ -5,6 +5,7 @@ import { I18n } from '../core/i18n';
 import { PortalAuth } from '../core/portal-auth';
 import { PortalHomePayload, PortalPet, dayAndTime, longDate, petPhotoUrl } from './portal-data';
 import { PortalFiles } from './portal-files';
+import { watchPortalPage } from './portal-watch';
 
 /**
  * /portal — what an owner sees first: their animals at every practice that
@@ -147,6 +148,7 @@ export class PortalHome {
 
   constructor() {
     void this.load();
+    watchPortalPage(() => this.data(), () => this.reread());
   }
 
   protected clinicName(id: number): string {
@@ -170,6 +172,19 @@ export class PortalHome {
       void this.auth.check();
     } catch (e) {
       this.errors.set(apiErrors(e));
+    }
+  }
+
+  /**
+   * The same read again, in the background: no loading screen, and a page left
+   * standing where it fails — an owner's phone losing its signal for a moment
+   * must not blank what they were reading. portal-watch.ts calls it.
+   */
+  private async reread(): Promise<void> {
+    try {
+      this.data.set(await this.api.get<PortalHomePayload>('portal/pets', {}, true));
+    } catch {
+      // A question nobody asked for: the page is still right, so it says nothing.
     }
   }
 }

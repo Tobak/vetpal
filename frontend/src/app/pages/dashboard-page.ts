@@ -6,6 +6,7 @@ import { Dialog } from '../core/dialog';
 import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Meta, Option } from '../core/meta';
+import { SLOW_POLL_MS, pollWhileVisible } from '../core/poll';
 import { DatePicker } from '../shared/date-picker';
 import { Icon } from '../shared/icons';
 import { NotifyButton } from '../shared/notify-button';
@@ -444,6 +445,7 @@ export class DashboardPage {
       const [date, vet] = [this.date(), this.vet()];
       untracked(() => this.load(date, vet));
     });
+    pollWhileVisible(() => this.recheckEmail(), SLOW_POLL_MS);
   }
 
   /**
@@ -504,6 +506,46 @@ export class DashboardPage {
    */
   protected async recount(): Promise<void> {
     this.data.set(await this.api.get<Dashboard>('dashboard', { date: this.date(), vet: this.vet() }, true));
+  }
+
+  /**
+   * The same question the calendar asks (see there): an owner who has just
+   * confirmed their email address can be written to, and the greyed-out email
+   * button on their row is what says so. Read again only while a row on the
+   * page is greyed out for that reason — both lists are looked through, since
+   * either can hold one — so a dashboard with none makes no request.
+   *
+   * On a timer as well as on coming back, like the calendar's — and this was
+   * tried the other way round first, on `askOnReturn` alone, because the
+   * payload is the most expensive read in the app: seventeen COUNT(*)s, one per
+   * Registry table, plus the stock, the space and what the two «tell everyone»
+   * buttons would send, some twenty-five queries in all. It was the wrong
+   * trade. Neither of the events behind `askOnReturn` fires for a window that
+   * is **seen but not clicked** — a second screen, two browsers side by side,
+   * the mail read in another application — so the one page with no interval
+   * behind it was the one page that stayed wrong, and a feature that works
+   * only for a reader who happens to click back into the window is not working.
+   *
+   * The cost is a real problem and not answered here: the answer is to make the
+   * **question** cheap rather than to stop asking it — one count of the
+   * clinic's unconfirmed addresses, with this payload re-read only when that
+   * number moves. Until then the gate keeps it rare: a dashboard with every
+   * address confirmed, which is nearly all of them nearly all the time, makes
+   * no request at all.
+   */
+  private async recheckEmail(): Promise<void> {
+    const shown = this.data();
+    if (!shown || ![...shown.upcoming, ...shown.notifications].some(r => r.email_unconfirmed)) return;
+    const [date, vet] = [this.date(), this.vet()];
+    try {
+      const read = await this.api.get<Dashboard>('dashboard', { date, vet }, true);
+      // The date or the vet may have been changed while the answer was coming.
+      if (date === this.date() && vet === this.vet()) {
+        this.data.set(read);
+      }
+    } catch {
+      // A question nobody asked for: the page is still right, so it says nothing.
+    }
   }
 
   /** Where a card opens: its own list, unless it is one of the three read elsewhere. */

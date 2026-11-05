@@ -8,6 +8,7 @@ import { I18n } from '../core/i18n';
 import { Loading } from '../core/loading';
 import { Meta, Option } from '../core/meta';
 import { NotifyOff } from '../core/notify-off';
+import { SLOW_POLL_MS, pollWhileVisible } from '../core/poll';
 import { DatePicker } from '../shared/date-picker';
 import { TopScroll } from '../shared/directives';
 import { Icon } from '../shared/icons';
@@ -310,6 +311,7 @@ export class CalendarPage {
       const [monday, vet, room, key] = [this.monday(), this.vet(), this.room(), this.key()];
       untracked(() => this.load(monday, vet, room, key));
     });
+    pollWhileVisible(() => this.recheckEmail(), SLOW_POLL_MS);
   }
 
   private async load(monday: string, vet: string, room: string, key: string): Promise<void> {
@@ -332,6 +334,35 @@ export class CalendarPage {
       // keep the empty grid; the next navigation retries
     } finally {
       this.loading.stop();
+    }
+  }
+
+  /**
+   * An owner who has just confirmed their email address can be written to, and
+   * the email button on their appointments' cards is the thing that says so —
+   * greyed out while the address is unconfirmed (`email_unconfirmed`), and
+   * pressable the moment it is not. The clinic sends that link from the owner's
+   * own card or from the owners list, so nothing here is **waiting** for it:
+   * the week is simply read again now and then while a button on it is greyed
+   * out for that reason, and a week with none makes no request at all.
+   *
+   * Every cached week carries the same owners' flags, so none may be kept —
+   * which is the pattern a cancelled or deleted appointment already follows
+   * here. The week on screen stays drawn while the fresh one is fetched
+   * (`loaded` is only replaced once it is here), so nothing blinks.
+   */
+  private async recheckEmail(): Promise<void> {
+    if (!this.ready() || !this.loaded()!.week.appointments.some(a => a.email_unconfirmed)) return;
+    const [monday, vet, room, key] = [this.monday(), this.vet(), this.room(), this.key()];
+    this.cache.clear();
+    this.received.clear();
+    try {
+      const week = await this.fetch(key, monday, vet, room);
+      if (key !== this.key()) return; // navigated on meanwhile
+      this.loaded.set({ key, week });
+      this.prefetchAround(monday, vet, room);
+    } catch {
+      // A question nobody asked for: the week on screen is still right.
     }
   }
 

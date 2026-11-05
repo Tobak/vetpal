@@ -5,6 +5,7 @@ import { Flash } from '../core/flash';
 import { RecordDelete } from '../core/record-delete';
 import { I18n } from '../core/i18n';
 import { ComputedMeta, FieldMeta, Meta } from '../core/meta';
+import { CONFIRM_POLL_MS, pollWhileVisible } from '../core/poll';
 import { InView, TopScroll } from './directives';
 import { Icon, Spinner } from './icons';
 import { money } from './money';
@@ -39,6 +40,9 @@ const COMPUTED: Record<string, (row: Row, i18n: I18n) => string> = {
 const READ_AT: Record<string, { link: string; param: string }> = {
   'rooms.appointments': { link: '/calendar', param: 'room' },
 };
+
+/** How many rows with a link still out one list watches at a time. */
+const WATCH_MOST = 5;
 
 interface Page {
   data: Row[];
@@ -164,12 +168,83 @@ export class RecordTable {
    */
   protected ready = computed(() => this.shownKey() === this.dataKey());
 
+  /** The field whose address the owner confirms (Registry `confirm`), where the table has one. */
+  private confirmField = computed(() => Object.entries(this.m().fields).find(([, f]) => f.confirm)?.[0] ?? null);
+  /**
+   * The rows worth asking about: an address the owner hasn't confirmed **and**
+   * a link still out for that very address. So a file of five hundred imported
+   * owners — unconfirmed, no link ever sent (RecordSaved::$bulk) — is not
+   * watched at all: what is watched is what we are waiting for. Capped, this
+   * being a courtesy and not a promise; the rest turn on the next read of the
+   * list, as they always did.
+   */
+  private watched = computed<string[]>(() => {
+    const field = this.confirmField();
+    if (!field) return [];
+
+    return this.rows()
+      .filter(row => this.meta.unconfirmed(this.table(), field, row) && row[`${field}_token_for`] === row[field])
+      .slice(0, WATCH_MOST)
+      .map(row => this.id(row));
+  });
+
   constructor() {
     // Reload from the first page whenever the table, filters, search or sort change.
     effect(() => {
       this.queryKey();
       untracked(() => this.reload());
     });
+    this.watchConfirmation();
+  }
+
+  /**
+   * While the list shows an address whose link is still out, ask now and then
+   * whether the owner has answered it, and flip the mark the moment they do.
+   * The owner's own card does exactly this; the list needs it for the reason it
+   * was given the «Send the link again» button — a clinic working down its
+   * owners is looking at the list and not at one card, and the mark beside the
+   * address was then the one thing left saying something no longer true.
+   *
+   * A list with nothing outstanding on it asks nothing at all, which is every
+   * list but the owners' and most of theirs.
+   */
+  private watchConfirmation(): void {
+    pollWhileVisible(() => this.checkConfirmations(), CONFIRM_POLL_MS);
+  }
+
+  /**
+   * One question per watched row, in the background (no loading screen, and
+   * silent if it fails): the **row** is re-read and replaced where it stands,
+   * never the list, so the sorting, the paging and every further page already
+   * scrolled in are untouched — a re-read of the list could promise none of
+   * that, `limit` being 100 while the rows shown may be more. The template
+   * needs nothing: the mark, the resend button and the plain address are all
+   * read off the row.
+   */
+  private async checkConfirmations(): Promise<void> {
+    const ids = this.watched();
+    if (!ids.length || this.loading() || document.visibilityState !== 'visible') return;
+    const field = this.confirmField()!;
+    const [table, gen] = [this.table(), this.generation];
+    const answered: string[] = [];
+    await Promise.all(ids.map(async id => {
+      try {
+        const r = await this.api.get<{ data: Row }>(`records/${table}/${encodeURIComponent(id)}`, {}, true);
+        // The list may have moved on — another table, a new search — while the answer was coming.
+        if (table !== this.table() || gen !== this.generation) return;
+        if (this.meta.unconfirmed(table, field, r.data)) return; // still waiting
+        this.rows.update(rows => rows.map(row => (this.id(row) === id ? { ...row, ...r.data } : row)));
+        answered.push(this.describe(r.data));
+      } catch {
+        // A question nobody asked for: the list is still right, so it says nothing.
+      }
+    }));
+    // The flash shows one message, so several answering at once are counted rather than named.
+    if (answered.length === 1) {
+      this.flash.next(this.i18n.t('%s has just confirmed their email address.', answered[0]));
+    } else if (answered.length) {
+      this.flash.next(this.i18n.t('%d owners have just confirmed their email address.', answered.length));
+    }
   }
 
   private async reload(): Promise<void> {

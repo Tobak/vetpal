@@ -6,6 +6,7 @@ import { I18n } from '../core/i18n';
 import { Section } from '../shared/section';
 import { PortalPetPayload, dayAndTime, daysFromToday, longDate, petPhotoUrl } from './portal-data';
 import { PortalFiles } from './portal-files';
+import { watchPortalPage } from './portal-watch';
 
 /** How the clinic's codes read to an owner, who has never seen them. */
 const SEX: Record<string, string> = { Male: 'Male', Female: 'Female', Unknown: 'Unknown' };
@@ -205,6 +206,7 @@ export class PortalPetPage {
       const [clinic, pet] = [this.clinicId(), this.petId()];
       untracked(() => void this.load(clinic, pet));
     });
+    watchPortalPage(() => this.data(), () => this.reread(), () => `${this.clinicId()}|${this.petId()}`);
   }
 
   protected photo(): string {
@@ -247,6 +249,24 @@ export class PortalPetPage {
     } catch (e) {
       this.data.set(null);
       this.errors.set(apiErrors(e));
+    }
+  }
+
+  /**
+   * The same read again, in the background: no loading screen, and a page left
+   * standing where it fails — an owner's phone losing its signal for a moment
+   * must not blank what they were reading. portal-watch.ts calls it.
+   */
+  private async reread(): Promise<void> {
+    const [clinic, pet] = [this.clinicId(), this.petId()];
+    try {
+      const data = await this.api.get<PortalPetPayload>(`portal/pets/${clinic}/${encodeURIComponent(pet)}`, {}, true);
+      // Another animal may have been opened while the answer was on its way.
+      if (clinic === this.clinicId() && pet === this.petId()) {
+        this.data.set(data);
+      }
+    } catch {
+      // A question nobody asked for: the page is still right, so it says nothing.
     }
   }
 }
