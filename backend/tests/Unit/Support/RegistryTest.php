@@ -86,9 +86,15 @@ class RegistryTest extends TestCase
             if (isset($m['warner'])) {
                 $this->assertTrue(method_exists($m['warner'], 'rowWarnings'), "$table: {$m['warner']}");
             }
+            // And a describer says what its rows are called, for the reader in
+            // front of them: a stored word can only be one language's.
+            if (isset($m['describer'])) {
+                $this->assertTrue(method_exists($m['describer'], 'descriptions'), "$table: {$m['describer']}");
+            }
         }
         // The only one so far: a room booked twice over is said, never refused.
         $this->assertSame(['appointments'], array_keys(array_filter(Registry::TABLES, fn (array $m) => isset($m['warner']))));
+        $this->assertSame(['ledger_entries'], array_keys(array_filter(Registry::TABLES, fn (array $m) => isset($m['describer']))));
     }
 
     /** A list whose first record is never deleted says so with the words it is refused in. */

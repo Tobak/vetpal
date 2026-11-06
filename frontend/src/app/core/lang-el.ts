@@ -940,6 +940,7 @@ export const LANG_EL: Record<string, string> = {
   "Equipment": "Εξοπλισμός",
   "Taxes and duties": "Φόροι και τέλη",
   "Other expenses": "Άλλα έξοδα",
+  "An entry the books wrote themselves names its own visit, appointment or delivery, and is read in each language, so what you type here shows only once that record is gone.": "Μια κίνηση που έγραψαν μόνα τα βιβλία παίρνει το όνομα της επίσκεψης, του ραντεβού ή της παραλαβής της και διαβάζεται σε κάθε γλώσσα, ώστε ό,τι γράψετε εδώ φαίνεται μόνο αν σβηστεί εκείνη η εγγραφή.",
   "VAT included. On a visit's or a batch's own entry it is worked out from the charges or the delivery, and typing over it is undone the next time one of those changes.": "Με τον ΦΠΑ. Στην κίνηση μιας επίσκεψης ή μιας παρτίδας υπολογίζεται από τις χρεώσεις ή την παραλαβή, και ό,τι γράψετε από πάνω χάνεται με την επόμενη αλλαγή τους.",
   "The VAT inside the amount.": "Ο ΦΠΑ που περιλαμβάνεται στο ποσό.",
   "Payments change it by themselves; correct it only to put a mistake right.": "Αλλάζει μόνο του με τις πληρωμές· διορθώστε το μόνο για να φτιάξετε ένα λάθος.",

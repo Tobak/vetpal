@@ -48,7 +48,7 @@ class AccountingService
     /** The days a debt is grouped by on the debtors report. */
     public const AGEING = [30, 60, 90];
 
-    public function __construct(private AccountingRepository $accounting) {}
+    public function __construct(private AccountingRepository $accounting, private LedgerService $ledger) {}
 
     /**
      * Income and expenses between two dates (Y-m-d, inclusive; the last
@@ -70,6 +70,13 @@ class AccountingService
         // gross, its income is net.
         $incomeNet = round($income - $totals['income']['vat_eur'], 2);
         $expenseNet = round($expense - $totals['expense']['vat_eur'], 2);
+
+        // The entries are named for this reader, not in the language they were
+        // written in (App\Services\LedgerService::descriptions): the report is
+        // printed, and «Clinical History» in the middle of a Greek page is not
+        // the clinic's own books.
+        $entries = $this->accounting->entries($f, $t, self::MAX_ENTRIES);
+        $said = $this->ledger->descriptions(array_map(fn (object $r) => (string) $r->entry_id, $entries));
 
         return [
             'from' => $f,
@@ -107,7 +114,7 @@ class AccountingService
                 'kind' => (string) $r->kind,
                 'entry_date' => (string) $r->entry_date,
                 'category' => (string) $r->category,
-                'description' => (string) $r->description,
+                'description' => (string) ($said[(string) $r->entry_id] ?? $r->description),
                 'amount_eur' => self::eur((string) $r->amount),
                 'vat_eur' => self::eur((string) ($r->vat_amount ?? '0')),
                 'paid_eur' => self::eur((string) $r->paid_amount),
@@ -118,7 +125,7 @@ class AccountingService
                 'record_id' => $r->record_id === null ? null : (string) $r->record_id,
                 'appointment_id' => $r->appointment_id === null ? null : (string) $r->appointment_id,
                 'batch_id' => $r->batch_id === null ? null : (string) $r->batch_id,
-            ], $this->accounting->entries($f, $t, self::MAX_ENTRIES)),
+            ], $entries),
             'entries_total' => $this->accounting->countEntries($f, $t),
         ];
     }

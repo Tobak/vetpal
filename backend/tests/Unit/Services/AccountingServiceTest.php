@@ -4,6 +4,7 @@ namespace Tests\Unit\Services;
 
 use App\Repositories\AccountingRepository;
 use App\Services\AccountingService;
+use App\Services\LedgerService;
 use Illuminate\Support\Carbon;
 use Mockery;
 use Mockery\MockInterface;
@@ -13,6 +14,8 @@ class AccountingServiceTest extends TestCase
 {
     private MockInterface&AccountingRepository $accounting;
 
+    private MockInterface&LedgerService $ledger;
+
     private AccountingService $service;
 
     protected function setUp(): void
@@ -20,13 +23,43 @@ class AccountingServiceTest extends TestCase
         parent::setUp();
         Carbon::setTestNow('2026-10-31 09:00:00');
         $this->accounting = Mockery::mock(AccountingRepository::class);
-        $this->service = new AccountingService($this->accounting);
+        $this->ledger = Mockery::mock(LedgerService::class);
+        $this->ledger->shouldReceive('descriptions')->andReturn([])->byDefault();
+        $this->service = new AccountingService($this->accounting, $this->ledger);
     }
 
     protected function tearDown(): void
     {
         Carbon::setTestNow();
         parent::tearDown();
+    }
+
+    /**
+     * The entries of the report are named by the books themselves, for the
+     * reader in front of them — the page is printed, and «Clinical History»
+     * in the middle of a Greek one is not the clinic's own books. An entry the
+     * describer says nothing about keeps its stored words.
+     */
+    public function test_the_entries_are_named_for_this_reader(): void
+    {
+        $this->expectRange('2026-10-01', '2026-10-31', [], [], 2, [
+            (object) ['entry_id' => 'E001', 'kind' => 'income', 'entry_date' => '2026-10-20', 'category' => 'services',
+                'description' => 'Επίσκεψη 2026-10-20 — Λούνα', 'amount' => '30.00', 'vat_amount' => '0.00',
+                'paid_amount' => '0.00', 'status' => 'unpaid', 'owner_id' => null, 'owner' => null,
+                'record_id' => 'H001', 'appointment_id' => null, 'batch_id' => null],
+            (object) ['entry_id' => 'E002', 'kind' => 'expense', 'entry_date' => '2026-10-02', 'category' => 'rent',
+                'description' => 'Ενοίκιο Οκτωβρίου', 'amount' => '400.00', 'vat_amount' => '0.00',
+                'paid_amount' => '400.00', 'status' => 'paid', 'owner_id' => null, 'owner' => null,
+                'record_id' => null, 'appointment_id' => null, 'batch_id' => null],
+        ]);
+        $this->ledger->shouldReceive('descriptions')->once()->with(['E001', 'E002'])
+            ->andReturn(['E001' => 'Visit 2026-10-20 — Λούνα']);
+
+        $entries = $this->service->report('2026-10-01', '2026-10-31')['entries'];
+
+        $this->assertSame('Visit 2026-10-20 — Λούνα', $entries[0]['description']);
+        // The clinic typed this one itself: there is nothing to say over it.
+        $this->assertSame('Ενοίκιο Οκτωβρίου', $entries[1]['description']);
     }
 
     public function test_with_no_range_it_covers_the_last_twelve_months(): void
@@ -186,14 +219,15 @@ class AccountingServiceTest extends TestCase
     }
 
     /** Every report call the service makes, answered with nothing unless said otherwise. */
-    private function expectRange(string $from, string $to, array $totals = [], array $months = [], int $entriesTotal = 0): void
+    private function expectRange(string $from, string $to, array $totals = [], array $months = [],
+        int $entriesTotal = 0, array $entries = []): void
     {
         $this->accounting->shouldReceive('totals')->once()->with($from, $to)->andReturn($totals);
         $this->accounting->shouldReceive('byCategory')->once()->with($from, $to)->andReturn([]);
         $this->accounting->shouldReceive('byMonth')->once()->with($from, $to)->andReturn($months);
         $this->accounting->shouldReceive('paymentsByMethod')->once()->with($from, $to)->andReturn([]);
         $this->accounting->shouldReceive('outstanding')->once()->andReturn([]);
-        $this->accounting->shouldReceive('entries')->once()->with($from, $to, AccountingService::MAX_ENTRIES)->andReturn([]);
+        $this->accounting->shouldReceive('entries')->once()->with($from, $to, AccountingService::MAX_ENTRIES)->andReturn($entries);
         $this->accounting->shouldReceive('countEntries')->once()->with($from, $to)->andReturn($entriesTotal);
     }
 }

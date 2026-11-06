@@ -119,6 +119,47 @@ class AccountingRepository
             ->get()->all();
     }
 
+    /**
+     * What names the entries the books wrote themselves: the pet whose visit
+     * or appointment was billed and the day of it, or the material and lot a
+     * delivery was of. $ids: those entries, or null for every one this clinic
+     * has (the dropdown a payment picks an entry from reads the lot).
+     *
+     * It is read so that an entry can be **said again** in whatever language
+     * it is being read in (App\Services\LedgerService::descriptions), the
+     * stored description being one language's words. An entry whose own record
+     * has since been tidied up (every link here is ON DELETE SET NULL) is not
+     * among these at all: there is nothing left to name it with, and the words
+     * it was written with are what it keeps.
+     *
+     * @param  string[]|null  $ids
+     * @return array<int, object>
+     */
+    public function entryParts(?array $ids = null): array
+    {
+        if ($ids !== null && ! $ids) {
+            return [];
+        }
+        $query = Tenant::table('ledger_entries as e')
+            ->leftJoin('clinical_history as h', fn ($j) => Tenant::on($j, 'h.record_id', 'e.record_id'))
+            ->leftJoin('appointments as a', fn ($j) => Tenant::on($j, 'a.appointment_id', 'e.appointment_id'))
+            ->leftJoin('patients as hp', fn ($j) => Tenant::on($j, 'hp.patient_id', 'h.patient_id'))
+            ->leftJoin('patients as ap', fn ($j) => Tenant::on($j, 'ap.patient_id', 'a.patient_id'))
+            ->leftJoin('stock_batches as b', fn ($j) => Tenant::on($j, 'b.batch_id', 'e.batch_id'))
+            ->leftJoin('products as p', fn ($j) => Tenant::on($j, 'p.product_id', 'b.product_id'))
+            // Only an entry the books wrote has anything to be said again.
+            ->where(fn ($w) => $w->whereNotNull('e.record_id')
+                ->orWhereNotNull('e.appointment_id')->orWhereNotNull('e.batch_id'));
+        if ($ids !== null) {
+            $query->whereIn('e.entry_id', $ids);
+        }
+
+        return $query->select('e.entry_id', 'e.record_id', 'e.appointment_id', 'e.batch_id',
+            'h.visit_date', 'a.start_time', 'hp.name as visit_patient', 'ap.name as appointment_patient',
+            'b.lot_number', 'p.name as product')
+            ->get()->all();
+    }
+
     /** How many entries the range really holds, when the list above was cut short. */
     public function countEntries(string $from, string $to): int
     {

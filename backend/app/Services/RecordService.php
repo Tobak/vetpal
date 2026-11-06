@@ -84,11 +84,13 @@ class RecordService
         $page = $this->records->paginate($table, $opt['filters'], $this->searchCriteria($table, $opt['q']),
             $this->sortOrder($table, $opt['sort'], $opt['dir']), $offset, min(100, max(1, $limit)));
 
+        $rows = $this->describeRows($table, $page['rows']);
+
         return [
-            'data' => $page['rows'],
+            'data' => $rows,
             'total' => $page['total'],
-            'labels' => $this->labelsFor($table, $page['rows']),
-            'counts' => $this->childCounts($table, array_column($page['rows'], Registry::get($table)['pk'])),
+            'labels' => $this->labelsFor($table, $rows),
+            'counts' => $this->childCounts($table, array_column($rows, Registry::get($table)['pk'])),
         ];
     }
 
@@ -244,9 +246,10 @@ class RecordService
         if (isset($this->labelCache[Tenant::id().':'.$table])) {
             return array_intersect_key($this->labelCache[Tenant::id().':'.$table], array_flip($ids));
         }
+        $said = $this->described($table, $ids);
         $labels = [];
         foreach ($ids ? $this->records->labelRowsFor($table, $ids) : [] as $r) {
-            $label = (string) $r->label;
+            $label = $said[(string) $r->id] ?? (string) $r->label;
             if ($r->namesakes > 1 && ($r->detail ?? '') !== '') {
                 $label .= ' ('.$r->detail.')';
             }
@@ -276,6 +279,7 @@ class RecordService
     public function show(string $table, string $id): array
     {
         $row = $this->records->find($table, $id) ?? throw RecordException::notFound();
+        $row = $this->describeRows($table, [$row])[0];
 
         return ['data' => $row, 'labels' => $this->labelsFor($table, [$row])];
     }
@@ -480,6 +484,46 @@ class RecordService
     /* ------------------------------------------------- dropdown options */
 
     /**
+     * What a table says about its own rows on read, where no stored value can
+     * answer for every reader: [id => the words]. The books' entries name a
+     * visit, an appointment or a delivery, and that word has to be the
+     * reader's own language rather than the one the row was written in
+     * (Registry 'describer'; App\Services\LedgerService::descriptions). $ids
+     * null asks for every row of the table, which is what a dropdown reads.
+     * Empty for every other table, so nothing else pays anything for it.
+     *
+     * @param  string[]|null  $ids
+     * @return array<string, string>
+     */
+    private function described(string $table, ?array $ids): array
+    {
+        $describer = Registry::get($table)['describer'] ?? null;
+
+        return $describer === null ? [] : app($describer)->descriptions($ids);
+    }
+
+    /**
+     * Those rows with their display column written again by the table's
+     * describer. The stored value stands where it has nothing to say — an
+     * entry whose visit has been tidied up keeps the words it was written
+     * with, there being nothing left to name it from.
+     */
+    private function describeRows(string $table, array $rows): array
+    {
+        $m = Registry::get($table);
+        if (! isset($m['describer']) || ! $rows) {
+            return $rows;
+        }
+        $said = $this->described($table, array_map('strval', array_column($rows, $m['pk'])));
+
+        return array_map(function (array $row) use ($said, $m) {
+            $text = $said[(string) $row[$m['pk']]] ?? null;
+
+            return $text === null ? $row : [...$row, $m['display'] => $text];
+        }, $rows);
+    }
+
+    /**
      * Labels for a table's records, sorted by name (or date). Records sharing
      * a label are told apart by their 'detail' column: "Φωτεινή Βλάχου (30690…)"
      * — and a table saying 'detail_always' puts it on every one of them (an
@@ -497,10 +541,14 @@ class RecordService
             return $this->labelCache[$key];
         }
         $rows = $this->records->labelRows($table);
-        $seen = array_count_values(array_map(fn ($r) => (string) $r->label, $rows));
+        // What the table says about its own rows comes first, the count of
+        // namesakes being over the words the dropdown actually shows.
+        $said = $this->described($table, null);
+        $name = fn (object $r): string => $said[(string) $r->id] ?? (string) $r->label;
+        $seen = array_count_values(array_map($name, $rows));
         $labels = [];
         foreach ($rows as $r) {
-            $label = (string) $r->label;
+            $label = $name($r);
             if (($always || $seen[$label] > 1) && ($r->detail ?? '') !== '') {
                 $label .= ' ('.$r->detail.')';
             }

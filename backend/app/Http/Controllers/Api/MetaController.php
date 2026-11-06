@@ -14,8 +14,10 @@ class MetaController extends Controller
     {
         $tables = [];
         foreach (Registry::TABLES as $name => $m) {
-            // The validator and the warner are server-side class names: not for the browser.
-            $tables[$name] = array_diff_key($m, ['validator' => true, 'warner' => true]) + ['children' => Registry::children($name)];
+            // The validator, the warner and the describer are server-side class
+            // names: not for the browser.
+            $tables[$name] = array_diff_key($m, ['validator' => true, 'warner' => true, 'describer' => true])
+                + ['children' => Registry::children($name)];
         }
 
         return response()->json(['tables' => $tables, 'pageSize' => RecordService::PAGE_SIZE]);

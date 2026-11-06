@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, effect, inject, signal } from '@angular/core';
 import { ResolveFn } from '@angular/router';
 import { Api } from './api';
 import { I18n } from './i18n';
@@ -143,6 +143,22 @@ export class Meta {
   pageSize = 25;
   private loading?: Promise<void>;
   private options = new Map<string, Promise<Option[]>>();
+
+  constructor() {
+    // A dropdown's labels are not always the clinic's own data: the books' own
+    // entries are named by the server in whatever language they are read in
+    // («Visit 2026-11-03 — Λούνα», «Ραντεβού …» — the Registry's 'describer'),
+    // so a list fetched before the flag was changed is the other language's
+    // answer and has to be asked for again.
+    let shown = this.i18n.lang();
+    effect(() => {
+      const lang = this.i18n.lang();
+      if (lang !== shown) {
+        shown = lang;
+        this.options.clear();
+      }
+    });
+  }
 
   load(): Promise<void> {
     return (this.loading ??= this.api.get<{ tables: Record<string, TableMeta>; pageSize: number }>('meta').then(r => {

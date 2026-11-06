@@ -51,6 +51,67 @@ class LedgerServiceTest extends TestCase
         $this->assertSame($options, array_merge(...array_values(LedgerService::CATEGORIES)));
     }
 
+    /* --------------------------------------------- what an entry is called */
+
+    /**
+     * The one sentence an entry is named by is said in the language it is
+     * being read in, from the links the row still holds — so the same books
+     * read «Visit 2026-11-03 — Λούνα» and «Επίσκεψη 2026-11-03 — Λούνα»
+     * to two readers. The pet's name is the clinic's own data and is never
+     * translated.
+     */
+    public function test_an_entry_is_named_in_the_language_it_is_read_in(): void
+    {
+        $parts = [
+            (object) ['entry_id' => 'E001', 'record_id' => 'H001', 'appointment_id' => null, 'batch_id' => null,
+                'visit_date' => '2026-11-03', 'start_time' => null, 'visit_patient' => 'Λούνα',
+                'appointment_patient' => null, 'lot_number' => null, 'product' => null],
+            (object) ['entry_id' => 'E002', 'record_id' => null, 'appointment_id' => 'A007', 'batch_id' => null,
+                'visit_date' => null, 'start_time' => '2026-11-02 11:00:00', 'visit_patient' => null,
+                'appointment_patient' => 'Τσάρλι', 'lot_number' => null, 'product' => null],
+            (object) ['entry_id' => 'E003', 'record_id' => null, 'appointment_id' => null, 'batch_id' => 'L015',
+                'visit_date' => null, 'start_time' => null, 'visit_patient' => null, 'appointment_patient' => null,
+                'lot_number' => 'KT9043', 'product' => 'Κεταμίνη 100 mg/ml'],
+        ];
+        $this->accounting->shouldReceive('entryParts')->times(3)->with(null)->andReturn($parts);
+
+        $this->assertSame([
+            'E001' => 'Visit 2026-11-03 — Λούνα',
+            'E002' => 'Appointment 2026-11-02 — Τσάρλι',
+            'E003' => 'Κεταμίνη 100 mg/ml, lot KT9043',
+        ], $this->ledger->descriptions());
+
+        app()->setLocale('el');
+        $this->assertSame([
+            'E001' => 'Επίσκεψη 2026-11-03 — Λούνα',
+            'E002' => 'Ραντεβού 2026-11-02 — Τσάρλι',
+            'E003' => 'Κεταμίνη 100 mg/ml, παρτίδα KT9043',
+        ], $this->ledger->descriptions());
+
+        app()->setLocale('it');
+        $this->assertSame([
+            'E001' => 'Visita 2026-11-03 — Λούνα',
+            'E002' => 'Appuntamento 2026-11-02 — Τσάρλι',
+            'E003' => 'Κεταμίνη 100 mg/ml, lotto KT9043',
+        ], $this->ledger->descriptions());
+    }
+
+    /**
+     * A row with nothing left to name it — the delivery, the visit or the
+     * appointment it was about has been tidied away, and the link with it —
+     * is not answered for at all, so the words it was written with stand.
+     */
+    public function test_an_entry_whose_record_is_gone_is_left_with_its_own_words(): void
+    {
+        $this->accounting->shouldReceive('entryParts')->once()->with(['E004'])->andReturn([
+            (object) ['entry_id' => 'E004', 'record_id' => null, 'appointment_id' => null, 'batch_id' => null,
+                'visit_date' => null, 'start_time' => null, 'visit_patient' => null, 'appointment_patient' => null,
+                'lot_number' => null, 'product' => null],
+        ]);
+
+        $this->assertSame([], $this->ledger->descriptions(['E004']));
+    }
+
     /* ------------------------------------------------------------- the rollups */
 
     public function test_a_batch_cost_becomes_one_expense_dated_by_the_delivery(): void

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Services;
 
+use App\Repositories\RecordRepository;
 use App\Services\RecordService;
 use App\Support\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -111,6 +112,79 @@ class LedgerServiceTest extends TestCase
         $this->assertSame($this->patient->owner_id, $entry->owner_id);
         $this->assertSame($visit->record_id, $entry->record_id);
         $this->assertStringContainsString('Λούνα', $entry->description);
+    }
+
+    /**
+     * The entry says what it is about in the words the card's own links use
+     * — «Επίσκεψη» and «Ραντεβού», not the visits table's name — and in
+     * the language it is written in: the column is the fallback for an entry
+     * whose own record has since been tidied away.
+     */
+    public function test_the_entry_is_named_by_the_word_the_card_uses_for_it(): void
+    {
+        $this->app->setLocale('el');
+        $visit = $this->visit();
+        $appointment = $this->create('appointments', ['patient_id' => $this->patient->patient_id,
+            'start_time' => '2026-10-28 10:00:00', 'status' => 'completed']);
+
+        $this->charge(['record_id' => $visit->record_id, 'description' => 'Examination', 'price' => '30.00']);
+        $this->charge(['appointment_id' => $appointment->appointment_id, 'description' => 'Nail clip', 'price' => '10.00']);
+
+        $said = Tenant::table('ledger_entries')->orderBy('entry_id')->pluck('description')->all();
+        $this->assertSame([
+            'Επίσκεψη '.$visit->visit_date.' — Λούνα',
+            'Ραντεβού 2026-10-28 — Λούνα',
+        ], $said);
+    }
+
+    /**
+     * Every way the app reads an entry names it in the reader's own language —
+     * the list, the card, the box a payment picks an entry from and the name a
+     * payment's own row shows for it — although the column holds one
+     * language's words (the Registry's 'describer' on 'ledger_entries', asked
+     * by App\Services\RecordService on each of those four reads).
+     */
+    public function test_the_books_are_read_in_the_readers_own_language(): void
+    {
+        $this->app->setLocale('en');
+        $visit = $this->visit('2026-10-25');
+        $this->charge(['record_id' => $visit->record_id, 'description' => 'Examination', 'price' => '30.00']);
+        $entry = $this->entry();
+        $this->assertSame('Visit 2026-10-25 — Λούνα', $entry->description);
+
+        $this->app->setLocale('el');
+        $said = 'Επίσκεψη 2026-10-25 — Λούνα';
+        // A reader of its own: RecordService is scoped and caches a dropdown's
+        // labels for the request, which is one language long.
+        $reader = new RecordService(app(RecordRepository::class));
+        $list = $reader->list('ledger_entries', ['filters' => [], 'q' => '', 'sort' => 'entry_date', 'dir' => 'desc'], 0, 25);
+        $this->assertSame($said, $list['data'][0]['description']);
+        $this->assertSame($said, $reader->show('ledger_entries', (string) $entry->entry_id)['data']['description']);
+        $this->assertSame([$said], array_column($reader->options('ledger_entries'), 'label'));
+        $this->assertSame([$entry->entry_id => $said], $reader->labelsOf('ledger_entries', [(string) $entry->entry_id]));
+
+        // The column itself is untouched: it is what a list searches and sorts
+        // by, and what an entry with nothing left to name it is left saying.
+        $this->assertSame('Visit 2026-10-25 — Λούνα', $this->reload((string) $entry->entry_id)->description);
+    }
+
+    /**
+     * And when the visit is gone the words it was written with are all it has:
+     * the link is cleared (ON DELETE SET NULL), so there is nothing to name it
+     * from and nothing is said over it.
+     */
+    public function test_an_entry_whose_visit_is_gone_keeps_the_words_it_was_written_with(): void
+    {
+        $this->app->setLocale('en');
+        $visit = $this->visit('2026-10-25');
+        $this->charge(['record_id' => $visit->record_id, 'description' => 'Examination', 'price' => '30.00']);
+        $id = (string) $this->entry()->entry_id;
+        $this->records->delete('clinical_history', (string) $visit->record_id);
+
+        $this->app->setLocale('el');
+        $reader = new RecordService(app(RecordRepository::class));
+        $this->assertNull($this->reload($id)->record_id);
+        $this->assertSame('Visit 2026-10-25 — Λούνα', $reader->show('ledger_entries', $id)['data']['description']);
     }
 
     public function test_a_second_charge_adds_to_the_same_entry(): void

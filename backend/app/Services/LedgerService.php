@@ -130,7 +130,7 @@ class LedgerService
             'kind' => 'expense',
             'category' => 'materials',
             'entry_date' => $batch['received_date'] ?? Carbon::now()->format('Y-m-d'),
-            'description' => __(':product, lot :lot', ['product' => $product['name'] ?? $batch['product_id'], 'lot' => $batch['lot_number']]),
+            'description' => self::aboutBatch((string) ($product['name'] ?? $batch['product_id']), (string) $batch['lot_number']),
             'amount' => self::money((string) $batch['total_cost']),
         ]);
     }
@@ -159,9 +159,7 @@ class LedgerService
             'kind' => 'income',
             'category' => 'services',
             'entry_date' => $date,
-            'description' => __(':kind :date — :patient', [
-                'kind' => Registry::kind($parentTable), 'date' => $date, 'patient' => $patient['name'] ?? '',
-            ]),
+            'description' => self::aboutRecord($column, $date, (string) ($patient['name'] ?? '')),
             'amount' => self::money((string) $totals->gross),
             'vat_amount' => self::money((string) $totals->vat),
             'owner_id' => $patient['owner_id'] ?? null,
@@ -180,6 +178,85 @@ class LedgerService
             'paid_amount' => self::fromCents($paid),
             'status' => self::status($paid, self::cents((string) $entry['amount'])),
         ]);
+    }
+
+    /* ------------------------------------------- what an entry is called */
+
+    /**
+     * What the books' own entries are called, for the reader in front of them:
+     * «Επίσκεψη 2026-11-03 — Λούνα», «Appointment 2026-11-02 — Τσάρλι»,
+     * «Ketamina 100 mg/ml, lotto KT9043». [entryId => the sentence], asked on
+     * every read of the table (the Registry's 'describer', see
+     * App\Services\RecordService): the description is a stored column — it has
+     * to be, being what a list searches and sorts by and what an entry whose
+     * visit or delivery has since been tidied up is left saying — so one
+     * language's words go into it and every other language is said here.
+     *
+     * An entry still holding its link is named **afresh**, never read off the
+     * column: between the two, the words in the column may be a description of
+     * an earlier state of the thing (an appointment that has been re-timed
+     * since, or a bill whose last charge came off it and whose entry was kept
+     * because something had been paid), while the link is what it is about
+     * now. So the column answers for one case only, and it is the case the
+     * link cannot: a record tidied away, every link here being SET NULL.
+     *
+     * @param  string[]|null  $ids  those entries, or null for all of them
+     * @return array<string, string>
+     */
+    public function descriptions(?array $ids = null): array
+    {
+        $out = [];
+        foreach ($this->accounting->entryParts($ids) as $p) {
+            $said = self::say($p);
+            if ($said !== null) {
+                $out[(string) $p->entry_id] = $said;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * One entry of App\Repositories\AccountingRepository::entryParts, said in
+     * the language of whoever is asking (the two namers below go through
+     * __(), as the writing of it does), or null where what it was about is no
+     * longer there to name it.
+     */
+    private static function say(object $p): ?string
+    {
+        if ($p->batch_id !== null && $p->lot_number !== null) {
+            return self::aboutBatch((string) ($p->product ?? $p->batch_id), (string) $p->lot_number);
+        }
+        if ($p->record_id !== null && $p->visit_date !== null) {
+            return self::aboutRecord('record_id', (string) $p->visit_date, (string) $p->visit_patient);
+        }
+        if ($p->appointment_id !== null && $p->start_time !== null) {
+            return self::aboutRecord('appointment_id', mb_substr((string) $p->start_time, 0, 10),
+                (string) $p->appointment_patient);
+        }
+
+        return null;
+    }
+
+    /**
+     * What money run up on a visit or an appointment is called: «Επίσκεψη
+     * 2026-11-03 — Λούνα». The word is the **entry's own** for that link —
+     * the one its card and the lists' columns are headed with — and not the
+     * table's name, which would have a visit's takings reading «Ιατρικό
+     * ιστορικό 2026-11-03 — Λούνα».
+     */
+    private static function aboutRecord(string $column, string $date, string $patient): string
+    {
+        return __(':kind :date — :patient', [
+            'kind' => Registry::fieldLabel('ledger_entries', $column),
+            'date' => $date, 'patient' => $patient,
+        ]);
+    }
+
+    /** What a delivery cost is called: «Κεταμίνη 100 mg/ml, παρτίδα KT9043». */
+    private static function aboutBatch(string $product, string $lot): string
+    {
+        return __(':product, lot :lot', ['product' => $product, 'lot' => $lot]);
     }
 
     /* ------------------------------------------------------------- the entry */

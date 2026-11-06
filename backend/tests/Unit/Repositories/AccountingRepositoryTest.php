@@ -39,6 +39,32 @@ class AccountingRepositoryTest extends TestCase
         ], $this->bindingsOf($queries));
     }
 
+    /**
+     * What names an entry is read for one clinic, through its own links, and
+     * only for the entries that have one: the words stored on an entry whose
+     * record has been tidied away are all it has and nothing is asked for it.
+     */
+    public function test_what_names_an_entry_is_read_for_this_clinic_alone(): void
+    {
+        $queries = $this->captureQueries(function () {
+            $repo = new AccountingRepository;
+            $repo->entryParts(['E001', 'E002']);
+            $repo->entryParts();              // the lot, for a dropdown
+            $this->assertSame([], $repo->entryParts([]));   // asked about nothing: no query
+        });
+        $sql = $this->sqlOf($queries);
+
+        $this->assertStringContainsString('left join `clinical_history` as `h` on `h`.`record_id` = `e`.`record_id` and `h`.`user_id` = `e`.`user_id`', $sql);
+        $this->assertStringContainsString('left join `patients` as `hp` on `hp`.`patient_id` = `h`.`patient_id` and `hp`.`user_id` = `h`.`user_id`', $sql);
+        $this->assertStringContainsString('left join `products` as `p` on `p`.`product_id` = `b`.`product_id` and `p`.`user_id` = `b`.`user_id`', $sql);
+        $this->assertStringContainsString('`e`.`record_id` is not null or `e`.`appointment_id` is not null or `e`.`batch_id` is not null', $sql);
+        // Nothing of the description is read: the words are not what it is said by.
+        $this->assertStringNotContainsString('`e`.`description`', $sql);
+
+        $t = self::TENANT;
+        $this->assertSame([$t, 'E001', 'E002', $t], $this->bindingsOf($queries));
+    }
+
     public function test_what_is_owed_is_the_arithmetic_and_never_the_status_column(): void
     {
         $queries = $this->captureQueries(function () {

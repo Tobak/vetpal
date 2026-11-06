@@ -305,6 +305,37 @@ class RecordControllerTest extends TestCase
         $this->assertSame(['cancelled', 'completed', 'no_show', 'scheduled'], $statuses('en'));
     }
 
+    /**
+     * The box a payment picks its entry from is answered in the language the
+     * request asks in: the books name their own entries (the Registry's
+     * 'describer'), so the same entry is «Επίσκεψη …» to one reader and
+     * «Visit …» to another, while the pet's name is the clinic's data and is
+     * never translated. The app asks again when the flag changes
+     * (frontend/src/app/core/meta.ts clears the lists it had cached).
+     */
+    public function test_the_entries_dropdown_answers_in_the_language_asked_for(): void
+    {
+        $patient = $this->makePatient();
+        $visit = $this->create('clinical_history', ['patient_id' => $patient->patient_id, 'visit_date' => '2026-11-03']);
+        $this->api()->postJson('/api/records/charges', ['record_id' => $visit->record_id,
+            'description' => 'Examination', 'quantity' => 1, 'price' => '30.00', 'vat_rate' => 0])->assertCreated();
+
+        $labels = function (string $locale) {
+            // One request's worth of app: RecordService is scoped and keeps a
+            // dropdown's labels for the request it was asked in, which is one
+            // language long (the app drops them when the flag changes).
+            $this->app->forgetScopedInstances();
+
+            return collect($this->api()->getJson('/api/records/ledger_entries/options',
+                ['X-Locale' => $locale])->json('data'))->pluck('label')->all();
+        };
+
+        $this->assertSame(['Επίσκεψη 2026-11-03 — Λούνα'], $labels('el'));
+        $this->assertSame(['Visit 2026-11-03 — Λούνα'], $labels('en'));
+        $this->assertSame(['Visita 2026-11-03 — Λούνα'], $labels('it'));
+        $this->assertSame(['Visita 2026-11-03 — Λούνα'], $labels('es'));
+    }
+
     public function test_hostile_query_parameters_are_harmless(): void
     {
         $this->makePatient();

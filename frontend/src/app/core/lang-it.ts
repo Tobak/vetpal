@@ -940,6 +940,7 @@ export const LANG_IT: Record<string, string> = {
   "Equipment": "Attrezzature",
   "Taxes and duties": "Imposte e tasse",
   "Other expenses": "Altre uscite",
+  "An entry the books wrote themselves names its own visit, appointment or delivery, and is read in each language, so what you type here shows only once that record is gone.": "Un movimento che i libri hanno scritto da sé prende il nome della sua visita, del suo appuntamento o della sua consegna ed è letto in ogni lingua, quindi quello che scrive qui compare solo quando quel record non c'è più.",
   "VAT included. On a visit's or a batch's own entry it is worked out from the charges or the delivery, and typing over it is undone the next time one of those changes.": "IVA inclusa. Nel movimento di una visita o di un lotto è calcolato dagli addebiti o dalla consegna, e quanto scrivi sopra si perde al cambiamento successivo.",
   "The VAT inside the amount.": "L'IVA compresa nell'importo.",
   "Payments change it by themselves; correct it only to put a mistake right.": "I pagamenti lo cambiano da soli; correggilo solo per rimediare a un errore.",

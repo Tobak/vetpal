@@ -61,6 +61,10 @@ export class ListPage {
     effect(() => {
       const filters = this.filters();
       const m = this.m();
+      // The chip is words: an enum's own label, or a name the server writes in
+      // the language it is asked in (the books' entries). So it is written
+      // again when the flag changes, as everything else on the page is.
+      this.i18n.lang();
       this.filterLabels.set({});
       for (const [c, value] of Object.entries(filters)) {
         const field = m!.fields[c];

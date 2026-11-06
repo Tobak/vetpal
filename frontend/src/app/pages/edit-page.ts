@@ -261,6 +261,15 @@ export class EditPage implements MayLeave {
       const [table, id] = [this.table(), this.id()];
       untracked(() => this.load(table, id));
     });
+    // The words in a dropdown may be the server's own (see loadOptions): a
+    // change of language asks for them again, for the card already open.
+    let shown = this.i18n.lang();
+    effect(() => {
+      const lang = this.i18n.lang();
+      if (lang === shown) return;
+      shown = lang;
+      untracked(() => this.loadOptions(this.table(), false));
+    });
     this.watchConfirmation();
     this.watchUnload();
   }
@@ -308,6 +317,40 @@ export class EditPage implements MayLeave {
     pollWhileVisible(() => this.checkConfirmation(), CONFIRM_POLL_MS);
   }
 
+  /**
+   * Choices for every linked field of $table. $fresh is a new record, which is
+   * the only time a field the server fills in by itself is pre-filled here.
+   *
+   * It is asked again on a change of language, because a dropdown's labels are
+   * not always the clinic's own data: an entry of the books is named by the
+   * server in the language it is read in («Visit 2026-11-03 — Λούνα», «Ραντεβού
+   * …» — the Registry's 'describer'), so the card follows the flag as the rest
+   * of the page does instead of keeping the words it opened with.
+   */
+  private loadOptions(table: string, fresh: boolean): void {
+    for (const [name, f] of Object.entries(this.meta.table(table)?.fields ?? {})) {
+      if (f.type !== 'fk') continue;
+      this.meta.optionsFor(f.ref!).then(opts => {
+        this.options.update(o => ({ ...o, [name]: opts }));
+        // A field the server fills in by itself shows what it will be, so a new
+        // appointment says which room it is going into instead of looking empty.
+        // By the lowest code, exactly as the server reads "the first record":
+        // the options come sorted by name, so opts[0] is another one. Only while
+        // the box is still empty, so a ?room_id= from the calendar wins — and
+        // never on a saved record, where an empty box means its room was deleted
+        // and the reader should see that it has to pick one.
+        if (fresh && f.default_first && !this.values()[name] && opts.length) {
+          const first = opts.map(o => o.id).sort()[0];
+          this.set(name, first);
+          // The card filled this in, not the reader: it is part of what the
+          // boxes started as, or a new appointment would be "unsaved work"
+          // before anybody had touched it.
+          this.baseline.update(b => ({ ...b, [name]: first }));
+        }
+      });
+    }
+  }
+
   /** One such question, in the background (no loading screen, and silent if it fails). */
   private async checkConfirmation(): Promise<void> {
     const waiting = this.emailState();
@@ -338,28 +381,7 @@ export class EditPage implements MayLeave {
       this.router.navigate(['/']);
       return;
     }
-    // Choices for every linked field.
-    for (const [name, f] of Object.entries(m.fields)) {
-      if (f.type !== 'fk') continue;
-      this.meta.optionsFor(f.ref!).then(opts => {
-        this.options.update(o => ({ ...o, [name]: opts }));
-        // A field the server fills in by itself shows what it will be, so a new
-        // appointment says which room it is going into instead of looking empty.
-        // By the lowest code, exactly as the server reads "the first record":
-        // the options come sorted by name, so opts[0] is another one. Only while
-        // the box is still empty, so a ?room_id= from the calendar wins — and
-        // never on a saved record, where an empty box means its room was deleted
-        // and the reader should see that it has to pick one.
-        if (id === null && f.default_first && !this.values()[name] && opts.length) {
-          const first = opts.map(o => o.id).sort()[0];
-          this.set(name, first);
-          // The card filled this in, not the reader: it is part of what the
-          // boxes started as, or a new appointment would be "unsaved work"
-          // before anybody had touched it.
-          this.baseline.update(b => ({ ...b, [name]: first }));
-        }
-      });
-    }
+    this.loadOptions(table, id === null);
     if (id === null) {
       const prefill: Values = {};
       for (const [name, f] of Object.entries(m.fields)) {

@@ -39,6 +39,12 @@ use LogicException;
  * warner (a class with rowWarnings(array $row): string[] — what is worth saying about a
  * row that has been saved, without ever refusing it: a room booked twice over. Asked of
  * the written row, so it has its own id, and only about a save that really happened),
+ * describer (a class with descriptions(?array $ids): array — [id => what the record is
+ * called], asked on every **read** of a table whose display column the app writes
+ * itself: the books' entries name a visit, an appointment or a delivery, and the word
+ * for it has to be the reader's own language and not the one the row happened to be
+ * written in. The stored column stays what a search and a sort work on, and what a
+ * record whose own links have since been tidied up is left saying),
  * order ([column, direction]: how a list is sorted when the URL asks for nothing.
  * A list draws no code column, so what it is ordered by has to be something the
  * reader can see — owners and materials by name, visits and money newest first.
@@ -533,6 +539,9 @@ final class Registry
             // paid is already here, in Paid and Status.
             'related' => false,
             'validator' => LedgerService::class, // the category has to belong to the kind
+            // An entry the books wrote names what it is about, and says it in the
+            // language it is being read in rather than the one it was written in.
+            'describer' => LedgerService::class,
             'fields' => [
                 'entry_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
                 // «Έσοδο» on one line, not «Έσο-δο»: two short words read down the
@@ -544,7 +553,8 @@ final class Registry
                     'services' => 'Services', 'products' => 'Products sold', 'income_other' => 'Other income',
                     'materials' => 'Materials', 'rent' => 'Rent', 'salaries' => 'Salaries', 'utilities' => 'Utilities',
                     'equipment' => 'Equipment', 'tax' => 'Taxes and duties', 'expense_other' => 'Other expenses']],
-                'description' => ['type' => 'text', 'required' => true],
+                'description' => ['type' => 'text', 'required' => true,
+                    'hint' => 'An entry the books wrote themselves names its own visit, appointment or delivery, and is read in each language, so what you type here shows only once that record is gone.'],
                 'amount' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => LedgerService::MAX_AMOUNT, 'required' => true,
                     'money' => true,
                     'hint' => 'VAT included. On a visit\'s or a batch\'s own entry it is worked out from the charges or the delivery, and typing over it is undone the next time one of those changes.'],

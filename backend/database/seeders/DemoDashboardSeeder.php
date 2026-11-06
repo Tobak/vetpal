@@ -2,12 +2,14 @@
 
 namespace Database\Seeders;
 
+use App\Http\Middleware\SetLocale;
 use App\Models\User;
 use App\Services\RecordService;
 use App\Support\Tenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\App;
 
 /**
  * Demo data for the parts of the dashboard a seeded clinic leaves empty, and
@@ -115,7 +117,16 @@ class DemoDashboardSeeder extends Seeder
 
     public function run(RecordService $records): void
     {
-        Tenant::act((int) User::query()->min('id'), fn () => $this->seed($records));
+        $clinic = User::query()->orderBy('id')->firstOrFail();
+        // In the clinic's own language, not the command line's. The books write
+        // their own lines through __() and **store** them — «Επίσκεψη 2026-11-03
+        // — Λούνα» (App\Services\LedgerService) — and a run left at the app's
+        // default locale would leave English words in a Greek clinic's entries:
+        // they are the fallback a record tidied away leaves behind.
+        if (in_array((string) $clinic->locale, SetLocale::LOCALES, true)) {
+            App::setLocale((string) $clinic->locale);
+        }
+        Tenant::act((int) $clinic->id, fn () => $this->seed($records));
     }
 
     private function seed(RecordService $records): void
