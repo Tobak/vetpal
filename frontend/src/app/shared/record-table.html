@@ -45,9 +45,7 @@
             <td [class]="meta.colClass(c.f)">
               @if (c.computed) {
                 {{ text(row, c) }}
-              } @else if (c.name === m().pk) {
-                <a [routerLink]="['/records', table(), id(row)]" [queryParams]="{ return: returnUrl }">{{ id(row) }}</a>
-              } @else if (c.name === m().display && c.f.type !== 'fk' && row[c.name]) {
+              } @else if (c.name === nameCol() && row[c.name]) {
                 <a [routerLink]="['/records', table(), id(row)]" [queryParams]="{ return: returnUrl }">{{ cell(row, c.name, c.f) }}</a>
               } @else if (c.f.type === 'fk' && row[c.name]) {
                 <a [routerLink]="['/records', c.f.ref, row[c.name]]">{{ cell(row, c.name, c.f) }}</a>
@@ -83,9 +81,9 @@
           }
           <td class="row-actions">
             <a class="icon-btn" [routerLink]="['/records', table(), id(row)]" [queryParams]="{ return: returnUrl }"
-               [title]="i18n.t('Edit')" [attr.aria-label]="i18n.t('Edit') + ' ' + id(row)"><app-icon name="edit" /></a>
+               [title]="i18n.t('Edit')" [attr.aria-label]="i18n.t('Edit') + ' ' + describe(row)"><app-icon name="edit" /></a>
             @if (meta.canDelete(table(), row)) {
-              <button type="button" class="icon-btn danger" [title]="i18n.t('Delete')" [attr.aria-label]="i18n.t('Delete') + ' ' + id(row)"
+              <button type="button" class="icon-btn danger" [title]="i18n.t('Delete')" [attr.aria-label]="i18n.t('Delete') + ' ' + describe(row)"
                       (click)="remove(row)"><app-icon name="delete" /></button>
             } @else {
               <button type="button" class="icon-btn" disabled [title]="i18n.t(m().deletable!.message)"

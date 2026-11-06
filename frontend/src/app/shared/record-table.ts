@@ -101,10 +101,10 @@ export class RecordTable {
    * The columns drawn: the table's fields, less the ones a filter already fixes
    * and the ones the metadata keeps off a list — and less the **code**, which a
    * list has never been the place for (SKILLS §4: records are shown by name).
-   * The display column is the link to the card, the pencil opens it too, and the
+   * The name column is the link to the card, the pencil opens it too, and the
    * code is still found by the search box, which reads every field and not only
-   * the columns. A table named by its own code (a use of a material) keeps it:
-   * hiding it would leave the row with nothing to open.
+   * the columns. A table named by its own code (a use of a material) draws no
+   * code column either: nameCol() hands the link to the material instead.
    * A computed column (a reminder's interval) follows the field it names.
    */
   protected columns = computed<Column[]>(() => {
@@ -112,7 +112,7 @@ export class RecordTable {
     const extra = Object.entries(m.computed ?? {});
     const out: Column[] = [];
     for (const [name, f] of Object.entries(m.fields)) {
-      if (name in this.filters() || f.list === false || (name === m.pk && m.display !== m.pk)) {
+      if (name in this.filters() || f.list === false || name === m.pk) {
         continue;
       }
       out.push({ name, f });
@@ -343,17 +343,28 @@ export class RecordTable {
   }
 
   /**
-   * A record as people know it, never its ID: its display column as shown
-   * (a time without seconds), or for a record named by its ID (a use of a
-   * material) the material; plus the patient when it belongs to one
+   * The column that names a record of this table, and so carries the link to
+   * its card: the display one — or, for a record named by its own code (a use
+   * of a material), the material, the code being drawn nowhere.
+   */
+  protected nameCol = computed(() => {
+    const m = this.m();
+
+    return m.display === m.pk && m.fields['product_id'] ? 'product_id' : m.display;
+  });
+
+  /**
+   * A record as people know it, never its ID: the column that names it as
+   * shown (a time without seconds), plus the patient when it belongs to one
    * («2026-10-20 — Λούνα»).
    */
-  private describe(row: Row): string {
+  protected describe(row: Row): string {
     const m = this.m();
-    const col = m.display === m.pk && m.fields['product_id'] ? 'product_id' : m.display;
+    const col = this.nameCol();
     const name = this.cell(row, col, m.fields[col]); // a datetime already reads to the minute
     const patient = col !== 'patient_id' && m.fields['patient_id'] ? this.cell(row, 'patient_id', m.fields['patient_id']) : '';
-    return patient ? `${name} — ${patient}` : name || this.id(row);
+
+    return patient ? `${name} — ${patient}` : name;
   }
 
   protected id(row: Row): string {

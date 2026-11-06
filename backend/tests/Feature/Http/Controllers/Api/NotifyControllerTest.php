@@ -479,7 +479,7 @@ class NotifyControllerTest extends TestCase
         $untold = $this->create('appointments', ['patient_id' => $this->patient->patient_id,
             'start_time' => $this->day.' 08:00:00', 'status' => 'scheduled'])->appointment_id;
         $delete($untold, 'sms,email')->assertOk()
-            ->assertJsonPath('message', "Appointment $untold deleted.")
+            ->assertJsonPath('message', 'Appointment deleted.')
             ->assertJsonPath('sent', [])->assertJsonPath('sms_left', null);
         $this->assertSame(0, (int) $this->user->fresh()->sms_used);
 
@@ -495,7 +495,7 @@ class NotifyControllerTest extends TestCase
         // The owner was told about this one, so both channels go out with the delete.
         $this->notify('sms', ['about' => 'appointment', 'id' => $this->appointment])->assertOk();
         $delete($this->appointment, 'sms,email')->assertOk()
-            ->assertJsonPath('message', "Appointment {$this->appointment} deleted. SMS sent. 98 left. Email sent.")
+            ->assertJsonPath('message', 'Appointment deleted. SMS sent. 98 left. Email sent.')
             ->assertJsonPath('sent', ['sms', 'email'])->assertJsonPath('unpaid', false)->assertJsonPath('sms_left', 98);
         $this->assertSame(0, Tenant::table('appointments')->where('appointment_id', $this->appointment)->count());
         $this->assertSame(2, (int) $this->user->fresh()->sms_used);

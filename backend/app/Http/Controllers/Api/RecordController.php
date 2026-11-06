@@ -42,7 +42,7 @@ class RecordController extends Controller
     {
         $created = $records->create($table, $request->all());
 
-        return response()->json(['message' => __(':kind :id created.', ['kind' => Registry::kind($table), 'id' => $created['id']]),
+        return response()->json(['message' => __(':kind created.', ['kind' => Registry::kind($table)]),
             'data' => $created['data'], 'warnings' => $records->warnings($table, $created['data'])], 201);
     }
 
@@ -51,7 +51,7 @@ class RecordController extends Controller
     {
         $data = $records->update($table, $id, $request->all());
 
-        return response()->json(['message' => __(':kind :id updated.', ['kind' => Registry::kind($table), 'id' => $id]),
+        return response()->json(['message' => __(':kind updated.', ['kind' => Registry::kind($table)]),
             'data' => $data, 'warnings' => $records->warnings($table, $data)]);
     }
 
@@ -75,7 +75,7 @@ class RecordController extends Controller
         $row = $channels ? $notify->before($table, $id) : null;
         $records->delete($table, $id);
         $told = $notify->calledOff($request->user()->clinicRow(), $row, $channels);
-        $said = [__(':kind :id deleted.', ['kind' => Registry::kind($table), 'id' => $id])];
+        $said = [__(':kind deleted.', ['kind' => Registry::kind($table)])];
         if (in_array('sms', $told['sent'], true)) {
             $said[] = __('SMS sent. :left left.', ['left' => $told['sms_left']]);
         }

@@ -22,7 +22,7 @@ class VisitControllerTest extends TestCase
         $created = $controller->store(Request::create('/api/visits', 'POST', ['visit_date' => '2026-10-20', 'materials' => [['product_id' => 'M001']]]), $service);
         $this->assertSame(201, $created->getStatusCode());
         // A visit is a clinical history entry, and the message says so.
-        $this->assertSame('Clinical History H001 created.', $created->getData(true)['message']);
+        $this->assertSame('Clinical History created.', $created->getData(true)['message']);
 
         $updated = $controller->update(Request::create('/api/visits/H001', 'PUT', ['visit_date' => '2026-10-21']), $service, 'H001');
         $this->assertSame(['record_id' => 'H001'], $updated->getData(true)['data']);

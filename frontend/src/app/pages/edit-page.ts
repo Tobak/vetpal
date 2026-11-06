@@ -66,8 +66,19 @@ export class EditPage implements MayLeave {
   protected id = computed(() => this.params().get('id'));
   protected isNew = computed(() => this.id() === null);
   protected m = computed(() => this.meta.table(this.table())!);
-  /** The form's fields; one with only_if only while the other field has that value (a sterilization date once "sterilized" is Yes). */
+  /**
+   * The form's fields; one with only_if only while the other field has that
+   * value (a sterilization date once "sterilized" is Yes).
+   *
+   * The record's **code** is not among them: a record is shown by name and
+   * never by its id (SKILLS §4), and a readonly box headed «Κωδ. πληρωμής»
+   * was the id in the one place on the card a reader could not miss it. It was
+   * never typed in either — the server gives it — so nothing is lost but the
+   * sight of it: the address bar still carries it and the search box still
+   * finds a record by it.
+   */
   protected fields = computed(() => Object.entries(this.m().fields)
+    .filter(([name]) => name !== this.m().pk)
     .filter(([, f]) => !f.only_if || Object.entries(f.only_if)
       .every(([other, wanted]) => ([] as (string | null | undefined)[]).concat(wanted).includes(this.values()[other])))
     .map(([name, f]) => ({ name, f })));
@@ -139,7 +150,6 @@ export class EditPage implements MayLeave {
   /** Linked boxes left holding text that names no record (shared/combobox.ts). */
   private unmatchedFields = signal<Set<string>>(new Set());
   protected stored = signal<Values | null>(null);
-  protected nextId = signal('');
   protected options = signal<Partial<Record<string, Option[]>>>({});
   protected errors = signal<string[]>([]);
   protected saving = signal(false);
@@ -391,7 +401,6 @@ export class EditPage implements MayLeave {
       }
       this.values.set(prefill);
       this.baseline.set(prefill);
-      this.api.get<{ id: string }>(`records/${table}/next-id`).then(r => this.nextId.set(r.id));
     } else {
       try {
         const r = await this.api.get<{ data: Values }>(`records/${table}/${encodeURIComponent(id)}`);
@@ -628,22 +637,37 @@ export class EditPage implements MayLeave {
     }
   }
 
+  /** One stored value as the card says it: a linked record by name, an option by its label, a time to the minute. */
+  private shown(col: string): string {
+    const f = this.m().fields[col];
+    const v = (this.stored() ?? {})[col];
+    if (v == null || v === '') return '';
+    if (f?.type === 'fk') return this.options()[col]?.find(o => o.id === v)?.label ?? '';
+    if (f?.type === 'enum') return this.meta.enumLabel(f, String(v));
+    return f?.type === 'datetime' ? String(v).slice(0, 16).replace('T', ' ') : String(v);
+  }
+
+  /**
+   * The column that names a record of this table: the display one — or, for a
+   * record named by its own code (a use of a material), the material, since
+   * the code is shown nowhere any more.
+   */
+  private nameCol = computed(() => {
+    const m = this.m();
+
+    return m.display === m.pk && m.fields['product_id'] ? 'product_id' : m.display;
+  });
+
+  /** What the card is about, beside the heading: «Μαρία Παπαδοπούλου», «2026-11-03». */
+  protected name = computed(() => (this.stored() ? this.shown(this.nameCol()) : ''));
+
   /** The record as the delete question names it: its name (or time…), with its patient when it has one. */
   private describeStored(): string {
-    const m = this.m();
-    const s = this.stored() ?? {};
-    const text = (col: string): string => {
-      const f = m.fields[col];
-      const v = s[col];
-      if (v == null || v === '') return '';
-      if (f?.type === 'fk') return this.options()[col]?.find(o => o.id === v)?.label ?? String(v);
-      if (f?.type === 'enum') return this.meta.enumLabel(f, String(v));
-      return f?.type === 'datetime' ? String(v).slice(0, 16).replace('T', ' ') : String(v);
-    };
-    const col = m.display === m.pk && m.fields['product_id'] ? 'product_id' : m.display;
-    const name = text(col);
-    const patient = col !== 'patient_id' && m.fields['patient_id'] ? text('patient_id') : '';
-    return patient ? `${name} — ${patient}` : name || this.id()!;
+    const col = this.nameCol();
+    const name = this.shown(col);
+    const patient = col !== 'patient_id' && this.m().fields['patient_id'] ? this.shown('patient_id') : '';
+
+    return patient ? `${name} — ${patient}` : name;
   }
 
   /**
@@ -688,7 +712,6 @@ export class EditPage implements MayLeave {
     const bad = new Map<string, string>();
     for (const fd of this.fields()) {
       const value = (this.values()[fd.name] ?? '').trim();
-      if (fd.name === this.m().pk) continue;
       if (this.unmatchedFields().has(fd.name)) {
         bad.set(fd.name, 'Choose an option from the list');
       } else if (fd.f.required && value === '') {

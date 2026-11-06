@@ -61,16 +61,16 @@ class RecordControllerTest extends TestCase
         $created = $this->controller->store(Request::create('/api/records/owners', 'POST', ['name' => 'Νέος']), $this->service, 'owners');
         $this->assertSame(201, $created->getStatusCode());
         // The message says what kind of record it was, not just "record".
-        $this->assertSame('Owner O002 created.', $created->getData(true)['message']);
+        $this->assertSame('Owner created.', $created->getData(true)['message']);
 
         $this->service->shouldReceive('update')->once()->with('owners', 'O002', ['name' => 'Άλλος'])->andReturn(['owner_id' => 'O002', 'name' => 'Άλλος']);
         $updated = $this->controller->update(Request::create('/api/records/owners/O002', 'PUT', ['name' => 'Άλλος']), $this->service, 'owners', 'O002');
-        $this->assertSame(['message' => 'Owner O002 updated.', 'data' => ['owner_id' => 'O002', 'name' => 'Άλλος'], 'warnings' => []],
+        $this->assertSame(['message' => 'Owner updated.', 'data' => ['owner_id' => 'O002', 'name' => 'Άλλος'], 'warnings' => []],
             $updated->getData(true));
 
         $this->service->shouldReceive('delete')->once()->with('owners', 'O002');
         $this->notify->shouldReceive('calledOff')->once()->andReturn(['sent' => [], 'unpaid' => false, 'failed' => false, 'sms_left' => null]);
-        $this->assertSame(['message' => 'Owner O002 deleted.', 'sent' => [], 'unpaid' => false, 'failed' => false, 'sms_left' => null],
+        $this->assertSame(['message' => 'Owner deleted.', 'sent' => [], 'unpaid' => false, 'failed' => false, 'sms_left' => null],
             $this->controller->destroy($this->deleteRequest(), $this->service, $this->notify, 'owners', 'O002')->getData(true));
     }
 
@@ -108,7 +108,7 @@ class RecordControllerTest extends TestCase
                 return ['sent' => ['sms', 'email'], 'unpaid' => false, 'failed' => false, 'sms_left' => 7];
             });
 
-        $this->assertSame(['message' => 'Appointment A001 deleted. SMS sent. 7 left. Email sent.',
+        $this->assertSame(['message' => 'Appointment deleted. SMS sent. 7 left. Email sent.',
             'sent' => ['sms', 'email'], 'unpaid' => false, 'failed' => false, 'sms_left' => 7],
             $this->controller->destroy($request, $this->service, $this->notify, 'appointments', 'A001')->getData(true));
         $this->assertSame(['read', 'deleted', 'told'], $order);
@@ -124,7 +124,7 @@ class RecordControllerTest extends TestCase
         $this->notify->shouldReceive('calledOff')->once()->with(Mockery::any(), null, null)
             ->andReturn(['sent' => [], 'unpaid' => false, 'failed' => false, 'sms_left' => null]);
         $this->service->shouldReceive('delete')->once()->with('appointments', 'A001');
-        $this->assertSame('Appointment A001 deleted.',
+        $this->assertSame('Appointment deleted.',
             $this->controller->destroy($this->deleteRequest(), $this->service, $this->notify, 'appointments', 'A001')->getData(true)['message']);
     }
 
@@ -138,7 +138,7 @@ class RecordControllerTest extends TestCase
         $this->notify->shouldReceive('before')->once()->andReturn((object) []);
         $this->notify->shouldReceive('calledOff')->once()->andReturn(['sent' => [], 'unpaid' => true, 'failed' => false, 'sms_left' => 0]);
         $this->service->shouldReceive('delete')->once()->with('appointments', 'A001');
-        $this->assertSame('Appointment A001 deleted. No SMS left to send. Order a package in your settings.',
+        $this->assertSame('Appointment deleted. No SMS left to send. Order a package in your settings.',
             $this->controller->destroy($this->deleteRequest('sms'), $this->service, $this->notify, 'appointments', 'A001')->getData(true)['message']);
     }
 

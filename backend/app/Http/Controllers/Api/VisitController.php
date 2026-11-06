@@ -21,7 +21,7 @@ class VisitController extends Controller
     {
         $saved = $visits->save(null, $request->except('materials'), $request->input('materials'));
 
-        return response()->json(['message' => __(':kind :id created.', ['kind' => Registry::kind(self::TABLE), 'id' => $saved['id']]),
+        return response()->json(['message' => __(':kind created.', ['kind' => Registry::kind(self::TABLE)]),
             'data' => $saved['data']], 201);
     }
 
@@ -29,7 +29,7 @@ class VisitController extends Controller
     {
         $saved = $visits->save($id, $request->except('materials'), $request->input('materials'));
 
-        return response()->json(['message' => __(':kind :id updated.', ['kind' => Registry::kind(self::TABLE), 'id' => $id]),
+        return response()->json(['message' => __(':kind updated.', ['kind' => Registry::kind(self::TABLE)]),
             'data' => $saved['data']]);
     }
 }

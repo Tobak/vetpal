@@ -186,7 +186,6 @@ export const LANG_ES: Record<string, string> = {
   "Appointments": "Citas",
   "Apr": "abr",
   "Aug": "ago",
-  "Auto-generated (%s)": "Automático (%s)",
   "Breed": "Raza",
   "Breed Id": "Cód. raza",
   "Breeds": "Razas",
