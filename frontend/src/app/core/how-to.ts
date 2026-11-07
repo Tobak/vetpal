@@ -15,7 +15,7 @@ export interface HowToSection {
  * Bumped whenever the screenshots are retaken: the files are copied by the
  * build without content hashes, so their links carry this instead.
  */
-export const HOW_TO_SHOTS_VERSION = 5;
+export const HOW_TO_SHOTS_VERSION = 6;
 
 /** Greek screenshots for the Greek guide; the others show the English interface. */
 export function shotUrl(lang: Lang, name: string): string {
@@ -37,6 +37,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Import: bring in clients, pets and more from another program or from Excel.',
         'pet.gov.gr ↗ (top right): the National Companion Animal Registry\'s sign-in for vets, in a new tab.',
         'How to: this guide. The flag at the top right changes the language (English, Spanish, Italian, Greek).',
+        'The sun (or moon) beside the flag sets light or dark. VetPal is light until you choose otherwise; Match my device, last in the list, follows whatever your computer or phone is set to, so VetPal turns dark in the evening with everything else. The choice belongs to the screen you are reading on, not to your account: the clinic computer and your own phone each keep their own.',
         'Help & feedback: write to us about a problem, an idea or a question; the answer appears on the same page.',
       ],
       tips: [
@@ -418,6 +419,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Εισαγωγή: φέρτε πελάτες, ζώα και άλλα από άλλο πρόγραμμα ή από Excel.',
         'pet.gov.gr ↗ (επάνω δεξιά): η είσοδος κτηνιάτρων του Εθνικού Μητρώου Ζώων Συντροφιάς, σε νέα καρτέλα.',
         'Οδηγίες: αυτός ο οδηγός. Η σημαία επάνω δεξιά αλλάζει τη γλώσσα (Αγγλικά, Ισπανικά, Ιταλικά, Ελληνικά).',
+        'Ο ήλιος (ή το φεγγάρι) δίπλα στη σημαία ορίζει φωτεινή ή σκοτεινή εμφάνιση. Το VetPal είναι φωτεινό μέχρι να επιλέξετε κάτι άλλο· το «Όπως η συσκευή μου», τελευταίο στη λίστα, ακολουθεί τη ρύθμιση του υπολογιστή ή του κινητού σας, οπότε το VetPal σκοτεινιάζει το βράδυ μαζί με όλα τα υπόλοιπα. Η επιλογή ανήκει στην οθόνη που διαβάζετε, όχι στον λογαριασμό σας: ο υπολογιστής του ιατρείου και το κινητό σας κρατούν ο καθένας τη δική του.',
         'Βοήθεια & σχόλια: γράψτε μας για ένα πρόβλημα, μια ιδέα ή μια ερώτηση· η απάντηση εμφανίζεται στην ίδια σελίδα.',
       ],
       tips: [
@@ -798,6 +800,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Importar: traiga clientes, mascotas y más desde otro programa o desde Excel.',
         'pet.gov.gr ↗ (arriba a la derecha): el acceso para veterinarios del Registro Nacional de Animales de Compañía de Grecia, en una pestaña nueva.',
         'Cómo se usa: esta guía. La bandera arriba a la derecha cambia el idioma (inglés, español, italiano, griego).',
+        'El sol (o la luna) junto a la bandera elige el aspecto claro u oscuro. VetPal es claro hasta que elija otra cosa; «Como mi dispositivo», el último de la lista, sigue la configuración de su ordenador o su móvil, de modo que VetPal se oscurece por la tarde con todo lo demás. La elección pertenece a la pantalla en la que lee, no a su cuenta: el ordenador de la clínica y su propio móvil guardan cada uno la suya.',
         'Ayuda y comentarios: escríbanos sobre un problema, una idea o una pregunta; la respuesta aparece en la misma página.',
       ],
       tips: [
@@ -1178,6 +1181,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Importa: porti clienti, animali e altro da un altro programma o da Excel.',
         'pet.gov.gr ↗ (in alto a destra): l\'accesso per veterinari del Registro Nazionale degli Animali da Compagnia greco, in una nuova scheda.',
         'Guida: questa guida. La bandiera in alto a destra cambia la lingua (inglese, spagnolo, italiano, greco).',
+        'Il sole (o la luna) accanto alla bandiera sceglie l\'aspetto chiaro o scuro. VetPal è chiaro finché non sceglie diversamente; «Come il mio dispositivo», ultimo nell\'elenco, segue l\'impostazione del computer o del telefono, così VetPal si scurisce la sera insieme a tutto il resto. La scelta appartiene allo schermo su cui si legge, non all\'account: il computer della clinica e il proprio telefono ne conservano ciascuno una.',
         'Aiuto e suggerimenti: ci scriva per un problema, un’idea o una domanda; la risposta compare nella stessa pagina.',
       ],
       tips: [

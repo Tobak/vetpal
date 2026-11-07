@@ -85,6 +85,13 @@ type Channel = 'sms' | 'email';
           <!-- The day both lists start from; today by default. -->
           <app-date-picker [small]="true" [required]="true" [value]="d.date" [ariaLabel]="i18n.t('From date')"
                            (valueChange)="setDate($event ?? '')" />
+          <!-- The way back, beside the box it undoes rather than at the end of the
+               row: it is about the date and nothing else, and after the vet dropdown
+               it read as something that might change the doctor too. Drawn only on
+               another day, so the pair is one control on the day it already shows. -->
+          @if (d.date !== today) {
+            <a class="btn btn-outline-secondary btn-sm" [routerLink]="['/']" [queryParams]="{ vet: d.vet }">{{ i18n.t('Today') }}</a>
+          }
           <!-- One doctor's dashboard, or the whole clinic's: it filters the notifications
                and the appointments below, and the two buttons with them. -->
           <select class="form-select form-select-sm dash-vet" [attr.aria-label]="i18n.t('Vet')"
@@ -94,9 +101,6 @@ type Channel = 'sms' | 'email';
               <option [value]="v.id" [selected]="v.id === d.vet">{{ v.label }}</option>
             }
           </select>
-          @if (d.date !== today) {
-            <a class="btn btn-outline-secondary btn-sm" [routerLink]="['/']" [queryParams]="{ vet: d.vet }">{{ i18n.t('Today') }}</a>
-          }
         </div>
       }
     </div>
@@ -153,8 +157,13 @@ type Channel = 'sms' | 'email';
         <table class="table table-sm table-hover align-middle">
           <thead>
             <tr>
-              <th>{{ i18n.t('Date') }}</th>
-              <th>{{ i18n.t('Reminder') }}</th>
+              <!-- The date reads down the **left** edge, as the batches table below
+                   already does it and for the same reason: a date with a badge after
+                   it sits in a different place in every row when it is centred, and a
+                   column of dates is read down, not across. The reminder is set
+                   against it from the **right**, which lines its series badges up too. -->
+              <th class="text-start">{{ i18n.t('Date') }}</th>
+              <th class="text-end">{{ i18n.t('Reminder') }}</th>
               <th>{{ i18n.t('Patient') }}</th>
               <th class="d-none d-md-table-cell">{{ i18n.t('Owner') }}</th>
               <th class="d-none d-lg-table-cell">{{ i18n.t('Vet') }}</th>
@@ -165,13 +174,13 @@ type Channel = 'sms' | 'email';
           <tbody>
             @for (n of d.notifications; track n.id) {
               <tr>
-                <td>
+                <td class="text-start">
                   {{ n.due_date }}
                   <span class="badge" [class]="n.days_left === 0 ? 'text-bg-danger' : n.days_left <= 2 ? 'text-bg-warning' : 'text-bg-secondary'">
                     {{ n.days_left === 0 ? i18n.t('today') : n.days_left === 1 ? i18n.t('tomorrow') : i18n.t('in %d days', n.days_left) }}
                   </span>
                 </td>
-                <td>
+                <td class="text-end">
                   <a [routerLink]="['/records/reminders', n.reminder_id]" [queryParams]="returnParams()">{{ n.title }}</a>
                   <span class="badge text-bg-light border ms-1" [title]="i18n.t('%d of %d', n.number, n.total)">{{ n.number }}/{{ n.total }}</span>
                   @if (n.notes) { <div class="form-text">{{ n.notes }}</div> }
@@ -284,7 +293,8 @@ type Channel = 'sms' | 'email';
         <table class="table table-sm table-hover align-middle">
           <thead>
             <tr>
-              <th>{{ i18n.t('When') }}</th>
+              <!-- Left, like every other date on this page. -->
+              <th class="text-start">{{ i18n.t('When') }}</th>
               <th>{{ i18n.t('Patient') }}</th>
               <th class="d-none d-md-table-cell">{{ i18n.t('Reason') }}</th>
               <th class="d-none d-sm-table-cell">{{ i18n.t('Vet') }}</th>
@@ -299,7 +309,7 @@ type Channel = 'sms' | 'email';
           <tbody>
             @for (a of d.upcoming; track a.id) {
               <tr>
-                <td><a [routerLink]="['/records/appointments', a.id]" [queryParams]="returnParams()">{{ a.start_time }}</a></td>
+                <td class="text-start"><a [routerLink]="['/records/appointments', a.id]" [queryParams]="returnParams()">{{ a.start_time }}</a></td>
                 <!-- The patient by name, opening their card. -->
                 <td>
                   @if (a.patient_id) {

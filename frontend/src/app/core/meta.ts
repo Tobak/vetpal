@@ -69,6 +69,13 @@ export interface TableMeta {
   pk: string;
   display: string;
   lookup?: boolean;
+  /**
+   * The fields the card's heading is followed by: «Σκύλος · Λαμπραντόρ ·
+   * Θηλυκό · 4 ετών · Μαρία Παπαδοπούλου». Each is drawn as the card draws
+   * it — a linked record by name, an option by its label — so nothing here
+   * is translated on the wire.
+   */
+  subtitle?: string[];
   /** false: left out of the main menu (still reachable from linked records). */
   menu?: boolean;
   /** Its menu group (the clinic itself, materials, the books), apart from the main tables and reference lists. */
@@ -232,8 +239,17 @@ export class Meta {
   }
 
   /** A list column's classes: the screen it appears on, and whether it may be broken. */
+  /**
+   * A column's classes: which screens it shows on, and whether its value is
+   * kept whole. **A money column always is**: «€180,00» broken after the comma
+   * reads as two numbers, and the figure is short enough to be given its own
+   * width (which is the whole of the `nowrap` rule, SKILLS §4). It only became
+   * visible when the app was given a typeface of its own — Inter is a few per
+   * cent wider than the face this borrowed, and the books' eleven columns had
+   * no few per cent to give.
+   */
   colClass(f: FieldMeta): string {
-    return [f.show ? `d-none d-${f.show}-table-cell` : '', f.nowrap ? 'nowrap' : ''].filter(Boolean).join(' ');
+    return [f.show ? `d-none d-${f.show}-table-cell` : '', f.nowrap || f.money ? 'nowrap' : ''].filter(Boolean).join(' ');
   }
 
   /**

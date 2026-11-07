@@ -148,6 +148,7 @@ final class Registry
 
     public const TABLES = [
         'owners' => [
+            'subtitle' => ['phone', 'email'],
             'label' => 'Owners', 'singular' => 'Owner',
             'pk' => 'owner_id', 'prefix' => 'O', 'display' => 'name',
             'detail' => 'phone',              // tells namesakes apart in dropdowns
@@ -197,6 +198,14 @@ final class Registry
         'patients' => [
             'label' => 'Patients', 'singular' => 'Patient',
             'pk' => 'patient_id', 'prefix' => 'P', 'display' => 'name', 'detail' => 'date_of_birth',
+            // The line under the heading on the card: what this animal is, and
+            // whose. A list of the record's own fields, said in the reader's
+            // language by the browser (core/meta.ts), so a table gets one by
+            // being entered here and nothing else has to know.
+            // 'age' is not a field: the app works it out from the date of birth
+            // (shared/age-text.ts), and it is listed here so it reads where a vet
+            // expects it — what the animal is, then how old, then whose.
+            'subtitle' => ['species_id', 'breed_id', 'sex', 'age', 'owner_id'],
             'option_with' => 'owner_id', // dropdowns: "Λούνα — Μαρία Παπαδοπούλου"
             'order' => ['name', 'asc'],
             'fields' => [

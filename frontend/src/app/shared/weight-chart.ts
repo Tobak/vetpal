@@ -73,11 +73,19 @@ const PAGE = 100;
 /** Picture size in CSS pixels (drawn at twice that for sharp prints) and the plot's margins. */
 const W = 960, H = 520, SCALE = 2;
 const M = { top: 84, right: 40, bottom: 56, left: 72 };
+/**
+ * Deliberately **not** the app's theme tokens, which is why these are still
+ * written out here: this chart is drawn to a PNG that the clinic saves,
+ * prints and puts in a file, so it is a picture rather than a part of the
+ * page — a photograph is not re-coloured by a dark screen either, and a dark
+ * chart would reach the printer as a black rectangle. The lightbox shows it
+ * on its own card in both themes.
+ */
 const C = {
   surface: '#ffffff', text: '#1d2330', muted: '#6b7385', grid: '#e2e5eb',
   line: '#138a72', // the app's teal, saturated enough for a data mark (checked for contrast on white)
 };
-const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+const FONT = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 /** The chart as a PNG data URL. */
 function draw(points: Point[], title: string, subtitle: string): string {

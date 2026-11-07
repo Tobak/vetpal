@@ -6,6 +6,7 @@ import { I18n } from '../core/i18n';
 import { Maintenance } from '../core/maintenance';
 import { PortalAuth } from '../core/portal-auth';
 import { LangSwitch } from '../shared/lang-switch';
+import { ThemeSwitch } from '../shared/theme-switch';
 import { Icon } from '../shared/icons';
 
 /** What the server sends back as ?failed=… when the form post signed nobody in. */
@@ -32,7 +33,7 @@ const FAILED: Record<string, string> = {
  */
 @Component({
   selector: 'app-portal-login-page',
-  imports: [Icon, LangSwitch],
+  imports: [Icon, LangSwitch, ThemeSwitch],
   template: `
     <div class="login-box card card-body">
       <!-- The language sits with the title. This page and the one the message's
@@ -41,6 +42,7 @@ const FAILED: Record<string, string> = {
            here was written in their clinic's language, which need not be theirs. -->
       <div class="d-flex justify-content-between align-items-start gap-2">
         <h1 class="h4 mb-1"><img class="logo" src="favicon.svg?v=2" alt="" width="32" height="32">VetPal</h1>
+        <app-theme-switch />
         <app-lang-switch />
       </div>
       <p class="muted mb-3">{{ i18n.t('Your animals, their appointments and what your vet has shared with you.') }}</p>

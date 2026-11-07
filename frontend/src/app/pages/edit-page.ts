@@ -7,6 +7,7 @@ import { Dialog } from '../core/dialog';
 import { MayLeave } from '../core/unsaved';
 import { RecordDelete } from '../core/record-delete';
 import { I18n } from '../core/i18n';
+import { ageText } from '../shared/age-text';
 import { FieldMeta, Meta, Option } from '../core/meta';
 import { NotifyOff } from '../core/notify-off';
 import { CONFIRM_POLL_MS, pollWhileVisible } from '../core/poll';
@@ -658,8 +659,40 @@ export class EditPage implements MayLeave {
     return m.display === m.pk && m.fields['product_id'] ? 'product_id' : m.display;
   });
 
-  /** What the card is about, beside the heading: «Μαρία Παπαδοπούλου», «2026-11-03». */
+  /** What the card is about, and now the heading itself: «Λούνα», «2026-11-03». */
   protected name = computed(() => (this.stored() ? this.shown(this.nameCol()) : ''));
+
+  /**
+   * The line under the heading, from the fields the Registry names
+   * ('subtitle'): each said the way the card itself says it, empties
+   * dropped, and an animal's age worked out from its date of birth — the one
+   * thing here that is not a field, and the thing a vet reads most.
+   */
+  protected subtitle = computed<string[] | null>(() => {
+    if (!this.stored()) return null;
+    const parts = (this.m().subtitle ?? [])
+      .map(c => (c === 'age' ? ageText(this.i18n, this.stored()?.['date_of_birth'] as string | undefined) : this.plain(c)))
+      .filter(Boolean);
+
+    return parts.length ? parts : null;
+  });
+
+  /**
+   * A field for the subtitle. The same as shown(), except that a linked
+   * record is named plainly: shown() reads the **dropdown's** label, which
+   * for owners carries the phone to tell namesakes apart («Μαρία
+   * Παπαδοπούλου (6901234567)»), and a line of facts under a heading is not
+   * a dropdown. The option's `info` holds the plain name where a field asks
+   * for one (show_parent / show_contact).
+   */
+  private plain(col: string): string {
+    const f = this.m().fields[col];
+    if (f?.type !== 'fk') return this.shown(col);
+    const v = (this.stored() ?? {})[col];
+    const option = v == null ? undefined : this.options()[col]?.find(o => o.id === v);
+
+    return option?.info?.label ?? option?.label ?? '';
+  }
 
   /** The record as the delete question names it: its name (or time…), with its patient when it has one. */
   private describeStored(): string {

@@ -4,6 +4,7 @@ import { Flash } from '../core/flash';
 import { I18n, Lang } from '../core/i18n';
 import { PortalAuth, goToPortalLogin } from '../core/portal-auth';
 import { LangSwitch } from '../shared/lang-switch';
+import { ThemeSwitch } from '../shared/theme-switch';
 import { Icon } from '../shared/icons';
 
 /**
@@ -22,7 +23,7 @@ import { Icon } from '../shared/icons';
  */
 @Component({
   selector: 'app-portal-shell',
-  imports: [Icon, LangSwitch, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [Icon, LangSwitch, ThemeSwitch, RouterLink, RouterLinkActive, RouterOutlet],
   template: `
     <div class="portal-top">
       <div class="portal-bar">
@@ -35,6 +36,7 @@ import { Icon } from '../shared/icons';
         </nav>
         <!-- The language, the one piece the clinic's navbar and the portal's own
              public pages draw as well (shared/lang-switch.ts). -->
+        <app-theme-switch />
         <app-lang-switch (chosen)="keepLang($event)" />
         <span class="portal-who">
           <app-icon name="user" />

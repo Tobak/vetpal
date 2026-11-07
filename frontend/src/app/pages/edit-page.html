@@ -1,10 +1,30 @@
 @if (m(); as m) {
-  <h1 [class]="'h3 page-group group-' + meta.groupOf(table())">
-    {{ title() }}
-    @if (name()) {
-      <small>{{ name() }}</small>
-    }
-  </h1>
+<!-- The record first, and what kind of record it is second. A patient's card
+     used to be headed «Edit Patient» in full size with «Λούνα» small beside it
+     — the app's own word for the page shouting over the animal the page is
+     about. So the name is the heading, the kind is a small line above it, and
+     under both goes what the Registry says tells this record apart (the
+     'subtitle' fields): «Σκύλος · Λαμπραντόρ · Θηλυκό · 4 ετών · Μαρία
+     Παπαδοπούλου». A new record has no name yet, so there the kind is still
+     the heading — «Νέος ασθενής» is exactly right for a card with nothing on
+     it. The coloured world-bar stays where it was. -->
+  <header [class]="'card-head page-group group-' + meta.groupOf(table())">
+    <div class="card-head-what">
+      @if (name()) {
+        <p class="card-kind">{{ title() }}</p>
+        <h1 class="h3">{{ name() }}</h1>
+      } @else {
+        <h1 class="h3">{{ title() }}</h1>
+      }
+      @if (subtitle(); as parts) {
+        <p class="card-sub">
+          @for (p of parts; track $index) {
+            @if ($index) { <span class="card-sub-dot" aria-hidden="true">·</span> }{{ p }}
+          }
+        </p>
+      }
+    </div>
+  </header>
 
   @if (errors().length) {
     <div class="alert alert-danger">

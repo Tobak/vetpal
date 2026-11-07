@@ -237,6 +237,20 @@ export const LANG_EL: Record<string, string> = {
   "Jul": "Ιουλ",
   "Jun": "Ιουν",
   "Language": "Γλώσσα",
+  // Light or dark (core/theme.ts): kept in the browser, not on the account.
+  "Theme": "Εμφάνιση",
+  // How old an animal is, on its card (shared/age-text.ts). Each unit is
+  // its own string: a language does not put a number and a label together
+  // the same way, and Greek wants the genitive.
+  "%d years old": "%d ετών",
+  "1 year old": "1 έτους",
+  "1 year %d months old": "1 έτους %d μηνών",
+  "%d months old": "%d μηνών",
+  "%d weeks old": "%d εβδομάδων",
+  "%d days old": "%d ημερών",
+  "Match my device": "Όπως η συσκευή μου",
+  "Light": "Φωτεινή",
+  "Dark": "Σκοτεινή",
   "License Number": "Αριθμός άδειας",
   "Load more": "Φόρτωση περισσότερων",
   "Loading…": "Φόρτωση…",

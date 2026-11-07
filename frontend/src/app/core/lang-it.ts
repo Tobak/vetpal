@@ -237,6 +237,20 @@ export const LANG_IT: Record<string, string> = {
   "Jul": "lug",
   "Jun": "giu",
   "Language": "Lingua",
+  // Light or dark (core/theme.ts): kept in the browser, not on the account.
+  "Theme": "Aspetto",
+  // How old an animal is, on its card (shared/age-text.ts). Each unit is
+  // its own string: a language does not put a number and a label together
+  // the same way, and Greek wants the genitive.
+  "%d years old": "%d anni",
+  "1 year old": "1 anno",
+  "1 year %d months old": "1 anno e %d mesi",
+  "%d months old": "%d mesi",
+  "%d weeks old": "%d settimane",
+  "%d days old": "%d giorni",
+  "Match my device": "Come il mio dispositivo",
+  "Light": "Chiara",
+  "Dark": "Scura",
   "License Number": "N. iscrizione all'Albo",
   "Load more": "Carica altri",
   "Loading…": "Caricamento…",

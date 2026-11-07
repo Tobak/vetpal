@@ -13,13 +13,14 @@ import { stopped } from './core/stopped';
 import { ConfirmDialog } from './shared/confirm-dialog';
 import { Lightbox } from './shared/lightbox';
 import { LangSwitch } from './shared/lang-switch';
+import { ThemeSwitch } from './shared/theme-switch';
 import { GlobalSearch } from './shared/global-search';
 import { Icon, Spinner } from './shared/icons';
 
 /** Page frame: navbar (collapses on small screens), language flags, messages, loading screen. */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, GlobalSearch, Spinner, ConfirmDialog, Lightbox],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, GlobalSearch, Spinner, ConfirmDialog, Lightbox],
   templateUrl: './app.html',
 })
 export class App {

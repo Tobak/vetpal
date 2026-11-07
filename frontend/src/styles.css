@@ -1,23 +1,402 @@
 /* VetPal: app styles on top of Bootstrap 5 (angular.json loads bootstrap.min.css first). */
+
+/* ── The typeface ─────────────────────────────────────────────────────────
+   Inter, served from this site. Three things decided it: it carries Greek
+   (which is the first language here, not an afterthought), it has real
+   tabular figures for the columns of money and dates a clinic reads down,
+   and one variable file covers every weight the app uses.
+
+   Self-hosted because the CSP allows fonts from 'self' alone — no Google
+   Fonts link would load, and `"fonts": false` in angular.json already turns
+   off Angular's own inlining of them for the same reason.
+
+   One face per subset, so a Greek clinic fetches the 19 KB of Greek and an
+   English one never does. Two subsets and not Inter's full seven: Latin-1
+   already holds every accent the four languages use — Spanish ñ and í,
+   Italian à and è are all under U+00FF — so latin-ext would be 74 KB on
+   every page for letters VetPal's own markets do not write. A name that
+   does reach past it falls back to the system face for those glyphs alone.
+
+   The files live in src/fonts and not in public/, so the build resolves these
+   url()s, content-hashes the files and rewrites the links — which means they
+   are cached for a year by the rule that already covers every hashed asset,
+   and a new cut of the font busts that cache by itself. The rewritten link is
+   relative to this stylesheet, so /vetpal/ and / both resolve without either
+   deployment knowing its own path.
+   Licence: SIL OFL 1.1, kept beside the app's own in public/fonts/OFL.txt. */
+@font-face {
+  font-family: Inter; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url(fonts/inter-latin.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: Inter; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url(fonts/inter-greek.woff2) format('woff2-variations');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+
+/* Every colour, radius and shadow the app draws is named here and nowhere
+   else. Two reasons: a hue loose in the stylesheet cannot be reasoned about
+   (SKILLS §4 — colour means *state* here, so each one has to be placed on
+   purpose), and a second set of these values under prefers-color-scheme is
+   the whole of dark mode. Anything added below must be a token, not a hex. */
 :root {
+  color-scheme: light;
+  /* ── Surfaces, lines and text ───────────────────────────────────────── */
   --bg: #f6f7f9; --fg: #1d2330; --muted: #6b7385; --line: #e2e5eb;
-  --card: #fff; --accent: #2f7d6d; --accent-soft: #e7f0f0; --danger: #c0392b;
+  --card: #fff;
+  --sunken: #fafbfc;        /* a column title, a table foot: a shade under the card */
+  --row-odd: #f1f3f6; --row-even: #fff;
+  --grid: #c7cdd8;          /* the dotted rule between cells */
+  --on-accent: #fff;        /* letters on any filled brand surface */
+  --faint: #b5bac5;         /* a day outside the month */
+  --fainter: #c9cdd5;       /* …and one that cannot be chosen at all */
+  --arrow: #c3c8d2;         /* a sort arrow at rest */
+  /* A list's own links, and the counter beside the «Σχετικά» ones. Tokens of
+     their own because the dark theme takes them out of the teal: a table is
+     read as one column of type and a teal line through a page of warm letters
+     read as something else going on. See --d-list-link. */
+  --list-link: var(--accent); --list-link-hover: var(--accent-strong);
+  --list-count-bg: var(--accent-soft);
+  /* And the navbar's: the profile link at rest, and what the folded menu
+     marks the hovered and the current page with. Teal and grey here, gold in
+     the dark for the reason the list's links are. */
+  --nav-ink: var(--muted); --nav-ink-hover: var(--accent);
+  /* And the figure on a counter card, which is a number read before it is
+     anything else — so in the dark it is the letters' gold like every other
+     number on the page, and not the one teal thing left on the dashboard. */
+  --stat-ink: var(--accent-mid);
+
+  /* ── Brand ──────────────────────────────────────────────────────────── */
+  --accent: #2f7d6d; --accent-soft: #e7f0f0;
+  --accent-hover: #286b5d; --accent-hover-line: #265f53;
+  --accent-strong: #24604f; /* pressed */
+  --accent-mid: #3d9381;    /* a figure on a grey card: softer than the accent */
+  --accent-line: #8fc0b5;   /* a focused field's edge */
+  /* The mark's own orange: a second *brand* colour and never a state, so it
+     may stand on a brand surface and on money going out, nowhere else. */
+  --brand-orange: #e8862a; --orange-deep: #b8651a;
+
+  /* ── Meaning: wrong, worth watching, well ───────────────────────────── */
+  --danger: #c0392b; --danger-soft: #fdecea; --danger-face: #fdf3f2; --danger-line: #f6d5d1;
+  --warn: #c27c0e; --warn-soft: #fdf6e8; --warn-deep: #9a6208;
+  --warn-text: #8a5200; --warn-mark: #b26a00;
+  --ok: #138a72; --ok-soft: #e8f6ef;
+  --info-soft: #e7f0fd; --info-line: #3b6fd8;
+
+  /* ── Option pills: a tint per state, pale enough for both row stripes ─ */
+  --tint-ok: #e8f6ef; --tint-info: #e7f0fd; --tint-bad: #fdecea;
+  --tint-partly: #fbefd9; --tint-neutral: #e6e9ee;
+  --tint-male: #e8ecfa; --tint-female: #fce8f1;
+  /* Today's column on the calendar. Fainter than every other tint here
+     because it washes a full column top to bottom, where the rest colour a
+     pill or a card; the day's own headline keeps --accent-soft. */
+  --today-tint: #f7fbfb;
+
+  /* ── The dashboard's counter cards and their worn emblems ───────────── */
+  --stat-bg: #edeff3; --stat-bg-hover: #dfe4ec; --stat-line-hover: #b9d7d0;
+  --emblem-a: #b4bcc8; --emblem-b: #fbfcfd; --emblem-c: #d5dae2;
+
+  /* ── Standing bars: a state, not an error ───────────────────────────── */
+  --bar-stopped: #8a4b00; --bar-leaving: #a66a1f;
+  --flash-ok-bg: #c4e5d2; --flash-ok-line: #156037; --flash-ok-fg: #0d4022;
+  --flash-bad-bg: #f8d2cd; --flash-bad-line: #a32e22; --flash-bad-fg: #7a1a12;
+  --flash-warn-bg: #ffe9b8; --flash-warn-line: #8f6409; --flash-warn-fg: #5c3d00;
+
+  /* ── The three worlds (SKILLS §4) ───────────────────────────────────── */
+  --group-stock: #3f5a8f; --group-accounting: #6b4a86;
+
+  /* ── The DICOM viewer, dark whatever the rest of the app is ─────────── */
+  --dv-bg: #111418; --dv-panel: #1b2027; --dv-panel-2: #161a20; --dv-line: #2a313b;
+  --dv-fg: #e9edf2; --dv-fg-dim: #c9d1db; --dv-btn-bg: #20262e; --dv-btn-line: #3a4350;
+  --dv-btn-hover: #2c343f; --dv-btn-line-hover: #4a5462; --dv-failed: #e08b80;
+  --dicom-badge: #23324a;
+  --dv-shade: #000; --dv-veil: #0009; --dv-shadow: #0008;
+
+  /* ── The payment stand-in: deliberately not a page of VetPal ────────── */
+  --pay-bg: #eceef1; --pay-mark: #3b4254;
+
+  /* Letters on a bar or badge whose own colour is dark in **both** themes —
+     the amber of a stopped account, the navy of a DICOM badge. Not
+     --on-accent, which flips to dark letters when the brand surface
+     lightens. */
+  --on-bar: #fff;
+
+  /* ── Dark. Not an inversion: a tint that carries meaning (a pill, a
+     calendar card, a flash bar) is re-chosen against a dark card rather
+     than flipped, or every state would read as the same muddy grey.
+     The teal lightens, because the same teal that is legible **on** white
+     is not legible **against** near-black; filled brand surfaces therefore
+     take dark letters (--on-accent), while the standing bars keep white
+     ones of their own (--on-bar), their amber being dark in both themes. */
+  --d-bg: #14171c; --d-card: #1c2026; --d-sunken: #23282f;
+  --d-row-odd: #20242a; --d-row-even: #1c2026;
+  --d-line: #2f353d; --d-grid: #3a414a;
+  /* The letters are a light yellow and not a cool near-white: the whole
+     greyscale of the text goes with them — the muted line, the faint
+     separator dot, the date picker's other months and the sort arrows —
+     or the half-tones read as a cold grey beside a warm heading. Each is
+     dimmed in the same steps as before (13:1, 7:1, 3.4:1 on a card), so
+     only the hue has moved. Lines, surfaces and every tint that carries
+     meaning are untouched: this is the type's colour, not the theme's. */
+  --d-fg: #f6e7b4; --d-muted: #bdae83;
+  --d-faint: #7a7158; --d-fainter: #635c47; --d-arrow: #635c47;
+  /* A list's links in the dark: the letters' own family, a step deeper and
+     more saturated than the text around them (9.8:1 on a card) so a link is
+     still told from a value by more than its weight. The counter behind the
+     figure goes with them. */
+  --d-list-link: #e6c667; --d-list-link-hover: #f3d98b; --d-list-count-bg: #3a3119;
+  /* The same two colours as a triple, which is the only form Bootstrap 5.3
+     takes: its reboot draws a link as rgba(var(--bs-link-color-rgb), …), so
+     the hex above would reach every link of **ours** and none of its own.
+     Keep them in step with the two hexes; nothing else may use them. */
+  --d-list-link-rgb: 230, 198, 103; --d-list-link-hover-rgb: 243, 217, 139;
+  --d-on-accent: #0f211d;
+
+  --d-accent: #4fb09b; --d-accent-soft: #1d3b35;
+  --d-accent-hover: #5cc0aa; --d-accent-hover-line: #6ccbb6;
+  --d-accent-strong: #6ccbb6; --d-accent-mid: #5cc0aa; --d-accent-line: #4fb09b;
+  --d-brand-orange: #f0a055; --d-orange-deep: #e59a52;
+
+  --d-danger: #f0766a; --d-danger-soft: #3a211f; --d-danger-face: #2e1c1a; --d-danger-line: #5a3330;
+  --d-warn: #e0a33c; --d-warn-soft: #332a18; --d-warn-deep: #e8b457;
+  --d-warn-text: #e0a33c; --d-warn-mark: #e0a33c;
+  --d-ok: #3fb79b; --d-ok-soft: #17322c;
+  --d-info-soft: #1b2a40; --d-info-line: #6b9aec;
+
+  --d-tint-ok: #1b3a33; --d-tint-info: #1c2c42; --d-tint-bad: #3d2321;
+  --d-tint-partly: #3a2f18; --d-tint-neutral: #2c323a;
+  --d-tint-male: #242b45; --d-tint-female: #3d2334;
+  --d-today-tint: #1a2328;
+
+  --d-stat-bg: #22262d; --d-stat-bg-hover: #2a2f38; --d-stat-line-hover: #3a6b60;
+  /* The emblem is pressed **into** the card either way, so the hollow's
+     shadow goes darker than the card and the lit edge lighter — which is
+     the opposite pair of greys to the light theme's. */
+  --d-emblem-a: #10141a; --d-emblem-b: #343b45; --d-emblem-c: #282d35;
+
+  --d-bar-stopped: #7a4300; --d-bar-leaving: #935c1a;
+  --d-flash-ok-bg: #1b3f2a; --d-flash-ok-line: #4caf7a; --d-flash-ok-fg: #a8e6c1;
+  --d-flash-bad-bg: #43201c; --d-flash-bad-line: #e0695c; --d-flash-bad-fg: #f8bfb8;
+  --d-flash-warn-bg: #3d2f12; --d-flash-warn-line: #d9a53a; --d-flash-warn-fg: #f3d396;
+
+  --d-group-stock: #7e9ad6; --d-group-accounting: #b08fd0;
+  --d-pay-bg: #101216; --d-pay-mark: #aab3c4;
+
+  /* A shadow is a darker surface, so on a dark page it has to be darker
+     still to be seen at all. */
+  --d-shadow-1: 0 2px 8px rgba(0, 0, 0, .45);
+  --d-shadow-2: 0 6px 18px rgba(0, 0, 0, .55);
+  --d-shadow-3: 0 18px 48px rgba(0, 0, 0, .65);
+  --d-ring: 0 0 0 .2rem rgba(79, 176, 155, .35);
+  --d-ring-danger: 0 0 0 .2rem rgba(240, 118, 106, .35);
+  --d-veil: rgba(0, 0, 0, .6); --d-veil-dark: rgba(0, 0, 0, .75);
+  --d-glass: rgba(28, 32, 38, .92); --d-glass-dim: rgba(28, 32, 38, .8);
+
+
+  /* ── Shape, depth and focus ─────────────────────────────────────────── */
+  --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px; --r-pill: 999px;
+  --shadow-1: 0 2px 8px rgba(29, 35, 48, .07);
+  --shadow-2: 0 6px 18px rgba(29, 35, 48, .1);
+  --shadow-3: 0 18px 48px rgba(29, 35, 48, .28);
+  --ring: 0 0 0 .2rem rgba(47, 125, 109, .2);
+  --ring-danger: 0 0 0 .2rem rgba(192, 57, 43, .2);
+  --veil: rgba(29, 35, 48, .45);      /* the dimmed page under a dialog */
+  --veil-dark: rgba(29, 35, 48, .7);  /* …and under the picture viewer */
+  --glass: rgba(255, 255, 255, .92);  /* a round button over an image */
+  --glass-dim: rgba(255, 255, 255, .75);
+
+  /* ── Type. One scale, so a size is chosen from a list and not invented. ─ */
+  --t-xs: .72rem;   /* a line under a figure: what it counts, in as little ink as possible */
+  --t-sm: .8rem;    /* a pill, a caption, a column title */
+  --t-md: .875rem;  /* small print that is still read: a hint, a note */
+  --t-base: 1rem;
+  --t-lg: 1.125rem;
+
   /* Brand colour for Bootstrap components */
-  --bs-primary: #2f7d6d; --bs-primary-rgb: 47, 125, 109;
-  --bs-link-color: #2f7d6d; --bs-link-color-rgb: 47, 125, 109;
-  --bs-link-hover-color: #24604f; --bs-link-hover-color-rgb: 36, 96, 79;
+  --bs-body-font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --bs-primary: var(--accent); --bs-primary-rgb: 47, 125, 109;
+  /* Every plain link in the app is Bootstrap's, and Bootstrap's is this:
+     the brand teal on paper and on a light screen, the letters' gold in the
+     dark (where the two -rgb lines below are overridden), so a link reads as
+     one of the words around it rather than as the one cold thing on a warm
+     page — the dashboard's «Materials →», a card's links, the portal's. */
+  --bs-link-color: var(--list-link); --bs-link-color-rgb: 47, 125, 109;
+  --bs-link-hover-color: var(--list-link-hover); --bs-link-hover-color-rgb: 36, 96, 79;
   --bs-body-bg: var(--bg);
 }
-.btn-primary {
-  --bs-btn-bg: #2f7d6d; --bs-btn-border-color: #2f7d6d;
-  --bs-btn-hover-bg: #286b5d; --bs-btn-hover-border-color: #265f53;
-  --bs-btn-active-bg: #24604f; --bs-btn-active-border-color: #24604f;
-  --bs-btn-disabled-bg: #2f7d6d; --bs-btn-disabled-border-color: #2f7d6d;
+
+/* ── Dark ─────────────────────────────────────────────────────────────────
+   Two selectors and one set of values, and **neither of them is the
+   default**: VetPal is light until the reader says otherwise (core/theme.ts),
+   so a page with no attribute on it at all is light and is painted that way
+   before main.ts has run — which is the common case and the one that must
+   never flash. The attribute is the reader's own choice (shared/theme-switch.ts):
+   [data-theme="dark"] is dark on any machine, and [data-theme="auto"] is the
+   only thing the machine's own setting is read for. That one is written by
+   JavaScript, so whoever chooses «Match my device» on a dark machine may see
+   one light frame on a hard reload — the price of the default being light,
+   and the CSP forbids the inline script that would settle it sooner. Every
+   colour is written once above as --d-*; what is repeated here is only the
+   aliasing, so the two can never disagree about a value. */
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] {
+    color-scheme: dark;
+    --bg: var(--d-bg); --card: var(--d-card); --sunken: var(--d-sunken);
+    --row-odd: var(--d-row-odd); --row-even: var(--d-row-even);
+    --line: var(--d-line); --grid: var(--d-grid);
+    --fg: var(--d-fg); --muted: var(--d-muted);
+    --faint: var(--d-faint); --fainter: var(--d-fainter); --arrow: var(--d-arrow);
+    --list-link: var(--d-list-link); --list-link-hover: var(--d-list-link-hover);
+    --list-count-bg: var(--d-list-count-bg);
+    --nav-ink: var(--d-list-link); --nav-ink-hover: var(--d-list-link-hover);
+    --stat-ink: var(--d-list-link);
+    --on-accent: var(--d-on-accent);
+    --accent: var(--d-accent); --accent-soft: var(--d-accent-soft);
+    --accent-hover: var(--d-accent-hover); --accent-hover-line: var(--d-accent-hover-line);
+    --accent-strong: var(--d-accent-strong); --accent-mid: var(--d-accent-mid);
+    --accent-line: var(--d-accent-line);
+    --brand-orange: var(--d-brand-orange); --orange-deep: var(--d-orange-deep);
+    --danger: var(--d-danger); --danger-soft: var(--d-danger-soft);
+    --danger-face: var(--d-danger-face); --danger-line: var(--d-danger-line);
+    --warn: var(--d-warn); --warn-soft: var(--d-warn-soft); --warn-deep: var(--d-warn-deep);
+    --warn-text: var(--d-warn-text); --warn-mark: var(--d-warn-mark);
+    --ok: var(--d-ok); --ok-soft: var(--d-ok-soft);
+    --info-soft: var(--d-info-soft); --info-line: var(--d-info-line);
+    --tint-ok: var(--d-tint-ok); --tint-info: var(--d-tint-info); --tint-bad: var(--d-tint-bad);
+    --tint-partly: var(--d-tint-partly); --tint-neutral: var(--d-tint-neutral);
+    --tint-male: var(--d-tint-male); --tint-female: var(--d-tint-female);
+    --today-tint: var(--d-today-tint);
+    --stat-bg: var(--d-stat-bg); --stat-bg-hover: var(--d-stat-bg-hover);
+    --stat-line-hover: var(--d-stat-line-hover);
+    --emblem-a: var(--d-emblem-a); --emblem-b: var(--d-emblem-b); --emblem-c: var(--d-emblem-c);
+    --bar-stopped: var(--d-bar-stopped); --bar-leaving: var(--d-bar-leaving);
+    --flash-ok-bg: var(--d-flash-ok-bg); --flash-ok-line: var(--d-flash-ok-line); --flash-ok-fg: var(--d-flash-ok-fg);
+    --flash-bad-bg: var(--d-flash-bad-bg); --flash-bad-line: var(--d-flash-bad-line); --flash-bad-fg: var(--d-flash-bad-fg);
+    --flash-warn-bg: var(--d-flash-warn-bg); --flash-warn-line: var(--d-flash-warn-line); --flash-warn-fg: var(--d-flash-warn-fg);
+    --group-stock: var(--d-group-stock); --group-accounting: var(--d-group-accounting);
+    --pay-bg: var(--d-pay-bg); --pay-mark: var(--d-pay-mark);
+    --shadow-1: var(--d-shadow-1); --shadow-2: var(--d-shadow-2); --shadow-3: var(--d-shadow-3);
+    --ring: var(--d-ring); --ring-danger: var(--d-ring-danger);
+    --veil: var(--d-veil); --veil-dark: var(--d-veil-dark);
+    --glass: var(--d-glass); --glass-dim: var(--d-glass-dim);
+    /* Bootstrap's own surfaces, so a dropdown, a modal and a form control do
+       not stay white under the app's dark page before main.ts has run and
+       set data-bs-theme (which is what flips the rest of its components). */
+    --bs-body-bg: var(--d-bg); --bs-body-color: var(--d-fg); --bs-border-color: var(--d-line);
+    --bs-link-color-rgb: var(--d-list-link-rgb); --bs-link-hover-color-rgb: var(--d-list-link-hover-rgb);
+  }
 }
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: var(--d-bg); --card: var(--d-card); --sunken: var(--d-sunken);
+    --row-odd: var(--d-row-odd); --row-even: var(--d-row-even);
+    --line: var(--d-line); --grid: var(--d-grid);
+    --fg: var(--d-fg); --muted: var(--d-muted);
+    --faint: var(--d-faint); --fainter: var(--d-fainter); --arrow: var(--d-arrow);
+    --list-link: var(--d-list-link); --list-link-hover: var(--d-list-link-hover);
+    --list-count-bg: var(--d-list-count-bg);
+    --nav-ink: var(--d-list-link); --nav-ink-hover: var(--d-list-link-hover);
+    --stat-ink: var(--d-list-link);
+    --on-accent: var(--d-on-accent);
+    --accent: var(--d-accent); --accent-soft: var(--d-accent-soft);
+    --accent-hover: var(--d-accent-hover); --accent-hover-line: var(--d-accent-hover-line);
+    --accent-strong: var(--d-accent-strong); --accent-mid: var(--d-accent-mid);
+    --accent-line: var(--d-accent-line);
+    --brand-orange: var(--d-brand-orange); --orange-deep: var(--d-orange-deep);
+    --danger: var(--d-danger); --danger-soft: var(--d-danger-soft);
+    --danger-face: var(--d-danger-face); --danger-line: var(--d-danger-line);
+    --warn: var(--d-warn); --warn-soft: var(--d-warn-soft); --warn-deep: var(--d-warn-deep);
+    --warn-text: var(--d-warn-text); --warn-mark: var(--d-warn-mark);
+    --ok: var(--d-ok); --ok-soft: var(--d-ok-soft);
+    --info-soft: var(--d-info-soft); --info-line: var(--d-info-line);
+    --tint-ok: var(--d-tint-ok); --tint-info: var(--d-tint-info); --tint-bad: var(--d-tint-bad);
+    --tint-partly: var(--d-tint-partly); --tint-neutral: var(--d-tint-neutral);
+    --tint-male: var(--d-tint-male); --tint-female: var(--d-tint-female);
+    --today-tint: var(--d-today-tint);
+    --stat-bg: var(--d-stat-bg); --stat-bg-hover: var(--d-stat-bg-hover);
+    --stat-line-hover: var(--d-stat-line-hover);
+    --emblem-a: var(--d-emblem-a); --emblem-b: var(--d-emblem-b); --emblem-c: var(--d-emblem-c);
+    --bar-stopped: var(--d-bar-stopped); --bar-leaving: var(--d-bar-leaving);
+    --flash-ok-bg: var(--d-flash-ok-bg); --flash-ok-line: var(--d-flash-ok-line); --flash-ok-fg: var(--d-flash-ok-fg);
+    --flash-bad-bg: var(--d-flash-bad-bg); --flash-bad-line: var(--d-flash-bad-line); --flash-bad-fg: var(--d-flash-bad-fg);
+    --flash-warn-bg: var(--d-flash-warn-bg); --flash-warn-line: var(--d-flash-warn-line); --flash-warn-fg: var(--d-flash-warn-fg);
+    --group-stock: var(--d-group-stock); --group-accounting: var(--d-group-accounting);
+    --pay-bg: var(--d-pay-bg); --pay-mark: var(--d-pay-mark);
+    --shadow-1: var(--d-shadow-1); --shadow-2: var(--d-shadow-2); --shadow-3: var(--d-shadow-3);
+    --ring: var(--d-ring); --ring-danger: var(--d-ring-danger);
+    --veil: var(--d-veil); --veil-dark: var(--d-veil-dark);
+    --glass: var(--d-glass); --glass-dim: var(--d-glass-dim);
+    /* Bootstrap's own surfaces, so a dropdown, a modal and a form control do
+       not stay white under the app's dark page before main.ts has run and
+       set data-bs-theme (which is what flips the rest of its components). */
+    --bs-body-bg: var(--d-bg); --bs-body-color: var(--d-fg); --bs-border-color: var(--d-line);
+    --bs-link-color-rgb: var(--d-list-link-rgb); --bs-link-hover-color-rgb: var(--d-list-link-hover-rgb);
+}
+
+/* Printing is always on white paper. The register and the two accounting
+   reports are printed from the page, so the ink has to be the light theme's
+   whatever the screen is set to. */
+@media print {
+  /* All three selectors, and the two attribute ones on purpose: each of the
+     dark rules above is (0,2,0) and a bare :root here is (0,1,0), so it would
+     lose to them on specificity and a reader on «Match my device» with a dark
+     machine would have printed a black page. prefers-color-scheme goes on
+     matching while printing; it describes the reader, not the paper. */
+  :root, :root[data-theme="auto"], :root[data-theme="dark"] {
+    color-scheme: light;
+    --bg: #fff; --card: #fff; --sunken: #fff; --row-odd: #fff; --row-even: #fff;
+    --fg: #000; --muted: #333; --line: #999; --grid: #999;
+    --list-link: var(--accent); --list-link-hover: var(--accent); --list-count-bg: var(--accent-soft);
+    --nav-ink: var(--muted); --nav-ink-hover: var(--accent); --stat-ink: var(--accent-mid);
+    --bs-link-color-rgb: 47, 125, 109; --bs-link-hover-color-rgb: 36, 96, 79;
+    --shadow-1: none; --shadow-2: none; --shadow-3: none;
+  }
+}
+.btn-primary {
+  --bs-btn-bg: var(--accent); --bs-btn-border-color: var(--accent);
+  --bs-btn-hover-bg: var(--accent-hover); --bs-btn-hover-border-color: var(--accent-hover-line);
+  --bs-btn-active-bg: var(--accent-strong); --bs-btn-active-border-color: var(--accent-strong);
+  --bs-btn-disabled-bg: var(--accent); --bs-btn-disabled-border-color: var(--accent);
+}
+/* Bootstrap writes the two outline buttons' colours out as literals instead
+   of reading --bs-primary, so every «pet.gov.gr», «Tell the owners» and
+   «Load more» in VetPal has been drawing Bootstrap's blue and Bootstrap's
+   grey — the one corner the brand never reached. Pointing them at the app's
+   own tokens settles that, and because a token moves with the theme it is
+   also what stops the grey one sitting at 3.5:1 on a dark page. */
+.btn-outline-primary {
+  --bs-btn-color: var(--accent); --bs-btn-border-color: var(--accent);
+  --bs-btn-hover-bg: var(--accent); --bs-btn-hover-border-color: var(--accent); --bs-btn-hover-color: var(--on-accent);
+  --bs-btn-active-bg: var(--accent-strong); --bs-btn-active-border-color: var(--accent-strong); --bs-btn-active-color: var(--on-accent);
+  --bs-btn-disabled-color: var(--accent); --bs-btn-disabled-border-color: var(--accent);
+}
+.btn-outline-secondary {
+  --bs-btn-color: var(--muted); --bs-btn-border-color: var(--muted);
+  --bs-btn-hover-bg: var(--muted); --bs-btn-hover-border-color: var(--muted); --bs-btn-hover-color: var(--card);
+  --bs-btn-active-bg: var(--muted); --bs-btn-active-border-color: var(--muted); --bs-btn-active-color: var(--card);
+  --bs-btn-disabled-color: var(--muted); --bs-btn-disabled-border-color: var(--line);
+}
+/* Headings are set a little tighter than the text under them: at these sizes
+   Inter's default tracking reads loose, and the difference is what makes a
+   heading look chosen rather than merely larger. Greek keeps a touch more,
+   its letterforms being wider — -.015em closes «Ραντεβού» too far. */
+h1, h2, h3, .h3, .h4, .h5, .navbar-brand { letter-spacing: -.01em; }
+
+/* Figures that are read **down** a column line up only if every digit is the
+   same width. Inter has the tabular set; this is every place the app stacks
+   numbers: a table, money, the counts in the admin panel, a bill's total,
+   the hour on a calendar card and the dashboard's own counters. */
+.data-table td, .money-in, .money-out, .admin-counts dt, .admin-rate,
+.stat strong, .bill-total, .cal-event time, .cal-hour, .datepicker-day,
+.pay-row, .space-rates > div { font-variant-numeric: tabular-nums; }
+
 /* Fields white on the grey page (Bootstrap takes the page colour); read-only and disabled ones stay grey. */
 .form-control, .form-select { background-color: var(--card); }
 .form-control[readonly], .form-control:disabled, .form-select:disabled { background-color: var(--bg); }
-.form-control:focus, .form-select:focus { border-color: #8fc0b5; box-shadow: 0 0 0 .2rem rgba(47, 125, 109, .2); }
+.form-control:focus, .form-select:focus { border-color: var(--accent-line); box-shadow: var(--ring); }
 /* A field the card itself refused (pages/edit-page.ts validate()): the box is
    outlined and the reason sits under it, in the clinic's own language. Not
    Bootstrap's .is-invalid, which draws its mark as a data: URI background the
@@ -26,7 +405,7 @@
    the combobox's input included. */
 .field-bad .form-control, .field-bad .form-select, .field-bad .combo input { border-color: var(--danger); }
 .field-bad .form-control:focus, .field-bad .form-select:focus, .field-bad .combo input:focus {
-  border-color: var(--danger); box-shadow: 0 0 0 .2rem rgba(192, 57, 43, .2);
+  border-color: var(--danger); box-shadow: var(--ring-danger);
 }
 .field-error { margin-top: .25rem; font-size: .875em; color: var(--danger); font-weight: 600; }
 /* An empty list offers the way to start it, instead of saying only that it is empty. */
@@ -42,7 +421,10 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 .navbar-brand { color: var(--fg); }
 /* The paw mark (same image as the favicon) before the name. */
 .logo { display: inline-block; vertical-align: -.3em; margin-right: .4rem; }
-.navbar .nav-link { border-radius: 6px; padding-left: .7rem !important; padding-right: .7rem !important; }
+/* Never broken mid-label: a menu entry that wraps («Βοήθεια &» over
+   «σχόλια») makes the bar two rows tall and pushes its right-hand end off the
+   page, which is the very thing the guide's 1760px window exists to avoid. */
+.navbar .nav-link { border-radius: var(--r-sm); padding-left: .55rem !important; padding-right: .55rem !important; white-space: nowrap; }
 /* Hovered (and keyboard-focused) reads like the page you are on: the same pill. */
 .navbar .nav-link:hover, .navbar .nav-link:focus-visible, .navbar .nav-link.active { background: var(--bg); color: var(--fg); }
 /* The folded (phone / narrow screen) menu, when open: a light grey panel like the page, edge to edge;
@@ -50,14 +432,28 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 @media (max-width: 1199.98px) {
   .navbar-collapse { margin: .5rem -.75rem -.5rem; padding: .5rem .75rem .75rem; background: var(--bg); border-top: 1px solid var(--line); }
   .navbar .nav-link:hover, .navbar .nav-link:focus-visible,
-  .navbar .nav-link.active { background: #fff; color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  .navbar .nav-link.active { background: var(--card); color: var(--nav-ink-hover); box-shadow: inset 3px 0 0 var(--nav-ink-hover); }
 }
-/* One-row menu from 1200px: on narrower desktops (and longer Greek/Spanish labels) tighter links, no user name. */
-@media (min-width: 1200px) and (max-width: 1399.98px) {
+/* One-row menu from 1200px: on narrower desktops (and longer Greek/Spanish
+   labels) tighter links, and the signed-in name down to its icon.
+
+   The stage runs to 1900 and not to 1400 any more, which was measured rather
+   than guessed (SKILLS §3). The Greek menu plus the right-hand block needs
+   1620px with the clinic's name on it and 1479 without; a 1760px window —
+   the one the guide is shot in — leaves the bar 1498. So the name is what
+   does not fit between those two figures, and it is already the thing this
+   stage gives up. It costs 70px more than it used to because Inter is that
+   much wider than the system face across the whole menu, and 35 more for the
+   theme button beside the flag. */
+@media (min-width: 1200px) and (max-width: 1899.98px) {
   .navbar .nav-link { padding-left: .4rem !important; padding-right: .4rem !important; }
-  .navbar .nav-user-name { display: none; }
   .navbar-brand { margin-right: .5rem; }
 }
+/* The clinic's name goes with the icon wherever it is drawn, and the icon is
+   in the top bar at every width now — so below 1900px the name is given up on
+   a phone as well, where that bar holds the logo, the search, the profile,
+   the theme, the flag and the ☰ and has no room for a name besides. */
+@media (max-width: 1899.98px) { .navbar .nav-user-name { display: none; } }
 .nav-sep { width: 1px; background: var(--line); margin: .35rem .4rem; }
 .lang-switch { position: relative; }
 /* One box for the whole clinic (shared/global-search.ts): a button in the bar,
@@ -68,9 +464,9 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
    what every other thing drawn over a page here looks like. */
 .search-open { display: inline-flex; align-items: center; padding: .2rem .45rem; }
 .search-backdrop { align-items: flex-start; padding-top: 4.5rem; }
-.search-palette { width: min(34rem, 100%); padding: .75rem; border-radius: 14px; background: var(--card); box-shadow: 0 18px 48px rgba(29, 35, 48, .28); }
+.search-palette { width: min(34rem, 100%); padding: .75rem; border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow-3); }
 .search-hits { list-style: none; margin: .5rem 0 0; padding: 0; max-height: min(60vh, 24rem); overflow-y: auto; }
-.search-hit { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; padding: .45rem .6rem; border-radius: 8px; color: var(--fg); }
+.search-hit { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; padding: .45rem .6rem; border-radius: var(--r-md); color: var(--fg); }
 /* The one the arrow keys are on reads like a hovered one: there is only ever one of either. */
 .search-hit:hover, .search-hit:focus-visible, .search-hit.active { background: var(--accent-soft); }
 .search-hit-label { overflow-wrap: anywhere; }
@@ -78,28 +474,28 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 .search-none { padding: .5rem .6rem; font-size: .9rem; }
 /* Messages — server replies, errors, warnings: a card in the app's style with a coloured
    edge and a round ✓ / ! mark (restyles Bootstrap's .alert everywhere). */
-.alert { --kind: var(--accent); position: relative; padding: .7rem 1rem .7rem 2.9rem; border: 1px solid var(--line); border-left: 4px solid var(--kind); border-radius: 10px; background: var(--card); color: var(--fg); box-shadow: 0 2px 8px rgba(29, 35, 48, .07); }
-.alert::before { content: "✓"; position: absolute; left: .85rem; top: .72rem; display: flex; align-items: center; justify-content: center; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: var(--kind); color: #fff; font-size: .75rem; font-weight: 700; line-height: 1; }
+.alert { --kind: var(--accent); position: relative; padding: .7rem 1rem .7rem 2.9rem; border: 1px solid var(--line); border-left: 4px solid var(--kind); border-radius: var(--r-md); background: var(--card); color: var(--fg); box-shadow: var(--shadow-1); }
+.alert::before { content: "✓"; position: absolute; left: .85rem; top: .72rem; display: flex; align-items: center; justify-content: center; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: var(--kind); color: var(--on-accent); font-size: .75rem; font-weight: 700; line-height: 1; }
 .alert-success { --kind: var(--accent); }
 .alert-danger { --kind: var(--danger); }
-.alert-warning { --kind: #c27c0e; }
+.alert-warning { --kind: var(--warn); }
 .alert-danger::before, .alert-warning::before { content: "!"; }
 .alert ul { margin-bottom: 0; padding-left: 1.1rem; }
 .alert ul:has(> li:only-child) { padding-left: 0; list-style: none; } /* one message: no bullet */
 .alert-dismissible { padding-right: 2.9rem; }
 .alert-dismissible .btn-close { position: absolute; top: .5rem; right: .5rem; padding: .55rem; }
 /* Confirmation dialog (shared/confirm-dialog.ts): a card over a dimmed page. */
-.dialog-backdrop { position: fixed; inset: 0; z-index: 1080; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(29, 35, 48, .45); }
-.dialog { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .25rem 1rem; width: min(30rem, 100%); padding: 1.4rem 1.5rem 1.2rem; border-radius: 14px; background: var(--card); color: var(--fg); box-shadow: 0 18px 48px rgba(29, 35, 48, .28); }
+.dialog-backdrop { position: fixed; inset: 0; z-index: 1080; display: flex; align-items: center; justify-content: center; padding: 1rem; background: var(--veil); }
+.dialog { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .25rem 1rem; width: min(30rem, 100%); padding: 1.4rem 1.5rem 1.2rem; border-radius: var(--r-xl); background: var(--card); color: var(--fg); box-shadow: var(--shadow-3); }
 .dialog-icon { display: flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
-.dialog-icon.danger { background: #fdecea; color: var(--danger); }
+.dialog-icon.danger { background: var(--danger-soft); color: var(--danger); }
 .dialog-text h2 { margin: .45rem 0 .35rem; }
 .dialog-message { margin: 0 0 .5rem; color: var(--muted); overflow-wrap: anywhere; }
-.dialog-details { margin: .25rem 0 .25rem; padding: .55rem .8rem; border-radius: 8px; background: #fdf3f2; border: 1px solid #f6d5d1; font-size: .9rem; }
+.dialog-details { margin: .25rem 0 .25rem; padding: .55rem .8rem; border-radius: var(--r-md); background: var(--danger-face); border: 1px solid var(--danger-line); font-size: .9rem; }
 .dialog-details strong { color: var(--danger); }
 .dialog-details ul { margin: .25rem 0 0; padding-left: 1.1rem; }
 /* Boxes a question carries as well: telling the owner that it is off. */
-.dialog-choices { margin: .5rem 0 .25rem; padding: .55rem .8rem; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font-size: .9rem; }
+.dialog-choices { margin: .5rem 0 .25rem; padding: .55rem .8rem; border-radius: var(--r-md); background: var(--bg); border: 1px solid var(--line); font-size: .9rem; }
 /* A tick spends an SMS, so the box is big and its edge dark enough to be seen before it is clicked. */
 .dialog-choices .form-check { display: flex; align-items: center; margin: .45rem 0 0; padding-left: 0; }
 .dialog-choices .form-check-input { flex: none; float: none; margin: 0; width: 1.3rem; height: 1.3rem; border: 2px solid var(--muted); cursor: pointer; }
@@ -116,23 +512,33 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
    exception — Bootstrap underlines .btn-link, hover included. On one line too:
    wrapped over two it reads as two things to press. */
 .quick-more, .quick-more:hover, .quick-more:focus { font-weight: 600; text-decoration: none; white-space: nowrap; }
-.update-bar { display: flex; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--accent); color: #fff; font-size: .9rem; }
+.update-bar { display: flex; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--accent); color: var(--on-accent); font-size: .9rem; }
 /* An administrator is viewing another account ("log in as"): a standing reminder with the way back. */
 /* Inside .app-top, which is what sticks: the bar only has to look like a bar. */
-.impersonation-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: #8a4b00; color: #fff; font-size: .9rem; }
+.impersonation-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--bar-stopped); color: var(--on-bar); font-size: .9rem; }
 /* The clinic has stopped, or is leaving on a day it has been told
    (core/stopped.ts): the few pages it can still open say so, with the way back.
    Amber like the impersonation bar above, because it is the same kind of thing
    — a standing state, not an error. The one it is leaving on is lighter: the
    clinic is still working, and nothing has closed yet. */
-.stopped-bar, .leaving-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: #8a4b00; color: #fff; font-size: .9rem; }
-.leaving-bar { background: #a66a1f; }
-.lang-current { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .4rem; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-size: .8rem; font-weight: 600; cursor: pointer; }
+.stopped-bar, .leaving-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--bar-stopped); color: var(--on-bar); font-size: .9rem; }
+.leaving-bar { background: var(--bar-leaving); }
+.lang-current { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .4rem; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-size: .8rem; font-weight: 600; cursor: pointer; }
 .lang-current:hover { border-color: var(--muted); }
 .lang-current .caret { font-size: .65rem; color: var(--muted); }
 .lang-switch .dropdown-menu { position: absolute; top: calc(100% + 4px); right: 0; min-width: 10rem; }
 .lang-switch .dropdown-item { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
 .lang-switch .dropdown-item.active { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+/* Light or dark (shared/theme-switch.ts): the language switcher's twin for
+   its list and its manners, but a bare icon for its button — two bordered
+   pills side by side read as heavier than the bar can carry, and the ~45px a
+   second one costs is width the Greek menu has not got at 1760 (SKILLS §3:
+   the whole of it stays on one row). So it is drawn like the magnifier
+   beside it: the mark alone, no frame and no caret. */
+.theme-current { padding: .3rem; border-color: transparent; background: none; color: var(--muted); }
+.theme-current:hover, .theme-current:focus-visible { border-color: transparent; background: var(--accent-soft); color: var(--accent); }
+.theme-current svg { width: 17px; height: 17px; }
+.lang-switch .dropdown-item svg { flex: none; }
 .lang-switch svg { width: 24px; height: 16px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); display: block; }
 
 /* Which of the three worlds a page belongs to: the clinical records, the materials
@@ -144,8 +550,24 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
    keep the brand's own teal. */
 .page-group { padding-left: .65rem; border-left: 3px solid var(--group); }
 .group-clinic { --group: var(--accent); }
-.group-stock { --group: #3f5a8f; }
-.group-accounting { --group: #6b4a86; }
+.group-stock { --group: var(--group-stock); }
+.group-accounting { --group: var(--group-accounting); }
+
+/* A record's card is headed by the record, not by the word for the page it
+   is on (pages/edit-page.html). The kind sits above the name as a small
+   eyebrow, the name is the heading, and the line under it is what the
+   Registry says tells this record apart. The world-colour bar is the same
+   .page-group an h1 carried before, moved onto the block so it runs the
+   height of all three lines instead of only the first. */
+.card-head { margin-bottom: 1rem; }
+.card-head h1 { margin: 0; }
+.card-kind { margin: 0; font-size: var(--t-sm); font-weight: 600; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--muted); }
+.card-sub { margin: .15rem 0 0; color: var(--muted); }
+/* The separators are their own element so they can be dimmer than the words
+   they part, and so a reader using a screen reader is not read a row of
+   middots: the span is aria-hidden. */
+.card-sub-dot { padding: 0 .4rem; color: var(--faint); }
 
 /* Page toolbars */
 .toolbar { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin-bottom: 1rem; }
@@ -171,24 +593,24 @@ app-section { display: block; }
    column, and long unbroken values (emails, microchips) may break anywhere,
    so columns can shrink as far as needed. Low-priority columns are hidden on
    small screens with Bootstrap's d-none d-{bp}-table-cell. */
-.data-table { background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.data-table { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); }
 .data-table .table { margin: 0; width: 100%; }
 /* Striped rows: grey, white, grey… (the hover highlight still shows on both). */
-.data-table tbody tr:nth-child(odd) > * { --bs-table-bg: #f1f3f6; }
-.data-table tbody tr:nth-child(even) > * { --bs-table-bg: #fff; }
+.data-table tbody tr:nth-child(odd) > * { --bs-table-bg: var(--row-odd); }
+.data-table tbody tr:nth-child(even) > * { --bs-table-bg: var(--row-even); }
 .data-table th, .data-table td { white-space: normal; overflow-wrap: anywhere; word-break: normal; hyphens: auto; }
 /* A value read as one thing (a microchip's 15 digits): the column takes the width
    it needs instead of breaking the number over two lines (Registry 'nowrap'). */
 .data-table td.nowrap, .data-table td.nowrap .tag { white-space: nowrap; overflow-wrap: normal; }
 /* Column titles never wrap or break: each column is at least as wide as its title. */
-.data-table th { font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: #fafbfc; white-space: nowrap; overflow-wrap: normal; hyphens: none; text-align: center; }
+.data-table th { font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: var(--sunken); white-space: nowrap; overflow-wrap: normal; hyphens: none; text-align: center; }
 /* Values sit under the middle of their column, as the titles do. The row's edit
    and delete icons keep their own alignment (.row-actions, below). */
 .data-table td { text-align: center; }
 /* Dotted lines between the cells: something to follow a row across a wide table
    by, faint enough not to compete with the striping. The outer edges are left to
    the box's own border, or the frame itself reads as dotted at the corners. */
-.data-table th, .data-table td { border: 1px dotted #c7cdd8; }
+.data-table th, .data-table td { border: 1px dotted var(--grid); }
 .data-table th:first-child, .data-table td:first-child { border-left: 0; }
 .data-table th:last-child, .data-table td:last-child { border-right: 0; }
 .data-table thead th { border-top: 0; }
@@ -197,24 +619,40 @@ app-section { display: block; }
 th.sortable > a { color: inherit; text-decoration: none; }
 th.sorted > a { color: var(--fg); }
 .arrows { display: inline-flex; flex-direction: column; vertical-align: middle; margin-left: .3rem; line-height: .7; font-size: .6rem; overflow-wrap: normal; }
-.arrows a { color: #c3c8d2; text-decoration: none; }
+.arrows a { color: var(--arrow); text-decoration: none; }
 .arrows a:hover, .arrows a.on { color: var(--accent); }
+/* Every link a row draws takes the list's own colour — which is the brand
+   teal in the light theme and the letters' own gold in the dark one, so a
+   table there is read as one warm column instead of a teal grid. Not the
+   column titles (they are `th.sortable > a`, muted on purpose) and not the
+   pencil and the bin, which are controls and keep --muted. */
+.data-table tbody a:not(.icon-btn) { color: var(--list-link); }
+.data-table tbody a:not(.icon-btn):hover { color: var(--list-link-hover); }
 /* The links keep clear of the edit and delete icons beside them: last on the row,
    they would otherwise end hard against the pencil and read as part of it.
    Written as td.related to outweigh Bootstrap's own cell padding. */
 .data-table td.related { padding-right: 1.5rem; }
-.related a { display: inline-block; margin-right: .6rem; text-decoration: none; overflow-wrap: normal; }
-.count { display: inline-block; min-width: 1.4em; padding: 0 .35em; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: .8rem; text-align: center; }
+/* One step down the scale, and for a measured reason: these four are a way
+   **out** of the row rather than anything about the record, and at the body
+   size the Greek «Ραντεβού · Ιατρικό ιστορικό · Υπενθυμίσεις · Φαρμακευτική
+   αγωγή» wants 611px where the column has 591 — the last of them wrapped to
+   a second line and made every row of the list two lines tall. Inter is what
+   moved it: the same four needed 573px in the face this app used to borrow
+   ([153] found the last 25px by widening the page, which is spent). At
+   --t-sm they need 540 and the line holds even with a three-figure count in
+   every badge, which was measured rather than hoped for. */
+.related a { display: inline-block; margin-right: .6rem; font-size: var(--t-sm); text-decoration: none; overflow-wrap: normal; }
+.count { display: inline-block; min-width: 1.4em; padding: 0 .35em; border-radius: var(--r-pill); background: var(--list-count-bg); color: var(--list-link); font-size: .8rem; text-align: center; }
 .data-table .row-actions { white-space: nowrap; overflow-wrap: normal; width: 1%; text-align: right; }
 .row-actions form { display: inline; margin-left: .1rem; }
-.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; vertical-align: middle; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); cursor: pointer; vertical-align: middle; }
 .icon-btn svg { display: block; }
 .icon-btn:disabled { opacity: .3; cursor: not-allowed; }
 /* A patient's card: photo beside the fields (above them on phones). */
 .form-layout.with-photo { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 @media (max-width: 767.98px) { .form-layout.with-photo { grid-template-columns: minmax(0, 1fr); } }
 .patient-photo { margin: 0; display: flex; flex-direction: column; align-items: center; gap: .5rem; }
-.patient-photo img, .patient-photo-empty { width: 180px; height: 180px; border-radius: 12px; }
+.patient-photo img, .patient-photo-empty { width: 180px; height: 180px; border-radius: var(--r-lg); }
 .patient-photo a img { display: block; object-fit: cover; box-shadow: 0 0 0 1px var(--line); }
 .patient-photo-empty { display: flex; align-items: center; justify-content: center; background: var(--bg); border: 1px dashed var(--line); }
 .patient-photo-empty img { width: 64px; height: 64px; opacity: .45; }
@@ -225,7 +663,7 @@ th.sorted > a { color: var(--fg); }
 /* Files: type and date, then a drop zone. */
 .attach-add { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 10rem) minmax(0, 1fr); gap: .5rem; align-items: stretch; }
 @media (max-width: 767.98px) { .attach-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .attach-add .drop-zone { grid-column: 1 / -1; } }
-.drop-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; min-height: 3.2rem; padding: .4rem .8rem; margin: 0; border: 2px dashed var(--line); border-radius: 8px; background: var(--card); text-align: center; cursor: pointer; }
+.drop-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; min-height: 3.2rem; padding: .4rem .8rem; margin: 0; border: 2px dashed var(--line); border-radius: var(--r-md); background: var(--card); text-align: center; cursor: pointer; }
 .drop-zone:hover, .drop-zone.over, .drop-zone:focus-within { border-color: var(--accent); background: var(--accent-soft); }
 .drop-zone.busy { cursor: progress; opacity: .7; }
 .attach-progress { display: flex; align-items: center; gap: .5rem; margin-top: .5rem; }
@@ -256,7 +694,7 @@ th.sorted > a { color: var(--fg); }
 .nav-dropdown .dropdown-item.active { font-weight: 600; }
 @media (max-width: 1199.98px) {
   .nav-dropdown .dropdown-menu { position: static; margin: 0 0 .25rem .75rem; border: 0; padding: 0; background: none; box-shadow: none; }
-  .nav-dropdown .dropdown-item { border-radius: 6px; padding: .4rem .7rem; }
+  .nav-dropdown .dropdown-item { border-radius: var(--r-sm); padding: .4rem .7rem; }
 }
 /* How to page (pages/how-to-page.ts): contents beside the guide on wide screens, above it on small ones. */
 .howto { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
@@ -269,40 +707,40 @@ th.sorted > a { color: var(--fg); }
   .howto-toc { position: sticky; top: 5rem; display: flex; flex-direction: column; max-height: calc(100vh - 6.5rem); }
   .howto-toc ol { min-height: 0; overflow-y: auto; }
 }
-.howto-toc { padding: 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.howto-toc { padding: 1rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); }
 .howto-toc ol { margin: .5rem 0 0; padding-left: 1.3rem; }
 .howto-toc li { padding: .15rem 0; }
 .howto-body { display: flex; flex-direction: column; gap: 1.25rem; }
 .howto-section { scroll-margin-top: 5rem; border-color: var(--line); }
 .howto-section h2 { display: flex; align-items: center; gap: .6rem; margin-bottom: .6rem; }
-.howto-num { display: inline-flex; align-items: center; justify-content: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--accent); color: #fff; font-size: .9rem; }
+.howto-num { display: inline-flex; align-items: center; justify-content: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: .9rem; }
 .howto-intro { color: var(--muted); }
 .howto-steps { padding-left: 1.3rem; }
 .howto-steps li { margin-bottom: .45rem; }
-.howto-tip { margin: 0 0 .6rem; padding: .55rem .8rem; border-left: 4px solid #c27c0e; border-radius: 6px; background: #fdf6e8; }
-.howto-tip strong { margin-right: .3rem; color: #9a6208; }
+.howto-tip { margin: 0 0 .6rem; padding: .55rem .8rem; border-left: 4px solid var(--warn); border-radius: var(--r-sm); background: var(--warn-soft); }
+.howto-tip strong { margin-right: .3rem; color: var(--warn-deep); }
 .howto-shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin-top: .5rem; }
 .howto-shot { margin: 0; }
 .howto-shot.wide { grid-column: 1 / -1; }
-.howto-shot-btn { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg); cursor: zoom-in; }
-.howto-shot-btn:hover, .howto-shot-btn:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 .2rem rgba(47, 125, 109, .2); }
+.howto-shot-btn { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; background: var(--bg); cursor: zoom-in; }
+.howto-shot-btn:hover, .howto-shot-btn:focus-visible { border-color: var(--accent); box-shadow: var(--ring); }
 .howto-shot img { display: block; width: 100%; height: auto; }
 .howto-shot figcaption { margin-top: .35rem; color: var(--muted); font-size: .85rem; }
 /* DICOM viewer (pages/dicom-viewer-page.ts): dark, filling the page under the menu. */
-.attach-type.dicom { background: #23324a; color: #fff; }
-.dicom-viewer { position: relative; display: flex; flex-direction: column; height: calc(100dvh - 7rem); min-height: 22rem; border-radius: 12px; overflow: hidden; background: #111418; color: #e9edf2; }
-.dv-toolbar, .dv-frames { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .5rem .6rem; background: #1b2027; border-bottom: 1px solid #2a313b; }
-.dv-frames { border-top: 1px solid #2a313b; border-bottom: 0; flex-wrap: nowrap; }
+.attach-type.dicom { background: var(--dicom-badge); color: var(--on-bar); }
+.dicom-viewer { position: relative; display: flex; flex-direction: column; height: calc(100dvh - 7rem); min-height: 22rem; border-radius: var(--r-lg); overflow: hidden; background: var(--dv-bg); color: var(--dv-fg); }
+.dv-toolbar, .dv-frames { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .5rem .6rem; background: var(--dv-panel); border-bottom: 1px solid var(--dv-line); }
+.dv-frames { border-top: 1px solid var(--dv-line); border-bottom: 0; flex-wrap: nowrap; }
 .dv-frames .form-range { flex: 1 1 auto; }
-.dv-btn { --bs-btn-color: #e9edf2; --bs-btn-border-color: #3a4350; --bs-btn-hover-bg: #2c343f; --bs-btn-hover-color: #fff; --bs-btn-hover-border-color: #4a5462;
-  --bs-btn-active-bg: var(--accent); --bs-btn-active-border-color: var(--accent); --bs-btn-active-color: #fff; font-weight: 600; }
-.dv-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-.dv-sep { width: 1px; align-self: stretch; background: #2a313b; margin: 0 .2rem; }
+.dv-btn { --bs-btn-color: var(--dv-fg); --bs-btn-border-color: var(--dv-btn-line); --bs-btn-hover-bg: var(--dv-btn-hover); --bs-btn-hover-color: var(--on-bar); --bs-btn-hover-border-color: var(--dv-btn-line-hover);
+  --bs-btn-active-bg: var(--accent); --bs-btn-active-border-color: var(--accent); --bs-btn-active-color: var(--on-accent); font-weight: 600; }
+.dv-btn.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.dv-sep { width: 1px; align-self: stretch; background: var(--dv-line); margin: 0 .2rem; }
 .dv-body { flex: 1 1 auto; display: flex; min-height: 0; }
-.dv-list { flex: 0 0 auto; display: flex; flex-direction: column; gap: .3rem; padding: .5rem; overflow-y: auto; background: #161a20; border-right: 1px solid #2a313b; }
-.dv-thumb { width: 2.6rem; height: 2.6rem; border: 1px solid #3a4350; border-radius: 6px; background: #20262e; color: #c9d1db; font-weight: 600; }
-.dv-thumb.active { border-color: var(--accent); background: var(--accent); color: #fff; }
-.dv-thumb.failed { color: #e08b80; }
+.dv-list { flex: 0 0 auto; display: flex; flex-direction: column; gap: .3rem; padding: .5rem; overflow-y: auto; background: var(--dv-panel-2); border-right: 1px solid var(--dv-line); }
+.dv-thumb { width: 2.6rem; height: 2.6rem; border: 1px solid var(--dv-btn-line); border-radius: var(--r-sm); background: var(--dv-btn-bg); color: var(--dv-fg-dim); font-weight: 600; }
+.dv-thumb.active { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.dv-thumb.failed { color: var(--dv-failed); }
 .dv-stage { position: relative; flex: 1 1 auto; min-width: 0; touch-action: none; user-select: none; }
 .dv-stage.tool-window { cursor: ns-resize; }
 .dv-stage.tool-pan { cursor: grab; }
@@ -310,29 +748,29 @@ th.sorted > a { color: var(--fg); }
 .dv-stage.tool-roi, .dv-stage.tool-ellipse, .dv-stage.tool-arrow, .dv-stage.tool-text,
 .dv-stage.tool-probe { cursor: crosshair; }
 .dv-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.dv-info { position: absolute; pointer-events: none; display: flex; flex-direction: column; gap: .1rem; padding: .5rem .7rem; font-size: .8rem; line-height: 1.35; color: #e9edf2;
-  text-shadow: 0 1px 2px #000; pointer-events: none; }
+.dv-info { position: absolute; pointer-events: none; display: flex; flex-direction: column; gap: .1rem; padding: .5rem .7rem; font-size: .8rem; line-height: 1.35; color: var(--dv-fg);
+  text-shadow: 0 1px 2px var(--dv-shade); pointer-events: none; }
 .dv-info-tl { top: 0; left: 0; }
 .dv-info-tr { top: 0; right: 0; text-align: right; }
 .dv-info-bl { bottom: 0; left: 0; flex-direction: row; gap: .8rem; }
 .dv-message { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem;
-  padding: 1rem; text-align: center; color: #c9d1db; }
+  padding: 1rem; text-align: center; color: var(--dv-fg-dim); }
 .dv-message p { max-width: 32rem; margin: 0; }
 /* The instructions panel (the ? button): over everything until dismissed. */
-.dv-help-backdrop { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: 1rem; background: #0009; }
-.dv-help { max-width: 30rem; max-height: 100%; overflow-y: auto; padding: .9rem 1.1rem; border: 1px solid #2a313b; border-radius: 10px;
-  background: #1b2027; box-shadow: 0 .5rem 1.5rem #0008; }
+.dv-help-backdrop { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: 1rem; background: var(--dv-veil); }
+.dv-help { max-width: 30rem; max-height: 100%; overflow-y: auto; padding: .9rem 1.1rem; border: 1px solid var(--dv-line); border-radius: var(--r-md);
+  background: var(--dv-panel); box-shadow: 0 .5rem 1.5rem var(--dv-shadow); }
 .dv-help-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .6rem; }
 .dv-help dl { display: grid; grid-template-columns: auto 1fr; gap: .4rem .9rem; margin: 0; font-size: .85rem; line-height: 1.4; }
-.dv-help dt { margin: 0; font-weight: 600; white-space: nowrap; color: #e9edf2; }
-.dv-help dd { margin: 0; color: #c9d1db; }
+.dv-help dt { margin: 0; font-weight: 600; white-space: nowrap; color: var(--dv-fg); }
+.dv-help dd { margin: 0; color: var(--dv-fg-dim); }
 @media (max-width: 767.98px) {
   .dicom-viewer { height: calc(100dvh - 5.5rem); border-radius: 0; margin: -1rem -1rem 0; }
   .dv-list { flex-direction: row; overflow-x: auto; border-right: 0; }
   .dv-body { flex-direction: column-reverse; }
 }
 /* A patient's current medications (shared/current-medications.ts): a card under the form. */
-.current-meds { margin-bottom: 1rem; padding: .9rem 1rem; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px; background: var(--card); }
+.current-meds { margin-bottom: 1rem; padding: .9rem 1rem; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--r-md); background: var(--card); }
 .current-meds.empty { border-left-color: var(--line); }
 .current-med { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; padding: .35rem 0; }
 .current-med + .current-med { border-top: 1px dashed var(--line); }
@@ -355,19 +793,19 @@ th.sorted > a { color: var(--fg); }
    red against green, which is the one pair a colour-blind reader cannot
    separate; red stays for what is wrong. */
 .money-in { color: var(--accent); font-weight: 600; }
-.money-out { color: #b8651a; font-weight: 600; }
+.money-out { color: var(--orange-deep); font-weight: 600; }
 /* A chart as wide as its months, scrolled sideways rather than squeezed. */
 .money-chart-box { overflow-x: auto; }
 .money-chart { display: block; height: 240px; min-width: 100%; }
 .mc-grid { stroke: var(--line); stroke-width: 1; }
 .mc-base { stroke: var(--muted); stroke-width: 1; }
 .mc-axis { fill: var(--muted); font-size: 11px; font-family: inherit; }
-.mc-in { fill: #138a72; }
-.mc-out { fill: #e8862a; }
+.mc-in { fill: var(--ok); }
+.mc-out { fill: var(--brand-orange); }
 .mc-key { margin-top: .4rem; }
 .mc-swatch { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; vertical-align: baseline; }
-.mc-swatch-in { background: #138a72; }
-.mc-swatch-out { background: #e8862a; }
+.mc-swatch-in { background: var(--ok); }
+.mc-swatch-out { background: var(--brand-orange); }
 /* Adding a billed line on a visit's or an appointment's card. */
 .charge-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; align-items: center; }
 .charges-bill { padding-top: .8rem; border-top: 1px solid var(--line); }
@@ -380,7 +818,7 @@ th.sorted > a { color: var(--fg); }
 .debtors .c-when { width: 10%; }
 .debtors .c-owed { width: 12%; }
 .debtors .c-age { width: 12%; }
-.debtors tfoot th { border-top: 2px solid var(--line); background: #fafbfc; }
+.debtors tfoot th { border-top: 2px solid var(--line); background: var(--sunken); }
 .print-only { display: none; }
 @media print {
   .navbar, .no-print, .update-bar, .alert, .flash { display: none !important; }
@@ -394,48 +832,54 @@ th.sorted > a { color: var(--fg); }
   .money-chart { max-width: 100%; }
 }
 /* Picture viewer (shared/lightbox.ts): the image on a card, its tools on the top right corner. */
-.lightbox-backdrop { z-index: 1090; background: rgba(29, 35, 48, .7); }
-.lightbox { margin: 0; max-width: 100%; padding: .6rem; border-radius: 14px; background: var(--card); box-shadow: 0 18px 48px rgba(29, 35, 48, .35); }
+.lightbox-backdrop { z-index: 1090; background: var(--veil-dark); }
+.lightbox { margin: 0; max-width: 100%; padding: .6rem; border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow-3); }
 .lightbox-frame { position: relative; }
-.lightbox-frame img { display: block; max-width: min(90vw, 1200px); max-height: calc(100vh - 7rem); border-radius: 8px; object-fit: contain; background: var(--bg); }
+.lightbox-frame img { display: block; max-width: min(90vw, 1200px); max-height: calc(100vh - 7rem); border-radius: var(--r-md); object-fit: contain; background: var(--bg); }
 .lightbox-tools { position: absolute; top: .5rem; right: .5rem; display: flex; gap: .35rem; }
-.lightbox-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .92); color: var(--fg); box-shadow: 0 2px 8px rgba(29, 35, 48, .25); cursor: pointer; font-size: 1.5rem; line-height: 1; }
-.lightbox-btn:hover, .lightbox-btn:focus-visible { background: var(--accent); color: #fff; }
+.lightbox-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--glass); color: var(--fg); box-shadow: var(--shadow-1); cursor: pointer; font-size: 1.5rem; line-height: 1; }
+.lightbox-btn:hover, .lightbox-btn:focus-visible { background: var(--accent); color: var(--on-accent); }
 .lightbox-prev, .lightbox-next { position: absolute; top: 50%; transform: translateY(-50%); }
 .lightbox-prev { left: .5rem; }
 .lightbox-next { right: .5rem; }
 .lightbox figcaption { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem .25rem 0; font-weight: 600; overflow-wrap: anywhere; }
-.attach-thumb { width: 36px; height: 36px; object-fit: cover; border-radius: 4px; box-shadow: 0 0 0 1px var(--line); }
-.attach-type { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 4px; background: #fdecea; color: #c0392b; font-size: .65rem; font-weight: 700; }
+.attach-thumb { width: 36px; height: 36px; object-fit: cover; border-radius: var(--r-xs); box-shadow: 0 0 0 1px var(--line); }
+.attach-type { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--r-xs); background: var(--danger-soft); color: var(--danger); font-size: .65rem; font-weight: 700; }
 .icon-btn:hover, .icon-btn:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none; }
-.icon-btn.danger:hover, .icon-btn.danger:focus-visible { background: #fdecea; color: var(--danger); }
-.tag { padding: .1rem .5rem; border-radius: 999px; font-size: .8rem; background: #e6e9ee; } /* shows on white and striped rows */
+.icon-btn.danger:hover, .icon-btn.danger:focus-visible { background: var(--danger-soft); color: var(--danger); }
+.tag { padding: .1rem .5rem; border-radius: var(--r-pill); font-size: .8rem; background: var(--tint-neutral); } /* shows on white and striped rows */
 /* The books' Έσοδο / Έξοδο ride on the same two tints as the states, in the
    same plain black letters: which way the money went is read off the colour of
    the pill at a glance and off the word in it for certain. The figures beside
    it keep the accent and the orange of .money-in/.money-out below — those are
    a colour and nothing else, with no word to fall back on. */
-.tag.completed, .tag.active, .tag.paid, .tag.income { background: #e8f6ef; }
-.tag.scheduled { background: #e7f0fd; }
-.tag.cancelled, .tag.no_show, .tag.inactive, .tag.unpaid, .tag.expense { background: #fdecea; }
+.tag.completed, .tag.active, .tag.paid, .tag.income { background: var(--tint-ok); }
+.tag.scheduled { background: var(--tint-info); }
+.tag.cancelled, .tag.no_show, .tag.inactive, .tag.unpaid, .tag.expense { background: var(--tint-bad); }
 /* A bill partly paid: between the two, as the dashboard's "in 2 days" is amber
    between its red and its grey. Pale to the same degree as the others, so the
    three read as one set of states on a white and on a striped row. */
-.tag.partly { background: #fbefd9; }
+.tag.partly { background: var(--tint-partly); }
 /* An animal's sex, the one pill that is not a state: ceil for a male, pink for a
    female, both pale enough to read on a white and on a striped row. The word is
    in the pill either way — the colour is only there to be read at a glance. */
-.tag.Male { background: #e8ecfa; }
-.tag.Female { background: #fce8f1; }
+.tag.Male { background: var(--tint-male); }
+.tag.Female { background: var(--tint-female); }
 /* A list already on screen being asked a second question — a search, a sort,
    another page: a small mark over the end of its column titles, where there is
    nothing to cover, instead of the page's own loading screen, which blocks
    every click on the rows underneath it for as long as it is up. */
 .table-live { position: relative; }
-.table-busy { position: absolute; z-index: 2; top: .3rem; right: .5rem; display: flex; align-items: center; padding: .2rem; border-radius: 999px; background: var(--card); box-shadow: 0 1px 6px rgba(29, 35, 48, .2); }
+.table-busy { position: absolute; z-index: 2; top: .3rem; right: .5rem; display: flex; align-items: center; padding: .2rem; border-radius: var(--r-pill); background: var(--card); box-shadow: var(--shadow-1); }
 .table-busy .spin-arrows { width: 1rem; height: 1rem; }
 .lazy { text-align: center; padding: .75rem; }
-.filter { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: .4rem .8rem; display: inline-flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
+.filter { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-sm); padding: .4rem .8rem; display: inline-flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
+/* It says what the list below it is narrowed to, so the record it names is
+   read with that list and takes its colour — the gold of the dark theme's
+   letters, not the teal the rest of the app's links keep. «✕ show all» after
+   it stays muted: it is the way out, not part of the answer. */
+.filter a { color: var(--list-link); }
+.filter a:hover { color: var(--list-link-hover); }
 .filter .clear { color: var(--muted); text-decoration: none; margin-left: .5rem; }
 .bad { color: var(--danger); font-weight: 600; }
 
@@ -448,38 +892,38 @@ th.sorted > a { color: var(--fg); }
    The mark takes the room left over the count and its name, which sit at the foot. */
 .stat {
   display: flex; flex-direction: column; align-items: center; text-align: center; min-height: 7.5rem;
-  background: #edeff3; text-decoration: none; color: var(--fg);
+  background: var(--stat-bg); text-decoration: none; color: var(--fg);
 }
 /* Hovered: the whole block goes a shade darker. */
 .stat { transition: background-color .15s ease-in-out, border-color .15s ease-in-out; }
-.stat:hover { background: #dfe4ec; border-color: #b9d7d0; }
+.stat:hover { background: var(--stat-bg-hover); border-color: var(--stat-line-hover); }
 /* Nothing lies behind the count: it keeps its own solid colour, a lighter
    green than the accent so it sits softly on the grey. */
-.stat strong { display: block; font-size: 2rem; line-height: 1.1; color: #3d9381; opacity: 1; }
+.stat strong { display: block; font-size: 2rem; line-height: 1.1; color: var(--stat-ink); opacity: 1; }
 /* …unless the figure is money and says which way it went: the rule above is
    one selector more specific than .money-in/.money-out on their own, so an
    expense (and a loss) would be drawn in the income's green without this. */
 .stat strong.money-in { color: var(--accent); }
-.stat strong.money-out { color: #b8651a; }
+.stat strong.money-out { color: var(--orange-deep); }
 /* Each record type's mark, pressed into the card: tilted, grey, worn, and
    printed out of register — the dark copy up-left and the near-white one
    down-right sink it below the surface (.em-a/.em-b/.em-c in table-emblem.ts).
    `margin: auto` centres it in whatever height the text leaves. */
 .emblem { width: 3.75rem; height: 3.75rem; margin: auto; transform: rotate(-6deg); pointer-events: none; }
-.emblem .em-a { color: #b4bcc8; } /* the shadow in the hollow */
-.emblem .em-b { color: #fbfcfd; } /* the lit lower edge */
-.emblem .em-c { color: #d5dae2; } /* the face, a little darker than the card */
+.emblem .em-a { color: var(--emblem-a); } /* the shadow in the hollow */
+.emblem .em-b { color: var(--emblem-b); } /* the lit lower edge */
+.emblem .em-c { color: var(--emblem-c); } /* the face, a little darker than the card */
 
 /* Searchable dropdown (app.js) */
 .combo { position: relative; }
-.combo-list { position: absolute; z-index: 1050; left: 0; right: 0; top: calc(100% + 2px); margin: 0; padding: .25rem 0; list-style: none; max-height: 260px; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, .08); }
+.combo-list { position: absolute; z-index: 1050; left: 0; right: 0; top: calc(100% + 2px); margin: 0; padding: .25rem 0; list-style: none; max-height: 260px; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--shadow-2); }
 .combo-list li { padding: .4rem .7rem; cursor: pointer; }
 .combo-list li:hover, .combo-list li.active { background: var(--accent-soft); }
 .combo-list li.selected { font-weight: 600; }
 .combo-list li.empty { color: var(--muted); cursor: default; }
 
 /* Weekly calendar */
-.cal-scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.cal-scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); }
 /* Day columns share the page width equally (no minimum width), and the text
    in appointment blocks wraps to fit. */
 /* --slot-h is the height of one half-hour row: tall enough for a 30-minute
@@ -495,21 +939,24 @@ th.sorted > a { color: var(--fg); }
   .cal.one-day .cal-event { font-size: .75rem; }
   .cal.one-day .cal-event time { display: inline; }
   .cal-dayname { padding: .3rem .2rem; font-size: .7rem; text-align: center; }
-  .cal-dayname strong { display: block; }
+  /* On its own line here, so the gap the base rule gives it would read as an
+     indent. Written with .cal in front to outweigh that rule, which comes
+     later in the file and would otherwise win at equal specificity. */
+  .cal .cal-dayname strong { display: block; margin-left: 0; }
   .cal-hour { padding: 0 .2rem; font-size: .65rem; }
   .cal-event { padding: .1rem .2rem; font-size: .65rem; }
   .cal-event time { display: none; }
   .cal-slot span { display: none !important; }
 }
-.cal-corner, .cal-dayname { position: sticky; top: 0; z-index: 2; background: #fafbfc; border-bottom: 1px solid var(--line); }
+.cal-corner, .cal-dayname { position: sticky; top: 0; z-index: 2; background: var(--sunken); border-bottom: 1px solid var(--line); }
 .cal-dayname { padding: .45rem .5rem; font-size: .8rem; color: var(--muted); border-left: 1px solid var(--line); }
-.cal-dayname strong { color: var(--fg); font-weight: 600; }
+.cal-dayname strong { margin-left: .3em; color: var(--fg); font-weight: 600; }
 .cal-dayname.today { background: var(--accent-soft); }
 .cal-dayname.today strong { color: var(--accent); }
 .cal-hours { display: grid; align-content: start; }
 .cal-hour { height: calc(var(--slot-h) * 2); padding: 0 .4rem; font-size: .7rem; color: var(--muted); text-align: right; }
 .cal-day { position: relative; border-left: 1px solid var(--line); }
-.cal-day.today { background: #f7fbfb; }
+.cal-day.today { background: var(--today-tint); }
 .cal-slot { display: block; width: 100%; height: var(--slot-h); padding: 0; border: 0; border-bottom: 1px dotted var(--line); border-radius: 0; background: none; text-align: left; cursor: pointer; box-sizing: border-box; }
 /* Loading screen: covers the page content under the menu (and blocks clicks
    there) while a page or its data loads. Shown by app.html after a short
@@ -522,8 +969,8 @@ th.sorted > a { color: var(--fg); }
 .app-main { position: relative; min-height: calc(100vh - 57px); }
 /* Transparent: the page stays visible; only the indicator shows on top (clicks on the content are blocked). */
 .loading-screen { position: absolute; inset: 0; z-index: 1010; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .5rem; padding-top: min(25vh, 12rem); background: transparent; color: var(--muted); font-size: .85rem; }
-.loading-screen .spin-arrows { box-sizing: content-box; padding: .6rem; border-radius: 50%; background: var(--card); box-shadow: 0 2px 10px rgba(0, 0, 0, .15); }
-.loading-screen > span { padding: .1rem .6rem; border-radius: 999px; background: var(--card); box-shadow: 0 1px 4px rgba(0, 0, 0, .1); }
+.loading-screen .spin-arrows { box-sizing: content-box; padding: .6rem; border-radius: 50%; background: var(--card); box-shadow: var(--shadow-1); }
+.loading-screen > span { padding: .1rem .6rem; border-radius: var(--r-pill); background: var(--card); box-shadow: var(--shadow-1); }
 .loading-screen > * { position: sticky; top: 40vh; } /* stays in view on a long, scrolled page */
 .loading-screen > span { top: calc(40vh + 4.75rem); } /* below the icon (2.75rem + its circle padding) */
 .loading-screen.boot { background: var(--bg); }
@@ -536,9 +983,9 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .cal-slot:hover, .cal-slot:focus-visible { background: var(--accent-soft); outline: none; }
 .cal-slot:hover span, .cal-slot:focus-visible span { display: inline; }
 .cal-slot:hover span::before, .cal-slot:focus-visible span::before { content: "+ "; }
-.cal-event { display: block; margin: 2px 0; padding: .2rem .35rem; border-radius: 5px; border-left: 3px solid var(--accent); background: #e7f0fd; color: var(--fg); text-decoration: none; font-size: .75rem; line-height: 1.25; overflow: hidden; }
+.cal-event { display: block; margin: 2px 0; padding: .2rem .35rem; border-radius: var(--r-sm); border-left: 3px solid var(--accent); background: var(--tint-info); color: var(--fg); text-decoration: none; font-size: .75rem; line-height: 1.25; overflow: hidden; }
 .cal-event.placed { position: absolute; margin: 1px 0 0 1px; z-index: 1; }
-.cal-event:hover, .cal-event:focus-visible { z-index: 3; box-shadow: 0 2px 8px rgba(0, 0, 0, .15); }
+.cal-event:hover, .cal-event:focus-visible { z-index: 3; box-shadow: var(--shadow-1); }
 /* If a long name or reason still doesn't fit, hovering/focusing a block grows
    it to show everything (min-height keeps at least its normal size). */
 .cal-event.placed:hover, .cal-event.placed:focus-visible { height: auto !important; }
@@ -549,19 +996,19 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .cal-event.short span { display: none; }
 /* Where the clinic has more than one room: the place, set apart from the reason. */
 .cal-event .cal-room { font-style: italic; }
-.cal-event.status-scheduled { background: #e7f0fd; border-left-color: #3b6fd8; }
-.cal-event.status-completed { background: #e8f6ef; border-left-color: #2f7d6d; }
-.cal-event.status-cancelled, .cal-event.status-no_show { background: #fdecea; border-left-color: #c0392b; }
+.cal-event.status-scheduled { background: var(--tint-info); border-left-color: var(--info-line); }
+.cal-event.status-completed { background: var(--tint-ok); border-left-color: var(--accent); }
+.cal-event.status-cancelled, .cal-event.status-no_show { background: var(--tint-bad); border-left-color: var(--danger); }
 .cal-event.status-cancelled strong { text-decoration: line-through; }
 .cal-event.movable { cursor: grab; touch-action: none; user-select: none; -webkit-user-drag: none; }
 .cal-event.dragging { opacity: .35; }
 .cal-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
 .cal-resize:hover, .cal-event:hover .cal-resize { border-bottom: 3px solid currentColor; opacity: .35; }
-.cal-ghost { position: absolute; left: 1px; right: 3px; z-index: 5; display: flex; align-items: flex-start; padding: .15rem .35rem; border: 2px dashed var(--accent); border-radius: 5px; background: rgba(47, 125, 109, .15); color: var(--accent); font-size: .75rem; font-weight: 600; pointer-events: none; }
-.cal-ghost.bad { border-color: #c0392b; background: rgba(192, 57, 43, .12); color: #c0392b; }
-.cal-delete { position: absolute; z-index: 4; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-top: 2px; padding: 0; border: 0; border-radius: 4px; background: rgba(255, 255, 255, .75); color: var(--muted); cursor: pointer; }
+.cal-ghost { position: absolute; left: 1px; right: 3px; z-index: 5; display: flex; align-items: flex-start; padding: .15rem .35rem; border: 2px dashed var(--accent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); font-size: .75rem; font-weight: 600; pointer-events: none; }
+.cal-ghost.bad { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+.cal-delete { position: absolute; z-index: 4; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-top: 2px; padding: 0; border: 0; border-radius: var(--r-xs); background: var(--glass-dim); color: var(--muted); cursor: pointer; }
 .cal-delete svg { width: 12px; height: 12px; }
-.cal-delete:hover, .cal-delete:focus-visible { background: #fdecea; color: #c0392b; outline: none; }
+.cal-delete:hover, .cal-delete:focus-visible { background: var(--danger-soft); color: var(--danger); outline: none; }
 .cal-filter .form-select { width: auto; min-width: 12rem; }
 .cal-filter input[type="date"] { width: auto; }
 
@@ -575,9 +1022,9 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .flash-leaving { opacity: 0; transition: opacity .4s ease-in; }
 @media (prefers-reduced-motion: reduce) { .flash-leaving { transition: none; } }
 .flash .btn-close { flex: none; padding: .35rem; }
-.flash-success { background: #c4e5d2; border-color: #156037; color: #0d4022; }
-.flash-danger { background: #f8d2cd; border-color: #a32e22; color: #7a1a12; }
-.flash-warning { background: #ffe9b8; border-color: #8f6409; color: #5c3d00; }
+.flash-success { background: var(--flash-ok-bg); border-color: var(--flash-ok-line); color: var(--flash-ok-fg); }
+.flash-danger { background: var(--flash-bad-bg); border-color: var(--flash-bad-line); color: var(--flash-bad-fg); }
+.flash-warning { background: var(--flash-warn-bg); border-color: var(--flash-warn-line); color: var(--flash-warn-fg); }
 
 /* Login page */
 .login-box { max-width: 380px; margin: 3rem auto; }
@@ -588,19 +1035,19 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .datepicker { position: relative; }
 .cal-filter .datepicker, .toolbar .datepicker { width: 11rem; }
 .datepicker > input { cursor: pointer; }
-.datepicker-popup { position: absolute; z-index: 1060; top: calc(100% + 4px); left: 0; width: 17.5rem; padding: .5rem; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
+.datepicker-popup { position: absolute; z-index: 1060; top: calc(100% + 4px); left: 0; width: 17.5rem; padding: .5rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-2); }
 .datepicker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .25rem; }
 .datepicker-head strong { font-size: .9rem; }
 .datepicker-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .datepicker-grid th { padding: .2rem 0; font-size: .7rem; font-weight: 600; color: var(--muted); text-align: center; text-transform: none; letter-spacing: 0; background: none; }
 .datepicker-grid td { padding: 1px; text-align: center; }
-.datepicker-day { width: 100%; height: 2rem; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--fg); font-size: .85rem; cursor: pointer; }
+.datepicker-day { width: 100%; height: 2rem; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--fg); font-size: .85rem; cursor: pointer; }
 .datepicker-day:hover, .datepicker-day.focus { background: var(--accent-soft); }
-.datepicker-day.other { color: #b5bac5; }
+.datepicker-day.other { color: var(--faint); }
 .datepicker-day.today { font-weight: 700; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.datepicker-day.selected, .datepicker-day.selected:hover { background: var(--accent); color: #fff; }
+.datepicker-day.selected, .datepicker-day.selected:hover { background: var(--accent); color: var(--on-accent); }
 /* Outside the field's range (a sterilization date before birth): shown, not choosable. */
-.datepicker-day:disabled, .datepicker-day:disabled:hover { background: none; color: #c9cdd5; text-decoration: line-through; cursor: not-allowed; }
+.datepicker-day:disabled, .datepicker-day:disabled:hover { background: none; color: var(--fainter); text-decoration: line-through; cursor: not-allowed; }
 .datepicker-foot { display: flex; justify-content: space-between; margin-top: .25rem; }
 .datetime-time { width: 7.5rem; flex: 0 0 auto; }
 @media (max-width: 575.98px) { .datepicker-popup { width: min(17.5rem, calc(100vw - 2rem)); } }
@@ -608,10 +1055,10 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .datepicker-title { padding: .1rem .5rem; font-weight: 600; font-size: .9rem; color: var(--fg); text-decoration: none; }
 .datepicker-title:hover { background: var(--accent-soft); color: var(--accent); }
 .datepicker-cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: .25rem 0; }
-.datepicker-cell { height: 2.6rem; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--fg); font-size: .85rem; cursor: pointer; }
+.datepicker-cell { height: 2.6rem; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--fg); font-size: .85rem; cursor: pointer; }
 .datepicker-cell:hover, .datepicker-cell.focus { background: var(--accent-soft); }
 .datepicker-cell.today { font-weight: 700; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.datepicker-cell.selected, .datepicker-cell.selected:hover { background: var(--accent); color: #fff; }
+.datepicker-cell.selected, .datepicker-cell.selected:hover { background: var(--accent); color: var(--on-accent); }
 
 /* Login: show/hide password button at the end of the password box */
 .password-toggle { display: inline-flex; align-items: center; padding: 0 .65rem; border-color: var(--bs-border-color); color: var(--muted); background: var(--card); }
@@ -619,15 +1066,17 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .password-toggle[aria-pressed="true"] { color: var(--accent); }
 
 /* The signed-in user in the header: a link to the profile page. */
-.nav-user { display: inline-flex; align-items: center; gap: .3rem; color: var(--muted); font-weight: 400; }
-.nav-user:hover, .nav-user.active { color: var(--accent); }
+/* Never over two lines: the clinic's name breaking in half makes the bar
+   look as though it has run out of room even where it has not. */
+.nav-user { display: inline-flex; align-items: center; gap: .3rem; color: var(--nav-ink); font-weight: 400; white-space: nowrap; }
+.nav-user:hover, .nav-user.active { color: var(--nav-ink-hover); }
 
 /* Profile page (pages/profile-page.ts): one column of settings. */
 .profile { max-width: 560px; }
 .profile-language { max-width: 16rem; }
 
 /* A patient's details for pet.gov.gr (shared/pet-gov-summary.ts): a folded card under current medications. */
-.petgov { padding: .7rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.petgov { padding: .7rem 1rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); }
 .petgov summary { cursor: pointer; }
 .petgov-lines { display: grid; grid-template-columns: minmax(8rem, max-content) 1fr; gap: .15rem 1rem; align-items: center; }
 .petgov-lines dt { font-weight: 400; color: var(--muted); }
@@ -673,7 +1122,7 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .notify-sent svg { width: 14px; height: 14px; vertical-align: -2px; }
 /* Links are bold, never underlined — a link-looking button is no exception (Bootstrap underlines .btn-link, hover included). */
 .notify-again, .notify-again:hover, .notify-again:focus { padding: 0 .15rem; font-weight: 600; text-decoration: none; }
-.notify-card { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-top: 2px; padding: 0; border: 0; border-radius: 4px; background: rgba(255, 255, 255, .75); color: var(--muted); cursor: pointer; }
+.notify-card { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-top: 2px; padding: 0; border: 0; border-radius: var(--r-xs); background: var(--glass-dim); color: var(--muted); cursor: pointer; }
 .notify-card svg { width: 12px; height: 12px; }
 .notify-card.sent { background: var(--accent-soft); color: var(--accent); }
 .notify-card:hover, .notify-card:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none; }
@@ -688,19 +1137,19 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
    the list marks it and the card says so and offers the link again
    (core/meta.ts unconfirmed(), pages/edit-page.html). Amber, not red: the
    address is not wrong, it is only waiting for an answer. */
-.unconfirmed { color: #b26a00; vertical-align: -3px; }
+.unconfirmed { color: var(--warn-mark); vertical-align: -3px; }
 .unconfirmed svg { width: 15px; height: 15px; }
 /* Sending that link again from the list: level with the mark beside it, not a full-size row action. */
 .resend-link { width: 22px; height: 22px; vertical-align: -3px; }
 .resend-link svg { width: 15px; height: 15px; }
-.unconfirmed-note { display: flex; align-items: flex-start; gap: .4rem; color: #8a5200; }
+.unconfirmed-note { display: flex; align-items: flex-start; gap: .4rem; color: var(--warn-text); }
 .unconfirmed-note svg { flex: none; width: 15px; height: 15px; margin-top: .1rem; }
 .unconfirmed-note .btn { flex: none; margin-left: auto; }
 .form-text.confirmed { display: flex; align-items: center; gap: .3rem; color: var(--accent); }
 .form-text.confirmed svg { width: 15px; height: 15px; }
 
 /* What the months come to, over the page (pages/profile-page.ts). */
-.bill-panel { width: min(44rem, 100%); max-height: min(80vh, 36rem); overflow: auto; padding: 1.1rem 1.25rem; border-radius: 14px; background: var(--card); box-shadow: 0 18px 48px rgba(29, 35, 48, .28); }
+.bill-panel { width: min(44rem, 100%); max-height: min(80vh, 36rem); overflow: auto; padding: 1.1rem 1.25rem; border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow-3); }
 .bill-head { display: flex; align-items: flex-start; gap: 1rem; margin-bottom: .75rem; }
 .bill-head h2 { flex: 1 1 auto; }
 .bill-total { font-size: 1.3rem; margin-right: .4rem; }
@@ -712,7 +1161,7 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
    by its edge rather than by a colour — the hues in this app mean state, and a
    plan is not one (SKILLS §4). */
 .plan-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem; }
-.plan-card { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; padding: .75rem .9rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.plan-card { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; padding: .75rem .9rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); }
 .plan-card.plan-current { border-color: var(--accent); background: var(--accent-soft); }
 .plan-card > .btn, .plan-card > .tag { margin-top: auto; }
 /* The page a stopped clinic is held on (pages/stopped-page.ts): drawn without
@@ -725,7 +1174,7 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .plan-leaving h3 { margin-bottom: .25rem; }
 /* The month's trial, above them: an offer rather than a card among the plans,
    so it is set off by its own soft panel and not by a rule. */
-.plan-trial { margin-bottom: 1rem; padding: .9rem 1rem; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); }
+.plan-trial { margin-bottom: 1rem; padding: .9rem 1rem; border: 1px solid var(--accent); border-radius: var(--r-md); background: var(--accent-soft); }
 .plan-trial h3 { margin-bottom: .25rem; }
 .plan-trial .plan-features { margin-bottom: .6rem; }
 .plan-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; width: 100%; }
@@ -743,10 +1192,10 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
    left off the page (app.ts's bare()). The background is its own flat grey rather
    than the app's --bg, so it does not read as a page of VetPal. No z-index: the
    loading screen has to stay able to paint over it. */
-.pay-screen { position: fixed; inset: 0; overflow-y: auto; padding: 2rem 1rem; background: #eceef1; }
-.pay-card { width: min(26rem, 100%); margin: 0 auto; padding: 1.5rem; border-radius: 14px; background: var(--card); box-shadow: 0 4px 24px rgba(0, 0, 0, .12); }
+.pay-screen { position: fixed; inset: 0; overflow-y: auto; padding: 2rem 1rem; background: var(--pay-bg); }
+.pay-card { width: min(26rem, 100%); margin: 0 auto; padding: 1.5rem; border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow-2); }
 .pay-brand { display: flex; flex-direction: column; align-items: center; gap: .15rem; margin-bottom: 1.25rem; }
-.pay-mark { font-size: 1.1rem; font-weight: 700; letter-spacing: .22em; color: #3b4254; }
+.pay-mark { font-size: 1.1rem; font-weight: 700; letter-spacing: .22em; color: var(--pay-mark); }
 .pay-kind { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .pay-rows { margin-bottom: .35rem; border-top: 1px solid var(--line); }
 .pay-row { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
@@ -755,7 +1204,7 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .pay-pair { display: flex; gap: .75rem; }
 .pay-pair > div { flex: 1 1 0; }
 /* Said above the button, where it is actually read, and not in the small print. */
-.pay-note { padding: .6rem .75rem; border-left: 3px solid var(--muted); border-radius: 4px; background: var(--bg); color: var(--fg); font-size: .78rem; line-height: 1.45; }
+.pay-note { padding: .6rem .75rem; border-left: 3px solid var(--muted); border-radius: var(--r-xs); background: var(--bg); color: var(--fg); font-size: .78rem; line-height: 1.45; }
 .pay-refused .alert { margin-bottom: .75rem; }
 
 /* Who can sign in to the clinic (pages/profile-page.ts): one row each, the name and
@@ -771,10 +1220,10 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .admin-people { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; margin-top: .25rem; }
 
 /* An account's log over the page (pages/admin-page.ts): a wide card that scrolls on its own. */
-.admin-log { width: min(48rem, 100%); max-height: min(80vh, 40rem); overflow: auto; padding: 1.1rem 1.25rem; border-radius: 14px; background: var(--card); box-shadow: 0 18px 48px rgba(29, 35, 48, .28); }
+.admin-log { width: min(48rem, 100%); max-height: min(80vh, 40rem); overflow: auto; padding: 1.1rem 1.25rem; border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow-3); }
 .admin-log-head { display: flex; align-items: flex-start; gap: 1rem; margin-bottom: .75rem; }
 .admin-log-head h2 { margin: 0; flex: 1 1 auto; }
-.admin-reply { padding: .5rem .75rem; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 6px; white-space: pre-wrap; }
+.admin-reply { padding: .5rem .75rem; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: var(--r-sm); white-space: pre-wrap; }
 
 /* The contact form's "are you human?" answer: a short number. */
 .contact-check { max-width: 6rem; }
@@ -788,7 +1237,7 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .portal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .6rem 1rem; background: var(--card); border-bottom: 1px solid var(--line); }
 .portal-brand { display: inline-flex; align-items: center; gap: .4rem; font-size: 1.1rem; font-weight: 700; color: var(--fg); }
 .portal-nav { display: flex; flex-wrap: wrap; gap: .25rem; margin-right: auto; }
-.portal-nav a { padding: .3rem .6rem; border-radius: 6px; color: var(--fg); }
+.portal-nav a { padding: .3rem .6rem; border-radius: var(--r-sm); color: var(--fg); }
 .portal-nav a:hover, .portal-nav a:focus-visible { background: var(--bg); }
 .portal-nav a.active { background: var(--accent-soft); color: var(--accent); }
 .portal-who { display: inline-flex; align-items: center; gap: .3rem; max-width: 14rem; overflow: hidden; color: var(--muted); font-size: .9rem; white-space: nowrap; text-overflow: ellipsis; }
@@ -796,12 +1245,12 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 /* The animals: one card each, with the clinic that keeps its records on it —
    which is the answer to "who do I ring about this?". */
 .portal-pets { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; margin-bottom: 1.5rem; }
-.portal-pet { display: flex; align-items: center; gap: .75rem; padding: .75rem; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--fg); }
-.portal-pet:hover, .portal-pet:focus-visible { border-color: var(--accent); box-shadow: 0 2px 10px rgba(29, 35, 48, .08); }
+.portal-pet { display: flex; align-items: center; gap: .75rem; padding: .75rem; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); color: var(--fg); }
+.portal-pet:hover, .portal-pet:focus-visible { border-color: var(--accent); box-shadow: var(--shadow-1); }
 .portal-pet-what { display: flex; flex-direction: column; min-width: 0; }
 .portal-pet-what strong { font-size: 1.05rem; }
 .portal-pet-what small { overflow-wrap: anywhere; }
-.portal-pet-photo { flex: none; width: 72px; height: 72px; border-radius: 10px; object-fit: cover; box-shadow: 0 0 0 1px var(--line); }
+.portal-pet-photo { flex: none; width: 72px; height: 72px; border-radius: var(--r-md); object-fit: cover; box-shadow: 0 0 0 1px var(--line); }
 .portal-pet-photo.big { width: 120px; height: 120px; }
 .portal-pet-photo.empty { display: flex; align-items: center; justify-content: center; background: var(--bg); border: 1px dashed var(--line); font-size: 1.8rem; }
 .portal-pet-head { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: .5rem; }

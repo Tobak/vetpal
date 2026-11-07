@@ -18,9 +18,26 @@
     @if (auth.user() && !auth.user()!.is_admin) {
       <app-global-search class="me-2" />
     }
-    <!-- Language: the current one's flag, drawn by the one piece the owners'
-         portal uses as well (shared/lang-switch.ts). -->
-    <app-lang-switch class="order-xl-last ms-auto me-2 me-xl-0" (opened)="closeMenus()" (chosen)="keepLang($event)" />
+    <!-- The three things about the **reader** rather than about the records,
+         together at the bar's right-hand end: whose account this is, the
+         light or dark of the screen it is read on, and the language. The
+         profile used to sit inside the folding menu, a ☰ away on a phone and
+         in the middle of the row on a desktop. Only the icon of it below
+         1900px — the clinic's name is what this bar gives up first (§3).
+         ms-auto rides on whichever of them is first: the profile when there
+         is a reader, the theme when there is not (the login page), or the
+         three would sit against the logo with the whole bar empty to their
+         right. At xl the open menu has flex-grow and takes that space, so it
+         changes nothing there. Language: shared/lang-switch.ts, the one piece
+         the owners' portal draws as well. -->
+    @if (auth.user()) {
+      <a class="small nav-user order-xl-last ms-auto me-2" routerLink="/profile" routerLinkActive="active"
+         [title]="i18n.t('Profile')" [attr.aria-label]="i18n.t('Profile') + ': ' + auth.user()!.name">
+        <app-icon name="user" /><span class="nav-user-name">{{ auth.user()!.name }}</span>
+      </a>
+    }
+    <app-theme-switch class="order-xl-last me-2" [class.ms-auto]="!auth.user()" (opened)="closeMenus()" />
+    <app-lang-switch class="order-xl-last me-2 me-xl-0" (opened)="closeMenus()" (chosen)="keepLang($event)" />
     @if (auth.user()) {
       <button class="navbar-toggler" type="button" aria-controls="main-nav" [attr.aria-expanded]="menuOpen()"
               [attr.aria-label]="i18n.t('Menu')" (click)="menuOpen.set(!menuOpen())">
@@ -131,10 +148,6 @@
             <a class="btn btn-outline-primary btn-sm text-nowrap" [href]="petGovUrl" target="_blank" rel="noopener"
                [title]="i18n.t('Open pet.gov.gr')">pet.gov.gr ↗</a>
           }
-          <!-- The user's name opens the profile; on tighter widths only the icon shows. -->
-          <a class="small nav-user" routerLink="/profile" routerLinkActive="active" [title]="i18n.t('Profile')" [attr.aria-label]="i18n.t('Profile') + ': ' + auth.user()!.name">
-            <app-icon name="user" /><span class="nav-user-name">{{ auth.user()!.name }}</span>
-          </a>
           <button class="btn btn-outline-secondary btn-sm" type="button" [title]="auth.user()!.name" (click)="logout()">{{ i18n.t('Log out') }}</button>
         </div>
       </div>
