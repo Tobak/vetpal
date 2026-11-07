@@ -69,8 +69,14 @@ type Channel = 'sms' | 'email';
  * from the chosen date, today's from the current hour on (today if none or
  * invalid; the backend decides), and
  * the reminders' notifications: each shows from a week before its date until
- * that day, so an earlier date shows what was due then. Between them, the
- * materials at or below their minimum stock and the batches expiring soon.
+ * that day, so an earlier date shows what was due then.
+ *
+ * Read in the order a clinic reads it: the counter cards, which are an index as
+ * much as a count; the one row that tells every owner at once; then the two
+ * lists the day turns on, **together** — what is due this week and who is
+ * coming in are the same question asked twice, and the materials used to stand
+ * between them; and last the materials themselves, what to order and what to
+ * throw away being a week's chore rather than the morning's.
  */
 @Component({
   selector: 'app-dashboard-page',
@@ -132,26 +138,50 @@ type Channel = 'sms' | 'email';
            that is before they are pressed, and the box adds the owners that
            channel can't reach through the other one, number and all. -->
       <div class="card card-body mb-4">
-        <h2 class="h5">{{ i18n.t('Tell the owners') }}</h2>
-        <p class="mb-2">{{ caption() }}</p>
-        <div class="form-check mb-3">
-          <input class="form-check-input" type="checkbox" id="notify-fallback"
-                 [checked]="fallback()" (change)="fallback.set($any($event.target).checked)">
-          <label class="form-check-label" for="notify-fallback">
-            {{ i18n.t('Write the other way to an owner this one can’t reach (no mobile number, or no email).') }}
-          </label>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-          <button type="button" class="btn btn-outline-primary" [disabled]="!!busy() || !sms().total" (click)="sendAll('sms')">
-            <app-icon name="sms" /> {{ sms().label }}
-          </button>
-          <button type="button" class="btn btn-outline-primary" [disabled]="!!busy() || !email().total" (click)="sendAll('email')">
-            <app-icon name="email" /> {{ email().label }}
-          </button>
-        </div>
+        @if (pending()) {
+          <!-- One row and not five. It is the action over the two lists under it,
+               so it still stands first — but a card of its own height here pushed
+               the first row of anything the reader came for off the screen. The
+               buttons sit at the row's right-hand end (.toolbar's own heading
+               takes the space between), and what they will do reads under them. -->
+          <div class="toolbar mb-2">
+            <h2 class="h5">{{ i18n.t('Tell the owners') }}</h2>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-outline-primary" [disabled]="!!busy() || !sms().total" (click)="sendAll('sms')">
+                <app-icon name="sms" /> {{ sms().label }}
+              </button>
+              <button type="button" class="btn btn-outline-primary" [disabled]="!!busy() || !email().total" (click)="sendAll('email')">
+                <app-icon name="email" /> {{ email().label }}
+              </button>
+            </div>
+          </div>
+          <!-- The same two sentences as ever — the caption is the one the question
+               asks as well, so it says exactly what the buttons send — side by
+               side instead of stacked. -->
+          <div class="d-flex flex-wrap gap-3 small muted">
+            <span>{{ caption() }}</span>
+            <div class="form-check mb-0">
+              <input class="form-check-input" type="checkbox" id="notify-fallback"
+                     [checked]="fallback()" (change)="fallback.set($any($event.target).checked)">
+              <label class="form-check-label" for="notify-fallback">
+                {{ i18n.t('Write the other way to an owner this one can’t reach (no mobile number, or no email).') }}
+              </label>
+            </div>
+          </div>
+        } @else {
+          <!-- Nobody left to write to: one line, rather than a card of dead
+               buttons, a box that would change nothing and a sentence about
+               messages there are none of. -->
+          <div class="d-flex flex-wrap gap-2 align-items-baseline">
+            <h2 class="h5 mb-0">{{ i18n.t('Tell the owners') }}</h2>
+            <span class="muted">{{ i18n.t('Every owner due has been told.') }}</span>
+          </div>
+        }
       </div>
       <div class="toolbar section">
-        <h2 class="h5">{{ i18n.t('Notifications') }} <small class="muted">({{ i18n.t('%d days', notificationDays) }})</small></h2>
+        <!-- How many, and over how long: a heading that says whether to scroll.
+             The count is the whole set, these notifications being uncapped. -->
+        <h2 class="h5">{{ i18n.t('Notifications') }} <small class="muted">({{ d.notifications.length }} · {{ i18n.t('%d days', notificationDays) }})</small></h2>
       </div>
       <div class="data-table table-responsive">
         <table class="table table-sm table-hover align-middle">
@@ -209,80 +239,6 @@ type Channel = 'sms' | 'email';
         </table>
       </div>
 
-      <!-- Materials: what to order, and lots to use first or throw away. -->
-      <div class="row g-3">
-        <div class="col-lg-5">
-          <div class="toolbar section">
-            <h2 class="h5">{{ i18n.t('Low stock') }} <small class="muted">({{ d.stock.low.length }})</small></h2>
-            <a routerLink="/records/products">{{ i18n.t('Materials') }} →</a>
-          </div>
-          <div class="data-table table-responsive">
-            <table class="table table-sm table-hover align-middle">
-              <thead>
-                <tr>
-                  <th>{{ i18n.t('Material') }}</th>
-                  <!-- Left, unlike the rest of a .data-table: the cell is a badge with
-                       the unit beside it, and centred it sits differently in every row. -->
-                  <th class="text-start">{{ i18n.t('In stock') }}</th>
-                  <th class="text-end">{{ i18n.t('Minimum') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (p of d.stock.low; track p.product_id) {
-                  <tr>
-                    <td><a [routerLink]="['/records/products', p.product_id]" [queryParams]="returnParams()">{{ p.name }}</a></td>
-                    <td class="text-start text-nowrap">
-                      <span class="badge" [class]="p.stock === 0 ? 'text-bg-danger' : 'text-bg-warning'">{{ p.stock }}</span>
-                      @if (p.unit) { <span class="muted small"> {{ p.unit }}</span> }
-                    </td>
-                    <td class="text-end">{{ p.min_stock }}</td>
-                  </tr>
-                } @empty {
-                  <tr><td colspan="3" class="muted">{{ i18n.t('Every material is above its minimum.') }}</td></tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div class="col-lg-7">
-          <div class="toolbar section">
-            <h2 class="h5">{{ i18n.t('Expiring batches') }} <small class="muted">({{ i18n.t('%d days', expiryDays) }})</small></h2>
-            <a routerLink="/records/stock_batches" [queryParams]="{ sort: 'expiry_date' }">{{ i18n.t('Batches') }} →</a>
-          </div>
-          <div class="data-table table-responsive">
-            <table class="table table-sm table-hover align-middle">
-              <thead>
-                <tr>
-                  <!-- Left for the same reason, this column and Left both: a date with a
-                       badge after it, a quantity with its unit after it. -->
-                  <th class="text-start">{{ i18n.t('Expiry date') }}</th>
-                  <th>{{ i18n.t('Material') }}</th>
-                  <th>{{ i18n.t('Lot') }}</th>
-                  <th class="text-start">{{ i18n.t('Left') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (b of d.stock.expiring; track b.batch_id) {
-                  <tr>
-                    <td class="text-start text-nowrap">
-                      {{ b.expiry_date }}
-                      <span class="badge" [class]="b.days_left < 0 ? 'text-bg-danger' : b.days_left <= 30 ? 'text-bg-warning' : 'text-bg-secondary'">
-                        {{ b.days_left < 0 ? i18n.t('expired') : b.days_left === 0 ? i18n.t('today') : i18n.t('in %d days', b.days_left) }}
-                      </span>
-                    </td>
-                    <td><a [routerLink]="['/records/products', b.product_id]" [queryParams]="returnParams()">{{ b.name }}</a></td>
-                    <td><a [routerLink]="['/records/stock_batches', b.batch_id]" [queryParams]="returnParams()">{{ b.lot_number }}</a></td>
-                    <td class="text-start text-nowrap">{{ b.quantity }}@if (b.unit) { <span class="muted small"> {{ b.unit }}</span> }</td>
-                  </tr>
-                } @empty {
-                  <tr><td colspan="4" class="muted">{{ i18n.t('Nothing expires in the next %d days.', expiryDays) }}</td></tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
       <div class="toolbar section">
         <h2 class="h5">{{ i18n.t('Upcoming appointments') }}</h2>
         <!-- The list first, as the other sections link to theirs; the calendar beside it, on the week shown. -->
@@ -336,6 +292,80 @@ type Channel = 'sms' | 'email';
             }
           </tbody>
         </table>
+      </div>
+
+      <!-- Materials: what to order, and lots to use first or throw away. -->
+      <div class="row g-3">
+        <div class="col-lg-5">
+          <div class="toolbar section">
+            <h2 class="h5">{{ i18n.t('Low stock') }} <small class="muted">({{ d.stock.low.length }})</small></h2>
+            <a routerLink="/records/products">{{ i18n.t('Materials') }} →</a>
+          </div>
+          <div class="data-table table-responsive">
+            <table class="table table-sm table-hover align-middle">
+              <thead>
+                <tr>
+                  <th>{{ i18n.t('Material') }}</th>
+                  <!-- Left, unlike the rest of a .data-table: the cell is a badge with
+                       the unit beside it, and centred it sits differently in every row. -->
+                  <th class="text-start">{{ i18n.t('In stock') }}</th>
+                  <th class="text-end">{{ i18n.t('Minimum') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of d.stock.low; track p.product_id) {
+                  <tr>
+                    <td><a [routerLink]="['/records/products', p.product_id]" [queryParams]="returnParams()">{{ p.name }}</a></td>
+                    <td class="text-start text-nowrap">
+                      <span class="badge" [class]="p.stock === 0 ? 'text-bg-danger' : 'text-bg-warning'">{{ p.stock }}</span>
+                      @if (p.unit) { <span class="muted small"> {{ p.unit }}</span> }
+                    </td>
+                    <td class="text-end">{{ p.min_stock }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="3" class="muted">{{ i18n.t('Every material is above its minimum.') }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="col-lg-7">
+          <div class="toolbar section">
+            <h2 class="h5">{{ i18n.t('Expiring batches') }} <small class="muted">({{ d.stock.expiring.length }} · {{ i18n.t('%d days', expiryDays) }})</small></h2>
+            <a routerLink="/records/stock_batches" [queryParams]="{ sort: 'expiry_date' }">{{ i18n.t('Batches') }} →</a>
+          </div>
+          <div class="data-table table-responsive">
+            <table class="table table-sm table-hover align-middle">
+              <thead>
+                <tr>
+                  <!-- Left for the same reason, this column and Left both: a date with a
+                       badge after it, a quantity with its unit after it. -->
+                  <th class="text-start">{{ i18n.t('Expiry date') }}</th>
+                  <th>{{ i18n.t('Material') }}</th>
+                  <th>{{ i18n.t('Lot') }}</th>
+                  <th class="text-start">{{ i18n.t('Left') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (b of d.stock.expiring; track b.batch_id) {
+                  <tr>
+                    <td class="text-start text-nowrap">
+                      {{ b.expiry_date }}
+                      <span class="badge" [class]="b.days_left < 0 ? 'text-bg-danger' : b.days_left <= 30 ? 'text-bg-warning' : 'text-bg-secondary'">
+                        {{ b.days_left < 0 ? i18n.t('expired') : b.days_left === 0 ? i18n.t('today') : i18n.t('in %d days', b.days_left) }}
+                      </span>
+                    </td>
+                    <td><a [routerLink]="['/records/products', b.product_id]" [queryParams]="returnParams()">{{ b.name }}</a></td>
+                    <td><a [routerLink]="['/records/stock_batches', b.batch_id]" [queryParams]="returnParams()">{{ b.lot_number }}</a></td>
+                    <td class="text-start text-nowrap">{{ b.quantity }}@if (b.unit) { <span class="muted small"> {{ b.unit }}</span> }</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4" class="muted">{{ i18n.t('Nothing expires in the next %d days.', expiryDays) }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     }
   `,
@@ -438,6 +468,20 @@ export class DashboardPage {
   /** What the two buttons would do, and what each says it will send. */
   protected sms = computed(() => this.plan('sms'));
   protected email = computed(() => this.plan('email'));
+  /**
+   * Whether there is anybody left to write to at all, which is what makes the
+   * card a row of buttons or a single line. Counted **including** what the
+   * other channel would add, since the box is what adds it: a card saying
+   * nothing was pending and then growing two buttons when the box was ticked
+   * would have been lying. One channel answers for both — `messages +
+   * fallback` is the rows reachable either way, which NotifyService::pending
+   * counts the same for each.
+   */
+  protected pending = computed(() => {
+    const counts = this.data()?.notify.sms;
+
+    return (counts?.messages ?? 0) + (counts?.fallback ?? 0);
+  });
   /** The same sentence over the buttons and in the question they ask. */
   protected caption = computed(() => {
     const said = this.i18n.t(
