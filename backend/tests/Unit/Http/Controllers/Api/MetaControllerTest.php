@@ -39,4 +39,20 @@ class MetaControllerTest extends TestCase
         }
         $this->assertArrayHasKey('warner', Registry::TABLES['appointments']);
     }
+
+    /**
+     * The describer leaves a plain flag behind it, which the browser does need:
+     * this table's display column is said by the server in the reader's own
+     * language, so a list of it has to be read again when the language changes
+     * (shared/record-table.ts). A class name still never goes over, which the
+     * test above holds.
+     */
+    public function test_a_described_table_says_so_without_naming_the_class(): void
+    {
+        $data = (new MetaController)()->getData(true);
+
+        $this->assertTrue($data['tables']['ledger_entries']['described']);
+        // And only where there is one to say it of.
+        $this->assertArrayNotHasKey('described', $data['tables']['patients']);
+    }
 }

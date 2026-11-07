@@ -232,6 +232,28 @@
     <app-charges [table]="bill.table" [recordId]="bill.id" [returnTo]="cardUrl()" />
   }
 
+  <!-- A delivery: what it cost, and paying the supplier for it. The same block
+       the bill of a visit sits over, with no charge lines above it — the cost
+       is the batch's own field. -->
+  @if (costFor(); as batch) {
+    <div class="card card-body mb-3">
+      <h2 class="h5">{{ meta.tableLabel('payments') }}</h2>
+      <app-bill-payments column="batch_id" [recordId]="batch" [returnTo]="cardUrl()"
+                         [nothingYet]="i18n.t('Give the delivery a total cost and the expense to pay appears here.')" />
+    </div>
+  }
+
+  <!-- The entry's own card: the same block again, taking the money against
+       itself. (changed) moves the Paid and the Status boxes of the form above
+       as it is taken, so the figures never say something a payment has
+       already made untrue. -->
+  @if (paymentsFor(); as entry) {
+    <div class="card card-body mb-3">
+      <h2 class="h5">{{ meta.tableLabel('payments') }}</h2>
+      <app-bill-payments [entryId]="entry" (changed)="entryPaid($event)" />
+    </div>
+  }
+
   <!-- A duplicate species, breed or room ("Σκυλί" and "Σκύλος"): merge it into the other one. -->
   @if (m.lookup && stored() && mergeOptions().length) {
     <div class="card card-body mb-3">

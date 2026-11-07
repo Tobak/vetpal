@@ -5,6 +5,7 @@ import { Dialog } from '../core/dialog';
 import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Meta, Option } from '../core/meta';
+import { BillPayments } from './bill-payments';
 import { Combobox } from './combobox';
 import { Icon } from './icons';
 import { money } from './money';
@@ -19,13 +20,6 @@ interface Charge {
   vat_rate: number | string;
 }
 
-/** The entry the lines add up to, once there is one. */
-interface Entry {
-  entry_id: string;
-  amount: string;
-  paid_amount: string;
-  status: string;
-}
 
 /**
  * What a visit or an appointment was charged, on its own card: pick a service
@@ -45,10 +39,16 @@ interface Entry {
  * The entry is never written here: adding or removing a line is what moves it
  * (App\Services\LedgerService, through the Registry's 'ledger' flag), so this
  * only has to read it again afterwards.
+ *
+ * **The money is taken under it**, by `shared/bill-payments.ts` — the entry
+ * these lines make, what has been paid against it and the taking of one more,
+ * at the counter where the animal is handed back. That piece is not this one's
+ * because the money is the same money wherever it is: a delivery's cost to its
+ * supplier is paid from the batch's own card by the very same block.
  */
 @Component({
   selector: 'app-charges',
-  imports: [Combobox, Icon, RouterLink],
+  imports: [BillPayments, Combobox, Icon],
   template: `
     <div class="card card-body mb-3 charges">
       <h2 class="h5">{{ i18n.t('Charges') }}</h2>
@@ -114,33 +114,20 @@ interface Entry {
         <div class="alert alert-danger mt-3 mb-0"><ul class="mb-0">@for (e of errors(); track e) { <li>{{ e }}</li> }</ul></div>
       }
 
-      <!-- The bill these lines make, which the clinic records payments against. -->
-      @if (entry(); as e) {
-        <div class="charges-bill mt-3">
-          <div>
-            <strong>{{ euro(+e.amount) }}</strong>
-            <span class="muted">{{ i18n.t('billed') }}</span>
-            <span class="tag ms-2" [class]="e.status">{{ statusLabel(e.status) }}</span>
-          </div>
-          <div class="muted small">
-            {{ i18n.t('Paid %s of %s.', euro(+e.paid_amount), euro(+e.amount)) }}
-            @if (+e.amount > +e.paid_amount) {
-              <strong class="ms-1">{{ i18n.t('Owed: %s', euro(+e.amount - +e.paid_amount)) }}</strong>
-            }
-          </div>
-          <a [routerLink]="['/records', 'ledger_entries', e.entry_id]" [queryParams]="{ return: returnTo() }">{{
-            i18n.t('Open the entry to record a payment') }} →</a>
-        </div>
-      } @else if (rows().length) {
-        <p class="muted small mt-3 mb-0">{{ i18n.t('The bill appears as soon as a charge is saved.') }}</p>
-      }
+      <!-- The bill these lines make, and the money taken against it: the same
+           piece a delivery's cost to its supplier is paid from. It reads the
+           entry itself, so a line added or taken off here only has to tell it
+           to look again (billVersion). -->
+      <app-bill-payments [column]="column()" [recordId]="recordId()" [returnTo]="returnTo()"
+                         [reload]="billVersion()"
+                         [nothingYet]="rows().length ? i18n.t('The bill appears as soon as a charge is saved.') : ''" />
     </div>
   `,
 })
 export class Charges {
   protected i18n = inject(I18n);
   private api = inject(Api);
-  private meta = inject(Meta);
+  protected meta = inject(Meta);
   private flash = inject(Flash);
   private dialog = inject(Dialog);
 
@@ -152,7 +139,6 @@ export class Charges {
   readonly returnTo = input('');
 
   protected rows = signal<Charge[]>([]);
-  protected entry = signal<Entry | null>(null);
   protected services = signal<Option[]>([]);
   protected errors = signal<string[]>([]);
   protected busy = signal(false);
@@ -163,8 +149,15 @@ export class Charges {
   protected price = signal('');
   protected vatRate = signal('');
 
-  /** The field of 'charges' that points at this kind of parent. */
-  private column = computed(() => (this.table() === 'appointments' ? 'appointment_id' : 'record_id'));
+  /**
+   * Bumped whenever a line is added or taken off: the entry under it is the
+   * server's own doing (LedgerService), so the bill block is told to read
+   * itself again rather than being handed a figure from here.
+   */
+  protected billVersion = signal(0);
+
+  /** The field of 'charges' — and of 'ledger_entries' — that points at this kind of parent. */
+  protected column = computed(() => (this.table() === 'appointments' ? 'appointment_id' : 'record_id'));
 
   protected total = computed(() => this.rows().reduce((sum, r) => sum + +r.price * +r.quantity, 0));
 
@@ -178,17 +171,24 @@ export class Charges {
     });
   }
 
-  /** The lines and the bill, in the background: this is part of a card, not the page. */
+  /** The lines, in the background: this is part of a card, not the page. */
   private async load(table: string, id: string): Promise<void> {
     const column = table === 'appointments' ? 'appointment_id' : 'record_id';
-    const [charges, entries] = await Promise.all([
-      this.api.get<{ data: Charge[] }>('records/charges', { [column]: id, limit: 100, sort: 'charge_id' }, true),
-      this.api.get<{ data: Entry[] }>('records/ledger_entries', { [column]: id, limit: 1 }, true),
-    ]);
-    // The card may have moved on while these were in flight.
+    const charges = await this.api.get<{ data: Charge[] }>('records/charges',
+      { [column]: id, limit: 100, sort: 'charge_id' }, true);
+    // The card may have moved on while that was in flight.
     if (this.recordId() !== id || this.table() !== table) return;
     this.rows.set(charges.data);
-    this.entry.set(entries.data[0] ?? null);
+  }
+
+  /**
+   * A line has changed, so the entry under it has: the lines again, and the
+   * bill told to read itself. Not done by `load()` itself, which also runs
+   * when the card opens — and the block has already read itself by then.
+   */
+  private async reload(): Promise<void> {
+    await this.load(this.table(), this.recordId());
+    this.billVersion.update(v => v + 1);
   }
 
   /** Choosing a service fills the line in; everything stays editable afterwards. */
@@ -224,7 +224,7 @@ export class Charges {
       this.quantity.set('1');
       this.price.set('');
       this.vatRate.set('');
-      await this.load(this.table(), this.recordId());
+      await this.reload();
     } catch (e) {
       this.errors.set(apiErrors(e));
     } finally {
@@ -247,7 +247,7 @@ export class Charges {
     try {
       const r = await this.api.delete<{ message: string }>(`records/charges/${encodeURIComponent(row.charge_id)}`);
       this.flash.next(r.message);
-      await this.load(this.table(), this.recordId());
+      await this.reload();
     } catch (e) {
       this.errors.set(apiErrors(e));
     } finally {
@@ -257,10 +257,5 @@ export class Charges {
 
   protected euro(eur: number): string {
     return money(eur, this.i18n.lang());
-  }
-
-  protected statusLabel(code: string): string {
-    const f = this.meta.table('ledger_entries')?.fields['status'];
-    return f ? this.meta.enumLabel(f, code) : code;
   }
 }

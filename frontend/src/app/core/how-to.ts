@@ -307,9 +307,9 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Services is the price list: a name, the price you charge (VAT included) and a VAT rate. Add the ones you charge for; a bill can still change any of them.',
         'On a saved visit’s or appointment’s card, the Charges card: choose a service, set a quantity, press Add. Choosing a service fills in the description, the price and the VAT, and you can change all three. A one-off line needs no service at all.',
         'The bill appears by itself under the charges — one entry per visit or appointment, its amount the sum of the lines, owed by the animal’s owner.',
-        'A batch’s Total cost becomes an expense by itself, dated by the day it was received and marked Owed until you record paying the supplier. Clear the cost and the expense goes with it.',
+        'A batch’s Total cost becomes an expense by itself, dated by the day it was received and marked Owed until you record paying the supplier. Clear the cost and the expense goes with it. You pay the supplier from the batch’s own card, under Payments, exactly as you take money at the counter: the day, the amount and how you paid.',
         'Type anything else in by hand from the Income and expenses list: rent, salaries, a bag of food sold over the counter. Choose Income or Expense and a category that belongs to it.',
-        'Open an entry to record a payment: the day, the amount and how it was paid. Part payments are fine, and so is a deposit larger than the bill.',
+        'Take the payment there and then, under the bill on the same card: the day, the amount — already filled in with what is still owed — and how it was paid, then Record payment. What has been paid is listed above it, and a wrong one is taken off from its own row. Part payments are fine, and so is a deposit larger than the bill. Open the entry → is still where its notes and its category are, and an entry you typed in by hand is paid from its own card the same way.',
         'The status follows the payments by itself: Owed, Partly paid, Paid. Written off closes a balance nobody is ever going to pay — it settles the entry and counts in no takings.',
       ],
       tips: [
@@ -391,7 +391,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       id: 'tips', title: 'Good to know',
       intro: 'A few things that work the same everywhere.',
       steps: [
-        'Save takes you back to where you came from; Cancel leaves without saving.',
+        'Save takes you back to where you came from — except a record you have just created, which opens on its own card so you can go straight on with it: add its files, its photo, its charges or the records that hang off it. Cancel on that card still goes back where you started. Cancel leaves without saving.',
         'What VetPal has just done shows in a bar under the menu, naming the record («Appointment A001 created.»): green when it was done, red when it was refused. It goes away by itself, or at once with its × button.',
         'Before anything is deleted VetPal asks, naming the record and listing what goes with it (an owner takes their pets, a pet its appointments and files…).',
         'A species or breed entered twice ("Dog" and "Doggy")? Open the one to remove and under Merge choose the other: its patients (and a species\' breeds) move there, then it is deleted.',
@@ -688,9 +688,9 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Οι «Υπηρεσίες» είναι ο τιμοκατάλογος: όνομα, τιμή χρέωσης (με τον ΦΠΑ) και συντελεστής ΦΠΑ. Προσθέστε όσες χρεώνετε· σε κάθε λογαριασμό μπορούν να αλλάξουν.',
         'Στην κάρτα μιας αποθηκευμένης επίσκεψης ή ραντεβού, στις «Χρεώσεις»: διαλέξτε υπηρεσία, βάλτε ποσότητα, πατήστε «Προσθήκη». Η υπηρεσία συμπληρώνει περιγραφή, τιμή και ΦΠΑ, και τα αλλάζετε όλα. Μια έκτακτη γραμμή δεν χρειάζεται καθόλου υπηρεσία.',
         'Ο λογαριασμός εμφανίζεται μόνος του κάτω από τις χρεώσεις — μία κίνηση ανά επίσκεψη ή ραντεβού, με ποσό το άθροισμα των γραμμών, οφειλόμενη από τον ιδιοκτήτη του ζώου.',
-        'Το «Συνολικό κόστος» μιας παρτίδας γίνεται έξοδο μόνο του, με ημερομηνία την παραλαβή και σημειωμένο ως οφειλούμενο ώσπου να καταχωρίσετε την πληρωμή στον προμηθευτή. Αν σβήσετε το κόστος, φεύγει και το έξοδο.',
+        'Το «Συνολικό κόστος» μιας παρτίδας γίνεται έξοδο μόνο του, με ημερομηνία την παραλαβή και σημειωμένο ως οφειλούμενο ώσπου να καταχωρίσετε την πληρωμή στον προμηθευτή. Αν σβήσετε το κόστος, φεύγει και το έξοδο. Τον προμηθευτή τον πληρώνετε από την ίδια την καρτέλα της παρτίδας, στις Πληρωμές, όπως ακριβώς εισπράττετε στο ταμείο: ημέρα, ποσό και τρόπος.',
         'Ο,τιδήποτε άλλο το γράφετε μόνοι σας από τη λίστα των κινήσεων: ενοίκιο, μισθοί, μια σακούλα τροφή. Διαλέξτε «Έσοδο» ή «Έξοδο» και μια κατηγορία που του ανήκει.',
-        'Ανοίξτε μια κίνηση για να καταχωρίσετε πληρωμή: ημέρα, ποσό και τρόπος. Οι μερικές πληρωμές επιτρέπονται, όπως και μια προκαταβολή μεγαλύτερη από τον λογαριασμό.',
+        'Εισπράξτε επιτόπου, κάτω από τον λογαριασμό στην ίδια καρτέλα: ημέρα, ποσό — συμπληρωμένο ήδη με ό,τι οφείλεται — και τρόπος πληρωμής, και μετά Καταχώριση πληρωμής. Ό,τι έχει πληρωθεί φαίνεται από πάνω, και μια λανθασμένη πληρωμή αφαιρείται από τη γραμμή της. Οι μερικές πληρωμές επιτρέπονται, όπως και μια προκαταβολή μεγαλύτερη από τον λογαριασμό. Το Άνοιγμα της κίνησης → μένει για τις σημειώσεις και την κατηγορία της, και μια κίνηση που γράψατε με το χέρι πληρώνεται από τη δική της καρτέλα με τον ίδιο τρόπο.',
         'Η κατάσταση ακολουθεί μόνη της τις πληρωμές: Οφειλούμενη, Μερικώς εξοφλημένη, Εξοφλημένη. Η «Διαγραφή» κλείνει ένα υπόλοιπο που δεν θα πληρωθεί ποτέ — εξοφλεί την κίνηση και δεν μετράει σε καμία είσπραξη.',
       ],
       tips: [
@@ -772,7 +772,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       id: 'tips', title: 'Καλό να ξέρετε',
       intro: 'Μερικά πράγματα που λειτουργούν παντού με τον ίδιο τρόπο.',
       steps: [
-        'Η Αποθήκευση σας επιστρέφει εκεί που ήσασταν· η Ακύρωση φεύγει χωρίς αποθήκευση.',
+        'Η Αποθήκευση σας επιστρέφει εκεί που ήσασταν — εκτός από μια εγγραφή που μόλις δημιουργήσατε, που ανοίγει στη δική της καρτέλα για να συνεχίσετε αμέσως: να προσθέσετε αρχεία, φωτογραφία, χρεώσεις ή τις εγγραφές που κρέμονται από αυτήν. Η Ακύρωση σε εκείνη την καρτέλα σας γυρίζει πίσω εκεί που ξεκινήσατε. Η Ακύρωση φεύγει χωρίς αποθήκευση.',
         'Ό,τι μόλις έκανε το VetPal εμφανίζεται σε μια μπάρα κάτω από το μενού, με το είδος της εγγραφής («Το ραντεβού A001 δημιουργήθηκε.»): πράσινη όταν έγινε, κόκκινη όταν απορρίφθηκε. Φεύγει μόνη της, ή αμέσως με το × της.',
         'Πριν από κάθε διαγραφή το VetPal ρωτά, αναφέροντας την εγγραφή και τι διαγράφεται μαζί της (ένας ιδιοκτήτης μαζί με τα ζώα του, ένα ζώο με τα ραντεβού και τα αρχεία του…).',
         'Ένα είδος ή μια ράτσα καταχωρίστηκε δύο φορές («Σκύλος» και «Σκυλί»); Ανοίξτε αυτή που θα φύγει και στη Συγχώνευση διαλέξτε την άλλη: οι ασθενείς της (και οι ράτσες ενός είδους) μεταφέρονται εκεί και μετά διαγράφεται.',
@@ -1069,9 +1069,9 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         '«Servicios» es la lista de precios: un nombre, el precio que cobra (IVA incluido) y un tipo de IVA. Añada los que cobre; una factura puede cambiarlos.',
         'En la ficha de una visita o una cita ya guardada, la tarjeta «Cargos»: elija un servicio, ponga una cantidad y pulse «Añadir». El servicio rellena la descripción, el precio y el IVA, y puede cambiar los tres. Una línea puntual no necesita servicio.',
         'La factura aparece sola bajo los cargos: un asiento por visita o cita, con el importe de la suma de las líneas, pendiente del propietario del animal.',
-        'El «Coste total» de un lote se convierte solo en un gasto, con la fecha de la entrega y marcado como pendiente hasta que registre el pago al proveedor. Si borra el coste, el gasto se va con él.',
+        'El «Coste total» de un lote se convierte solo en un gasto, con la fecha de la entrega y marcado como pendiente hasta que registre el pago al proveedor. Si borra el coste, el gasto se va con él. Al proveedor le paga desde la ficha del propio lote, en Pagos, igual que cobra en el mostrador: el día, el importe y la forma de pago.',
         'Todo lo demás lo escribe usted desde la lista de asientos: alquiler, sueldos, un saco de comida vendido en el mostrador. Elija «Ingreso» o «Gasto» y una categoría que le corresponda.',
-        'Abra un asiento para registrar un pago: el día, el importe y la forma de pago. Los pagos parciales valen, y también un anticipo mayor que la factura.',
+        'Cobre en el momento, bajo la cuenta en la misma ficha: el día, el importe — ya puesto con lo que queda por pagar — y la forma de pago, y luego Registrar pago. Lo ya pagado aparece encima, y un pago equivocado se quita desde su propia fila. Los pagos parciales valen, y también un anticipo mayor que la factura. Abrir el asiento → sigue siendo donde están sus notas y su categoría, y un asiento escrito a mano se paga desde su propia ficha igual.',
         'El estado sigue los pagos por sí solo: Pendiente, Parcialmente pagado, Pagado. «Incobrable» cierra un saldo que nadie va a pagar: liquida el asiento y no cuenta en ninguna caja.',
       ],
       tips: [
@@ -1153,7 +1153,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       id: 'tips', title: 'Conviene saber',
       intro: 'Algunas cosas funcionan igual en todas partes.',
       steps: [
-        'Guardar le devuelve a donde estaba; Cancelar sale sin guardar.',
+        'Guardar le devuelve a donde estaba — salvo un registro que acaba de crear, que se abre en su propia ficha para seguir con él al momento: añadir sus archivos, su foto, sus cargos o los registros que dependen de él. Cancelar en esa ficha le devuelve igualmente a donde empezó. Cancelar sale sin guardar.',
         'Lo que VetPal acaba de hacer aparece en una barra bajo el menú, nombrando el registro («Cita A001 creada.»): verde cuando se hizo, roja cuando se rechazó. Desaparece sola, o al momento con su botón ×.',
         'Antes de eliminar algo, VetPal pregunta, nombrando el registro y lo que se elimina con él (un propietario con sus mascotas, una mascota con sus citas y archivos…).',
         '¿Una especie o raza registrada dos veces («Perro» y «Perrito»)? Abra la que sobra y en Fusionar elija la otra: sus pacientes (y las razas de una especie) pasan allí y después se elimina.',
@@ -1450,9 +1450,9 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         '«Servizi» è il listino: un nome, il prezzo che applichi (IVA inclusa) e un’aliquota IVA. Aggiungi quelli che addebiti; una fattura può comunque cambiarli.',
         'Nella scheda di una visita o di un appuntamento già salvato, la card «Addebiti»: scegli un servizio, imposta una quantità, premi «Aggiungi». Il servizio compila descrizione, prezzo e IVA, e puoi cambiarli tutti. Una riga una tantum non richiede alcun servizio.',
         'La fattura compare da sé sotto gli addebiti: un movimento per visita o appuntamento, con l’importo pari alla somma delle righe, dovuto dal proprietario dell’animale.',
-        'Il «Costo totale» di un lotto diventa da sé un’uscita, con la data della consegna e segnata da pagare finché non registri il pagamento al fornitore. Se cancelli il costo, l’uscita se ne va con lui.',
+        'Il «Costo totale» di un lotto diventa da sé un’uscita, con la data della consegna e segnata da pagare finché non registri il pagamento al fornitore. Se cancelli il costo, l’uscita se ne va con lui. Il fornitore lo paghi dalla scheda del lotto stesso, in Pagamenti, proprio come incassi al banco: il giorno, l’importo e la modalità.',
         'Tutto il resto lo scrivi dall’elenco dei movimenti: affitto, stipendi, un sacco di cibo venduto al banco. Scegli «Entrata» o «Uscita» e una categoria che le appartiene.',
-        'Apri un movimento per registrare un pagamento: il giorno, l’importo e la modalità. I pagamenti parziali vanno bene, e anche un acconto maggiore della fattura.',
+        'Incassi sul posto, sotto il conto nella stessa scheda: il giorno, l’importo — già compilato con quanto resta da pagare — e la modalità, poi Registra pagamento. Quanto è già stato pagato è elencato sopra, e un pagamento sbagliato si toglie dalla sua riga. I pagamenti parziali vanno bene, e anche un acconto maggiore della fattura. Apri il movimento → resta dove sono le sue note e la sua categoria, e un movimento scritto a mano si paga dalla propria scheda allo stesso modo.',
         'Lo stato segue da sé i pagamenti: Da pagare, Parzialmente pagato, Pagato. «Stralciato» chiude un saldo che nessuno pagherà mai: salda il movimento e non conta in nessun incasso.',
       ],
       tips: [
@@ -1534,7 +1534,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       id: 'tips', title: 'Buono a sapersi',
       intro: 'Alcune cose funzionano allo stesso modo ovunque.',
       steps: [
-        'Salva la riporta dove si trovava; Annulla esce senza salvare.',
+        'Salva la riporta dove si trovava — tranne un record appena creato, che si apre nella propria scheda per proseguire subito: aggiungere i suoi file, la sua foto, i suoi addebiti o i record che dipendono da esso. Annulla su quella scheda la riporta comunque dove era partita. Annulla esce senza salvare.',
         'Quello che VetPal ha appena fatto compare in una barra sotto il menu, con il tipo di record («Appuntamento A001 creato.»): verde quando è stato fatto, rossa quando è stato rifiutato. Va via da sola, o subito con il suo pulsante ×.',
         'Prima di eliminare qualcosa VetPal chiede conferma, indicando il record e cosa viene eliminato con esso (un proprietario con i suoi animali, un animale con appuntamenti e file…).',
         'Una specie o una razza inserita due volte («Cane» e «Cagnolino»)? Apra quella da togliere e in Unisci scelga l\'altra: i suoi pazienti (e le razze di una specie) passano lì, poi viene eliminata.',

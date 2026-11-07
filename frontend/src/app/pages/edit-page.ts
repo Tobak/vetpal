@@ -20,6 +20,7 @@ import { Attachments } from '../shared/attachments';
 import { Icon } from '../shared/icons';
 import { PatientPhoto } from '../shared/patient-photo';
 import { NotifyCard } from '../shared/notify-card';
+import { BillPayments, Entry } from '../shared/bill-payments';
 import { Charges } from '../shared/charges';
 import { RecordTable } from '../shared/record-table';
 import { Section } from '../shared/section';
@@ -27,10 +28,15 @@ import { MaterialRow, VisitMaterials } from '../shared/visit-materials';
 
 type Values = Record<string, string | null>;
 
-/** What a save answers with: what was done, and what is worth saying about it. */
+/**
+ * What a save answers with: what was done, what is worth saying about it, and
+ * the row as it was written — which is where a **new** record's code comes
+ * from, the one thing the card could not have known before it saved.
+ */
 interface Saved {
   message: string;
   warnings?: string[];
+  data?: Values;
 }
 
 /**
@@ -45,7 +51,7 @@ interface Saved {
 @Component({
   selector: 'app-edit-page',
   imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
-    PetGovSummary, WeightChart, Charges],
+    PetGovSummary, WeightChart, Charges, BillPayments],
   templateUrl: './edit-page.html',
 })
 export class EditPage implements MayLeave {
@@ -168,6 +174,21 @@ export class EditPage implements MayLeave {
   /** A saved visit or appointment: its charges and the bill they make, on its own card. */
   protected billFor = computed(() => (!this.isNew() && (this.isVisit() || this.table() === 'appointments')
     ? { table: this.table(), id: this.id()! } : null));
+  /**
+   * A saved delivery: what it cost the clinic, and paying the supplier for it.
+   * There are no charge lines here — the cost is a field of the batch itself,
+   * which `LedgerService::fromBatch` turns into the expense — so the card
+   * carries the bill block alone, the same one a visit's charges sit over.
+   */
+  protected costFor = computed(() => (this.table() === 'stock_batches' && !this.isNew() ? this.id()! : null));
+  /**
+   * A saved entry of the books, on its own card: the payments against it, and
+   * the taking of one more — in place of the list of related payments the card
+   * would otherwise draw. The point of it being in place is `entryPaid()`
+   * below: the Paid and Status boxes an inch above move as the payment is
+   * taken, instead of the reader having to leave the card and come back.
+   */
+  protected paymentsFor = computed(() => (this.table() === 'ledger_entries' && !this.isNew() ? this.id()! : null));
 
   /**
    * This card's own address, for a record opened from it to come back to — the
@@ -190,6 +211,8 @@ export class EditPage implements MayLeave {
   private readonly hiddenChildren: Record<string, string[]> = {
     clinical_history: ['stock_usage', 'charges', 'ledger_entries'],
     appointments: ['charges', 'ledger_entries'],
+    stock_batches: ['ledger_entries'], // its cost is the bill block above
+    ledger_entries: ['payments'], // taken and listed in the payments card above
     services: ['charges'],
   };
 
@@ -422,6 +445,24 @@ export class EditPage implements MayLeave {
         this.router.navigateByUrl(`/records/${table}`);
       }
     }
+  }
+
+  /**
+   * A payment was taken or taken back on this entry's card: move the Paid and
+   * the Status with it, in the boxes the reader is looking at. Only those two
+   * — they are the books' own rollups (`LedgerService::recount`) and never the
+   * clinic's typing, so nothing anybody is writing can be overwritten, and the
+   * amount, the description and the notes are left exactly as they are.
+   *
+   * Written into the **baseline** as well as the values, or the card would
+   * count a figure it moved itself as unsaved work and ask about leaving it;
+   * and into the stored row, which is what the card's own buttons read.
+   */
+  protected entryPaid(entry: Entry): void {
+    const moved = { paid_amount: entry.paid_amount, status: entry.status };
+    this.values.update(v => ({ ...v, ...moved }));
+    this.baseline.update(v => ({ ...v, ...moved }));
+    this.stored.update(s => (s === null ? s : { ...s, ...moved }));
   }
 
   /** Phone and VAT numbers: digits only, whatever is typed or pasted. */
@@ -803,7 +844,29 @@ export class EditPage implements MayLeave {
       this.flash.next([r.message, ...warned, ...told.said].join(' '),
         warned.length || told.failed ? 'warning' : 'success');
       this.leaving = true; // saved: nothing left to ask about on the way out
-      this.router.navigateByUrl(this.returnUrl());
+      // A **new** record opens on its own card instead of going back to the
+      // list: what was just created is what the reader is working on, and the
+      // card is where everything a list hasn't got is — the files, the photo,
+      // the charges, the related records, the owner's own contact block — all
+      // of which were a round trip through the list and a click away before.
+      // An edit still returns to ?return=, which is where it came from.
+      // The way out is unchanged either way: ?return= travels onto the new
+      // card, so its Cancel still goes back where the reader started (a
+      // calendar, an owner's card, a list), and only `return` travels — the
+      // rest of a new record's address is the pre-fill it has now been saved
+      // with.
+      const created = this.isNew() ? String(r.data?.[this.m().pk] ?? '') : '';
+      if (created) {
+        const back = this.query().get('return');
+        await this.router.navigate(['/records', table, created], { queryParams: back ? { return: back } : {} });
+        // At the card's top. The form just left was every section open and as
+        // tall as the record is long, the card it lands on is folded and short,
+        // and a pushState keeps the scroll it had — so without this the reader
+        // is put down somewhere near its foot.
+        window.scrollTo({ top: 0 });
+      } else {
+        this.router.navigateByUrl(this.returnUrl());
+      }
     } catch (e) {
       this.errors.set(apiErrors(e));
       window.scrollTo({ top: 0, behavior: 'smooth' });

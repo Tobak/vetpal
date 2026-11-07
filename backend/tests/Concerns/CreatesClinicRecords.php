@@ -75,11 +75,21 @@ trait CreatesClinicRecords
      */
     protected function portal(?PortalUser $owner = null): static
     {
+        // The account **first**, and the session stamped after it. The factory
+        // writes password_set_at = now(), EnsurePortalSession compares the two
+        // to the second, and a chain stamping the session in its own arguments
+        // took that moment before the row existed: the two now()s straddling a
+        // second boundary made the session older than the password it was made
+        // with, and the request answered 401 «Your password was changed».
+        // About one whole-suite run in a thousand, and never reproducible on
+        // its own.
+        $owner ??= $this->portalUser();
+
         // From the app's own origin, or Sanctum starts no session at all for an API
         // request — and the portal's session is where the moment it began is kept.
         return $this->withHeaders(['Referer' => 'http://localhost/'])
             ->withSession([PortalAuthService::SINCE => now()->format('Y-m-d H:i:s')])
-            ->actingAs($owner ?? $this->portalUser(), 'portal');
+            ->actingAs($owner, 'portal');
     }
 
     /** API requests as someone else — a colleague of the clinic, or another clinic. */

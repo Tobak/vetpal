@@ -194,6 +194,26 @@ export class RecordTable {
       this.queryKey();
       untracked(() => this.reload());
     });
+    // Nearly everything a list draws is translated in the browser — the column
+    // titles, the enum pills, «Σχετικά» — so a change of language follows by
+    // itself. One thing does not: a `described` table's display column is said
+    // by the **server**, in the language of whoever asked, out of what the row
+    // still links to (the books' entries: «Επίσκεψη 2026-11-03 — Λούνα»,
+    // «Appointment …», «Appuntamento …»). Those rows are the other language's
+    // answer and have to be asked for again, or an English reader goes on
+    // reading Greek until the page is loaded over. The same shape as the open
+    // card's and the dropdown caches' (core/meta.ts, pages/edit-page.ts), and
+    // in the background, since the rows are on screen: a list already drawn is
+    // never covered by the loading screen.
+    let shown = this.i18n.lang();
+    effect(() => {
+      const lang = this.i18n.lang();
+      if (lang === shown) return;
+      shown = lang;
+      untracked(() => {
+        if (this.meta.table(this.table())?.described) this.reload();
+      });
+    });
     this.watchConfirmation();
   }
 

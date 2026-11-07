@@ -808,10 +808,18 @@ th.sorted > a { color: var(--fg); }
 .mc-swatch-out { background: var(--brand-orange); }
 /* Adding a billed line on a visit's or an appointment's card. */
 .charge-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; align-items: center; }
-.charges-bill { padding-top: .8rem; border-top: 1px solid var(--line); }
-.charges-bill a { display: inline-block; margin-top: .2rem; }
+/* The bill block's rule belongs to where it sits, not to the block: under a
+   visit's charge lines it is cut off from them, on a delivery's card it is the
+   only thing in the card and a line under the heading would say nothing. */
+.charges .bill-block { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.bill-block a { display: inline-block; margin-top: .2rem; }
+/* Taking a payment against that bill, on the same card: the day, the sum, how. */
+.payment-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; align-items: center; }
 @media (min-width: 768px) {
   .charge-row { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.6fr) 5rem 7rem 5rem auto; gap: .5rem; }
+  /* Each box the width of what goes in it — a day, a sum, a word — and the row
+     stops there rather than stretching the method box across the card. */
+  .payment-row { grid-template-columns: 11rem 8rem 12rem auto; gap: .5rem; justify-content: start; }
 }
 /* Debtors: the names get the room, the money columns only what they need. */
 .debtors .c-who { width: 28%; }

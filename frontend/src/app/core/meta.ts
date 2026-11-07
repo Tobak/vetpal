@@ -87,6 +87,16 @@ export interface TableMeta {
    * one either.
    */
   related?: boolean;
+  /**
+   * Its display column is **said by the server**, in the language of whoever
+   * asked, out of what the row still links to (the books' entries: «Επίσκεψη
+   * 2026-11-03 — Λούνα», «Appointment …», «Appuntamento …»). Everything else
+   * a list draws is translated in the browser and follows a change of
+   * language by itself; this does not, so a list of such a table reads itself
+   * again when the language changes. The Registry's `describer`, which is a
+   * class name and stays on the server — this is only the fact of it.
+   */
+  described?: boolean;
   /** Only records with this status and a `future` time still ahead can be deleted. */
   deletable?: { status: string; future: string; message: string };
   /**
