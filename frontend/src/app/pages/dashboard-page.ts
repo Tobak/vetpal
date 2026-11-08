@@ -32,7 +32,8 @@ interface Dashboard {
    * channel would add for the owners it can't reach.
    */
   notify: {
-    date: string; until: string; days: number;
+    /** `appointments_until` is the last day of appointments it reaches, `until` the last day of reminders: two windows of different lengths. */
+    date: string; appointments_until: string; until: string; days: number;
     sms: { messages: number; fallback: number };
     email: { messages: number; fallback: number };
   };
@@ -133,8 +134,8 @@ type Channel = 'sms' | 'email';
           </div>
         }
       </div>
-      <!-- Telling everyone at once, about both lists below: the day's appointments
-           and the reminders of the days ahead. The buttons say how many messages
+      <!-- Telling everyone at once, about both lists below: the appointments of
+           the day and the next, and the reminders of the days ahead. The buttons say how many messages
            that is before they are pressed, and the box adds the owners that
            channel can't reach through the other one, number and all. -->
       <div class="card card-body mb-4">
@@ -485,8 +486,8 @@ export class DashboardPage {
   /** The same sentence over the buttons and in the question they ask. */
   protected caption = computed(() => {
     const said = this.i18n.t(
-      'One message per owner who hasn’t been told yet: the appointments of %s, and the reminders due up to %s.',
-      this.data()?.notify.date ?? '', this.data()?.notify.until ?? '');
+      'One message per owner who hasn’t been told yet: the appointments from %s to %s, and the reminders due up to %s.',
+      this.data()?.notify.date ?? '', this.data()?.notify.appointments_until ?? '', this.data()?.notify.until ?? '');
 
     // Filtered to one doctor, the buttons send only theirs: say so, since they say how many.
     return this.vetName() ? `${said} ${this.i18n.t('Only for %s.', this.vetName())}` : said;

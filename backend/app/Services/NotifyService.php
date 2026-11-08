@@ -59,11 +59,23 @@ class NotifyService
 
     /**
      * How far a day's sending reaches into the reminders: that day and the
-     * four after it — the appointments are that one day's only, since an
-     * owner is reminded of an appointment the day it happens, while a
-     * reminder is a thing to book, which wants a few days' notice.
+     * four after it — a reminder is a thing to book, which wants a few days'
+     * notice.
      */
     public const DAYS = 5;
+
+    /**
+     * And how far it reaches into the appointments: that day and the next.
+     * An owner told on the morning of it can do nothing with the message —
+     * the one thing a reminder is for, "I can't come, can we move it?", needs
+     * the day in hand if the hour is to be given to somebody else — and the
+     * later in the day the button is pressed the fewer of that day's are left
+     * to tell at all, the hours already gone falling away by themselves
+     * (App\Support\Notifiable). It costs no extra messages: the stamps are
+     * the row's own, so an appointment told today is simply no longer pending
+     * tomorrow, and each one still goes out exactly once.
+     */
+    public const APPOINTMENT_DAYS = 2;
 
     public function __construct(private NotifyRepository $rows, private SmsService $sms) {}
 
@@ -340,7 +352,10 @@ class NotifyService
      * is pressed. With $vetId only that vet's, as the dashboard filtered to
      * one doctor shows and sends only theirs.
      *
-     * @return array{date: string, until: string, days: int, sms: array{messages: int, fallback: int}, email: array{messages: int, fallback: int}}
+     * The two windows are said separately — `appointments_until` and `until`
+     * — because they are different lengths and the card names both.
+     *
+     * @return array{date: string, appointments_until: string, until: string, days: int, sms: array{messages: int, fallback: int}, email: array{messages: int, fallback: int}}
      */
     public function pending(string $date = '', ?string $vetId = null): array
     {
@@ -354,14 +369,15 @@ class NotifyService
             $counts[$channel] = ['messages' => $alone, 'fallback' => $both - $alone];
         }
 
-        return ['date' => $day, 'until' => self::until($day), 'days' => self::DAYS, ...$counts];
+        return ['date' => $day, 'appointments_until' => self::until($day, self::APPOINTMENT_DAYS),
+            'until' => self::until($day, self::DAYS), 'days' => self::DAYS, ...$counts];
     }
 
     /**
      * Tell every owner who hasn't been told yet: about the appointments of
-     * $date, and about the reminders due from that day to four days later —
-     * through $channel, and through the other one for the owners $channel
-     * can't reach, when $fallback is on.
+     * $date and the day after it, and about the reminders due from that day
+     * to four days later — through $channel, and through the other one for
+     * the owners $channel can't reach, when $fallback is on.
      *
      * Each message is paid for and marked on its own, exactly as a single one
      * is (send()), so what has gone out stands whatever happens to the rest:
@@ -433,17 +449,20 @@ class NotifyService
     }
 
     /**
-     * Everything a day's sending looks at: that day's appointments — the
-     * hours of it already gone fall away on their own (Notifiable) — and the
-     * occurrences due from it to four days later. Each row carries what it is
-     * about, so it can be marked once it has gone.
+     * Everything a day's sending looks at: the appointments of that day and
+     * the next — the hours of it already gone fall away on their own
+     * (Notifiable) — and the occurrences due from it to four days later. Each
+     * row carries what it is about, so it can be marked once it has gone.
      *
      * @return array<int, object>
      */
     private function dueFrom(string $day, ?string $vetId = null): array
     {
         $rows = [];
-        $windows = [['appointment', "$day 00:00:00", "$day 23:59:59"], ['notification', $day, self::until($day)]];
+        $windows = [
+            ['appointment', "$day 00:00:00", self::until($day, self::APPOINTMENT_DAYS).' 23:59:59'],
+            ['notification', $day, self::until($day, self::DAYS)],
+        ];
         foreach ($windows as [$about, $from, $to]) {
             foreach ($this->rows->due($about, $from, $to, $vetId) as $row) {
                 $row->about = $about;
@@ -454,10 +473,10 @@ class NotifyService
         return $rows;
     }
 
-    /** The last day of reminders a day's sending reaches. */
-    private static function until(string $day): string
+    /** The last day a window of $days reaches, counting $day as the first of them. */
+    private static function until(string $day, int $days): string
     {
-        return CarbonImmutable::parse($day)->addDays(self::DAYS - 1)->format('Y-m-d');
+        return CarbonImmutable::parse($day)->addDays($days - 1)->format('Y-m-d');
     }
 
     /** The day asked for, or today when it is missing or not a date — as the dashboard reads it. */

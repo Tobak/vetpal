@@ -21,8 +21,8 @@ use Illuminate\Http\Request;
  *
  * And a whole day at once, from the dashboard's two buttons:
  *   POST /notify/all/{sms|email}  {date, fallback}
- * everyone not yet told about that day's appointments and the reminders due
- * over the five days from it; `fallback` also writes to the owners that
+ * everyone not yet told about the appointments of that day and the next and
+ * the reminders due over the five days from it; `fallback` also writes to the owners that
  * channel can't reach, through the other one. How many that would be is in
  * the dashboard's own payload (`notify`), so the buttons say it beforehand.
  *

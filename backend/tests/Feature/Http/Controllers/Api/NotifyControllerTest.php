@@ -515,6 +515,17 @@ class NotifyControllerTest extends TestCase
         return $this->create('patients', ['owner_id' => $owner, 'name' => "Ζώο $name", 'species_id' => $this->speciesId('Dog')])->patient_id;
     }
 
+    /**
+     * setUp's appointment is tomorrow's, which a day's sending now reaches
+     * (App\Services\NotifyService::APPOINTMENT_DAYS). Out of the way where a
+     * test counts the owners it made itself; the window is pinned on its own
+     * in test_a_whole_days_messages_go_out_at_once.
+     */
+    private function dropTomorrows(): void
+    {
+        Tenant::table('appointments')->where('appointment_id', $this->appointment)->delete();
+    }
+
     /** Morning, so the day's own appointments are still ahead of us whenever the suite is run. */
     private function thisMorning(): string
     {
@@ -535,15 +546,20 @@ class NotifyControllerTest extends TestCase
     }
 
     /**
-     * A whole day at once: everyone not told yet about that day's appointments
-     * and about the reminders due over the five days from it — counted on the
-     * dashboard before a button is pressed, and sent by the same rules.
+     * A whole day at once: everyone not told yet about the appointments of
+     * that day and the next, and about the reminders due over the five days
+     * from it — counted on the dashboard before a button is pressed, and sent
+     * by the same rules.
+     *
+     * Tomorrow's go out today on purpose (NotifyService::APPOINTMENT_DAYS):
+     * an owner told on the morning of their appointment has no time left to
+     * move it. The day after tomorrow's is the boundary and stays untouched.
      */
     public function test_a_whole_days_messages_go_out_at_once(): void
     {
         $today = $this->thisMorning();
         $this->buySms(100);
-        // Two of today's (the one from setUp is tomorrow's), and one two days off.
+        // Two of today's, beside the one from setUp, which is tomorrow's and inside the window.
         foreach (['09:00:00', '11:00:00'] as $time) {
             $this->create('appointments', ['patient_id' => $this->patient->patient_id,
                 'start_time' => "$today $time", 'status' => 'scheduled']);
@@ -559,38 +575,67 @@ class NotifyControllerTest extends TestCase
         $this->api()->postJson('/api/records/reminders', ['patient_id' => $this->patient->patient_id,
             'title' => 'Αποπαρασίτωση', 'start_date' => now()->addDays(5)->format('Y-m-d')])->assertCreated();
 
-        // Two appointments and one reminder, and this owner is reachable either way.
-        $this->assertSame(['date' => $today, 'until' => now()->addDays(4)->format('Y-m-d'), 'days' => 5,
-            'sms' => ['messages' => 3, 'fallback' => 0], 'email' => ['messages' => 3, 'fallback' => 0]], $this->pending($today));
+        // Three appointments — two of today's and tomorrow's — and one reminder,
+        // and this owner is reachable either way.
+        $this->assertSame(['date' => $today, 'appointments_until' => now()->addDay()->format('Y-m-d'),
+            'until' => now()->addDays(4)->format('Y-m-d'), 'days' => 5,
+            'sms' => ['messages' => 4, 'fallback' => 0], 'email' => ['messages' => 4, 'fallback' => 0]], $this->pending($today));
 
         $this->sendAll('sms', ['date' => $today])->assertOk()
-            ->assertJsonPath('message', 'SMS sent: 3. 97 SMS left.')
-            ->assertJsonPath('sms', 3)->assertJsonPath('email', 0)->assertJsonPath('unpaid', 0);
-        $this->assertSame(3, (int) $this->user->fresh()->sms_used);
+            ->assertJsonPath('message', 'SMS sent: 4. 96 SMS left.')
+            ->assertJsonPath('sms', 4)->assertJsonPath('email', 0)->assertJsonPath('unpaid', 0);
+        $this->assertSame(4, (int) $this->user->fresh()->sms_used);
+        // Tomorrow's owner was told today, which is the point of the second day.
+        $this->assertNotNull($this->stamp('sms_sent_at'));
 
         // Nobody is written to twice: the same button again has nothing to send.
         $this->assertSame(['messages' => 0, 'fallback' => 0], $this->pending($today)['sms']);
         $this->sendAll('sms', ['date' => $today])->assertOk()
             ->assertJsonPath('message', 'Nothing to send: every owner has already been told.')
             ->assertJsonPath('sms', 0);
-        $this->assertSame(3, (int) $this->user->fresh()->sms_used);
+        $this->assertSame(4, (int) $this->user->fresh()->sms_used);
 
         // Email is its own channel, and costs nothing.
-        $this->assertSame(['messages' => 3, 'fallback' => 0], $this->pending($today)['email']);
+        $this->assertSame(['messages' => 4, 'fallback' => 0], $this->pending($today)['email']);
         $this->sendAll('email', ['date' => $today])->assertOk()
-            ->assertJsonPath('message', 'Emails sent: 3.')
-            ->assertJsonPath('email', 3)->assertJsonPath('sms_left', null);
-        $this->assertSame(3, (int) $this->user->fresh()->sms_used);
+            ->assertJsonPath('message', 'Emails sent: 4.')
+            ->assertJsonPath('email', 4)->assertJsonPath('sms_left', null);
+        $this->assertSame(4, (int) $this->user->fresh()->sms_used);
 
-        // What the day doesn't cover is untouched: another day's appointments,
-        // the cancelled one, and the reminder a day past the five.
-        foreach ([$later, $cancelled, $this->appointment] as $untouched) {
+        // What the two days don't cover is untouched: the day after tomorrow's
+        // appointment, the cancelled one, and the reminder a day past the five.
+        foreach ([$later, $cancelled] as $untouched) {
             $this->assertSame([null, null], [
                 Tenant::table('appointments')->where('appointment_id', $untouched)->value('sms_sent_at'),
                 Tenant::table('appointments')->where('appointment_id', $untouched)->value('email_sent_at'),
             ]);
         }
         $this->assertNull(Tenant::table('notifications')->where('due_date', now()->addDays(5)->format('Y-m-d'))->value('sms_sent_at'));
+    }
+
+    /**
+     * The two days overlap — today's sending reaches tomorrow, and tomorrow's
+     * reaches tomorrow again — and the stamp is the whole of what keeps an
+     * owner from hearing about the same appointment twice: it is the row's
+     * own, so one told from today is simply no longer pending from tomorrow,
+     * and the clinic is charged for one message and not two.
+     */
+    public function test_an_appointment_told_a_day_early_is_not_told_again_the_next_day(): void
+    {
+        $today = $this->thisMorning();
+        $this->buySms(100);
+
+        // Today's button reaches tomorrow's appointment: one message, one SMS.
+        $this->sendAll('sms', ['date' => $today])->assertOk()->assertJsonPath('sms', 1);
+        $told = $this->stamp('sms_sent_at');
+        $this->assertNotNull($told);
+        $this->assertSame(1, (int) $this->user->fresh()->sms_used);
+
+        // Tomorrow's own button then has nothing to send about it, and the stamp
+        // stands as it was: the owner heard once, and paid for once.
+        $this->assertSame(['messages' => 0, 'fallback' => 0], $this->pending($this->day)['sms']);
+        $this->sendAll('sms', ['date' => $this->day])->assertOk()->assertJsonPath('sms', 0);
+        $this->assertSame([$told, 1], [$this->stamp('sms_sent_at'), (int) $this->user->fresh()->sms_used]);
     }
 
     /**
@@ -602,6 +647,7 @@ class NotifyControllerTest extends TestCase
     public function test_a_days_sending_follows_the_dashboards_vet_filter(): void
     {
         $today = $this->thisMorning();
+        $this->dropTomorrows();
         $this->buySms(100);
         $mine = $this->create('veterinarians', ['name' => 'Σοφία Νικολάου', 'status' => 'active'])->veterinarian_id;
         $theirs = $this->create('veterinarians', ['name' => 'Στέλιος Βλάχος', 'status' => 'active'])->veterinarian_id;
@@ -635,6 +681,7 @@ class NotifyControllerTest extends TestCase
     public function test_nothing_is_emailed_to_an_address_the_owner_has_not_confirmed(): void
     {
         $this->travelTo(now()->startOfDay()->addHours(8));
+        $this->dropTomorrows();
         $today = now()->format('Y-m-d');
         $patient = $this->owner('Ανεπιβεβαίωτο', '2109876543', 'new@example.com');
         $appointment = $this->create('appointments', ['patient_id' => $patient,
@@ -675,6 +722,7 @@ class NotifyControllerTest extends TestCase
     public function test_the_other_channel_steps_in_for_owners_this_one_cant_reach(): void
     {
         $today = $this->thisMorning();
+        $this->dropTomorrows();
         $this->buySms(100);
         // Three owners: a mobile only, an email only (a landline is not textable), and neither.
         $byPhone = $this->owner('Κινητό', '6941234567', null);
@@ -683,7 +731,7 @@ class NotifyControllerTest extends TestCase
         foreach ([$byPhone, $byEmail, $neither] as $patient) {
             $this->create('appointments', ['patient_id' => $patient, 'start_time' => "$today 15:00:00", 'status' => 'scheduled']);
         }
-        // The one from setUp is tomorrow's, so today's are these three alone.
+        // These three owners and nobody else's.
         $this->assertSame(['sms' => ['messages' => 1, 'fallback' => 1], 'email' => ['messages' => 1, 'fallback' => 1]],
             array_intersect_key($this->pending($today), ['sms' => 1, 'email' => 1]));
 
@@ -712,6 +760,7 @@ class NotifyControllerTest extends TestCase
     public function test_what_cant_be_paid_for_is_left_unsent_and_said_so(): void
     {
         $today = $this->thisMorning();
+        $this->dropTomorrows();
         foreach (['Α', 'Β', 'Γ'] as $name) {
             $this->create('appointments', ['patient_id' => $this->owner($name, '6941234567', null),
                 'start_time' => "$today 16:00:00", 'status' => 'scheduled']);
@@ -830,6 +879,7 @@ class NotifyControllerTest extends TestCase
     public function test_a_days_emails_that_fail_are_counted_and_the_rest_still_go(): void
     {
         $today = $this->thisMorning();
+        $this->dropTomorrows(); // two messages, so two expectations on the mailer below
         $this->create('appointments', ['patient_id' => $this->patient->patient_id,
             'start_time' => "$today 09:00:00", 'status' => 'scheduled']);
         $this->create('appointments', ['patient_id' => $this->patient->patient_id,

@@ -738,7 +738,7 @@ export const LANG_ES: Record<string, string> = {
   "Tell the owners": "Avisar a los propietarios",
   "Every owner due has been told.": "Ya se ha avisado a todos los propietarios.",
   "Tell the owner": "Avisar al propietario",
-  "One message per owner who hasn’t been told yet: the appointments of %s, and the reminders due up to %s.": "Un mensaje por cada propietario al que aún no se ha avisado: las citas del %s y los recordatorios hasta el %s.",
+  "One message per owner who hasn’t been told yet: the appointments from %s to %s, and the reminders due up to %s.": "Un mensaje por cada propietario al que aún no se ha avisado: las citas del %s al %s y los recordatorios hasta el %s.",
   "Write the other way to an owner this one can’t reach (no mobile number, or no email).": "Escribir del otro modo al propietario al que este no llega (sin móvil o sin email).",
   "Send %d SMS": "Enviar %d SMS",
   "Send %d emails": "Enviar %d correos",
