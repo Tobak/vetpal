@@ -8,9 +8,11 @@ use App\Repositories\NotificationRepository;
 use App\Support\Tenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Mail\PendingMail;
 use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
 use RuntimeException;
@@ -838,7 +840,7 @@ class NotifyControllerTest extends TestCase
 
         // Deleting it writes to them again, about the appointment being off.
         $this->api()->deleteJson("/api/records/appointments/{$this->appointment}?notify=email")->assertOk()
-            ->assertJsonPath('sent', ['email'])->assertJsonPath('failed', false);
+            ->assertJsonPath('sent', ['email'])->assertJsonPath('failed', []);
         Mail::assertSent(OwnerNotice::class, fn (OwnerNotice $mail) => $mail->kind === 'called_off');
         Mail::assertSentCount(2);
     }
@@ -884,6 +886,109 @@ class NotifyControllerTest extends TestCase
         $this->assertSame(0, (int) $this->user->fresh()->sms_used);
     }
 
+    /** An account with the provider, so the SMS really leaves (faked: no test of ours calls out). */
+    private function withProvider(mixed $answer = '54062490 UR:waters'): void
+    {
+        config(['sms.username' => 'waters', 'sms.password' => 'secret', 'sms.url' => 'https://sms1.greeksms.gr/',
+            'sms.sender' => ['id' => 'VetPal', 'type' => 5], 'sms.to' => ['number' => null]]);
+        Http::fake(['sms1.greeksms.gr/*' => is_string($answer) ? Http::response($answer) : $answer]);
+    }
+
+    /** The message of a faked request, as the provider reads it. */
+    private function textSent(Request $request): string
+    {
+        preg_match('/(?:^|&)message=([^&]*)/', $request->body(), $found);
+
+        return urldecode($found[1] ?? '');
+    }
+
+    /**
+     * The SMS is a real one: to the owner's own mobile as the provider wants
+     * it written, naming the clinic, the pet, the day and the hour, and in
+     * the clinic's language.
+     */
+    public function test_the_sms_really_goes_to_the_provider(): void
+    {
+        $this->withProvider();
+        $this->buySms(100);
+
+        $this->notify('sms', ['about' => 'appointment', 'id' => $this->appointment])->assertOk()
+            ->assertJsonPath('sms_left', 99);
+        $this->assertNotNull($this->stamp('sms_sent_at'));
+
+        Http::assertSent(function (Request $request) {
+            $this->assertStringContainsString('numbers=306900000001', $request->body());
+            $text = $this->textSent($request);
+            $this->assertStringContainsString($this->user->name.': appointment for Λούνα on ', $text);
+            $this->assertStringContainsString(' at 09:00.', $text);
+            $this->assertStringContainsString('Reason: Εμβόλιο', $text);
+
+            return true;
+        });
+        Http::assertSentCount(1);
+    }
+
+    /**
+     * A message that didn't go is not a tick, and not a message the clinic
+     * has paid for: the provider refusing it leaves the row unmarked, gives
+     * the message back, and says so — the button can be pressed again.
+     */
+    public function test_an_sms_the_provider_refuses_is_not_marked_and_is_given_back(): void
+    {
+        $this->withProvider('Error:5'); // our own credit with the provider has run out
+        $this->buySms(100);
+
+        $this->notify('sms', ['about' => 'appointment', 'id' => $this->appointment])->assertUnprocessable()
+            ->assertJsonPath('message', 'The SMS could not be sent. Please try again.');
+
+        $this->assertNull($this->stamp('sms_sent_at'));
+        $this->assertSame([100, 0], [(int) $this->user->fresh()->sms_credits, (int) $this->user->fresh()->sms_used]);
+    }
+
+    /**
+     * And the owner is told the appointment is off by SMS as well — or isn't,
+     * the delete standing either way: the record is gone by then, so a
+     * refusal is reported rather than thrown, and the message is given back.
+     */
+    public function test_a_deleted_appointment_is_told_of_by_sms_or_says_it_was_not(): void
+    {
+        // The first message is taken — the owner has to have been told before one
+        // can be offered that it is off — and the one about it being off refused.
+        $this->withProvider(Http::sequence()->push('54062490 UR:waters')->push('Error:7'));
+        $this->buySms(100);
+        $this->notify('sms', ['about' => 'appointment', 'id' => $this->appointment])->assertOk();
+
+        $this->api()->deleteJson("/api/records/appointments/{$this->appointment}?notify=sms")->assertOk()
+            ->assertJsonPath('sent', [])->assertJsonPath('failed', ['sms'])
+            ->assertJsonPath('message', 'Appointment deleted. The SMS could not be sent. Please try again.');
+        // Deleted all the same, and the refused message given back: one sent in all.
+        $this->assertSame(1, (int) $this->user->fresh()->sms_used);
+        $this->assertSame(0, Tenant::table('appointments')->count());
+    }
+
+    /**
+     * A day's sending counts the SMS that didn't go, gives them back and
+     * writes to the rest, exactly as it does for the emails.
+     */
+    public function test_a_days_sms_that_fail_are_counted_and_given_back(): void
+    {
+        $today = $this->thisMorning();
+        $this->buySms(100);
+        $this->create('appointments', ['patient_id' => $this->patient->patient_id,
+            'start_time' => "$today 09:00:00", 'status' => 'scheduled']);
+        $this->create('appointments', ['patient_id' => $this->patient->patient_id,
+            'start_time' => "$today 10:00:00", 'status' => 'scheduled']);
+        // The first is refused and the second taken.
+        $this->withProvider(Http::sequence()->push('Error:7')->push('54062490 UR:waters'));
+
+        $this->sendAll('sms', ['date' => $today])->assertOk()
+            ->assertJsonPath('sms', 1)->assertJsonPath('failed.sms', 1)
+            ->assertJsonPath('message', 'SMS sent: 1. 99 SMS left. SMS not sent: 1.');
+
+        $this->assertSame(1, Tenant::table('appointments')->whereNotNull('sms_sent_at')->count());
+        $this->assertSame(1, (int) $this->user->fresh()->sms_used); // the refused one was given back
+    }
+
     /** A day's sending counts the ones that didn't go, and writes to the rest. */
     public function test_a_days_emails_that_fail_are_counted_and_the_rest_still_go(): void
     {
@@ -900,7 +1005,7 @@ class NotifyControllerTest extends TestCase
         Mail::shouldReceive('to')->once()->andReturnUsing(fn (string $to) => (new PendingMail($mailer))->to($to));
 
         $this->sendAll('email', ['date' => $today])->assertOk()
-            ->assertJsonPath('email', 1)->assertJsonPath('failed', 1)
+            ->assertJsonPath('email', 1)->assertJsonPath('failed.email', 1)
             ->assertJsonPath('message', 'Emails sent: 1. Emails not sent: 1.');
         $this->assertSame(1, Tenant::table('appointments')->whereNotNull('email_sent_at')->count());
     }

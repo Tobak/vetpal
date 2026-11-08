@@ -132,16 +132,30 @@ final class Notifiable
     /** An owner with a Greek or Cypriot mobile number can be texted. */
     public static function bySms(?string $phone): bool
     {
-        // Digits only, and a dialling prefix is not part of the number: a clinic
+        return self::smsNumber($phone) !== null;
+    }
+
+    /**
+     * The same mobile as the provider wants it written: digits only, with the
+     * country code in front and no plus and no zeroes before it
+     * (App\Services\SmsGateway, httpgreeksms.pdf §3,2) — «306973382676» for a
+     * number a clinic may have typed as 6973382676, +30 697 338 2676 or
+     * 0030-6973382676. Null for anything an SMS cannot reach, which is what
+     * bySms() is: the rule and the way it is written are one thing, so a
+     * number that passes the rule can always be addressed.
+     */
+    public static function smsNumber(?string $phone): ?string
+    {
+        // A dialling prefix is not part of the number: a clinic
         // writes the same mobile as 69…, +30 69…, 0030 69… or 00357 9….
         $digits = preg_replace('/^00/', '', preg_replace('/\D+/', '', (string) $phone) ?? '') ?? '';
         foreach (self::MOBILES as [$code, $local]) {
             $number = str_starts_with($digits, $code) ? substr($digits, mb_strlen($code)) : $digits;
             if (preg_match($local, $number) === 1) {
-                return true;
+                return $code.$number;
             }
         }
 
-        return false;
+        return null;
     }
 }

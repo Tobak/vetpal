@@ -28,12 +28,17 @@ use App\Repositories\SmsRepository;
  * it always did — which is how App\Services\BillingService still tells a
  * package the clinic bought from one we gave it.
  *
- * No provider is connected yet (plans.txt, «SMS: δεν υπάρχει συνδεδεμένος
- * πάροχος») and nothing is really charged. A message about to go out takes one
- * off the clinic's own through spendOne(), which is what the buttons on the
- * calendar and the dashboard do (App\Services\NotifyService); spend() below
- * is the only place a sent message is ever counted: in the row itself, never
- * past what the account has left.
+ * A message about to go out takes one off the clinic's own through spendOne(),
+ * which is what the buttons on the calendar and the dashboard do
+ * (App\Services\NotifyService); spend() below is the only place a sent
+ * message is ever counted: in the row itself, never past what the account has
+ * left. It is counted **before** the message is handed to the provider, so
+ * one the clinic cannot pay for is never sent — and giveBack() is the other
+ * half of that order, for the message the provider then refuses.
+ *
+ * Nothing is really charged for a package: no money changes hands anywhere in
+ * VetPal. The messages themselves do go out (App\Services\SmsGateway), while
+ * there is a provider configured to take them.
  */
 class SmsService
 {
@@ -166,8 +171,8 @@ class SmsService
     /**
      * Take one off what the clinic has, for a message that is about to go out,
      * and say how many are left. Nothing is sent here: the caller
-     * (App\Services\NotifyService) is what tells the owner — or would, once
-     * there is a provider.
+     * (App\Services\NotifyService) is what tells the owner, through
+     * App\Services\SmsGateway.
      *
      * @throws RecordException 422 when the clinic has none left to send
      */
@@ -193,5 +198,21 @@ class SmsService
     public function spend(int $userId, int $count = 1): bool
     {
         return $count >= 1 && $this->sms->spend($userId, $count);
+    }
+
+    /**
+     * Give $count back, for a message that was counted and then refused by
+     * the provider (App\Services\SmsGateway): the clinic pays for messages
+     * that went, and one that never left did not go. The order is what makes
+     * this the smaller of two wrongs — a message is counted before it is
+     * handed over, so that nothing is ever sent that the clinic cannot pay
+     * for, and the rare refusal afterwards is put right here.
+     *
+     * False where there was nothing to give back, which nothing acts on: the
+     * message has already failed and the clinic is being told so.
+     */
+    public function giveBack(int $userId, int $count = 1): bool
+    {
+        return $count >= 1 && $this->sms->giveBack($userId, $count);
     }
 }

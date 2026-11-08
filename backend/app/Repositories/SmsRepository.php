@@ -16,8 +16,10 @@ use Illuminate\Support\Facades\DB;
  * holding. The counters are read back afterwards to say what they came to.
  *
  * Neither is ever written outside this class (they are not mass assignable,
- * App\Models\User::$fillable), and sms_used is only ever counted forward: what
- * an account has sent is what happened.
+ * App\Models\User::$fillable). sms_used counts forward for everything that
+ * happens: the one thing that takes it back is giveBack(), for a message the
+ * provider refused after it had been counted — which is not a message the
+ * account has sent.
  */
 class SmsRepository
 {
@@ -47,6 +49,26 @@ class SmsRepository
         // columns are unsigned, and a subtraction that came out below zero
         // would be an error rather than a "no".
         return DB::update('UPDATE users SET sms_used = sms_used + ? WHERE id = ? AND sms_used + ? <= sms_credits',
+            [$count, $userId, $count]) === 1;
+    }
+
+    /**
+     * Take $count back off what the account has sent, but only while it has
+     * sent that many: the one place a counter here ever goes backwards, and
+     * it is there for the one thing that can happen between taking the
+     * message and sending it — the provider refusing it
+     * (App\Services\SmsGateway). A message that never left is not a message
+     * the clinic has sent, and it must not be one it has paid for.
+     *
+     * It keeps the rule that matters all the same: one statement, counting
+     * from the value in the row, so two of them at the same moment cannot
+     * read the same number. Returns whether it was taken back.
+     */
+    public function giveBack(int $userId, int $count): bool
+    {
+        // sms_used >= ?, not sms_used - ? >= 0: the column is unsigned, and a
+        // subtraction that came out below zero would be an error rather than a "no".
+        return DB::update('UPDATE users SET sms_used = sms_used - ? WHERE id = ? AND sms_used >= ?',
             [$count, $userId, $count]) === 1;
     }
 

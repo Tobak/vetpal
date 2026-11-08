@@ -37,6 +37,20 @@ class SmsRepositoryTest extends TestCase
         $this->assertSame([500, 1000000, 7], $q[1]['bindings']);
     }
 
+    /**
+     * A message the provider refused is given back the same way it was taken:
+     * one statement counting from the row, only while the account has sent
+     * that many, and the test is `sms_used >= ?` rather than a subtraction,
+     * the column being unsigned.
+     */
+    public function test_a_refused_message_is_given_back_in_the_row_itself(): void
+    {
+        $q = $this->captureQueries(fn () => (new SmsRepository)->giveBack(7, 1));
+
+        $this->assertSame('UPDATE users SET sms_used = sms_used - ? WHERE id = ? AND sms_used >= ?', $q[0]['query']);
+        $this->assertSame([1, 7, 1], $q[0]['bindings']);
+    }
+
     public function test_the_counters_are_read_back_from_the_row(): void
     {
         $q = $this->captureQueries(fn () => (new SmsRepository)->counts(7));

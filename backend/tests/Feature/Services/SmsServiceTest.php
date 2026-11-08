@@ -108,6 +108,32 @@ class SmsServiceTest extends TestCase
         $this->assertSame([100, 100], $this->counts($user->id));
     }
 
+    /**
+     * The other half of counting first: a message the provider then refused
+     * is given back, because the clinic pays for the messages that went. It
+     * can never give back more than was sent, so a refusal cannot be made
+     * into credit.
+     */
+    public function test_a_message_the_provider_refused_is_given_back(): void
+    {
+        $user = User::factory()->create();
+        $sms = $this->service();
+        $sms->credit($user->fresh(), null, 10);
+
+        $this->assertTrue($sms->spend($user->id));
+        $this->assertSame([10, 1], $this->counts($user->id));
+
+        $this->assertTrue($sms->giveBack($user->id));
+        $this->assertSame([10, 0], $this->counts($user->id));
+
+        // Nothing has been sent now, so there is nothing to give back — and a
+        // number that is not one message is no instruction at all.
+        $this->assertFalse($sms->giveBack($user->id));
+        $this->assertFalse($sms->giveBack($user->id, 0));
+        $this->assertFalse($sms->giveBack($user->id, -3));
+        $this->assertSame([10, 0], $this->counts($user->id));
+    }
+
     public function test_what_was_sent_is_never_rewritten_by_giving_more_or_taking_some_back(): void
     {
         $user = User::factory()->create();

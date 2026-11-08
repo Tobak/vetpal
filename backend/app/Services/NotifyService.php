@@ -10,6 +10,7 @@ use App\Repositories\NotifyRepository;
 use App\Support\Notifiable;
 use App\Support\OutgoingMail;
 use App\Support\Registry;
+use App\Support\SmsText;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\Mail;
@@ -33,16 +34,24 @@ use Throwable;
  * first place).
  *
  * An SMS is counted against what the clinic has (App\Services\SmsService);
- * email is in every plan and costs nothing (plans.txt). The email really
- * goes out from here (App\Mail\OwnerNotice over SMTP) — the SMS does not yet,
- * there being no provider, so that one is still counted and marked and
- * nothing else; this is where it will be handed over too.
+ * email is in every plan and costs nothing (plans.txt). Both really go out
+ * from here: the email to the clinic's own mail server (App\Mail\OwnerNotice
+ * over SMTP) and the SMS to the provider (App\Services\SmsGateway). Where
+ * there is no provider configured at all, an SMS is counted and the row
+ * marked and nothing leaves — which is what VetPal did before one was
+ * connected, and what it still does in the tests.
  *
- * The order never changes: the message is handed to the mailer **before** the
- * row is marked, so a clinic is never shown a tick for an email that bounced
- * off its own mail server. One that can't be sent is said so plainly — a
- * single one as a 422, a day's worth as a count of what didn't go — and the
- * row stays as it was, ready for the button to be pressed again.
+ * The order never changes: the message is handed over **before** the row is
+ * marked, so a clinic is never shown a tick for an email that bounced off its
+ * own mail server or an SMS the provider would not take. One that can't be
+ * sent is said so plainly — a single one as a 422, a day's worth as a count
+ * of what didn't go — and the row stays as it was, ready for the button to be
+ * pressed again.
+ *
+ * An SMS has one more turn to it, because it costs: it is counted before it
+ * is handed over, so that nothing is ever sent the clinic cannot pay for, and
+ * given back (SmsService::giveBack) when the provider refuses it — a message
+ * that never left is not one the clinic has sent.
  *
  * A whole day's worth goes out at once from the dashboard's two buttons
  * (sendAll), and pending() is what they say they will do before they are
@@ -92,7 +101,11 @@ class NotifyService
      */
     public const APPOINTMENT_DAYS = 2;
 
-    public function __construct(private NotifyRepository $rows, private SmsService $sms) {}
+    public function __construct(
+        private NotifyRepository $rows,
+        private SmsService $sms,
+        private SmsGateway $gateway,
+    ) {}
 
     /**
      * Tell the owner about it through $channel ('sms' | 'email'): one SMS off
@@ -131,6 +144,11 @@ class NotifyService
         // nothing is then marked as told to the owner. The email is handed over
         // first for the same reason — a message that didn't go is not a tick.
         $left = $channel === 'sms' ? $this->sms->spendOne($user) : null;
+        if ($channel === 'sms' && ! $this->text($user, $about, $row)) {
+            // Counted a moment ago for a message the provider would not take.
+            $this->sms->giveBack($user->id);
+            throw new RecordException([__('The SMS could not be sent. Please try again.')]);
+        }
         if ($channel === 'email' && ! $this->deliver($user, $about, $row)) {
             throw new RecordException([__('The email could not be sent. Please try again.')]);
         }
@@ -202,6 +220,37 @@ class NotifyService
 
             return false;
         }
+    }
+
+    /**
+     * Hand one message to the SMS provider: to the owner's own mobile, as the
+     * provider wants it written (App\Support\Notifiable::smsNumber), in the
+     * language the clinic reads and cut to one message
+     * (App\Support\SmsText). False when it did not go — the provider refused
+     * it or could not be reached — and the caller then gives the clinic its
+     * message back and says so; the reason goes to the log, not to the
+     * clinic, which can do nothing with a provider's error number.
+     *
+     * True where there is no provider configured at all, and that is the one
+     * place in VetPal where it is true without anything having gone: the
+     * message is then counted and the row marked, exactly as before a
+     * provider was connected. A clinic whose provider has been taken away
+     * reads no different from one that never had one, which is the honest
+     * answer — the alternative is a button that stops working with an error
+     * nobody can act on.
+     *
+     * $kind is what the message is about: one of NotifyRepository::ABOUT's
+     * keys, or 'called_off' for an appointment that is off.
+     */
+    private function text(User $user, string $kind, object $row): bool
+    {
+        if (! $this->gateway->configured()) {
+            return true;
+        }
+        $to = Notifiable::smsNumber($row->owner_phone ?? null);
+
+        return $to !== null
+            && $this->gateway->send($to, SmsText::of($kind, $row, (string) $user->name, self::language($user)));
     }
 
     /**
@@ -317,9 +366,11 @@ class NotifyService
      * Nothing is refused here: it is off whatever becomes of the message, so a
      * channel that was never on offer is passed over, and an SMS there is
      * nothing left to pay for is reported rather than thrown — the record is
-     * already deleted by then, and a thrown error would claim otherwise.
+     * already deleted by then, and a thrown error would claim otherwise. One
+     * the provider or the mail server would not take is reported the same
+     * way, by naming the channel it didn't go by.
      *
-     * @return array{sent: list<string>, unpaid: bool, failed: bool, sms_left: int|null}
+     * @return array{sent: list<string>, unpaid: bool, failed: list<string>, sms_left: int|null}
      */
     public function calledOff(User $user, ?object $row, mixed $channels): array
     {
@@ -327,7 +378,7 @@ class NotifyService
         $wanted = is_string($channels) ? explode(',', $channels) : [];
         $sent = [];
         $unpaid = false;
-        $failed = false;
+        $failed = [];
         foreach (array_keys(NotifyRepository::CHANNELS) as $channel) {
             if (! $can[$channel] || ! in_array($channel, $wanted, true)) {
                 continue;
@@ -339,9 +390,17 @@ class NotifyService
 
                 continue;
             }
-            // $row is not null here: channels() offers nothing without one.
+            // $row is not null here: channels() offers nothing without one. Each
+            // message is handed over before it is counted as gone, and an SMS the
+            // provider refused is given back, exactly as a single one is.
+            if ($channel === 'sms' && $row !== null && ! $this->text($user, 'called_off', $row)) {
+                $this->sms->giveBack($user->id);
+                $failed[] = $channel;
+
+                continue;
+            }
             if ($channel === 'email' && $row !== null && ! $this->deliver($user, 'called_off', $row)) {
-                $failed = true;
+                $failed[] = $channel;
 
                 continue;
             }
@@ -469,7 +528,7 @@ class NotifyService
      * when the SMS run out the remaining ones are simply left unsent — and
      * said so — rather than the whole thing failing.
      *
-     * @return array{sms: int, email: int, unpaid: int, failed: int, date: string, sms_left: int|null}
+     * @return array{sms: int, email: int, unpaid: int, failed: array{sms: int, email: int}, date: string, sms_left: int|null}
      *
      * @throws RecordException 422 for anything that is not one of our channels
      */
@@ -483,7 +542,7 @@ class NotifyService
         $at = now()->format('Y-m-d H:i:s');
         $sent = ['sms' => 0, 'email' => 0];
         $unpaid = 0;
-        $failed = 0;
+        $failed = ['sms' => 0, 'email' => 0];
         foreach ($this->dueFrom($day, $vetId) as $row) {
             $by = $this->through($row, $channel, $orTheOther);
             if ($by === null) {
@@ -497,11 +556,18 @@ class NotifyService
 
                 continue;
             }
-            // And every email is handed over before it is marked, for the same
-            // reason: one the mail server wouldn't take is counted as not sent,
-            // and the owners after it are still written to.
+            // And every message is handed over before it is marked, for the same
+            // reason: one the provider or the mail server wouldn't take is counted
+            // as not sent — given back, where it was paid for — and the owners
+            // after it are still written to.
+            if ($by === 'sms' && ! $this->text($user, $row->about, $row)) {
+                $this->sms->giveBack($user->id);
+                $failed['sms']++;
+
+                continue;
+            }
             if ($by === 'email' && ! $this->deliver($user, $row->about, $row)) {
-                $failed++;
+                $failed['email']++;
 
                 continue;
             }

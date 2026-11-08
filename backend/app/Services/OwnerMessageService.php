@@ -43,9 +43,10 @@ use Throwable;
  * mark afterwards, so the only thing to report is whether it went. One the
  * mail server refused is said so plainly rather than being counted as sent.
  *
- * Email only. An SMS would be the same shape, but a custom one wants a length
- * the clinic can see as it types and a count against what it has bought, and
- * nothing physically leaves by SMS yet in any case (there is no provider).
+ * Email only. An SMS would be the same shape — one really goes out now
+ * (App\Services\SmsGateway) — but a custom one wants a length the clinic can
+ * see as it types, since 160 characters is one message and the next character
+ * is a second, and a count against what it has bought.
  */
 class OwnerMessageService
 {

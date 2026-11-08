@@ -10,14 +10,15 @@ use Illuminate\Http\Request;
 /**
  * Telling an animal's owner about an appointment or about one occurrence of a
  * reminder, from the calendar and the dashboard:
- *   POST /notify/sms    {about, id}   one SMS off the clinic's own; the row is marked, and nothing else happens
+ *   POST /notify/sms    {about, id}   one SMS off the clinic's own, to the provider; the row is marked
  *   POST /notify/email  {about, id}   an email to the owner (in every plan, nothing counted); the row is marked
  *
  * `about` is 'appointment' or 'notification' and `id` that row's own
  * (A001…, or an occurrence's number). Sending again is allowed on purpose —
  * the stamp is the last time the owner was told — and is what the "Resend"
- * button does. The email really goes out (App\Mail\OwnerNotice); the SMS does
- * not yet, there being no provider. See App\Services\NotifyService.
+ * button does. Both really go out: the email to the clinic's own mail server
+ * (App\Mail\OwnerNotice) and the SMS to the provider
+ * (App\Services\SmsGateway). See App\Services\NotifyService.
  *
  * And a whole day at once, from the dashboard's two buttons:
  *   POST /notify/all/{sms|email}  {date, fallback}
@@ -78,8 +79,11 @@ class NotifyController extends Controller
         } elseif ($sent['sms_left'] !== null) {
             $said[] = __(':count SMS left.', ['count' => $sent['sms_left']]);
         }
-        if ($sent['failed'] > 0) {
-            $said[] = __('Emails not sent: :count.', ['count' => $sent['failed']]);
+        if ($sent['failed']['sms'] > 0) {
+            $said[] = __('SMS not sent: :count.', ['count' => $sent['failed']['sms']]);
+        }
+        if ($sent['failed']['email'] > 0) {
+            $said[] = __('Emails not sent: :count.', ['count' => $sent['failed']['email']]);
         }
 
         return response()->json(['message' => implode(' ', $said), ...$sent]);

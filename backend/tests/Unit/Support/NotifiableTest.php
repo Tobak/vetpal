@@ -56,6 +56,26 @@ class NotifiableTest extends TestCase
         }
     }
 
+    /**
+     * The same rule, written as the provider wants the number: digits, the
+     * country code in front, no plus and no zeroes before it — so anything
+     * bySms() allows can always be addressed, and nothing else has an
+     * address at all.
+     */
+    public function test_a_mobile_is_written_with_its_country_code_for_the_provider(): void
+    {
+        $this->assertSame('306971234567', Notifiable::smsNumber('6971234567'));
+        $this->assertSame('306971234567', Notifiable::smsNumber('+30 697 123 4567'));
+        $this->assertSame('306971234567', Notifiable::smsNumber('0030-697.123.4567'));
+        $this->assertSame('306971234567', Notifiable::smsNumber('306971234567'));
+        $this->assertSame('35799123456', Notifiable::smsNumber('99123456'));
+        $this->assertSame('35799123456', Notifiable::smsNumber('+357 99 123456'));
+
+        foreach (['2109876543', '+44 7700 900123', '691234567', '', null] as $no) {
+            $this->assertNull(Notifiable::smsNumber($no), var_export($no, true));
+        }
+    }
+
     public function test_an_email_needs_an_email(): void
     {
         $this->assertTrue(Notifiable::hasEmail('maria@example.com'));

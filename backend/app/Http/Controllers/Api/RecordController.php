@@ -89,7 +89,10 @@ class RecordController extends Controller
         if ($told['unpaid']) {
             $said[] = __('No SMS left to send. Order a package in your settings.');
         }
-        if ($told['failed']) {
+        if (in_array('sms', $told['failed'], true)) {
+            $said[] = __('The SMS could not be sent. Please try again.');
+        }
+        if (in_array('email', $told['failed'], true)) {
             $said[] = __('The email could not be sent. Please try again.');
         }
 
