@@ -6,6 +6,7 @@ import { I18n } from '../core/i18n';
 import { Section } from '../shared/section';
 import { PortalPetPayload, dayAndTime, daysFromToday, longDate, petPhotoUrl } from './portal-data';
 import { PortalFiles } from './portal-files';
+import { PortalWhen } from './portal-when';
 import { watchPortalPage } from './portal-watch';
 
 /** How the clinic's codes read to an owner, who has never seen them. */
@@ -26,7 +27,7 @@ const SEX: Record<string, string> = { Male: 'Male', Female: 'Female', Unknown: '
  */
 @Component({
   selector: 'app-portal-pet-page',
-  imports: [PortalFiles, RouterLink, Section],
+  imports: [PortalFiles, PortalWhen, RouterLink, Section],
   template: `
     @if (errors().length) {
       <div class="alert alert-danger"><ul class="mb-0">
@@ -77,7 +78,7 @@ const SEX: Record<string, string> = { Male: 'Male', Female: 'Female', Unknown: '
                 @for (a of d.appointments; track a.id) {
                   <tr>
                     <td class="text-nowrap">
-                      {{ dayAndTime(a.start_time, i18n.lang()) }}
+                      <app-portal-when [at]="a.start_time" [withTime]="true" />
                       @if (badge(a.start_time); as b) { <span class="badge" [class]="b.css">{{ b.text }}</span> }
                     </td>
                     <td>{{ a.reason }}</td>
@@ -103,7 +104,7 @@ const SEX: Record<string, string> = { Male: 'Male', Female: 'Female', Unknown: '
                 @for (r of d.reminders; track r.id) {
                   <tr>
                     <td class="text-nowrap">
-                      {{ longDate(r.due_date, i18n.lang()) }}
+                      <app-portal-when [at]="r.due_date" />
                       @if (badge(r.due_date); as b) { <span class="badge" [class]="b.css">{{ b.text }}</span> }
                     </td>
                     <td>{{ r.title }}</td>
@@ -131,7 +132,7 @@ const SEX: Record<string, string> = { Male: 'Male', Female: 'Female', Unknown: '
               <tbody>
                 @for (v of d.visits; track v.id) {
                   <tr>
-                    <td class="text-nowrap">{{ longDate(v.visit_date, i18n.lang()) }}</td>
+                    <td class="text-nowrap"><app-portal-when [at]="v.visit_date" /></td>
                     <td>{{ v.complaint }}</td>
                     <td>{{ v.diagnosis }}</td>
                     <td class="d-none d-md-table-cell">{{ v.treatment }}</td>
@@ -168,7 +169,7 @@ const SEX: Record<string, string> = { Male: 'Male', Female: 'Female', Unknown: '
               <tbody>
                 @for (a of d.past_appointments; track a.id) {
                   <tr>
-                    <td class="text-nowrap">{{ dayAndTime(a.start_time, i18n.lang()) }}</td>
+                    <td class="text-nowrap"><app-portal-when [at]="a.start_time" [withTime]="true" /></td>
                     <td>{{ a.reason }}</td>
                     <td class="d-none d-md-table-cell">{{ a.vet }}</td>
                   </tr>

@@ -7,7 +7,8 @@ import { FileRow, fileRows } from '../shared/file-rows';
 import { Icon } from '../shared/icons';
 import { SavingFiles } from '../shared/saving-files';
 import { fileSize } from '../shared/sizes';
-import { PortalFile, fileUrl, longDate } from './portal-data';
+import { PortalFile, fileUrl } from './portal-data';
+import { PortalWhen } from './portal-when';
 
 /**
  * The files a vet has shared, read the way the clinic reads its own
@@ -25,7 +26,7 @@ import { PortalFile, fileUrl, longDate } from './portal-data';
  */
 @Component({
   selector: 'app-portal-files',
-  imports: [Icon, RouterLink, SavingFiles],
+  imports: [Icon, PortalWhen, RouterLink, SavingFiles],
   template: `
     @if (rows().length) {
       <!-- A study's images being written into the chosen folder, one by one. -->
@@ -73,7 +74,7 @@ import { PortalFile, fileUrl, longDate } from './portal-data';
                 </td>
                 @if (withPatient()) { <td>{{ f.patient }}</td> }
                 <td class="d-none d-sm-table-cell">{{ kindLabel(f.kind) }}</td>
-                <td class="text-nowrap">{{ day(f) }}</td>
+                <td class="text-nowrap"><app-portal-when [at]="dayOf(f)" /></td>
                 <td class="d-none d-md-table-cell text-nowrap">{{ size(r.size) }}</td>
                 <td class="row-actions">
                   @if (r.files.length === 1) {
@@ -123,8 +124,8 @@ export class PortalFiles {
   }
 
   /** The date on the document if it has one, else the day it was shared. */
-  protected day(file: PortalFile): string {
-    return longDate(file.document_date ?? file.shared_at, this.i18n.lang());
+  protected dayOf(file: PortalFile): string {
+    return file.document_date ?? file.shared_at;
   }
 
   /** The file, through the portal's own logged-in route (never a public address). */

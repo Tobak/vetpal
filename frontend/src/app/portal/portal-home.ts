@@ -5,6 +5,7 @@ import { I18n } from '../core/i18n';
 import { PortalAuth } from '../core/portal-auth';
 import { PortalHomePayload, PortalPet, dayAndTime, longDate, petPhotoUrl } from './portal-data';
 import { PortalFiles } from './portal-files';
+import { PortalWhen } from './portal-when';
 import { watchPortalPage } from './portal-watch';
 
 /**
@@ -20,7 +21,7 @@ import { watchPortalPage } from './portal-watch';
  */
 @Component({
   selector: 'app-portal-home',
-  imports: [PortalFiles, RouterLink],
+  imports: [PortalFiles, PortalWhen, RouterLink],
   template: `
     <h1 class="h3 mb-3">{{ i18n.t('My animals') }}</h1>
 
@@ -64,16 +65,20 @@ import { watchPortalPage } from './portal-watch';
               <th>{{ i18n.t('Animal') }}</th>
               <th class="d-none d-md-table-cell">{{ i18n.t('Reason') }}</th>
               <th class="d-none d-md-table-cell">{{ i18n.t('Vet') }}</th>
-              <th>{{ i18n.t('Clinic') }}</th>
+              <!-- Only where the owner is a client of more than one practice: for
+                   everybody else it is the same name in every row, and on a phone
+                   it was a fifth of the width of it. Their clinic is on each
+                   animal's card and under «Your clinics» either way. -->
+              @if (manyClinics()) { <th>{{ i18n.t('Clinic') }}</th> }
             </tr></thead>
             <tbody>
               @for (a of d.appointments; track a.clinic_id + a.id) {
                 <tr>
-                  <td class="text-nowrap">{{ dayAndTime(a.start_time, i18n.lang()) }}</td>
+                  <td class="text-nowrap"><app-portal-when [at]="a.start_time" [withTime]="true" /></td>
                   <td><a [routerLink]="['/portal/pets', a.clinic_id, a.patient_id]">{{ a.patient }}</a></td>
                   <td class="d-none d-md-table-cell">{{ a.reason }}</td>
                   <td class="d-none d-md-table-cell">{{ a.vet }}</td>
-                  <td>{{ clinicName(a.clinic_id) }}</td>
+                  @if (manyClinics()) { <td>{{ clinicName(a.clinic_id) }}</td> }
                 </tr>
               }
             </tbody>
@@ -91,15 +96,15 @@ import { watchPortalPage } from './portal-watch';
               <th>{{ i18n.t('When') }}</th>
               <th>{{ i18n.t('Animal') }}</th>
               <th>{{ i18n.t('What') }}</th>
-              <th>{{ i18n.t('Clinic') }}</th>
+              @if (manyClinics()) { <th>{{ i18n.t('Clinic') }}</th> }
             </tr></thead>
             <tbody>
               @for (r of d.reminders; track r.clinic_id + '-' + r.id) {
                 <tr>
-                  <td class="text-nowrap">{{ longDate(r.due_date, i18n.lang()) }}</td>
+                  <td class="text-nowrap"><app-portal-when [at]="r.due_date" /></td>
                   <td><a [routerLink]="['/portal/pets', r.clinic_id, r.patient_id]">{{ r.patient }}</a></td>
                   <td>{{ r.title }}</td>
-                  <td>{{ clinicName(r.clinic_id) }}</td>
+                  @if (manyClinics()) { <td>{{ clinicName(r.clinic_id) }}</td> }
                 </tr>
               }
             </tbody>
@@ -145,6 +150,12 @@ export class PortalHome {
   protected readonly dayAndTime = dayAndTime;
 
   private clinics = computed(() => new Map(this.data()?.clinics.map(c => [c.id, c.name]) ?? []));
+  /**
+   * Whether a row has to say which practice it is from: an owner listed by one
+   * clinic reads its name in every row of both tables for nothing, and a phone
+   * has not the width to spare. The animals' cards name it whatever happens.
+   */
+  protected manyClinics = computed(() => this.clinics().size > 1);
 
   constructor() {
     void this.load();

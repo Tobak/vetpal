@@ -141,7 +141,42 @@ export function dayAndTime(at: string, lang: Lang): string {
     return at;
   }
 
-  return `${longDate(at, lang)}, ${when.toLocaleTimeString(locale(lang), { hour: '2-digit', minute: '2-digit' })}`;
+  return `${longDate(at, lang)}, ${time(when, lang)}`;
+}
+
+/**
+ * The hour on a 24-hour clock, whatever the language would do by itself: el-GR
+ * writes «05:30 μ.μ.» for what the clinic's own calendar, its lists and its
+ * messages all call 17:30, and the owner is reading about the same appointment.
+ * It is five characters shorter in a column that must not wrap, as well.
+ */
+function time(when: Date, lang: Lang): string {
+  return when.toLocaleTimeString(locale(lang), { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+/**
+ * The same two, written short for a narrow screen («5 Φεβ 2027»): the month
+ * written out is half a phone's width in a column that cannot wrap, and it was
+ * squeezing what the day is **about** into forty pixels. `shared/portal-when.ts`
+ * is what chooses between them, so nothing here has to know the width.
+ */
+export function shortDate(date: string, lang: Lang): string {
+  const at = new Date(`${date.slice(0, 10)}T00:00:00`);
+  if (isNaN(at.getTime())) {
+    return date;
+  }
+
+  return at.toLocaleDateString(locale(lang), { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** A short day and an hour («5 Φεβ 2027, 11:00»). */
+export function shortDayAndTime(at: string, lang: Lang): string {
+  const when = new Date(at.replace(' ', 'T'));
+  if (isNaN(when.getTime())) {
+    return at;
+  }
+
+  return `${shortDate(at, lang)}, ${time(when, lang)}`;
 }
 
 /** How many days from today, for a badge: 0 is today, below 0 is gone by. */
