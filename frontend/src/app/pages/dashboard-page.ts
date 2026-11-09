@@ -195,7 +195,10 @@ type Channel = 'sms' | 'email';
                    against it from the **right**, which lines its series badges up too. -->
               <th class="text-start">{{ i18n.t('Date') }}</th>
               <th class="text-end">{{ i18n.t('Reminder') }}</th>
-              <th>{{ i18n.t('Patient') }}</th>
+              <!-- On a phone the animal is read under its reminder instead of in a
+                   column of its own: five columns do not fit 394px and the two
+                   «tell the owner» buttons are worth more than a column heading. -->
+              <th class="d-none d-sm-table-cell">{{ i18n.t('Patient') }}</th>
               <th class="d-none d-md-table-cell">{{ i18n.t('Owner') }}</th>
               <th class="d-none d-lg-table-cell">{{ i18n.t('Vet') }}</th>
               <th class="text-nowrap">SMS</th>
@@ -214,9 +217,13 @@ type Channel = 'sms' | 'email';
                 <td class="text-end">
                   <a [routerLink]="['/records/reminders', n.reminder_id]" [queryParams]="returnParams()">{{ n.title }}</a>
                   <span class="badge text-bg-light border ms-1" [title]="i18n.t('%d of %d', n.number, n.total)">{{ n.number }}/{{ n.total }}</span>
+                  <!-- The animal, where its own column is not drawn: after the
+                       series badge and behind a separator, the way the owner's
+                       phone follows their name in the column beside this one. -->
+                  <span class="d-sm-none"> · <a [routerLink]="['/records/patients', n.patient_id]">{{ n.patient }}</a></span>
                   @if (n.notes) { <div class="form-text">{{ n.notes }}</div> }
                 </td>
-                <td><a [routerLink]="['/records/patients', n.patient_id]">{{ n.patient }}</a></td>
+                <td class="d-none d-sm-table-cell"><a [routerLink]="['/records/patients', n.patient_id]">{{ n.patient }}</a></td>
                 <!-- The owner by name, opening their card; their phone follows it. -->
                 <td class="d-none d-md-table-cell">
                   <a [routerLink]="['/records/owners', n.owner_id]" [queryParams]="returnParams()">{{ n.owner }}</a>@if (n.owner_phone) { · {{ n.owner_phone }} }
@@ -310,7 +317,10 @@ type Channel = 'sms' | 'email';
                   <!-- Left, unlike the rest of a .data-table: the cell is a badge with
                        the unit beside it, and centred it sits differently in every row. -->
                   <th class="text-start">{{ i18n.t('In stock') }}</th>
-                  <th class="text-end">{{ i18n.t('Minimum') }}</th>
+                  <!-- Given up on a phone: the badge already says the stock is low,
+                       and the material's name is what has to stay readable. The two
+                       lists above drop their columns by width the same way. -->
+                  <th class="text-end d-none d-sm-table-cell">{{ i18n.t('Minimum') }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -321,7 +331,7 @@ type Channel = 'sms' | 'email';
                       <span class="badge" [class]="p.stock === 0 ? 'text-bg-danger' : 'text-bg-warning'">{{ p.stock }}</span>
                       @if (p.unit) { <span class="muted small"> {{ p.unit }}</span> }
                     </td>
-                    <td class="text-end">{{ p.min_stock }}</td>
+                    <td class="text-end d-none d-sm-table-cell">{{ p.min_stock }}</td>
                   </tr>
                 } @empty {
                   <tr><td colspan="3" class="muted">{{ i18n.t('Every material is above its minimum.') }}</td></tr>
@@ -341,24 +351,40 @@ type Channel = 'sms' | 'email';
                 <tr>
                   <!-- Left for the same reason, this column and Left both: a date with a
                        badge after it, a quantity with its unit after it. -->
-                  <th class="text-start">{{ i18n.t('Expiry date') }}</th>
-                  <th>{{ i18n.t('Material') }}</th>
+                  <!-- The one title here with two words in it, and so the only one
+                       that can hold its column open: «Ημερομηνία λήξης» wants 182px
+                       of the 346 a phone has, which is what the badge dropping under
+                       the date was supposed to save. It wraps below md instead
+                       (wrap-sm), and the two savings are one saving. -->
+                  <th class="text-start wrap-sm">{{ i18n.t('Expiry date') }}</th>
+                  <!-- The lot stands with the date: those two are what identify the
+                       box on the shelf, and the material's name takes what is left
+                       of the row rather than being read between them. -->
                   <th>{{ i18n.t('Lot') }}</th>
-                  <th class="text-start">{{ i18n.t('Left') }}</th>
+                  <th>{{ i18n.t('Material') }}</th>
+                  <!-- The last thing a narrow screen needs: what is left is on the
+                       batch's own card, a tap away through its lot. -->
+                  <th class="text-start d-none d-sm-table-cell">{{ i18n.t('Left') }}</th>
                 </tr>
               </thead>
               <tbody>
                 @for (b of d.stock.expiring; track b.batch_id) {
                   <tr>
-                    <td class="text-start text-nowrap">
+                    <!-- The «when» class: the badge sits under the date on a phone instead of
+                         holding the column 180px wide and pushing the lot off the
+                         screen; one line again from md up (styles.css). -->
+                    <td class="text-start when">
                       {{ b.expiry_date }}
                       <span class="badge" [class]="b.days_left < 0 ? 'text-bg-danger' : b.days_left <= 30 ? 'text-bg-warning' : 'text-bg-secondary'">
                         {{ b.days_left < 0 ? i18n.t('expired') : b.days_left === 0 ? i18n.t('today') : i18n.t('in %d days', b.days_left) }}
                       </span>
                     </td>
+                    <!-- The lot number is read as one thing (the Registry's nowrap, which
+                         a list of batches takes too): squeezed, the cell was breaking
+                         «RH0098» into «RH009» and «8». -->
+                    <td class="nowrap"><a [routerLink]="['/records/stock_batches', b.batch_id]" [queryParams]="returnParams()">{{ b.lot_number }}</a></td>
                     <td><a [routerLink]="['/records/products', b.product_id]" [queryParams]="returnParams()">{{ b.name }}</a></td>
-                    <td><a [routerLink]="['/records/stock_batches', b.batch_id]" [queryParams]="returnParams()">{{ b.lot_number }}</a></td>
-                    <td class="text-start text-nowrap">{{ b.quantity }}@if (b.unit) { <span class="muted small"> {{ b.unit }}</span> }</td>
+                    <td class="text-start text-nowrap d-none d-sm-table-cell">{{ b.quantity }}@if (b.unit) { <span class="muted small"> {{ b.unit }}</span> }</td>
                   </tr>
                 } @empty {
                   <tr><td colspan="4" class="muted">{{ i18n.t('Nothing expires in the next %d days.', expiryDays) }}</td></tr>

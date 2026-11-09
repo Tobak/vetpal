@@ -480,7 +480,9 @@ final class Registry
             'fields' => [
                 'batch_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
                 'product_id' => ['type' => 'fk', 'ref' => 'products', 'required' => true, 'label' => 'Material'],
-                'lot_number' => ['type' => 'text', 'required' => true, 'label' => 'Lot number'],
+                // Read as one thing, like a microchip: «RH0098» is never broken into
+                // «RH009» and «8», whatever the column is squeezed to.
+                'lot_number' => ['type' => 'text', 'required' => true, 'label' => 'Lot number', 'nowrap' => true],
                 'expiry_date' => ['type' => 'date', 'label' => 'Expiry date'],
                 // The delivery itself is history, read on the batch's card; what a list is
                 // asked is what is left of the lot and when it goes off.

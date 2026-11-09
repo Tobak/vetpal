@@ -88,8 +88,13 @@ export class DigitsOnly implements OnInit {
  * width. The bar gives up what it can before it folds: first the clinic's name
  * beside the profile icon and the roomier links (`nav-roomy`), and then, when
  * even the tight row is too wide, the whole menu goes behind the ☰
- * (`navbar-expand-xl`, which is Bootstrap's own switch, taken off the element
- * rather than left to its 1200px breakpoint).
+ * (`navbar-expand`, which is Bootstrap's own switch, put on the element by the
+ * measurement rather than left to a breakpoint). It has to be the **unsuffixed**
+ * class: every `.navbar-expand-{sm…xxl}` is written inside a `@media
+ * (min-width: …)` of its own, so below that width it says nothing — and a
+ * measurement that forced one of those on a phone measured a row whose menu was
+ * still `display: none`, found the ~250px that was left fitted easily, and drew
+ * the bar as the roomiest of the three, clinic's name and all.
  *
  * It has to be a measurement: the same menu is 230px wider in Spanish than in
  * English and 110 wider in Greek, so one width can only ever be right for one
@@ -142,11 +147,11 @@ export class NavBar implements OnInit, OnDestroy {
 
     this.room = room;
     const was = this.nav.className;
-    this.nav.classList.add('navbar-expand-xl', 'nav-roomy');
+    this.nav.classList.add('navbar-expand', 'nav-roomy');
     const roomy = this.needs(row);
     this.nav.classList.remove('nav-roomy');
     const tight = this.needs(row);
-    this.nav.classList.toggle('navbar-expand-xl', tight <= room);
+    this.nav.classList.toggle('navbar-expand', tight <= room);
     this.nav.classList.toggle('nav-roomy', roomy <= room);
     if (this.nav.className !== was) this.changed.emit();
   }

@@ -429,15 +429,19 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 .navbar .nav-link:hover, .navbar .nav-link:focus-visible, .navbar .nav-link.active { background: var(--bg); color: var(--fg); }
 /* The folded menu, when open: a light grey panel like the page, edge to edge;
    the current page — and whatever is hovered — white with a teal marker. */
-.navbar:not(.navbar-expand-xl) .navbar-collapse { margin: .5rem -.75rem -.5rem; padding: .5rem .75rem .75rem; background: var(--bg); border-top: 1px solid var(--line); }
-.navbar:not(.navbar-expand-xl) .nav-link:hover, .navbar:not(.navbar-expand-xl) .nav-link:focus-visible,
-.navbar:not(.navbar-expand-xl) .nav-link.active { background: var(--card); color: var(--nav-ink-hover); box-shadow: inset 3px 0 0 var(--nav-ink-hover); }
+.navbar:not(.navbar-expand) .navbar-collapse { margin: .5rem -.75rem -.5rem; padding: .5rem .75rem .75rem; background: var(--bg); border-top: 1px solid var(--line); }
+.navbar:not(.navbar-expand) .nav-link:hover, .navbar:not(.navbar-expand) .nav-link:focus-visible,
+.navbar:not(.navbar-expand) .nav-link.active { background: var(--card); color: var(--nav-ink-hover); box-shadow: inset 3px 0 0 var(--nav-ink-hover); }
 /* What the bar gives up, in order, when there is not room for all of it:
    first the clinic's name beside the profile icon and the roomier links
    (everything below `.nav-roomy`, which is the bar with room to spare), and
-   then the menu itself, which goes behind the ☰ — `.navbar-expand-xl` is
+   then the menu itself, which goes behind the ☰ — `.navbar-expand` is
    Bootstrap's own switch, put on the element by the measurement instead of
-   being left to its 1200px breakpoint (shared/directives.ts).
+   being left to a breakpoint (shared/directives.ts). It is the **unsuffixed**
+   one on purpose: `.navbar-expand-xl` and its brothers are each written
+   inside a `@media (min-width: …)`, so below that width the class says
+   nothing at all — while `.navbar-expand` holds at every width, which is the
+   only kind of switch a measurement can throw.
 
    The two widths this used to be keyed to (1900 for the name, 1200 for the
    menu) were the Greek bar's, measured; but the same menu is 230px wider in
@@ -445,21 +449,21 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
    only ever be right for one language — a Greek clinic below about 1740, and
    a Spanish one below about 1860, read a row that ran off the page. What the
    bar needs is a thing to measure, not a number to keep. */
-.navbar.navbar-expand-xl:not(.nav-roomy) .nav-link { padding-left: .4rem !important; padding-right: .4rem !important; }
-.navbar.navbar-expand-xl:not(.nav-roomy) .navbar-brand { margin-right: .5rem; }
+.navbar.navbar-expand:not(.nav-roomy) .nav-link { padding-left: .4rem !important; padding-right: .4rem !important; }
+.navbar.navbar-expand:not(.nav-roomy) .navbar-brand { margin-right: .5rem; }
 /* The clinic's name goes with the icon wherever it is drawn: the folded bar
    holds the logo, the search, the profile, the theme, the flag and the ☰ and
    has no room for a name besides. */
 .navbar .nav-user-name { display: none; }
 .navbar.nav-roomy .nav-user-name { display: inline; }
 /* The reader's three things stand at the end of the row while there is one. */
-.navbar.navbar-expand-xl .nav-right { order: 6; }
-.navbar.navbar-expand-xl app-lang-switch { margin-right: 0 !important; }
-.navbar.navbar-expand-xl .nav-actions { margin-right: .5rem; }
-.navbar:not(.navbar-expand-xl) .nav-actions { padding-top: .5rem; padding-bottom: .5rem; }
+.navbar.navbar-expand .nav-right { order: 6; }
+.navbar.navbar-expand app-lang-switch { margin-right: 0 !important; }
+.navbar.navbar-expand .nav-actions { margin-right: .5rem; }
+.navbar:not(.navbar-expand) .nav-actions { padding-top: .5rem; padding-bottom: .5rem; }
 /* The menu's own dividers: nothing to divide while it is a folded list. */
 .nav-sep { display: none; width: 1px; background: var(--line); margin: .35rem .4rem; }
-.navbar.navbar-expand-xl .nav-sep { display: block; }
+.navbar.navbar-expand .nav-sep { display: block; }
 .lang-switch { position: relative; }
 /* One box for the whole clinic (shared/global-search.ts): a button in the bar,
    and a panel over the page. Near the top rather than in the middle of the
@@ -607,6 +611,21 @@ app-section { display: block; }
 /* A value read as one thing (a microchip's 15 digits): the column takes the width
    it needs instead of breaking the number over two lines (Registry 'nowrap'). */
 .data-table td.nowrap, .data-table td.nowrap .tag { white-space: nowrap; overflow-wrap: normal; }
+/* A date with a badge after it (the dashboard's expiring batches): one line
+   wherever there is room, and on a phone the badge drops under the date rather
+   than holding the column at the width of both and pushing the lot off the
+   screen. Not Bootstrap's `text-nowrap`, which is !important and so cannot be
+   let go of at a width. */
+.data-table td.when { white-space: nowrap; }
+/* Below md the break is allowed between the date and its badge and nowhere
+   else: `overflow-wrap: anywhere` is the table's own default and would just
+   as happily split «2026-12-15» down the middle. */
+@media (max-width: 767.98px) { .data-table td.when { white-space: normal; overflow-wrap: normal; } }
+/* …and a title that may: a column title is otherwise the floor of its column's
+   width (§153), so a two-word one — «Ημερομηνία λήξης», «Fecha de caducidad»
+   — can hold half a phone's width while the cell under it is a short date. Asked
+   for per column and only below md, where the room is actually short. */
+@media (max-width: 767.98px) { .data-table th.wrap-sm { white-space: normal; } }
 /* Column titles never wrap or break: each column is at least as wide as its title. */
 .data-table th { font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: var(--sunken); white-space: nowrap; overflow-wrap: normal; hyphens: none; text-align: center; }
 /* Values sit under the middle of their column, as the titles do. The row's edit
@@ -697,8 +716,8 @@ th.sorted > a { color: var(--fg); }
 .nav-dropdown .dropdown-item.active { background: var(--accent-soft); color: var(--fg); }
 /* Bold stays the page you are on, so hovering a list of items doesn't reflow it. */
 .nav-dropdown .dropdown-item.active { font-weight: 600; }
-.navbar:not(.navbar-expand-xl) .nav-dropdown .dropdown-menu { position: static; margin: 0 0 .25rem .75rem; border: 0; padding: 0; background: none; box-shadow: none; }
-.navbar:not(.navbar-expand-xl) .nav-dropdown .dropdown-item { border-radius: var(--r-sm); padding: .4rem .7rem; }
+.navbar:not(.navbar-expand) .nav-dropdown .dropdown-menu { position: static; margin: 0 0 .25rem .75rem; border: 0; padding: 0; background: none; box-shadow: none; }
+.navbar:not(.navbar-expand) .nav-dropdown .dropdown-item { border-radius: var(--r-sm); padding: .4rem .7rem; }
 /* How to page (pages/how-to-page.ts): contents beside the guide on wide screens, above it on small ones. */
 .howto { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 @media (min-width: 992px) {
