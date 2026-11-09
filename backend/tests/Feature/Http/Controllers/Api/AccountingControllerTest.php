@@ -108,8 +108,13 @@ class AccountingControllerTest extends TestCase
         $owed = $this->api()->postJson('/api/records/ledger_entries', ['kind' => 'income', 'category' => 'products',
             'entry_date' => '2026-10-10', 'description' => 'Τροφή', 'amount' => '25', 'status' => 'unpaid',
             'owner_id' => $this->patient->owner_id])->assertCreated()->json('data');
-        $this->api()->postJson('/api/records/ledger_entries', ['kind' => 'expense', 'category' => 'rent',
-            'entry_date' => '2026-10-01', 'description' => 'Ενοίκιο', 'amount' => '400', 'status' => 'paid'])->assertCreated();
+        // Settled the one way an entry is settled: by a payment. The status is
+        // the books' own column (the Registry's `readonly`), so asking for
+        // «paid» here would have left it owed and this filter would see two.
+        $rent = $this->api()->postJson('/api/records/ledger_entries', ['kind' => 'expense', 'category' => 'rent',
+            'entry_date' => '2026-10-01', 'description' => 'Ενοίκιο', 'amount' => '400'])->assertCreated()->json('data');
+        $this->api()->postJson('/api/records/payments', ['entry_id' => $rent['entry_id'],
+            'paid_on' => '2026-10-02', 'amount' => '400', 'method' => 'bank'])->assertCreated();
 
         // An enum is a filter now, which is what «show me only the οφειλούμενες» needs.
         $unpaid = $this->api()->getJson('/api/records/ledger_entries?status=unpaid')->assertOk()->json('data');

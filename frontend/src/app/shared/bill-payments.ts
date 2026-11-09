@@ -39,11 +39,15 @@ interface Payment {
  * told which by `column` and reads the entry itself, which is also what makes
  * it say the right word: an income entry is «billed», an expense is «cost».
  *
- * On the entry's own card the summary line and the link are left out — the
- * amount, the paid and the status are boxes of the form an inch above, and the
- * link would point at the page it is on — and `changed` hands the re-read
- * entry back, so those two boxes move the moment a payment is taken or
- * removed, without the page changing at all.
+ * It is the **same** block on all four, down to the line over it saying what
+ * was billed, what has been paid and what is still owed: the money of an entry
+ * reads the same wherever the entry is met, and on its own card that line is
+ * now the only place the figures are worked out at all — Paid and Status are
+ * read-only boxes of the form above it (the Registry's `readonly`), moved by a
+ * payment and by nothing else. Only the link is left out there, since it would
+ * point at the page it is on. `changed` hands the re-read entry back, so those
+ * two boxes move the moment a payment is taken or removed, without the page
+ * changing at all.
  *
  * Nothing here knows anything about money that the books don't. A payment is
  * an ordinary `payments` row written through `records/payments`, and
@@ -60,21 +64,21 @@ interface Payment {
   template: `
     @if (entry(); as e) {
       <div class="bill-block">
-        <!-- Left out on the entry's own card: its amount, its paid and its
-             status are boxes of the form an inch above this. -->
-        @if (!entryId()) {
-          <div>
-            <strong>{{ euro(+e.amount) }}</strong>
-            <span class="muted">{{ e.kind === 'expense' ? i18n.t('cost') : i18n.t('billed') }}</span>
-            <span class="tag ms-2" [class]="e.status">{{ statusLabel(e.status) }}</span>
-          </div>
-          <div class="muted small">
-            {{ i18n.t('Paid %s of %s.', euro(+e.paid_amount), euro(+e.amount)) }}
-            @if (+e.amount > +e.paid_amount) {
-              <strong class="ms-1">{{ i18n.t('Owed: %s', euro(+e.amount - +e.paid_amount)) }}</strong>
-            }
-          </div>
-        }
+        <!-- What this came to, what has been paid of it and what is left:
+             drawn on the entry's own card as well as on the record that made
+             it, the figures being the same figures and the card's own Paid
+             and Status boxes no longer something anybody can type into. -->
+        <div>
+          <strong>{{ euro(+e.amount) }}</strong>
+          <span class="muted">{{ e.kind === 'expense' ? i18n.t('cost') : i18n.t('billed') }}</span>
+          <span class="tag ms-2" [class]="e.status">{{ statusLabel(e.status) }}</span>
+        </div>
+        <div class="muted small">
+          {{ i18n.t('Paid %s of %s.', euro(+e.paid_amount), euro(+e.amount)) }}
+          @if (+e.amount > +e.paid_amount) {
+            <strong class="ms-1">{{ i18n.t('Owed: %s', euro(+e.amount - +e.paid_amount)) }}</strong>
+          }
+        </div>
 
         <!-- What has already been paid. The dates read down the left edge as
              every date column here does; the figures are set right. -->

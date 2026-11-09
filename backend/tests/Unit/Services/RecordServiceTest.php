@@ -457,6 +457,33 @@ class RecordServiceTest extends TestCase
         $this->assertSame(['«Breed» does not belong to the selected «species»'], $errors);
     }
 
+    /**
+     * A field the clinic only reads (the Registry's `readonly`: an entry's paid
+     * amount and its status, which only a payment moves): what the request says
+     * of it is dropped — a new record takes the field's own default and a saved
+     * one keeps what the books put there.
+     */
+    public function test_a_read_only_field_is_never_taken_from_the_request(): void
+    {
+        $typed = ['entry_id' => 'E001', 'kind' => 'income', 'entry_date' => '2026-10-15', 'category' => 'services',
+            'description' => 'Visit', 'amount' => '40', 'paid_amount' => '40.00', 'status' => 'paid'];
+
+        [$data, $errors] = $this->service->normalize('ledger_entries', $typed);
+        $this->assertSame([], $errors);
+        $this->assertSame('0.00', $data['paid_amount']);
+        $this->assertSame('unpaid', $data['status']);
+
+        [$data] = $this->service->normalize('ledger_entries', $typed, ['paid_amount' => '10.00', 'status' => 'partly']);
+        $this->assertSame('10.00', $data['paid_amount']);
+        $this->assertSame('partly', $data['status']);
+
+        // And it is required all the same: nothing is left for the row to be saved without.
+        [$data, $errors] = $this->service->normalize('ledger_entries', ['entry_id' => 'E001', 'kind' => 'income',
+            'entry_date' => '2026-10-15', 'category' => 'services', 'description' => 'Visit', 'amount' => '40']);
+        $this->assertSame([], $errors);
+        $this->assertSame('unpaid', $data['status']);
+    }
+
     /* ------------------------------------------- create, update, delete */
 
     public function test_create_ignores_a_client_id_and_unknown_fields(): void

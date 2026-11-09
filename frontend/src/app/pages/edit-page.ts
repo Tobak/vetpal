@@ -25,6 +25,7 @@ import { Charges } from '../shared/charges';
 import { RecordTable } from '../shared/record-table';
 import { Section } from '../shared/section';
 import { MaterialRow, VisitMaterials } from '../shared/visit-materials';
+import { money } from '../shared/money';
 
 type Values = Record<string, string | null>;
 
@@ -514,6 +515,29 @@ export class EditPage implements MayLeave {
     this.materialsBaseline.set(rows);
   }
 
+  /**
+   * The card after a save it stays on: the row the server wrote back into the
+   * boxes, so they say what was saved rather than what was typed — a phone
+   * stripped to its digits, a decimal to its two places, the description an
+   * entry is named by, and the columns the app keeps itself (its paid amount
+   * and status). Into the **baseline** as well, or the card would count its
+   * own save as unsaved work and ask about it on the way out; and nothing is
+   * left of the way out itself, since the reader is still here.
+   *
+   * A visit's materials stay as they are drawn — they were just saved in the
+   * same transaction — so the baseline takes them as they stand.
+   */
+  private settle(data?: Values): void {
+    if (!data) return;
+    const v: Values = {};
+    for (const [name, f] of Object.entries(this.m().fields)) v[name] = toInput(f, data[name]);
+    this.values.set(v);
+    this.baseline.set(v);
+    this.stored.set(data);
+    if (this.isVisit()) this.materialsBaseline.set(this.materials());
+    this.leaving = false;
+  }
+
   /** Date-and-time fields are held as "YYYY-MM-DDTHH:mm" and edited as a date plus a time. */
   /**
    * The days a date field can take: not before its not_before date (a sterilization date not before
@@ -690,6 +714,24 @@ export class EditPage implements MayLeave {
   }
 
   /**
+   * A field the card only reads (the Registry's `readonly`: an entry's paid
+   * amount and its status, which a payment moves and nothing else), as the
+   * card says it — money as the language writes euro, an option by its label,
+   * a linked record by name. Read off `values()` and not off the stored row,
+   * so a new record shows what it is being created with and a payment taken on
+   * the card below moves the figure where the reader is looking.
+   */
+  protected readText(name: string): string {
+    const f = this.m().fields[name];
+    const v = (this.values()[name] ?? '').trim();
+    if (!f || v === '') return '—';
+    if (f.type === 'enum') return this.meta.enumLabel(f, v);
+    if (f.type === 'fk') return this.options()[name]?.find(o => o.id === v)?.label ?? v;
+
+    return f.type === 'decimal' && f.money ? money(+v, this.i18n.lang()) : v;
+  }
+
+  /**
    * The column that names a record of this table: the display one — or, for a
    * record named by its own code (a use of a material), the material, since
    * the code is shown nowhere any more.
@@ -785,6 +827,10 @@ export class EditPage implements MayLeave {
   private validate(): boolean {
     const bad = new Map<string, string>();
     for (const fd of this.fields()) {
+      // A field the reader cannot type into is never the thing to put right:
+      // whatever it holds is the app's own (the server fills it in from the
+      // stored row), and there is no box here to send them to.
+      if (fd.f.readonly) continue;
       const value = (this.values()[fd.name] ?? '').trim();
       if (this.unmatchedFields().has(fd.name)) {
         bad.set(fd.name, 'Choose an option from the list');
@@ -844,17 +890,19 @@ export class EditPage implements MayLeave {
       this.flash.next([r.message, ...warned, ...told.said].join(' '),
         warned.length || told.failed ? 'warning' : 'success');
       this.leaving = true; // saved: nothing left to ask about on the way out
-      // A **new** record opens on its own card instead of going back to the
-      // list: what was just created is what the reader is working on, and the
-      // card is where everything a list hasn't got is — the files, the photo,
-      // the charges, the related records, the owner's own contact block — all
-      // of which were a round trip through the list and a click away before.
-      // An edit still returns to ?return=, which is where it came from.
+      // **Saving never takes the reader off the record.** A new one opens on
+      // its own card — what was just created is what they are working on, and
+      // the card is where everything a list hasn't got is: the files, the
+      // photo, the charges, the related records, the owner's own contact block
+      // — and an edit simply stays where it is, which is the same rule read at
+      // the other end. A save is a comma and not a full stop: the reader is
+      // still on the card, usually with more to do on it, and being put back
+      // on the list meant finding the row again and clicking in.
       // The way out is unchanged either way: ?return= travels onto the new
-      // card, so its Cancel still goes back where the reader started (a
-      // calendar, an owner's card, a list), and only `return` travels — the
-      // rest of a new record's address is the pre-fill it has now been saved
-      // with.
+      // card, so Cancel — and the Delete — still go back where the reader
+      // started (a calendar, an owner's card, a list), and only `return`
+      // travels, the rest of a new record's address being the pre-fill it has
+      // now been saved with.
       const created = this.isNew() ? String(r.data?.[this.m().pk] ?? '') : '';
       if (created) {
         const back = this.query().get('return');
@@ -865,7 +913,7 @@ export class EditPage implements MayLeave {
         // is put down somewhere near its foot.
         window.scrollTo({ top: 0 });
       } else {
-        this.router.navigateByUrl(this.returnUrl());
+        this.settle(r.data);
       }
     } catch (e) {
       this.errors.set(apiErrors(e));

@@ -96,6 +96,11 @@ use LogicException;
  *               («€1.250,00») rather than as the bare number the column holds — the one
  *               formatting the app already has (frontend/src/app/shared/money.ts)
  *   hint        a note shown under the form field (English; translated in the UI)
+ *   readonly    true: the clinic reads it and cannot type into it — the card draws the value
+ *               instead of a box and App\Services\RecordService::normalize takes it out of
+ *               every save, keeping what the row had (a new record takes 'default'). For a
+ *               column the app itself keeps: an entry's paid amount and status, which only a
+ *               payment moves (App\Services\LedgerService::recount)
  *   list        false: in the form only, not a column of the list (details the list has no room for)
  *   nowrap      true: its list column is never broken across lines, so the column is at
  *               least as wide as the value (a microchip's 15 digits, which have nothing
@@ -569,12 +574,17 @@ final class Registry
                     'hint' => 'VAT included. On a visit\'s or a batch\'s own entry it is worked out from the charges or the delivery, and typing over it is undone the next time one of those changes.'],
                 'vat_amount' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => LedgerService::MAX_AMOUNT, 'label' => 'VAT',
                     'money' => true, 'list' => false, 'hint' => 'The VAT inside the amount.'],
+                // The two the books keep themselves: what has been paid against the
+                // entry and whether anything is still owed. They are read here and
+                // taken below, on the payments block — money moves by a payment
+                // being recorded, never by this card being typed into, so a figure
+                // typed over here would have been undone by the next payment anyway.
                 'paid_amount' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => LedgerService::MAX_AMOUNT, 'label' => 'Paid',
-                    'show' => 'lg', 'money' => true,
-                    'hint' => 'Payments change it by themselves; correct it only to put a mistake right.'],
-                'status' => ['type' => 'enum', 'required' => true, 'options' => [
+                    'show' => 'lg', 'money' => true, 'readonly' => true, 'default' => '0.00',
+                    'hint' => 'What has been paid against this entry. The payments below are what move it.'],
+                'status' => ['type' => 'enum', 'required' => true, 'readonly' => true, 'default' => 'unpaid', 'options' => [
                     'unpaid' => 'Owed', 'partly' => 'Partly paid', 'paid' => 'Paid'],
-                    'hint' => 'Follows the payments by itself. It is what the lists show and filter by; every report works the amounts out instead, so correcting it by hand can never make a report wrong.'],
+                    'hint' => 'Follows the payments by itself. Settle an entry nothing was really paid on with a payment of method «Written off».'],
                 'owner_id' => ['type' => 'fk', 'ref' => 'owners', 'label' => 'Debtor', 'show' => 'md', 'show_contact' => true,
                     'on_delete' => 'set null',
                     'hint' => 'Who owes it — on income from a visit, the animal\'s owner.'],

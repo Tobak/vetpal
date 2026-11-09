@@ -336,9 +336,11 @@ class DemoDashboardSeeder extends Seeder
             // €700 to €1,080, by the month itself: a figure that moves, from nothing
             // random, and enough of one that the year closes a little in profit.
             $amount = number_format(700 + ($back * 137) % 400, 2, '.', '');
+            // Nothing is said of the paid amount or the status: they are the books'
+            // own (the Registry's `readonly`), written as owed and moved by a payment.
             $records->create('ledger_entries', ['kind' => 'income', 'entry_date' => $date->toDateString(),
                 'category' => $category, 'description' => $description, 'amount' => $amount,
-                'vat_amount' => $this->vatInside($amount, 24), 'paid_amount' => '0.00', 'status' => 'unpaid']);
+                'vat_amount' => $this->vatInside($amount, 24)]);
             $made++;
         }
 
@@ -364,10 +366,10 @@ class DemoDashboardSeeder extends Seeder
                 }
                 $records->create('ledger_entries', ['kind' => 'expense', 'entry_date' => $date->toDateString(),
                     'category' => $category, 'description' => $description, 'amount' => $amount,
-                    // Both are NOT NULL in the database, and an empty field is a NULL:
-                    // nothing is paid yet, and a cost with no VAT on its invoice has none.
-                    'vat_amount' => $hasVat ? $this->vatInside($amount, 24) : '0.00',
-                    'paid_amount' => '0.00', 'status' => 'unpaid']);
+                    // NOT NULL in the database and an empty field is a NULL: a cost with
+                    // no VAT on its invoice has none. The paid amount and the status are
+                    // the books' own, as above.
+                    'vat_amount' => $hasVat ? $this->vatInside($amount, 24) : '0.00']);
                 $made++;
             }
         }

@@ -59,10 +59,26 @@
         <div [class]="fd.f.type === 'textarea' ? 'col-12' : 'col-md-6'" [class.field-bad]="badFields().has(fd.name)">
           <label class="form-label" [for]="'f-' + fd.name">
             {{ meta.fieldLabel(table(), fd.name) }}
-            @if (fd.f.required) {
+            <!-- Not on a field nobody fills in: the star asks for something. -->
+            @if (fd.f.required && !fd.f.readonly) {
               <span class="text-danger">*</span>
             }
           </label>
+          @if (fd.f.readonly) {
+            <!-- Read and not typed into (the Registry's `readonly`): the value
+                 where the box would be, so the card still reads as a form and
+                 nothing offers to change what only the app moves. An <output>
+                 because it is a labelable element — the label above belongs to
+                 it exactly as it would to an input. An option keeps its pill,
+                 which is how a status is read everywhere else here. -->
+            <output class="form-control-plaintext" [id]="'f-' + fd.name">
+              @if (fd.f.type === 'enum' && values()[fd.name]) {
+                <span class="tag" [class]="values()[fd.name] ?? ''">{{ readText(fd.name) }}</span>
+              } @else {
+                {{ readText(fd.name) }}
+              }
+            </output>
+          } @else {
           @switch (fd.f.type) {
             @case ('textarea') {
               <textarea class="form-control" rows="3" [id]="'f-' + fd.name" [required]="!!fd.f.required"
@@ -152,6 +168,7 @@
                      [type]="fd.f.type === 'email' ? 'email' : 'text'"
                      [value]="values()[fd.name] ?? ''" (input)="set(fd.name, $any($event.target).value)">
             }
+          }
           }
           <!-- What this card refused about the box above, under the box itself
                (edit-page.ts validate()). The part holding it is open whatever

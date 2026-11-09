@@ -366,13 +366,40 @@ class LedgerServiceTest extends TestCase
     public function test_a_manual_entry_is_left_alone(): void
     {
         $this->records->create('ledger_entries', ['kind' => 'expense', 'entry_date' => '2026-10-15',
-            'category' => 'rent', 'description' => 'October rent', 'amount' => '400.00', 'status' => 'paid']);
+            'category' => 'rent', 'description' => 'October rent', 'amount' => '400.00']);
 
         $entry = $this->entry();
         $this->assertSame('400.00', $entry->amount);
-        $this->assertSame('paid', $entry->status);
         $this->assertNull($entry->batch_id);
         $this->assertNull($entry->record_id);
+    }
+
+    /**
+     * An entry typed by hand is owed until it is paid, whatever the request
+     * says: the paid amount and the status are the books' own (the Registry's
+     * `readonly`), and a payment is the only thing that moves them.
+     */
+    public function test_an_entry_is_owed_until_a_payment_says_otherwise(): void
+    {
+        $made = $this->records->create('ledger_entries', ['kind' => 'expense', 'entry_date' => '2026-10-15',
+            'category' => 'rent', 'description' => 'October rent', 'amount' => '400.00',
+            'status' => 'paid', 'paid_amount' => '400.00']);
+
+        $entry = $this->entry();
+        $this->assertSame('0.00', $entry->paid_amount);
+        $this->assertSame('unpaid', $entry->status);
+
+        // Said with a payment instead, which is the one way of saying it.
+        $this->pay((string) $entry->entry_id, '400.00');
+        $this->assertSame('400.00', $this->entry()->paid_amount);
+        $this->assertSame('paid', $this->entry()->status);
+
+        // And typing over them again is refused the same way, the entry keeping what it has.
+        $this->records->update('ledger_entries', $made['id'], ['kind' => 'expense', 'entry_date' => '2026-10-15',
+            'category' => 'rent', 'description' => 'October rent', 'amount' => '400.00',
+            'status' => 'unpaid', 'paid_amount' => '0.00']);
+        $this->assertSame('400.00', $this->entry()->paid_amount);
+        $this->assertSame('paid', $this->entry()->status);
     }
 
     public function test_a_category_of_the_other_kind_is_refused(): void

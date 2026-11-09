@@ -30,10 +30,10 @@ export interface FieldMeta {
    * which it will be (edit-page), so the box is never just blank.
    */
   default_first?: boolean;
-  /** integer, decimal: allowed range, and the value when left empty. */
+  /** integer, decimal: allowed range, and the value when left empty (an enum's default is its code). */
   min?: number;
   max?: number;
-  default?: number;
+  default?: number | string;
   /** decimal: digits after the point. */
   decimals?: number;
   /** decimal: an amount of money, so a list shows it as the language writes euro (see shared/money.ts). */
@@ -48,6 +48,12 @@ export interface FieldMeta {
   list?: boolean;
   /** true: its column is never broken across lines, so it is as wide as the value (a microchip). */
   nowrap?: boolean;
+  /**
+   * true: the clinic reads it and cannot type into it — the card draws the
+   * value where the box would be, and the server takes the field out of every
+   * save (an entry's paid amount and status, which a payment alone moves).
+   */
+  readonly?: boolean;
   /** enum: what the list column shows per choice — another field of the row (its value, else the label) or a fixed text. */
   list_shows?: Record<string, { field?: string; text?: string }>;
   /** Only while another field has this value, or one of these ({sterilized: 'yes'}); the server empties it otherwise. */

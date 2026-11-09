@@ -703,6 +703,13 @@ class RecordService
         $data = [];
         $errors = [];
         foreach ($m['fields'] as $name => $field) {
+            // A field the clinic only reads is never taken from the request,
+            // whatever the request says: the loop below writes back what the
+            // row already had. Skipped here and not merely dropped there, or a
+            // value nobody may type would still be refused as invalid.
+            if (! empty($field['readonly'])) {
+                continue;
+            }
             if (isset($field['alias']) && ! array_key_exists($name, $input) && array_key_exists($field['alias'], $input)) {
                 $lookup = trim((string) $input[$field['alias']]);
                 $input[$name] = '';
@@ -746,6 +753,24 @@ class RecordService
                 continue;
             }
             $data[$name] = $fill;
+        }
+        // What the app keeps for itself (an entry's paid amount and status, moved
+        // by a payment alone — App\Services\LedgerService::recount): the row keeps
+        // what it had, and a new record takes the field's 'default'. Here rather
+        // than in a controller so that every way in is the same one — the card,
+        // the API, an import — and before 'required' fires, which such a field
+        // would otherwise trip by never being in the input at all.
+        foreach ($m['fields'] as $name => $field) {
+            if (empty($field['readonly'])) {
+                continue;
+            }
+            $keep = $stored[$name] ?? $field['default'] ?? null;
+            if ($keep === null) {
+                unset($data[$name]);
+
+                continue;
+            }
+            $data[$name] = $keep;
         }
         foreach ($m['fields'] as $name => $field) {
             if (! empty($field['required']) && ! array_key_exists($name, $data)) {
