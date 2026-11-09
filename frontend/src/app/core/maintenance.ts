@@ -46,11 +46,16 @@ export class Maintenance {
 export const maintenanceGuard: CanActivateFn = async () => {
   const maintenance = inject(Maintenance);
   const auth = inject(Auth);
+  // Taken before the await, and it has to be: inject() answers only while a
+  // guard is running synchronously, so one called after an await is an NG0203
+  // — and a thrown guard is a navigation that fails quietly instead of the
+  // redirect it was written to be, which here is the whole of the feature.
+  const router = inject(Router);
   if (!(await maintenance.check())) {
     return true;
   }
   // Only a signed-in administrator passes; check() is cached, so this costs nothing extra.
   const signedIn = await auth.check();
 
-  return signedIn && auth.user()!.is_admin ? true : inject(Router).createUrlTree(['/maintenance']);
+  return signedIn && auth.user()!.is_admin ? true : router.createUrlTree(['/maintenance']);
 };

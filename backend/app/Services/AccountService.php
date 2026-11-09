@@ -73,59 +73,95 @@ class AccountService
         return (int) floor((self::MAX_STORAGE_GB - max(StorageService::PLAN_GB)) / StorageService::BLOCK_GB);
     }
 
-    public function all(): array
+    /**
+     * One page of accounts, and how many there are in all: the panel's list,
+     * narrowed by what was typed into its search box and its filters
+     * (App\Repositories\AccountRepository::page).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array{data: array<int, array<string, mixed>>, total: int}
+     */
+    public function page(array $filters): array
     {
-        // One row per clinic; the colleagues invited into each are named on it.
-        $people = $this->accounts->peopleByClinic();
+        $page = $this->accounts->page($filters);
+        // One row per clinic; the colleagues invited into each are named on it,
+        // read for this page's clinics alone.
+        $people = $this->accounts->peopleByClinic(array_map(fn (object $a) => (int) $a->id, $page['data']));
 
-        return array_map(function (object $a) use ($people) {
-            $plan = (string) $a->plan;
-            // What it may use: its own allowance when it has one, else its plan's.
-            $limit = $a->storage_limit !== null ? (int) $a->storage_limit : StorageService::planLimit($plan);
-            // What it is charged for is the space sold to it, never the allowance it was given.
-            $blocks = max(0, (int) $a->paid_blocks);
-            $paid = StorageService::paidGb($plan, $blocks);
+        return [
+            'data' => array_map(fn (object $a) => $this->row($a, $people), $page['data']),
+            'total' => $page['total'],
+        ];
+    }
 
-            return [
-                'id' => (int) $a->id, 'name' => $a->name, 'email' => $a->email, 'plan' => $a->plan,
-                'active' => (bool) $a->active, 'is_admin' => (bool) $a->is_admin, 'created_at' => $a->created_at,
-                // The day its subscription ends, if the clinic has cancelled
-                // (App\Services\SubscriptionService): null for one that has not,
-                // and `ended` once that day has passed.
-                'ends_at' => $a->ends_at === null ? null : substr((string) $a->ends_at, 0, 10),
-                'ended' => $a->ends_at !== null && (string) $a->ends_at <= (string) now(),
-                // Whether it may still be put on a trial: only at the start of a
-                // subscription, and an administrator is on one for good anyway.
-                'can_trial' => ! (bool) $a->is_admin && (int) $a->plan_changes === 0,
-                'owners' => (int) $a->owners, 'patients' => (int) $a->patients, 'appointments' => (int) $a->appointments,
-                'storage_bytes' => (int) $a->storage_bytes, 'unread_messages' => (int) $a->unread_messages,
-                'storage_limit' => $limit,
-                'storage_limit_own' => $a->storage_limit !== null,
-                // The space its rate buys: the plan's own, plus the blocks it bought.
-                // Raising the allowance below does not change these.
-                'paid_blocks' => $blocks,
-                'plan_gb' => $paid['plan'],
-                'bought_gb' => $paid['bought'],
-                // What it comes to a month, without VAT: its plan plus the space above it (plans.txt).
-                'plan_price_eur' => StorageService::planPrice($plan),
-                'space_price_eur' => $blocks * StorageService::BLOCK_PRICE_EUR,
-                'monthly_rate_eur' => StorageService::monthlyRate($plan, $blocks),
-                // SMS to the owners, outside the plan (plans.txt): what the account
-                // was given, what it has sent, and what that leaves it. The clinic is
-                // only ever told the last of the three.
-                'sms_credits' => (int) $a->sms_credits,
-                'sms_used' => (int) $a->sms_used,
-                'sms_left' => SmsService::left((int) $a->sms_credits, (int) $a->sms_used),
-                // Only administrators ever see this.
-                'notes' => $a->notes,
-                'last_active' => $a->last_active ? date('Y-m-d H:i', (int) $a->last_active) : null,
-                // The colleagues working in this clinic: logins of it, with no plan,
-                // space or records of their own, so they get no row in this table.
-                'people' => array_map(fn (object $p) => [
-                    'id' => (int) $p->id, 'name' => $p->name, 'email' => $p->email, 'joined_at' => $p->created_at,
-                ], $people[(int) $a->id] ?? []),
-            ];
-        }, $this->accounts->all());
+    /**
+     * One account, as its row in that list reads: what the account's own page
+     * is drawn from, and what every change to it answers with.
+     *
+     * @return array<string, mixed>
+     */
+    public function one(int $id): array
+    {
+        $row = $this->accounts->one($id) ?? throw RecordException::notFound();
+
+        return $this->row($row, $this->accounts->peopleByClinic([$id]));
+    }
+
+    /**
+     * What a row says about an account. The one place it is worked out, so the
+     * list, the account's own page and the answer to a change can't disagree.
+     *
+     * @param  array<int, array<int, object>>  $people
+     * @return array<string, mixed>
+     */
+    private function row(object $a, array $people): array
+    {
+        $plan = (string) $a->plan;
+        // What it may use: its own allowance when it has one, else its plan's.
+        $limit = $a->storage_limit !== null ? (int) $a->storage_limit : StorageService::planLimit($plan);
+        // What it is charged for is the space sold to it, never the allowance it was given.
+        $blocks = max(0, (int) $a->paid_blocks);
+        $paid = StorageService::paidGb($plan, $blocks);
+
+        return [
+            'id' => (int) $a->id, 'name' => $a->name, 'email' => $a->email, 'plan' => $a->plan,
+            'active' => (bool) $a->active, 'is_admin' => (bool) $a->is_admin, 'created_at' => $a->created_at,
+            // The day its subscription ends, if the clinic has cancelled
+            // (App\Services\SubscriptionService): null for one that has not,
+            // and `ended` once that day has passed.
+            'ends_at' => $a->ends_at === null ? null : substr((string) $a->ends_at, 0, 10),
+            'ended' => $a->ends_at !== null && (string) $a->ends_at <= (string) now(),
+            // Whether it may still be put on a trial: only at the start of a
+            // subscription, and an administrator is on one for good anyway.
+            'can_trial' => ! (bool) $a->is_admin && (int) $a->plan_changes === 0,
+            'owners' => (int) $a->owners, 'patients' => (int) $a->patients, 'appointments' => (int) $a->appointments,
+            'storage_bytes' => (int) $a->storage_bytes, 'unread_messages' => (int) $a->unread_messages,
+            'storage_limit' => $limit,
+            'storage_limit_own' => $a->storage_limit !== null,
+            // The space its rate buys: the plan's own, plus the blocks it bought.
+            // Raising the allowance below does not change these.
+            'paid_blocks' => $blocks,
+            'plan_gb' => $paid['plan'],
+            'bought_gb' => $paid['bought'],
+            // What it comes to a month, without VAT: its plan plus the space above it (plans.txt).
+            'plan_price_eur' => StorageService::planPrice($plan),
+            'space_price_eur' => $blocks * StorageService::BLOCK_PRICE_EUR,
+            'monthly_rate_eur' => StorageService::monthlyRate($plan, $blocks),
+            // SMS to the owners, outside the plan (plans.txt): what the account
+            // was given, what it has sent, and what that leaves it. The clinic is
+            // only ever told the last of the three.
+            'sms_credits' => (int) $a->sms_credits,
+            'sms_used' => (int) $a->sms_used,
+            'sms_left' => SmsService::left((int) $a->sms_credits, (int) $a->sms_used),
+            // Only administrators ever see this.
+            'notes' => $a->notes,
+            'last_active' => $a->last_active ? date('Y-m-d H:i', (int) $a->last_active) : null,
+            // The colleagues working in this clinic: logins of it, with no plan,
+            // space or records of their own, so they get no row in this table.
+            'people' => array_map(fn (object $p) => [
+                'id' => (int) $p->id, 'name' => $p->name, 'email' => $p->email, 'joined_at' => $p->created_at,
+            ], $people[(int) $a->id] ?? []),
+        ];
     }
 
     /**
@@ -231,7 +267,7 @@ class AccountService
             $this->sms->credit($user, $admin, $addSms);
         }
 
-        return collect($this->all())->firstWhere('id', $user->id);
+        return $this->one((int) $user->id);
     }
 
     /**

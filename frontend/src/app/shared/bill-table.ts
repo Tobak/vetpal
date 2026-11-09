@@ -28,7 +28,7 @@ export { money } from './money';
 /**
  * The periods, newest first, with what made each one up — the same table for
  * the clinic's own settings and for an administrator looking at an account
- * (pages/profile-page.ts, pages/admin-page.ts), so both read the same.
+ * (pages/profile-page.ts, pages/admin/admin-account.ts), so both read the same.
  */
 @Component({
   selector: 'app-bill-table',

@@ -85,6 +85,17 @@ class SetLocaleTest extends TestCase
             if (! in_array($file->getExtension(), ['ts', 'html'], true) || str_contains($path, 'core/lang-')) {
                 continue;
             }
+            // The administration section (pages/admin/) is the one part of the app
+            // a clinic never reads: it is whoever runs VetPal looking at the
+            // accounts, the messages and the site itself. It is written in plain
+            // English and calls i18n.t() nowhere, so there is nothing here to
+            // translate and nothing for a dictionary to be missing — while the
+            // rule still bites on every page a clinic does read, which is the
+            // whole point of this test. Anything that both of them read lives in
+            // shared/ and is translated like the rest.
+            if (str_starts_with($path, 'pages/admin/')) {
+                continue;
+            }
             // i18n.t('…'), and the alias a component makes of it (date-picker).
             preg_match_all('/(?:i18n\.t|(?<![.\w])t)\(\s*([\'"])((?:[^\\\\]|\\\\.)*?)\1/',
                 (string) file_get_contents($file->getPathname()), $found, PREG_SET_ORDER);

@@ -52,8 +52,10 @@ export const routes: Routes = [
     runGuardsAndResolvers: 'always',
     children: [
       { path: '', component: DashboardPage, canActivate: [clinicGuard], title: 'VetPal' },
-      // Administrators: the accounts and their plans, and the messages.
-      { path: 'admin', canActivate: [adminGuard], loadComponent: () => import('./pages/admin-page').then(m => m.AdminPage), title: 'VetPal' },
+      // Administrators: the accounts, one page per account, the messages and
+      // the site itself. A section of its own (pages/admin/), lazy as one chunk,
+      // so none of it is in the bundle a clinic downloads.
+      { path: 'admin', canActivate: [adminGuard], loadChildren: () => import('./pages/admin/admin.routes').then(m => m.ADMIN_ROUTES) },
       { path: 'support', loadComponent: () => import('./pages/support-page').then(m => m.SupportPage), title: 'VetPal' },
       { path: 'calendar', component: CalendarPage, title: 'VetPal' },
       { path: 'stock/register', component: RegisterPage, title: 'VetPal' },

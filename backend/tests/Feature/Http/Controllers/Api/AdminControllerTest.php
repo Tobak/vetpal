@@ -189,7 +189,9 @@ class AdminControllerTest extends TestCase
 
         $clinic = fn () => collect($this->actingAs($this->admin)->getJson('/api/admin/accounts')->assertOk()->json('data'))
             ->firstWhere('email', 'vet@example.com');
-        $this->actingAs($this->admin)->getJson('/api/admin/accounts')->assertOk()
+        // The sizes themselves are the panel's constants, read once by its shell
+        // rather than ridden along with every page of accounts (GET /admin/bootstrap).
+        $this->actingAs($this->admin)->getJson('/api/admin/bootstrap')->assertOk()
             ->assertJsonPath('plan_storage_gb.basic', 5)->assertJsonPath('plan_storage_gb.pro', 150);
 
         // On Basic, with no allowance of its own: the plan's 5 GB, 3 GB of them used.
@@ -261,7 +263,7 @@ class AdminControllerTest extends TestCase
         $patch = fn (array $values) => $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", $values);
         $clinic = fn () => collect($this->actingAs($this->admin)->getJson('/api/admin/accounts')->assertOk()->json('data'))
             ->firstWhere('email', 'vet@example.com');
-        $this->actingAs($this->admin)->getJson('/api/admin/accounts')->assertOk()
+        $this->actingAs($this->admin)->getJson('/api/admin/bootstrap')->assertOk()
             ->assertJsonPath('block_gb', 50)->assertJsonPath('block_price_eur', 4)->assertJsonPath('max_paid_blocks', 197);
 
         // Nothing bought yet: Basic's own 5 GB, at Basic's price.
@@ -303,7 +305,7 @@ class AdminControllerTest extends TestCase
         $patch = fn (array $values) => $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", $values);
         $clinic = fn () => collect($this->actingAs($this->admin)->getJson('/api/admin/accounts')->assertOk()->json('data'))
             ->firstWhere('email', 'vet@example.com');
-        $this->actingAs($this->admin)->getJson('/api/admin/accounts')->assertOk()
+        $this->actingAs($this->admin)->getJson('/api/admin/bootstrap')->assertOk()
             ->assertJsonPath('sms_packages.1', ['sms' => 500, 'price_eur' => 38])
             ->assertJsonPath('max_sms', 1000000);
 

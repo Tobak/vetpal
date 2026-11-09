@@ -154,16 +154,29 @@ export class Auth {
   }
 }
 
-/** The administration pages: administrators only (the server checks too). */
+/**
+ * The administration pages: administrators only (the server checks too).
+ *
+ * Both of these take the Router **before** the await, and have to: `inject()`
+ * answers only while a guard is running synchronously, so one called after an
+ * await is an NG0203 — and a thrown guard is a navigation that fails silently
+ * rather than the redirect it was written to be. It went unseen because the
+ * two guards only reach that branch in the cases nobody tries: a clinic asking
+ * for /admin, and an administrator landing on the clinic's own start page.
+ */
 export const adminGuard: CanActivateFn = async () => {
   const auth = inject(Auth);
-  return (await auth.check()) && auth.user()!.is_admin ? true : inject(Router).createUrlTree(['/']);
+  const router = inject(Router);
+
+  return (await auth.check()) && auth.user()!.is_admin ? true : router.createUrlTree(['/']);
 };
 
 /** The clinic's start page: an administrator, who has no clinic, goes to the administration pages instead. */
 export const clinicGuard: CanActivateFn = async () => {
   const auth = inject(Auth);
-  return (await auth.check()) && auth.user()!.is_admin ? inject(Router).createUrlTree(['/admin']) : true;
+  const router = inject(Router);
+
+  return (await auth.check()) && auth.user()!.is_admin ? router.createUrlTree(['/admin']) : true;
 };
 
 /**

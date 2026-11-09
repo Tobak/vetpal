@@ -1092,26 +1092,69 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .petgov-value { overflow-wrap: anywhere; }
 @media (max-width: 575.98px) { .petgov-lines { grid-template-columns: 1fr; } .petgov-lines dd { margin-bottom: .4rem; } }
 
-/* Messages (pages/admin-page.ts, pages/support-page.ts): an unread one stands out; the text keeps its lines. */
+/* ── The administration section (src/app/pages/admin) ────────────────────────
+   Read by whoever runs VetPal and by no clinic, which is why every word of it
+   is English (Tests\Unit\Http\Middleware\SetLocaleTest skips pages/admin/) and
+   why its heading wears no world-colour bar: the three hues say which of the
+   clinic's worlds a page is in, and the panel is in none of them. */
+.admin-head { display: flex; align-items: center; gap: .6rem; margin-bottom: .75rem; }
+/* The links across the section: a row of them, the one you are on underlined
+   in the brand, which in the dark theme is the letters' own gold. */
+.admin-nav { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.admin-nav a { padding: .4rem 0 .5rem; color: var(--muted); border-bottom: 2px solid transparent; }
+.admin-nav a:hover { color: var(--fg); }
+.admin-nav a.active { color: var(--nav-ink-hover); border-bottom-color: currentColor; }
+.admin-nav .badge { margin-left: .3rem; }
+/* A list's search box and its filters: one row that wraps, the count at its end. */
+.admin-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+.admin-search { width: min(24rem, 100%); }
+.admin-pager { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; }
+
+/* Messages (pages/admin/admin-messages.ts, pages/support-page.ts): an unread one
+   stands out; the text keeps its lines. */
 .admin-message.unread { border-left: 4px solid var(--danger); }
 .admin-message-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .admin-sender { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
-/* The accounts table (pages/admin-page.ts). Eight columns: the three we work
-   in (space, rate, SMS) get the width, the counts and the dates take none, and
-   the headings stay out of the way. Each cell reads top-down, so a row is a
+/* The accounts table (pages/admin/admin-accounts.ts). It answers which clinic
+   this is and how it stands, and nothing it draws is typed into but the plan
+   and the switch beside it — everything else is a decision, and decisions are
+   made on the account's own page. Each cell reads top-down, so a row is a
    column of little blocks rather than one long line. */
 .admin-accounts th, .admin-accounts td { vertical-align: top; }
 .admin-accounts thead th { font-size: .72rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.admin-accounts thead th a { color: inherit; font-weight: inherit; }
 .admin-accounts td { padding-top: .55rem; padding-bottom: .55rem; }
 /* The content-heavy columns ask for room; the rest shrink to their content. */
-.admin-accounts .c-account { width: 20%; min-width: 12rem; }
-.admin-accounts .c-space { width: 17%; min-width: 10rem; }
-.admin-accounts .c-rate { width: 18%; min-width: 11rem; }
-.admin-accounts .c-sms { width: 17%; min-width: 10rem; }
-.admin-accounts .c-notes { width: 16%; min-width: 9rem; }
+.admin-accounts .c-account { width: 26%; min-width: 13rem; }
+.admin-accounts .c-space { width: 16%; min-width: 9rem; }
+.admin-accounts .c-rate { width: 15%; min-width: 9rem; }
+.admin-accounts .c-sms { width: 11%; min-width: 7rem; }
 .admin-accounts .c-plan, .admin-accounts .c-counts, .admin-accounts .c-when { width: 1%; white-space: nowrap; }
 .admin-accounts .c-plan { min-width: 6.5rem; }
 .admin-accounts .form-range { margin: .35rem 0 .3rem; }
+.admin-accounts .progress { height: .35rem; margin-bottom: .25rem; }
+/* The name is the way into the account, so it is the row's own link. */
+.admin-account-name { font-size: var(--t-base); }
+
+/* One account's page (pages/admin/admin-account.ts). The controls that used to
+   be crammed into a row: each with the room to be read before it is moved. */
+.admin-account-head { margin-bottom: 1rem; }
+.admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem 1.5rem; }
+.admin-field { display: flex; flex-direction: column; gap: .3rem; }
+.admin-field > span:first-child { font-weight: 600; }
+.admin-field .form-check { margin: 0; }
+/* A box that holds a figure and not a sentence: as wide as the figure needs. */
+.admin-narrow { max-width: 22rem; }
+/* The note under a control, saying what moving it does. The component's own
+   element is the selector: the CSP allows no component styles, so a global
+   rule needs something to hang on and the tag is already there. */
+app-admin-account small { display: block; font-size: var(--t-sm); }
+.admin-people-list { list-style: none; padding: 0; margin: 0 0 .5rem; }
+.admin-people-list li { padding: .2rem 0; }
+/* What the panel was told about the site itself: a plain two-column list. */
+.admin-facts { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1rem; margin: 0; }
+.admin-facts dt { font-weight: 600; }
+.admin-facts dd { margin: 0; display: flex; flex-wrap: wrap; gap: .3rem; }
 /* A line under a figure or a control: what it is, in as little ink as possible. */
 .admin-meta { font-size: .72rem; line-height: 1.35; }
 .admin-rate { font-size: 1.05rem; font-weight: 600; }
@@ -1224,13 +1267,8 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .people-who .muted { font-size: .82rem; overflow-wrap: anywhere; }
 .people-invite { border-top: 1px solid var(--line); padding-top: .75rem; }
 
-/* The colleagues of a clinic, on its row in the accounts table (pages/admin-page.ts). */
-.admin-people { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; margin-top: .25rem; }
-
-/* An account's log over the page (pages/admin-page.ts): a wide card that scrolls on its own. */
-.admin-log { width: min(48rem, 100%); max-height: min(80vh, 40rem); overflow: auto; padding: 1.1rem 1.25rem; border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow-3); }
-.admin-log-head { display: flex; align-items: flex-start; gap: 1rem; margin-bottom: .75rem; }
-.admin-log-head h2 { margin: 0; flex: 1 1 auto; }
+/* Our answer to a message (pages/admin/admin-messages.ts, pages/support-page.ts),
+   which the account reads under Help & feedback. */
 .admin-reply { padding: .5rem .75rem; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: var(--r-sm); white-space: pre-wrap; }
 
 /* The contact form's "are you human?" answer: a short number. */

@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\AccountingController;
+use App\Http\Controllers\Api\AdminAccountController;
 use App\Http\Controllers\Api\AdminController;
+use App\Http\Controllers\Api\AdminMessageController;
 use App\Http\Controllers\Api\AttachmentController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CalendarController;
@@ -192,16 +194,26 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     Route::get('/support', [MessageController::class, 'index']);
     Route::post('/support', [MessageController::class, 'store']);
 
-    // Administration: the accounts and their plans, and the messages. Administrators only.
-    Route::prefix('admin')->middleware(EnsureAdmin::class)->controller(AdminController::class)->group(function () {
-        Route::get('/accounts', 'accounts');
-        Route::patch('/accounts/{id}', 'updateAccount')->whereNumber('id');
-        Route::get('/accounts/{id}/log', 'accountLog')->whereNumber('id');
-        Route::get('/accounts/{id}/bills', 'accountBills')->whereNumber('id');
-        Route::post('/accounts/{id}/impersonate', 'impersonate')->whereNumber('id');
-        Route::get('/messages', 'messages');
-        Route::patch('/messages/{id}', 'updateMessage')->whereNumber('id');
-        Route::patch('/maintenance', 'maintenance');
+    // Administration: the accounts and their plans, the messages, and the site
+    // itself. Administrators only (App\Http\Middleware\EnsureAdmin), and split
+    // by what it is about rather than held in one controller — the panel is a
+    // section of the app now, not a page of it.
+    Route::prefix('admin')->middleware(EnsureAdmin::class)->group(function () {
+        // What the panel reads once, for every page of it, and the site's own switch.
+        Route::get('/bootstrap', [AdminController::class, 'bootstrap']);
+        Route::patch('/maintenance', [AdminController::class, 'maintenance']);
+
+        Route::controller(AdminAccountController::class)->group(function () {
+            Route::get('/accounts', 'index');
+            Route::get('/accounts/{id}', 'show')->whereNumber('id');
+            Route::patch('/accounts/{id}', 'update')->whereNumber('id');
+            Route::get('/accounts/{id}/log', 'log')->whereNumber('id');
+            Route::get('/accounts/{id}/bills', 'bills')->whereNumber('id');
+            Route::post('/accounts/{id}/impersonate', 'impersonate')->whereNumber('id');
+        });
+
+        Route::get('/messages', [AdminMessageController::class, 'index']);
+        Route::patch('/messages/{id}', [AdminMessageController::class, 'update'])->whereNumber('id');
     });
 
     Route::get('/meta', MetaController::class);

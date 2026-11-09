@@ -18,23 +18,49 @@ class MessageRepository
         return (int) DB::table('messages')->insertGetId($row + ['created_at' => now(), 'updated_at' => now()]);
     }
 
+    /** How many messages one page may ask for, however much it asks for. */
+    public const MAX_LIMIT = 100;
+
     /**
-     * One source's messages, newest first, with the account that sent them (app), and
-     * how many there are in each status.
+     * A page of messages, newest first, with the account that sent them (app),
+     * and how many of them there are in each status.
      *
-     * @return array{data: array<int, object>, counts: array<string, int>}
+     * $source null is both of them — the panel reads the app's and the landing
+     * page's in one list and filters by hand. The counts are of everything the
+     * search and the source leave, so the status chips say how many are behind
+     * each of them; `total` is what is actually being paged through.
+     *
+     * @return array{data: array<int, object>, counts: array<string, int>, total: int}
      */
-    public function list(string $source, ?string $status, int $limit = 200): array
+    public function list(?string $source, ?string $status, ?string $q = null, int $offset = 0, int $limit = 50): array
     {
-        $rows = DB::table('messages as m')->leftJoin('users as u', 'u.id', '=', 'm.user_id')
-            ->where('m.source', $source)->when($status !== null, fn ($q) => $q->where('m.status', $status))
-            ->orderByDesc('m.created_at')->orderByDesc('m.id')->limit($limit)
+        $narrow = function ($query) use ($source, $q) {
+            if ($source !== null) {
+                $query->where('m.source', $source);
+            }
+            if ($q !== null && trim($q) !== '') {
+                // A % or a _ typed into the box is a character, not a wildcard —
+                // the escape App\Services\RecordService::searchCriteria uses.
+                $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], trim($q)).'%';
+                $query->where(fn ($w) => $w->where('m.message', 'like', $like)
+                    ->orWhere('m.name', 'like', $like)->orWhere('m.email', 'like', $like)
+                    ->orWhere('m.phone', 'like', $like)->orWhere('m.reply', 'like', $like));
+            }
+
+            return $query;
+        };
+        $rows = $narrow(DB::table('messages as m')->leftJoin('users as u', 'u.id', '=', 'm.user_id'))
+            ->when($status !== null, fn ($query) => $query->where('m.status', $status))
+            ->orderByDesc('m.created_at')->orderByDesc('m.id')
+            ->offset(max(0, $offset))->limit(max(1, min(self::MAX_LIMIT, $limit)))
             ->select('m.*', 'u.name as account_name', 'u.email as account_email', 'u.plan as account_plan')
             ->get()->all();
-        $counts = DB::table('messages')->where('source', $source)->groupBy('status')
-            ->selectRaw('status, COUNT(*) AS n')->pluck('n', 'status')->map(fn ($n) => (int) $n)->all();
+        $counts = $narrow(DB::table('messages as m'))->groupBy('m.status')
+            ->selectRaw('m.status AS status, COUNT(*) AS n')->pluck('n', 'status')->map(fn ($n) => (int) $n)->all();
+        $counts = array_merge(array_fill_keys(self::STATUSES, 0), $counts);
 
-        return ['data' => $rows, 'counts' => array_merge(array_fill_keys(self::STATUSES, 0), $counts)];
+        return ['data' => $rows, 'counts' => $counts,
+            'total' => $status !== null ? ($counts[$status] ?? 0) : array_sum($counts)];
     }
 
     /** Unread messages per source: ['app' => 3, 'landing' => 1]. */

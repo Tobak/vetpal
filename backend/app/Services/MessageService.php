@@ -53,14 +53,34 @@ class MessageService
         return $this->messages->ownedBy($userId);
     }
 
-    /** For the administration pages. */
-    public function list(string $source, ?string $status): array
+    /**
+     * How many are unread, per source: what the panel's Messages link is badged
+     * with, read by its shell along with everything else it needs once.
+     *
+     * @return array<string, int>
+     */
+    public function unreadBySource(): array
     {
-        if (! in_array($source, self::SOURCES, true) || ($status !== null && ! in_array($status, MessageRepository::STATUSES, true))) {
+        return $this->messages->unreadBySource();
+    }
+
+    /**
+     * For the administration pages: a page of messages, narrowed by source (null
+     * for both of them, which is how the panel reads them in one list), status
+     * and a word typed into its search box.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    public function list(?string $source, ?string $status, array $filters = []): array
+    {
+        if (($source !== null && ! in_array($source, self::SOURCES, true))
+            || ($status !== null && ! in_array($status, MessageRepository::STATUSES, true))) {
             throw new RecordException([__(':field: invalid value', ['field' => 'source/status'])]);
         }
+        $q = is_string($filters['q'] ?? null) ? $filters['q'] : null;
 
-        return $this->messages->list($source, $status) + ['unread' => $this->messages->unreadBySource()];
+        return $this->messages->list($source, $status, $q, (int) ($filters['offset'] ?? 0), (int) ($filters['limit'] ?? 50))
+            + ['unread' => $this->messages->unreadBySource()];
     }
 
     /**
