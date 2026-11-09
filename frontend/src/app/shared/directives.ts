@@ -1,4 +1,4 @@
-import { Directive, ElementRef, OnDestroy, OnInit, inject, output } from '@angular/core';
+import { Directive, ElementRef, OnDestroy, OnInit, afterRenderEffect, inject, input, output } from '@angular/core';
 
 /**
  * Horizontal scrollbar mirrored above a wide table or calendar, so it can be
@@ -80,5 +80,83 @@ export class DigitsOnly implements OnInit {
       this.input.value = digits;
       this.input.setSelectionRange(kept, kept);
     });
+  }
+}
+
+/**
+ * How much of the navbar there is room for, measured instead of keyed to a
+ * width. The bar gives up what it can before it folds: first the clinic's name
+ * beside the profile icon and the roomier links (`nav-roomy`), and then, when
+ * even the tight row is too wide, the whole menu goes behind the ☰
+ * (`navbar-expand-xl`, which is Bootstrap's own switch, taken off the element
+ * rather than left to its 1200px breakpoint).
+ *
+ * It has to be a measurement: the same menu is 230px wider in Spanish than in
+ * English and 110 wider in Greek, so one width can only ever be right for one
+ * language — the two it used to be keyed to (1200 and 1900) were measured for
+ * the Greek bar, and a Greek clinic between them read a row that overflowed the
+ * page while a Spanish one did at 1900 as well.
+ *
+ * The three widths are read in one synchronous block, so nothing of the forcing
+ * is ever painted: the row is laid out at its own `max-content` width with each
+ * state's classes on, and what is left is whether it fits the bar's own.
+ */
+@Directive({ selector: '[appNavBar]' })
+export class NavBar implements OnInit, OnDestroy {
+  /** What the bar holds: a change of it (the language, the account, the menu's tables) asks for a new measurement. */
+  readonly appNavBar = input<unknown>();
+  /** The state changed, so a menu left open behind the ☰ is closed with it. */
+  readonly changed = output<void>();
+  private nav = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private observer?: ResizeObserver;
+  private room = -1;
+
+  constructor() {
+    // The labels are the measurement, so it waits until the new ones are drawn.
+    afterRenderEffect(() => {
+      this.appNavBar();
+      this.fit(true);
+    });
+  }
+
+  ngOnInit(): void {
+    this.observer = new ResizeObserver(() => this.fit());
+    this.observer.observe(this.nav);
+    // And it is the typeface's as well: Inter is served from the site, so the
+    // first measurement may be the fallback face's, which is narrower.
+    document.fonts?.ready.then(() => this.fit(true));
+  }
+
+  ngOnDestroy(): void {
+    this.observer?.disconnect();
+  }
+
+  /**
+   * Folding changes the bar's height and nothing else, so an unforced
+   * measurement whose width hasn't moved is the observer hearing its own work.
+   */
+  private fit(force = false): void {
+    const row = this.nav.firstElementChild as HTMLElement | null;
+    const room = this.nav.clientWidth;
+    if (!row || (!force && room === this.room)) return;
+
+    this.room = room;
+    const was = this.nav.className;
+    this.nav.classList.add('navbar-expand-xl', 'nav-roomy');
+    const roomy = this.needs(row);
+    this.nav.classList.remove('nav-roomy');
+    const tight = this.needs(row);
+    this.nav.classList.toggle('navbar-expand-xl', tight <= room);
+    this.nav.classList.toggle('nav-roomy', roomy <= room);
+    if (this.nav.className !== was) this.changed.emit();
+  }
+
+  /** How wide the one-row bar would be drawn with nothing holding it back. */
+  private needs(row: HTMLElement): number {
+    row.style.width = 'max-content';
+    const width = row.getBoundingClientRect().width;
+    row.style.width = '';
+
+    return width;
   }
 }

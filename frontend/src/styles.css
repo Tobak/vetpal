@@ -427,34 +427,39 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 .navbar .nav-link { border-radius: var(--r-sm); padding-left: .55rem !important; padding-right: .55rem !important; white-space: nowrap; }
 /* Hovered (and keyboard-focused) reads like the page you are on: the same pill. */
 .navbar .nav-link:hover, .navbar .nav-link:focus-visible, .navbar .nav-link.active { background: var(--bg); color: var(--fg); }
-/* The folded (phone / narrow screen) menu, when open: a light grey panel like the page, edge to edge;
+/* The folded menu, when open: a light grey panel like the page, edge to edge;
    the current page — and whatever is hovered — white with a teal marker. */
-@media (max-width: 1199.98px) {
-  .navbar-collapse { margin: .5rem -.75rem -.5rem; padding: .5rem .75rem .75rem; background: var(--bg); border-top: 1px solid var(--line); }
-  .navbar .nav-link:hover, .navbar .nav-link:focus-visible,
-  .navbar .nav-link.active { background: var(--card); color: var(--nav-ink-hover); box-shadow: inset 3px 0 0 var(--nav-ink-hover); }
-}
-/* One-row menu from 1200px: on narrower desktops (and longer Greek/Spanish
-   labels) tighter links, and the signed-in name down to its icon.
+.navbar:not(.navbar-expand-xl) .navbar-collapse { margin: .5rem -.75rem -.5rem; padding: .5rem .75rem .75rem; background: var(--bg); border-top: 1px solid var(--line); }
+.navbar:not(.navbar-expand-xl) .nav-link:hover, .navbar:not(.navbar-expand-xl) .nav-link:focus-visible,
+.navbar:not(.navbar-expand-xl) .nav-link.active { background: var(--card); color: var(--nav-ink-hover); box-shadow: inset 3px 0 0 var(--nav-ink-hover); }
+/* What the bar gives up, in order, when there is not room for all of it:
+   first the clinic's name beside the profile icon and the roomier links
+   (everything below `.nav-roomy`, which is the bar with room to spare), and
+   then the menu itself, which goes behind the ☰ — `.navbar-expand-xl` is
+   Bootstrap's own switch, put on the element by the measurement instead of
+   being left to its 1200px breakpoint (shared/directives.ts).
 
-   The stage runs to 1900 and not to 1400 any more, which was measured rather
-   than guessed (SKILLS §3). The Greek menu plus the right-hand block needs
-   1620px with the clinic's name on it and 1479 without; a 1760px window —
-   the one the guide is shot in — leaves the bar 1498. So the name is what
-   does not fit between those two figures, and it is already the thing this
-   stage gives up. It costs 70px more than it used to because Inter is that
-   much wider than the system face across the whole menu, and 35 more for the
-   theme button beside the flag. */
-@media (min-width: 1200px) and (max-width: 1899.98px) {
-  .navbar .nav-link { padding-left: .4rem !important; padding-right: .4rem !important; }
-  .navbar-brand { margin-right: .5rem; }
-}
-/* The clinic's name goes with the icon wherever it is drawn, and the icon is
-   in the top bar at every width now — so below 1900px the name is given up on
-   a phone as well, where that bar holds the logo, the search, the profile,
-   the theme, the flag and the ☰ and has no room for a name besides. */
-@media (max-width: 1899.98px) { .navbar .nav-user-name { display: none; } }
-.nav-sep { width: 1px; background: var(--line); margin: .35rem .4rem; }
+   The two widths this used to be keyed to (1900 for the name, 1200 for the
+   menu) were the Greek bar's, measured; but the same menu is 230px wider in
+   Spanish than in English, with the Greek one between them, so a width can
+   only ever be right for one language — a Greek clinic below about 1740, and
+   a Spanish one below about 1860, read a row that ran off the page. What the
+   bar needs is a thing to measure, not a number to keep. */
+.navbar.navbar-expand-xl:not(.nav-roomy) .nav-link { padding-left: .4rem !important; padding-right: .4rem !important; }
+.navbar.navbar-expand-xl:not(.nav-roomy) .navbar-brand { margin-right: .5rem; }
+/* The clinic's name goes with the icon wherever it is drawn: the folded bar
+   holds the logo, the search, the profile, the theme, the flag and the ☰ and
+   has no room for a name besides. */
+.navbar .nav-user-name { display: none; }
+.navbar.nav-roomy .nav-user-name { display: inline; }
+/* The reader's three things stand at the end of the row while there is one. */
+.navbar.navbar-expand-xl .nav-right { order: 6; }
+.navbar.navbar-expand-xl app-lang-switch { margin-right: 0 !important; }
+.navbar.navbar-expand-xl .nav-actions { margin-right: .5rem; }
+.navbar:not(.navbar-expand-xl) .nav-actions { padding-top: .5rem; padding-bottom: .5rem; }
+/* The menu's own dividers: nothing to divide while it is a folded list. */
+.nav-sep { display: none; width: 1px; background: var(--line); margin: .35rem .4rem; }
+.navbar.navbar-expand-xl .nav-sep { display: block; }
 .lang-switch { position: relative; }
 /* One box for the whole clinic (shared/global-search.ts): a button in the bar,
    and a panel over the page. Near the top rather than in the middle of the
@@ -692,10 +697,8 @@ th.sorted > a { color: var(--fg); }
 .nav-dropdown .dropdown-item.active { background: var(--accent-soft); color: var(--fg); }
 /* Bold stays the page you are on, so hovering a list of items doesn't reflow it. */
 .nav-dropdown .dropdown-item.active { font-weight: 600; }
-@media (max-width: 1199.98px) {
-  .nav-dropdown .dropdown-menu { position: static; margin: 0 0 .25rem .75rem; border: 0; padding: 0; background: none; box-shadow: none; }
-  .nav-dropdown .dropdown-item { border-radius: var(--r-sm); padding: .4rem .7rem; }
-}
+.navbar:not(.navbar-expand-xl) .nav-dropdown .dropdown-menu { position: static; margin: 0 0 .25rem .75rem; border: 0; padding: 0; background: none; box-shadow: none; }
+.navbar:not(.navbar-expand-xl) .nav-dropdown .dropdown-item { border-radius: var(--r-sm); padding: .4rem .7rem; }
 /* How to page (pages/how-to-page.ts): contents beside the guide on wide screens, above it on small ones. */
 .howto { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 @media (min-width: 992px) {

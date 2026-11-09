@@ -15,12 +15,13 @@ import { Lightbox } from './shared/lightbox';
 import { LangSwitch } from './shared/lang-switch';
 import { ThemeSwitch } from './shared/theme-switch';
 import { GlobalSearch } from './shared/global-search';
+import { NavBar } from './shared/directives';
 import { Icon, Spinner } from './shared/icons';
 
 /** Page frame: navbar (collapses on small screens), language flags, messages, loading screen. */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, GlobalSearch, Spinner, ConfirmDialog, Lightbox],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, GlobalSearch, Spinner, ConfirmDialog, Lightbox, NavBar],
   templateUrl: './app.html',
 })
 export class App {
@@ -102,6 +103,19 @@ export class App {
   protected mainTables = (): string[] => this.meta.names(false).filter(t => !this.WITH_CALENDAR.includes(t));
   /** Until the first page is ready (sign-in check, table definitions), the start-up screen stays up. */
   protected booting = signal(true);
+  /**
+   * What the navbar holds, so that it is measured again whenever that changes
+   * and not only when the window does (shared/directives.ts): the language
+   * every label is written in, the name beside the profile icon, and which
+   * tables the menu lists — an administrator's bar is one link long.
+   */
+  protected navKey = computed(() => [
+    this.i18n.lang(),
+    this.auth.user()?.name ?? '',
+    this.auth.user()?.is_admin ?? false,
+    ...this.calendarTables(),
+    ...this.mainTables(),
+  ].join('|'));
 
   constructor() {
     this.updates.start(); // a new build while this tab is open

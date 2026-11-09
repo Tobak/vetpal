@@ -8,7 +8,7 @@
      pages do. -->
 @if (!bare()) {
 <div class="app-top">
-<nav class="navbar navbar-expand-xl bg-body border-bottom">
+<nav class="navbar bg-body border-bottom" [appNavBar]="navKey()" (changed)="menuOpen.set(false)">
   <div class="container-fluid">
     <a class="navbar-brand fw-bold" routerLink="/"><img class="logo" src="favicon.svg?v=2" alt="" width="28" height="28">VetPal</a>
     <!-- One box for the whole clinic (shared/global-search.ts). Outside the
@@ -22,22 +22,23 @@
          together at the bar's right-hand end: whose account this is, the
          light or dark of the screen it is read on, and the language. The
          profile used to sit inside the folding menu, a ☰ away on a phone and
-         in the middle of the row on a desktop. Only the icon of it below
-         1900px — the clinic's name is what this bar gives up first (§3).
+         in the middle of the row on a desktop. Only the icon of it unless the
+         bar has room for the clinic's name — which is what it gives up first
+         (`nav-roomy`, measured by shared/directives.ts; §3).
          ms-auto rides on whichever of them is first: the profile when there
          is a reader, the theme when there is not (the login page), or the
          three would sit against the logo with the whole bar empty to their
-         right. At xl the open menu has flex-grow and takes that space, so it
-         changes nothing there. Language: shared/lang-switch.ts, the one piece
-         the owners' portal draws as well. -->
+         right. On one row the open menu has flex-grow and takes that space, so
+         it changes nothing there. Language: shared/lang-switch.ts, the one
+         piece the owners' portal draws as well. -->
     @if (auth.user()) {
-      <a class="small nav-user order-xl-last ms-auto me-2" routerLink="/profile" routerLinkActive="active"
+      <a class="small nav-user nav-right ms-auto me-2" routerLink="/profile" routerLinkActive="active"
          [title]="i18n.t('Profile')" [attr.aria-label]="i18n.t('Profile') + ': ' + auth.user()!.name">
         <app-icon name="user" /><span class="nav-user-name">{{ auth.user()!.name }}</span>
       </a>
     }
-    <app-theme-switch class="order-xl-last me-2" [class.ms-auto]="!auth.user()" (opened)="closeMenus()" />
-    <app-lang-switch class="order-xl-last me-2 me-xl-0" (opened)="closeMenus()" (chosen)="keepLang($event)" />
+    <app-theme-switch class="nav-right me-2" [class.ms-auto]="!auth.user()" (opened)="closeMenus()" />
+    <app-lang-switch class="nav-right me-2" (opened)="closeMenus()" (chosen)="keepLang($event)" />
     @if (auth.user()) {
       <button class="navbar-toggler" type="button" aria-controls="main-nav" [attr.aria-expanded]="menuOpen()"
               [attr.aria-label]="i18n.t('Menu')" (click)="menuOpen.set(!menuOpen())">
@@ -55,13 +56,13 @@
           @for (t of calendarTables(); track t) {
             <li class="nav-item"><a class="nav-link" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
           }
-          <li class="nav-sep d-none d-xl-block"></li>
+          <li class="nav-sep"></li>
           @for (t of mainTables(); track t) {
             @if (meta.table(t)?.menu !== false) {
               <li class="nav-item"><a class="nav-link" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
             }
           }
-          <li class="nav-sep d-none d-xl-block"></li>
+          <li class="nav-sep"></li>
           <!-- What an animal is: the species and the breeds, the reference lists a patient points at. -->
           <li class="nav-item nav-dropdown">
             <button type="button" class="nav-link" [class.active]="onKindsPage()" aria-haspopup="true" [attr.aria-expanded]="kindsOpen()"
@@ -78,7 +79,7 @@
               </ul>
             }
           </li>
-          <li class="nav-sep d-none d-xl-block"></li>
+          <li class="nav-sep"></li>
           <!-- The clinic itself: who works in it and the rooms they work in. -->
           <li class="nav-item nav-dropdown">
             <button type="button" class="nav-link" [class.active]="onClinicPage()" aria-haspopup="true" [attr.aria-expanded]="clinicOpen()"
@@ -135,14 +136,14 @@
               </ul>
             }
           </li>
-          <li class="nav-sep d-none d-xl-block"></li>
+          <li class="nav-sep"></li>
           <li class="nav-item"><a class="nav-link" routerLink="/import" routerLinkActive="active">{{ i18n.t('Import') }}</a></li>
           <li class="nav-item"><a class="nav-link" routerLink="/how-to" routerLinkActive="active">{{ i18n.t('How to') }}</a></li>
           <!-- Passes the page it was opened from, sent with the message. -->
           <li class="nav-item"><a class="nav-link" routerLink="/support" routerLinkActive="active" [state]="{ from: url() }">{{ i18n.t('Help & feedback') }}</a></li>
         </ul>
         }
-        <div class="d-flex align-items-center gap-2 me-xl-2 py-2 py-xl-0">
+        <div class="nav-actions d-flex align-items-center gap-2">
           <!-- The National Companion Animal Registry's sign-in for vets, in a new tab (not for administrators: no clinic). -->
           @if (!auth.user()!.is_admin) {
             <a class="btn btn-outline-primary btn-sm text-nowrap" [href]="petGovUrl" target="_blank" rel="noopener"
