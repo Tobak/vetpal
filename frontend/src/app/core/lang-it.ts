@@ -123,6 +123,8 @@ export const LANG_IT: Record<string, string> = {
   "%d years": "%d anni",
   "Until": "Fino al",
   "Drag a scheduled appointment to move it, or its bottom edge to change its length.": "Trascini un appuntamento programmato per spostarlo, o il suo bordo inferiore per cambiarne la durata.",
+  "Hold it at the left or right edge to move it to another week.": "Lo tenga sul bordo sinistro o destro per spostarlo a un'altra settimana.",
+  "Hold it at the left or right edge to move it to another day.": "Lo tenga sul bordo sinistro o destro per spostarlo a un altro giorno.",
   "Drag to change the end time": "Trascini per cambiare l'ora di fine",
   "Only scheduled appointments that haven't started yet can be deleted.": "Si possono eliminare solo gli appuntamenti programmati non ancora iniziati.",
   "Delete appointment: %s, %s?": "Eliminare l'appuntamento: %s, %s?",

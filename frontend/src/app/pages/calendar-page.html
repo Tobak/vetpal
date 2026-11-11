@@ -39,12 +39,23 @@
   </div>
   <a class="btn btn-primary btn-sm" routerLink="/records/appointments/new" [queryParams]="newButtonParams()">+ {{ i18n.t('New appointment') }}</a>
 </div>
-<p class="muted small">{{ i18n.t('Click an empty slot to add an appointment.') }} {{ i18n.t('Drag a scheduled appointment to move it, or its bottom edge to change its length.') }}</p>
+<p class="muted small">{{ i18n.t('Click an empty slot to add an appointment.') }} {{ i18n.t('Drag a scheduled appointment to move it, or its bottom edge to change its length.') }}
+  {{ view() === 'day'
+      ? i18n.t('Hold it at the left or right edge to move it to another day.')
+      : i18n.t('Hold it at the left or right edge to move it to another week.') }}</p>
 
-<!-- No grid (day headings, lines) until this week's appointments have arrived. -->
-@if (ready()) {
-<div class="cal-scroll" appTopScroll>
-  <div class="cal" [class.one-day]="view() === 'day'">
+<!-- No grid (day headings, lines) until this week's appointments have arrived —
+     except under a card being carried, where the week stepped into is drawn
+     at once and its appointments appear in it as they arrive: the drag is
+     holding on to this grid, and a loading screen in the middle of it would
+     take away the very thing being dropped on. -->
+@if (ready() || drag()) {
+<!-- `zoomed`: pulled back around the point a card is being carried between
+     weeks at, so the weeks can be seen coming and going. -->
+<div class="cal-scroll" appTopScroll [class.zoomed]="zoomed()" [style.transform-origin]="zoomFrom()">
+  <!-- `moving`: a drag whose card may have been left behind in another week
+       still must not be read as a finger scrolling the grid sideways. -->
+  <div class="cal" [class.one-day]="view() === 'day'" [class.moving]="!!drag()">
     <div class="cal-corner"></div>
     @for (d of grid(); track d.date) {
       <div class="cal-dayname" [class.today]="d.date === today">
@@ -69,7 +80,7 @@
              [style.top.%]="a.top" [style.height.%]="a.height" [style.min-height.%]="a.height"
              [style.left.%]="a.left" [style.width]="'calc(' + a.width + '% - 3px)'"
              [attr.href]="a.href" [title]="a.tooltip" (click)="open($event, a)"
-             (pointerdown)="dragStart($event, a)" (pointermove)="dragMove($event)" (pointerup)="dragEnd($event)" (pointercancel)="dragCancel()">
+             (dragstart)="$event.preventDefault()" (pointerdown)="dragStart($event, a)">
             <time>{{ a.time }}</time>
             <strong>{{ a.patient }}</strong>
             <span>{{ a.reason }}</span>

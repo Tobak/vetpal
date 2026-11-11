@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
@@ -75,6 +75,15 @@ interface Drag {
 const SLOT_MINUTES = 30;
 const DEFAULT_HOURS = [8, 20];
 const DEFAULT_DURATION = 30;
+/** Dragging a card this near the grid's right edge — or onto the hours column at its left — steps the week on. */
+const EDGE_PX = 24;
+const EDGE_WAIT_MS = 500; // held there that long before the first step: a card flicked past the edge moves nothing
+const EDGE_STEP_MS = 1000; // and a second between the steps after it, so that no week is crossed unmeant
+/** How long one week takes to slide into the other's place — unhurried, like the pulling back, and well inside a step. */
+const SLIDE_MS = 550;
+/** The top and foot of the window a card held in makes the page scroll, and how fast it goes at the very edge. */
+const SCROLL_BAND = 90;
+const SCROLL_MAX = 14;
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -312,6 +321,9 @@ export class CalendarPage {
       untracked(() => this.load(monday, vet, room, key));
     });
     pollWhileVisible(() => this.recheckEmail(), SLOW_POLL_MS);
+    // A drag holds listeners on the window and may hold a timer: leaving the
+    // page mid-drag (the ‹ › links are still there) must take both away.
+    inject(DestroyRef).onDestroy(() => this.stopDrag());
   }
 
   private async load(monday: string, vet: string, room: string, key: string): Promise<void> {
@@ -323,8 +335,13 @@ export class CalendarPage {
       return;
     }
     // The loading screen covers the wait for the week being shown, even when
-    // a background prefetch of it is already under way.
-    this.loading.start();
+    // a background prefetch of it is already under way — but **never while a
+    // card is being carried**: travel faster than the prefetch would otherwise
+    // take the whole calendar off the screen, hand and ghost with it. Such a
+    // week is fetched quietly behind its own grid, which the template keeps
+    // drawn for the length of the drag.
+    const quiet = !!this.drag();
+    if (!quiet) this.loading.start();
     try {
       const week = await this.fetch(key, monday, vet, room);
       if (key !== this.key()) return; // navigated on meanwhile
@@ -333,7 +350,7 @@ export class CalendarPage {
     } catch {
       // keep the empty grid; the next navigation retries
     } finally {
-      this.loading.stop();
+      if (!quiet) this.loading.stop();
     }
   }
 
@@ -386,9 +403,9 @@ export class CalendarPage {
     return p;
   }
 
-  protected go(params: { week?: string | null; vet?: string | null; room?: string | null; view?: string | null }): void {
+  protected go(params: { week?: string | null; vet?: string | null; room?: string | null; view?: string | null }, replace = false): void {
     if (params.week === '') return; // half-typed date
-    this.router.navigate([], { relativeTo: this.route, queryParams: params, queryParamsHandling: 'merge' });
+    this.router.navigate([], { relativeTo: this.route, queryParams: params, queryParamsHandling: 'merge', replaceUrl: replace });
   }
 
   /* --------------------------------------------- drag to another time */
@@ -396,6 +413,34 @@ export class CalendarPage {
   protected drag = signal<Drag | null>(null);
   private pointer: { a: Placed; x: number; y: number; started: boolean; grab: number; mode: 'move' | 'resize' } | null = null;
   private dragged = false; // swallow the click that ends a drag
+  /** Which way the week is being stepped while the card is held at an edge, and the timer stepping it. */
+  private edge: { dir: 1 | -1; timer: ReturnType<typeof setTimeout> } | null = null;
+  /**
+   * Whether the grid is pulled back: the carousel's «see where you are
+   * going». It is let back out **when the card is dropped** and at no other
+   * moment [180] — coming back into a week only stops the stepping, since a
+   * grid that sprang back to its own size there would move every day and hour
+   * out from under the hand at the very moment the reader is aiming at one.
+   */
+  protected zoomed = signal(false);
+  /**
+   * And the point it is pulled back **from**: where the card was held when it
+   * reached an edge, so that what is under the hand stays under it. It is kept
+   * after the grid is let out again and only ever replaced by the next pull
+   * back [183] — a `transform-origin` is not a thing that can be *transitioned*,
+   * so taking it away at the drop moved the still-shrunken box across the page
+   * in one frame and only then eased it open. Left where it is, the drop is
+   * the one thing it should be: the same picture growing from the size it is
+   * at. Setting it afresh costs nothing, being done while the grid is at its
+   * own size, where an origin has nothing to work on.
+   */
+  protected zoomFrom = signal<string | null>(null);
+  /** Takes the drag's window listeners off again (see `listen`). */
+  private unlisten: (() => void) | null = null;
+  /** The last place the pointer was seen, which the scrolling reads the ghost from again (see `place`). */
+  private at: { x: number; y: number } | null = null;
+  /** The frame loop scrolling the page under a card held at its top or foot (see `follow`). */
+  private scroller: number | null = null;
 
   /** Clinic hours and steps for moved appointments (Registry: start_time 'hours', 'step'). */
   private clinic = computed(() => {
@@ -420,7 +465,7 @@ export class CalendarPage {
   protected dragStart(event: PointerEvent, a: Placed): void {
     if (!a.movable || event.button !== 0) return;
     this.pointer = { a, x: event.clientX, y: event.clientY, started: false, grab: 0, mode: 'move' };
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    this.listen(event);
   }
 
   /** The card's bottom edge: drag to change the end time (the start stays). */
@@ -428,10 +473,35 @@ export class CalendarPage {
     if (!a.movable || event.button !== 0) return;
     event.stopPropagation(); // not a move
     this.pointer = { a, x: event.clientX, y: event.clientY, started: false, grab: 0, mode: 'resize' };
+    this.listen(event);
+  }
+
+  /**
+   * The drag's listeners are the **window's**, not the card's: a drag that
+   * steps the week on outlives the card it started from — that week is no
+   * longer drawn — and handlers bound to the card would go with it, leaving a
+   * ghost nothing could drop. The pointer is still captured as well, so while
+   * the card is there the drag follows the pointer off the grid and the click
+   * that ends it lands on the card.
+   */
+  private listen(event: PointerEvent): void {
+    this.unlisten?.();
+    const move = (e: PointerEvent) => this.dragMove(e);
+    const up = () => this.dragEnd();
+    const cancel = () => this.dragCancel();
+    addEventListener('pointermove', move, { passive: false });
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', cancel);
+    this.unlisten = () => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', cancel);
+      this.unlisten = null;
+    };
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
   }
 
-  protected dragMove(event: PointerEvent): void {
+  private dragMove(event: PointerEvent): void {
     const p = this.pointer;
     if (!p) return;
     if (!p.started) {
@@ -441,30 +511,177 @@ export class CalendarPage {
       p.grab = day ? this.minuteAt(day, p.y) - p.a.start : 0; // keep the card where it was grabbed
     }
     event.preventDefault();
+    this.at = { x: event.clientX, y: event.clientY };
+    this.place();
+  }
+
+  /**
+   * Where the card would land, worked out from the last place the pointer was
+   * seen rather than from an event — because it is asked again, with the hand
+   * perfectly still, every frame the page scrolls under it.
+   */
+  private place(): void {
+    const p = this.pointer;
+    const at = this.at;
+    if (!p?.started || !at) return;
     const { open, close, step } = this.clinic();
+    this.follow(); // top or foot of the screen: the page comes to meet the card
     if (p.mode === 'resize') {
       // Same day, same start: the end follows the pointer, at least one step long, until closing.
       const date = p.a.start_time.slice(0, 10);
       const own = document.querySelector<HTMLElement>(`.cal-day[data-date="${date}"]`);
       if (!own) return;
-      const end = Math.min(Math.max(Math.round(this.minuteAt(own, event.clientY) / step) * step, p.a.start + step), close);
+      const end = Math.min(Math.max(Math.round(this.minuteAt(own, at.y) / step) * step, p.a.start + step), close);
       this.drag.set({ id: p.a.id, date, start: p.a.start, duration: end - p.a.start, ok: true, mode: 'resize' });
       return;
     }
-    const day = this.dayAt(event.clientX, event.clientY);
+    const day = this.dayAt(at.x, at.y);
+    // Asked before the day below, since the far right of the grid may be past
+    // the last column, where there is no day to land on at all.
+    this.atEdge(at.x, at.y);
     if (!day) return;
     const duration = p.a.end - p.a.start;
-    const raw = this.minuteAt(day, event.clientY) - p.grab;
+    const raw = this.minuteAt(day, at.y) - p.grab;
     const start = Math.min(Math.max(Math.round(raw / step) * step, open), Math.max(open, close - duration));
     const date = day.dataset['date']!;
-    this.drag.set({ id: p.a.id, date, start, duration, ok: `${date} ${hhmm(start)}:00` > localNow() && start + duration <= close, mode: 'move' });
+    this.drag.set({ id: p.a.id, date, start, duration, ok: this.fits(date, start, duration), mode: 'move' });
   }
 
-  protected dragEnd(event: PointerEvent): void {
+  /**
+   * An hour off the top or the foot of the screen is reached by **carrying the
+   * card there**: the page then scrolls to meet it, a frame at a time and the
+   * faster the deeper into the band the card is held, which is the up-and-down
+   * answer to what holding it at a side edge does across the weeks. A day is
+   * twelve hours tall and a screen holds about seven of them, so without it an
+   * early appointment could not be dragged to the evening at all without
+   * letting go half way. The ghost is worked out again after every frame
+   * (`place`), so the time under a still hand climbs with the grid; the page's
+   * own ends stop it, there being nothing to scroll into.
+   */
+  private follow(): void {
+    if (this.scroller !== null || !this.scrollSpeed()) return; // one loop, and only where there is somewhere to go
+    const frame = (): void => {
+      const speed = this.scrollSpeed();
+      if (!speed) {
+        this.scroller = null;
+        return;
+      }
+      scrollBy(0, speed);
+      this.place();
+      this.scroller = requestAnimationFrame(frame);
+    };
+    this.scroller = requestAnimationFrame(frame);
+  }
+
+  /** Pixels a frame, towards whichever end of the screen the card is being held at; 0 anywhere else. */
+  private scrollSpeed(): number {
+    const y = this.at?.y;
+    if (y === undefined || !this.pointer?.started) return 0;
+    const into = y < SCROLL_BAND ? (y - SCROLL_BAND) / SCROLL_BAND : y > innerHeight - SCROLL_BAND ? (y - (innerHeight - SCROLL_BAND)) / SCROLL_BAND : 0;
+    if (!into) return 0;
+    const page = document.scrollingElement;
+    if (!page) return 0;
+    const room = into < 0 ? page.scrollTop : page.scrollHeight - page.clientHeight - page.scrollTop;
+    return room > 1 ? Math.max(-1, Math.min(1, into)) * SCROLL_MAX : 0;
+  }
+
+  /** Where a moved appointment may land: still ahead, and done before closing time. */
+  private fits(date: string, start: number, duration: number): boolean {
+    return `${date} ${hhmm(start)}:00` > localNow() && start + duration <= this.clinic().close;
+  }
+
+  /**
+   * A card held at the grid's far right steps the calendar on by a week — at
+   * its far left (the hours column), back one — so an appointment can be moved
+   * to a week that was never on screen. The drag lives through it (`listen`),
+   * and the landing day travels with it, so the ghost is on the same weekday
+   * of the week now drawn and the card can simply be dropped there. The
+   * pointer has to **stay** at the edge: nothing moves for `EDGE_WAIT_MS`, so
+   * a card dragged past the last column on its way somewhere else is left
+   * where it is, and then a week every `EDGE_STEP_MS` — a **second** between
+   * the steps, which is the length of a deliberate hold rather than of a
+   * hesitation, so a week is never crossed unmeant; it is also slow enough
+   * that the week stepped into is the one already prefetched. In the day view
+   * it is a day at a time, which is what ‹ › do there too.
+   *
+   * The zones are **outside the days themselves**, which is what makes them
+   * widen as the grid pulls back: the margin the zoom opens up around the week
+   * is the travelling, and the card cannot be at the edge and over a day at
+   * once. The right one is kept within the pointer's reach all the same, for
+   * the grid that fills its box.
+   */
+  private atEdge(x: number, y: number): void {
+    const box = document.querySelector('.cal-scroll')?.getBoundingClientRect();
+    const days = document.querySelectorAll<HTMLElement>('.cal-day');
+    const [first, last] = [days[0]?.getBoundingClientRect(), days[days.length - 1]?.getBoundingClientRect()];
+    if (!box || !first || !last) return; // between weeks, with no grid drawn: whatever is counting down keeps counting
+    const dir: 1 | -1 | 0 = x >= Math.min(last.right, box.right - EDGE_PX) ? 1 : x <= first.left ? -1 : 0;
+    if (!dir) {
+      this.leaveEdge();
+      return;
+    }
+    // Pulled back around the point the card is held at, and around it alone:
+    // the origin is taken while the grid is still at its own size and kept
+    // until it is let back out, or the zoom would walk as the pointer does.
+    if (!this.zoomed()) {
+      this.zoomFrom.set(`${x - box.left}px ${y - box.top}px`);
+      this.zoomed.set(true);
+    }
+    if (this.edge?.dir === dir) return; // already counting down that way
+    if (this.edge) clearTimeout(this.edge.timer); // swung to the other edge: a new countdown, still pulled back
+    const step = (): void => {
+      // Not while the next week is still being fetched: the grid is not drawn
+      // then, and a second step over the same wait would skip a week unseen.
+      if (this.ready()) this.stepDrag(dir);
+      this.edge = { dir, timer: setTimeout(step, EDGE_STEP_MS) };
+    };
+    this.edge = { dir, timer: setTimeout(step, EDGE_WAIT_MS) };
+  }
+
+  /** Back into a week, or the card let go of: the stepping stops. The pulling back is `stopDrag`'s to undo. */
+  private leaveEdge(): void {
+    if (this.edge) clearTimeout(this.edge.timer);
+    this.edge = null;
+  }
+
+  /**
+   * One step of that: the week shown and the landing day move together. The
+   * weeks crossed on the way are **replaced** in the history rather than
+   * pushed — a card held at the edge for a few seconds would otherwise leave a
+   * dozen entries behind it, and none of them is somewhere the reader went.
+   */
+  private stepDrag(dir: 1 | -1): void {
+    const days = this.days() * dir;
+    this.go({ week: ymd(addDays(parseYmd(this.from()), days)) }, true);
+    const g = this.drag();
+    if (g) {
+      const date = ymd(addDays(parseYmd(g.date), days));
+      this.drag.set({ ...g, date, ok: this.fits(date, g.start, g.duration) });
+    }
+    this.slide(dir);
+  }
+
+  /**
+   * And the week that has taken the other's place comes in from the side it
+   * came from, the ghost riding in with it. The grid is the one element that
+   * stays while its contents are replaced, so the animation is asked of it
+   * here rather than written as a class the template would have to toggle off
+   * and on again to replay. It is drawn inside the pulled-back box, whose
+   * overflow is hidden while that lasts, so nothing of the week arriving is
+   * seen outside the calendar and no scrollbar answers it.
+   */
+  private slide(dir: 1 | -1): void {
+    const cal = document.querySelector('.cal');
+    if (!cal || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    cal.animate([{ transform: `translateX(${dir * 9}%)`, opacity: 0.15 }, { transform: 'none', opacity: 1 }],
+      { duration: SLIDE_MS, easing: 'cubic-bezier(.33,.9,.35,1)' });
+  }
+
+  private dragEnd(): void {
     const p = this.pointer;
     const g = this.drag();
-    this.pointer = null;
-    this.drag.set(null);
+    this.stopDrag();
+    this.catchUp();
     if (!p?.started) return;
     this.dragged = true;
     setTimeout(() => (this.dragged = false));
@@ -473,9 +690,38 @@ export class CalendarPage {
     if (changed) this.move(p.a, g);
   }
 
-  protected dragCancel(): void {
+  private dragCancel(): void {
+    this.stopDrag();
+    this.catchUp();
+  }
+
+  /**
+   * A card let go of in a week that is still arriving: it was being fetched
+   * quietly behind its own grid, and with the drag over that grid goes too.
+   * The week is simply asked for again — the request already in flight is the
+   * one that answers it — so the rest of the wait is covered by the loading
+   * screen, as any other navigation's is. Not part of `stopDrag`, which the
+   * page also calls on its way out, where a loading screen has no business.
+   */
+  private catchUp(): void {
+    if (!this.ready()) void this.load(this.monday(), this.vet(), this.room(), this.key());
+  }
+
+  /**
+   * Everything a drag holds: the pointer, the ghost, the week-stepping timer,
+   * the window's listeners — and the pulling back, which is let out **here**
+   * and nowhere else, so the calendar is at its own size again exactly when
+   * the card is out of the hand.
+   */
+  private stopDrag(): void {
     this.pointer = null;
+    this.at = null;
     this.drag.set(null);
+    this.leaveEdge();
+    if (this.scroller !== null) cancelAnimationFrame(this.scroller);
+    this.scroller = null;
+    this.zoomed.set(false); // the origin stays with it, or the grid would jump before it opened
+    this.unlisten?.();
   }
 
   /** Open the appointment, unless the click ends a drag; modified clicks keep the browser's behaviour (new tab). */
@@ -520,7 +766,20 @@ export class CalendarPage {
     });
     const before = this.loaded();
     if (!before) return;
-    this.loaded.set({ key: before.key, week: { ...before.week, appointments: before.week.appointments.map(shift) } });
+    // Whether what is loaded is the week being looked at: it is not when a
+    // card is dropped in a week stepped into whose own appointments are still
+    // arriving, and there is then nothing on screen to change by hand — the
+    // answer below reads that week again instead.
+    const here = before.key === this.key();
+    if (here) {
+      const list = before.week.appointments;
+      // Dropped into a week stepped to during the drag: it is not in the week
+      // on screen to be shifted, so the shifted one is added to it instead.
+      // (What `shift` returns carries the card's layout fields too; `placed()`
+      // works every one of them out again from the row, so none is read.)
+      const next = list.some(x => x.id === a.id) ? list.map(shift) : [...list, shift(a)];
+      this.loaded.set({ key: before.key, week: { ...before.week, appointments: next } });
+    }
     try {
       const r = await this.api.patch<{ message: string; warnings?: string[]; data: Appointment }>(
         `calendar/appointments/${encodeURIComponent(a.id)}`,
@@ -535,20 +794,27 @@ export class CalendarPage {
         warned.length || told.failed ? 'warning' : 'success');
       // Other cached weeks, vets and rooms may show it too: refetch those when visited.
       for (const key of [...this.cache.keys()]) {
-        if (key !== before.key) {
+        if (key !== before.key || !here) {
           this.cache.delete(key);
           this.received.delete(key);
         }
       }
-      const shown = this.loaded()!;
-      this.received.set(shown.key, shown.week);
-      this.cache.set(shown.key, Promise.resolve(shown.week));
+      if (here) {
+        const shown = this.loaded()!;
+        this.received.set(shown.key, shown.week);
+        this.cache.set(shown.key, Promise.resolve(shown.week));
+      } else {
+        // The week on screen was still arriving when the card was dropped in
+        // it, and what it was fetched with is older than the move: it is read
+        // again, now that there is no drag for a loading screen to interrupt.
+        void this.load(this.monday(), this.vet(), this.room(), this.key());
+      }
       for (const [channel, at] of Object.entries(told.at)) {
         this.notified(a, channel as 'sms' | 'email', at);
       }
       this.meta.invalidate('appointments');
     } catch (e) {
-      if (this.loaded()?.key === before.key) this.loaded.set(before);
+      if (here && this.loaded()?.key === before.key) this.loaded.set(before); // nothing was drawn by hand when it wasn't
       this.flash.next(apiErrors(e)[0], 'danger');
     }
   }
@@ -646,6 +912,7 @@ export class CalendarPage {
    * what was typed carried into it.
    */
   protected onDayClick(event: MouseEvent, date: string): void {
+    if (this.dragged) return; // a drop, not a click on an empty slot: the card it began on may be gone with its week
     const slot = (event.target as HTMLElement).closest<HTMLElement>('.cal-slot');
     if (slot?.dataset['time']) {
       this.booking.set({ date, time: slot.dataset['time'] });

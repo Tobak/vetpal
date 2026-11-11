@@ -953,7 +953,18 @@ th.sorted > a { color: var(--fg); }
 .combo-list li.empty { color: var(--muted); cursor: default; }
 
 /* Weekly calendar */
-.cal-scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); }
+.cal-scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); transition: transform .6s cubic-bezier(.33, .9, .35, 1); }
+/* Carrying a card between weeks: the calendar pulls back around the point it
+   is held at (the origin is set there), the weeks slide through it and it is
+   let back out when the card is dropped. `overflow: hidden` is what clips the
+   week sliding in — the box is as tall as its own content, so the vertical
+   axis it also names has nothing to scroll and nothing changes by it, while
+   the slide can no longer widen what there is to scroll sideways. */
+/* Out and back at the same unhurried .6s, written once on the rule above so
+   the two can never drift: the eye follows the calendar away and follows it
+   home again, and the drop is not a thing to be snapped shut. */
+.cal-scroll.zoomed { transform: scale(.86); overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .cal-scroll { transition: none; } .cal-scroll.zoomed { transform: none; } }
 /* Day columns share the page width equally (no minimum width), and the text
    in appointment blocks wraps to fit. */
 /* --slot-h is the height of one half-hour row: tall enough for a 30-minute
@@ -1032,6 +1043,10 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .cal-event.status-cancelled strong { text-decoration: line-through; }
 .cal-event.movable { cursor: grab; touch-action: none; user-select: none; -webkit-user-drag: none; }
 .cal-event.dragging { opacity: .35; }
+/* A drag that steps the week on outlives the card it began from (that week is
+   no longer drawn), so the grid itself has to stop taking the finger still
+   dragging over it for a sideways scroll. */
+.cal.moving { touch-action: none; cursor: grabbing; }
 .cal-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
 .cal-resize:hover, .cal-event:hover .cal-resize { border-bottom: 3px solid currentColor; opacity: .35; }
 .cal-ghost { position: absolute; left: 1px; right: 3px; z-index: 5; display: flex; align-items: flex-start; padding: .15rem .35rem; border: 2px dashed var(--accent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); font-size: .75rem; font-weight: 600; pointer-events: none; }

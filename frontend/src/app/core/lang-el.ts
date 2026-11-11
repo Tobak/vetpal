@@ -123,6 +123,8 @@ export const LANG_EL: Record<string, string> = {
   "%d years": "%d χρόνια",
   "Until": "Έως",
   "Drag a scheduled appointment to move it, or its bottom edge to change its length.": "Σύρετε ένα προγραμματισμένο ραντεβού για να το μετακινήσετε ή την κάτω άκρη του για να αλλάξετε τη διάρκειά του.",
+  "Hold it at the left or right edge to move it to another week.": "Κρατήστε το στην αριστερή ή τη δεξιά άκρη για να το μετακινήσετε σε άλλη εβδομάδα.",
+  "Hold it at the left or right edge to move it to another day.": "Κρατήστε το στην αριστερή ή τη δεξιά άκρη για να το μετακινήσετε σε άλλη ημέρα.",
   "Drag to change the end time": "Σύρετε για να αλλάξετε την ώρα λήξης",
   "Only scheduled appointments that haven't started yet can be deleted.": "Μπορούν να διαγραφούν μόνο προγραμματισμένα ραντεβού που δεν έχουν ξεκινήσει ακόμη.",
   "Delete appointment: %s, %s?": "Διαγραφή ραντεβού: %s, %s;",

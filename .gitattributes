@@ -1,0 +1,3 @@
+# Shell scripts run on the servers: keep them LF whatever a Windows checkout
+# does to the rest, or bash fails on every line with a carriage return on it.
+*.sh text eol=lf
