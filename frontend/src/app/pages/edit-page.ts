@@ -645,6 +645,20 @@ export class EditPage implements MayLeave {
     return id ? (this.options()[name]?.find(o => o.id === id)?.info ?? null) : null;
   }
 
+  /**
+   * The name this record **kept** of a linked one that has since been deleted
+   * (the Registry's `keeps_name`, in `patient_id` → `patient_name`): the card
+   * says under the empty box what it was, so a charge or an appointment whose
+   * pet is gone still reads as what it was about. Off the **stored** row, since
+   * it is not a field and nothing types into it — and only while the box is
+   * empty: choosing a record here says what this is about now, and saving
+   * clears the kept name (App\Support\Tenant::links).
+   */
+  protected keptName(name: string): string {
+    const stored = this.stored();
+    return stored && !this.values()[name] ? (stored[name.replace(/_id$/, '_name')] ?? '') : '';
+  }
+
   /** Delete this record (asking first, with what goes with it), then back to the page the user came from. */
   protected async remove(): Promise<void> {
     this.errors.set([]);
@@ -777,11 +791,19 @@ export class EditPage implements MayLeave {
     return option?.info?.label ?? option?.label ?? '';
   }
 
-  /** The record as the delete question names it: its name (or time…), with its patient when it has one. */
+  /**
+   * The record as the delete question names it: its name (or time…), with its
+   * patient when it has one — and with the name it **kept** of either where
+   * that record has been deleted, so the question never falls back to the
+   * row's own code.
+   */
   private describeStored(): string {
     const col = this.nameCol();
-    const name = this.shown(col);
-    const patient = col !== 'patient_id' && this.m().fields['patient_id'] ? this.shown('patient_id') : '';
+    const name = this.shown(col) || this.keptName(col);
+    // A link to a pet, never a pet's own code: on a patient's card `patient_id` is
+    // its own, and the question read «Διαγραφή του ασθενή «Άρης — P019»;».
+    const patient = col !== 'patient_id' && this.m().fields['patient_id']?.type === 'fk'
+      ? this.shown('patient_id') || this.keptName('patient_id') : '';
 
     return patient ? `${name} — ${patient}` : name;
   }

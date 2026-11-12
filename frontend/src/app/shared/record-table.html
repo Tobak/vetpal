@@ -49,6 +49,11 @@
                 <a [routerLink]="['/records', table(), id(row)]" [queryParams]="{ return: returnUrl }">{{ cell(row, c.name, c.f) }}</a>
               } @else if (c.f.type === 'fk' && row[c.name]) {
                 <a [routerLink]="['/records', c.f.ref, row[c.name]]">{{ cell(row, c.name, c.f) }}</a>
+              } @else if (c.f.type === 'fk' && kept(row, c.name)) {
+                <!-- The record is gone and the row kept its name: the name, with no
+                     link to a card that no longer exists, and said to be gone rather
+                     than left to read as an ordinary one. -->
+                <span class="gone" [title]="i18n.t('No longer in the records.')">{{ kept(row, c.name) }}</span>
               } @else if (c.f.type === 'enum' && row[c.name] && !c.f.list_shows?.[row[c.name]!]) {
                 <span class="tag {{ row[c.name] }}">{{ cell(row, c.name, c.f) }}</span>
               } @else if (meta.unconfirmed(table(), c.name, row)) {
@@ -96,15 +101,16 @@
           <!-- …the fields, the actions, and the «Related» column where there is one. -->
           <tr><td [attr.colspan]="columns().length + (children().length ? 2 : 1)" class="muted">
             <!-- A list of its own, empty because the table is, offers the way to
-                 start it: a page saying only that it is empty leaves the reader
-                 to find the button above it. Under a search that matched nothing
-                 — or on a card's child list, which has its own «+ Add» in the
-                 headline beside it — it stays the bare sentence. -->
+                 start it — and offers it as the **button alone**: the table above
+                 it is plainly empty, so a sentence saying so again only stands
+                 between the reader and the one thing to do here. Under a search
+                 that matched nothing — or on a card's child list, which has its
+                 own «+ Add» in the headline beside it — it stays the bare
+                 sentence, there being nothing to start. -->
             @if (nothingYet()) {
               <div class="list-empty">
-                <span>{{ i18n.t('Nothing here yet.') }}</span>
                 <a class="btn btn-primary btn-sm" [routerLink]="['/records', table(), 'new']"
-                   [queryParams]="{ return: returnUrl }">+ {{ i18n.t('Add the first one') }}</a>
+                   [queryParams]="{ return: returnUrl }">+ {{ i18n.t('New entry') }}</a>
               </div>
             } @else {
               {{ i18n.t('No records.') }}

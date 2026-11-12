@@ -70,8 +70,12 @@ interface Register {
                   @if (e.unit) { <span class="muted small"> {{ e.unit }}</span> }
                 </td>
                 <td>
-                  @if (e.type === 'used') {
+                  @if (e.type === 'used' && e.patient_id) {
                     <a [routerLink]="['/records/patients', e.patient_id]">{{ e.patient }}</a>
+                  } @else if (e.type === 'used') {
+                    <!-- A pet deleted since does not take a controlled drug out of the
+                         register: the visit kept its name, and there is no card to open. -->
+                    <span class="gone" [title]="i18n.t('No longer in the records.')">{{ e.patient }}</span>
                   } @else {
                     <span class="muted">{{ i18n.t('Received') }}</span>
                   }

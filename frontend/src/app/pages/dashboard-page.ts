@@ -274,11 +274,15 @@ type Channel = 'sms' | 'email';
             @for (a of d.upcoming; track a.id) {
               <tr>
                 <td class="text-start"><a [routerLink]="['/records/appointments', a.id]" [queryParams]="returnParams()">{{ a.start_time }}</a></td>
-                <!-- The patient by name, opening their card. -->
+                <!-- The patient by name, opening their card — or, where the pet has
+                     been deleted, the name the appointment kept of it, with no card
+                     to open (the Registry's 'keeps_name'). -->
                 <td>
                   @if (a.patient_id) {
                     <a [routerLink]="['/records/patients', a.patient_id]" [queryParams]="returnParams()">{{ a.patient }}</a>
-                  } @else { {{ a.patient }} }
+                  } @else if (a.patient) {
+                    <span class="gone" [title]="i18n.t('No longer in the records.')">{{ a.patient }}</span>
+                  }
                 </td>
                 <td class="d-none d-md-table-cell">{{ a.reason }}</td>
                 <td class="d-none d-sm-table-cell">{{ a.vet }}</td>

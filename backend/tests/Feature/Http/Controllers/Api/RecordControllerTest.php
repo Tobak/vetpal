@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Controllers\Api;
 
+use App\Support\Registry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -367,13 +368,20 @@ class RecordControllerTest extends TestCase
         $this->api()->putJson('/api/records/patients/P404', ['name' => 'x'])->assertNotFound();
     }
 
-    public function test_deleting_an_owner_deletes_their_pets_and_everything_of_theirs(): void
+    /**
+     * Deleting an owner takes their pets, those pets' reminders (with the dated
+     * rows under them) and their files — and leaves what the clinic **did**: the
+     * appointment and the visit stand, each under the name it kept of the pet
+     * (the Registry's 'keeps_name'), which the delete prompt no longer offers to
+     * delete either.
+     */
+    public function test_deleting_an_owner_deletes_their_pets_but_not_what_was_done_for_them(): void
     {
         Storage::fake('local');
         $patient = $this->makePatient();
         $vet = $this->create('veterinarians', ['name' => 'Δρ. Α', 'status' => 'active']);
         $past = $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2020-01-01 10:00:00', 'status' => 'completed', 'veterinarian_id' => $vet->veterinarian_id]);
-        $this->create('clinical_history', ['patient_id' => $patient->patient_id, 'appointment_id' => $past->appointment_id, 'visit_date' => '2020-01-01']);
+        $visit = $this->create('clinical_history', ['patient_id' => $patient->patient_id, 'appointment_id' => $past->appointment_id, 'visit_date' => '2020-01-01']);
         $this->api()->postJson('/api/records/reminders', ['patient_id' => $patient->patient_id, 'title' => 'Εμβόλιο', 'start_date' => '2030-01-01'])->assertCreated();
         $file = tempnam(sys_get_temp_dir(), 'pdf');
         file_put_contents($file, "%PDF-1.4\n%%EOF\n");
@@ -381,14 +389,20 @@ class RecordControllerTest extends TestCase
         $this->assertCount(1, Storage::disk('local')->allFiles('attachments'));
 
         $this->api()->getJson("/api/records/owners/$patient->owner_id/delete-preview")->assertOk()
-            ->assertJsonPath('counts', ['patients' => 1, 'appointments' => 1, 'clinical_history' => 1, 'reminders' => 1])
+            ->assertJsonPath('counts', ['patients' => 1, 'reminders' => 1])
             ->assertJsonPath('files', 1);
         $this->api()->deleteJson("/api/records/owners/$patient->owner_id")->assertOk()->assertJsonPath('message', 'Owner deleted.');
 
-        foreach (['owners', 'patients', 'appointments', 'clinical_history', 'reminders', 'notifications', 'attachments'] as $table) {
+        foreach (['owners', 'patients', 'reminders', 'notifications', 'attachments'] as $table) {
             $this->assertDatabaseCount($table, 0);
         }
         $this->assertSame([], Storage::disk('local')->allFiles('attachments'), 'the stored file is removed too');
+        // What was done stands, under the pet's name and its owner's.
+        foreach (['appointments' => $past->appointment_id, 'clinical_history' => $visit->record_id] as $table => $id) {
+            $this->assertDatabaseCount($table, 1);
+            $this->assertDatabaseHas($table, [Registry::get($table)['pk'] => $id, 'patient_id' => null,
+                'patient_name' => 'Λούνα — Μαρία Παπαδοπούλου']);
+        }
         $this->assertDatabaseHas('veterinarians', ['veterinarian_id' => $vet->veterinarian_id]); // only what belongs to the owner
         $this->api()->deleteJson('/api/records/owners/'.$patient->owner_id)->assertNotFound();
     }

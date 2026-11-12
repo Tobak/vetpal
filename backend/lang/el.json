@@ -142,6 +142,7 @@
     "Only scheduled appointments can be moved.": "Μόνο τα προγραμματισμένα ραντεβού μπορούν να μετακινηθούν.",
     "Room 1": "Αίθουσα 1",
     "The first room is the one an appointment is put in when no room is chosen, so it can't be deleted. Rename it instead, or delete one of the others.": "Η πρώτη αίθουσα είναι αυτή στην οποία μπαίνει ένα ραντεβού όταν δεν επιλεγεί άλλη, γι' αυτό δεν διαγράφεται. Μετονομάστε την, ή διαγράψτε κάποια από τις υπόλοιπες.",
+    "Room «:room» is taken :from–:to.": "Η αίθουσα «:room» είναι κατειλημμένη :from–:to.",
     "Room «:room» is taken :from–:to (:patient).": "Η αίθουσα «:room» είναι κατειλημμένη :from–:to (:patient).",
     "Appointments can only be moved to :from–:to, every :step minutes.": "Τα ραντεβού μετακινούνται μόνο μεταξύ :from–:to, ανά :step λεπτά.",
     "An appointment can't be moved to the past.": "Ένα ραντεβού δεν μπορεί να μετακινηθεί στο παρελθόν.",

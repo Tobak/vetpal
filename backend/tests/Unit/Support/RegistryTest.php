@@ -4,6 +4,7 @@ namespace Tests\Unit\Support;
 
 use App\Repositories\NotifyRepository;
 use App\Support\Registry;
+use App\Support\Tenant;
 use Tests\Concerns\ReadsDictionaries;
 use Tests\TestCase;
 
@@ -295,5 +296,37 @@ class RegistryTest extends TestCase
     {
         Registry::checkIdentifiers();
         $this->addToAssertionCount(1); // would throw LogicException on an unsafe name
+    }
+
+    /**
+     * The column a row keeps a deleted record's name in is derived from the link
+     * itself, so no table spells it out and it is as safe an identifier as the
+     * field is — and only the links that say 'keeps_name' have one.
+     */
+    public function test_kept_names_are_the_links_own_columns(): void
+    {
+        $this->assertSame(['patient_id' => 'patient_name', 'veterinarian_id' => 'veterinarian_name', 'room_id' => 'room_name'],
+            Registry::keptNames('appointments'));
+        $this->assertSame(['record_id' => 'record_name', 'appointment_id' => 'appointment_name', 'service_id' => 'service_name'],
+            Registry::keptNames('charges'));
+        // Only the four tables that outlive everything they point at keep names: a
+        // reminder's vet, a file's visit and an entry's owner are cleared as before,
+        // their rows being read for something else entirely. Nor does a table outside
+        // the Registry keep anything.
+        $this->assertSame([], Registry::keptNames('reminders'));
+        $this->assertSame([], Registry::keptNames('ledger_entries'));
+        $this->assertSame([], Registry::keptNames('attachments'));
+        $this->assertSame('batch_name', Registry::keptName('batch_id'));
+    }
+
+    /** Every link that keeps a name is one the database clears, or the name would never be read. */
+    public function test_a_link_that_keeps_a_name_is_one_the_database_clears(): void
+    {
+        foreach (Registry::tables() as $table => $m) {
+            foreach (Registry::keptNames($table) as $column => $name) {
+                $this->assertSame('set null', $m['fields'][$column]['on_delete'] ?? 'cascade', "$table.$column");
+                $this->assertArrayHasKey($column, Tenant::CLEARED_LINKS[$table] ?? [], "$table.$column");
+            }
+        }
     }
 }

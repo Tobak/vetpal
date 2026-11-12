@@ -142,6 +142,7 @@
     "Only scheduled appointments can be moved.": "Solo se pueden mover las citas programadas.",
     "Room 1": "Sala 1",
     "The first room is the one an appointment is put in when no room is chosen, so it can't be deleted. Rename it instead, or delete one of the others.": "La primera sala es aquella en la que se pone una cita cuando no se elige ninguna, así que no se puede eliminar. Cámbiele el nombre, o elimine alguna de las otras.",
+    "Room «:room» is taken :from–:to.": "La sala «:room» está ocupada :from–:to.",
     "Room «:room» is taken :from–:to (:patient).": "La sala «:room» está ocupada :from–:to (:patient).",
     "Appointments can only be moved to :from–:to, every :step minutes.": "Las citas solo se pueden mover entre :from–:to, cada :step minutos.",
     "An appointment can't be moved to the past.": "Una cita no se puede mover al pasado.",

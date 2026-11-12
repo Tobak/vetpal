@@ -135,6 +135,14 @@ use LogicException;
  * rules across fields (a reminder's interval of at most 50 years).
  *   on_delete   fk: 'set null' when deleting the linked record only clears the link; otherwise
  *               deleting it deletes this record too (ON DELETE CASCADE, see the migrations)
+ *   keeps_name  fk: the row keeps the **name** of the record the link pointed at, in a column
+ *               of its own ('patient_id' → 'patient_name', Registry::keptName), written the
+ *               moment that record is deleted (App\Services\RecordService::keepNames) and
+ *               shown wherever the link's name would be. What was done and what was charged
+ *               outlive the pet, the vet or the material they were about, and say what they
+ *               were about — a nulled link alone would leave «Ραντεβού 2026-11-02, —».
+ *               Only ever read while the link itself is empty; a save that writes the link,
+ *               to a record or to nothing, clears it (App\Support\Tenant::links)
  */
 final class Registry
 {
@@ -150,6 +158,13 @@ final class Registry
 
     /** Longest record ID (VARCHAR(30) columns), for primary keys and the links to them. */
     public const ID_LENGTH = 30;
+
+    /**
+     * Longest name a row keeps of a deleted record ('keeps_name' columns,
+     * VARCHAR(300)): room for a pet's name and its owner's together, and the
+     * length a kept name is cut to rather than refusing the delete over it.
+     */
+    public const NAME_LENGTH = 300;
 
     public const TABLES = [
         'owners' => [
@@ -337,7 +352,13 @@ final class Registry
             'menu' => false, // the calendar is where appointments are read; the list is still reached from a patient (and the dashboard)
             'fields' => [
                 'appointment_id' => ['type' => 'text', 'required' => true, 'show' => 'md'],
-                'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'show_parent' => 'owner_id'],
+                // The animal it is for. Deleting the pet does not delete the appointment
+                // ('set null'): what the clinic did on a day stands, and the pet's name
+                // (with its owner's) stays on it, which is all a past appointment needs
+                // to be read. So the column is nullable while the field is required, as
+                // the room's is.
+                'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'show_parent' => 'owner_id',
+                    'on_delete' => 'set null', 'keeps_name' => true],
                 // Times offered in the form: clinic hours 08:00–20:00 in 15-minute steps.
                 'start_time' => ['type' => 'datetime', 'required' => true, 'hours' => [8, 20], 'step' => 15],
                 // Not a list column: the same date over again, and the hour an
@@ -347,7 +368,13 @@ final class Registry
                 'status' => ['type' => 'enum', 'options' => ['scheduled' => 'Scheduled', 'completed' => 'Completed', 'cancelled' => 'Cancelled', 'no_show' => 'No-show'], 'required' => true,
                     'future' => ['when' => 'start_time', 'options' => ['scheduled', 'cancelled']]],
                 'reason' => ['type' => 'text', 'show' => 'lg'],
-                'veterinarian_id' => ['type' => 'fk', 'ref' => 'veterinarians', 'label' => 'Vet', 'show' => 'md'],
+                // The vet seeing the animal. Optional, and a deleted vet only
+                // loses the link ('set null'): the appointment is the clinic's,
+                // so it stands — with what has been billed against it — under no
+                // vet, rather than the clinic's diary being deleted along with
+                // whoever has left it.
+                'veterinarian_id' => ['type' => 'fk', 'ref' => 'veterinarians', 'label' => 'Vet', 'on_delete' => 'set null',
+                    'keeps_name' => true, 'show' => 'md'],
                 // Which consultation room it is booked into. Required — every clinic has
                 // at least one room and an empty box takes the first ('default_first') —
                 // but the column is nullable all the same: deleting a room leaves its
@@ -357,7 +384,7 @@ final class Registry
                 // Not in 'retell': the owner is told a pet, a day and an hour, never a
                 // room, so moving one between rooms leaves what they were told true.
                 'room_id' => ['type' => 'fk', 'ref' => 'rooms', 'required' => true, 'default_first' => true,
-                    'on_delete' => 'set null', 'show' => 'xl'],
+                    'on_delete' => 'set null', 'keeps_name' => true, 'show' => 'xl'],
             ],
         ],
         'clinical_history' => [
@@ -371,13 +398,19 @@ final class Registry
             'option_names' => 'patient_id',
             'fields' => [
                 'record_id' => ['type' => 'text', 'required' => true, 'show' => 'md'],
-                'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'label_with_parent' => true, 'show_parent' => 'owner_id'],
+                // As on an appointment: a deleted pet leaves the visit standing, under its
+                // name. A visit is what was done to an animal on a day — the one thing a
+                // clinic is least able to lose, and the parent of the charges and the
+                // materials used, which stand with it.
+                'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'label_with_parent' => true,
+                    'show_parent' => 'owner_id', 'on_delete' => 'set null', 'keeps_name' => true],
                 // The pet's appointments only, once a pet is chosen — and choosing an
                 // appointment first fills the pet in (App\Services\RecordService::options
                 // and shared/combobox.ts, as a breed does with its species). A visit of
                 // one pet never belongs to another's appointment, and the server refuses
                 // the pair as well.
-                'appointment_id' => ['type' => 'fk', 'ref' => 'appointments', 'list' => false, 'on_delete' => 'set null', 'depends' => 'patient_id'],
+                'appointment_id' => ['type' => 'fk', 'ref' => 'appointments', 'list' => false, 'on_delete' => 'set null',
+                    'keeps_name' => true, 'depends' => 'patient_id'],
                 'visit_date' => ['type' => 'date', 'required' => true],
                 'weight_kg' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => 9999.99, 'label' => 'Weight (kg)', 'show' => 'lg'],
                 'complaint' => ['type' => 'text', 'show' => 'md'],
@@ -503,9 +536,18 @@ final class Registry
             'validator' => StockService::class, // a lot can't be used after its expiry date
             'fields' => [
                 'usage_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
-                'record_id' => ['type' => 'fk', 'ref' => 'clinical_history', 'required' => true, 'label' => 'Visit', 'show_parent' => 'patient_id'],
-                'product_id' => ['type' => 'fk', 'ref' => 'products', 'required' => true, 'label' => 'Material'],
+                // What was used is a fact about a day, and stock that has gone does not
+                // come back by tidying up the visit, the material or the lot: all three
+                // links are only cleared, and the row keeps the name of each ('keeps_name')
+                // — so «LOT-7 — Αμοξικιλλίνη» is still readable off a use whose lot has
+                // been deleted. Both columns are therefore nullable while the fields are
+                // required, as the room's is.
+                'record_id' => ['type' => 'fk', 'ref' => 'clinical_history', 'required' => true, 'label' => 'Visit',
+                    'show_parent' => 'patient_id', 'on_delete' => 'set null', 'keeps_name' => true],
+                'product_id' => ['type' => 'fk', 'ref' => 'products', 'required' => true, 'label' => 'Material',
+                    'on_delete' => 'set null', 'keeps_name' => true],
                 'batch_id' => ['type' => 'fk', 'ref' => 'stock_batches', 'label' => 'Lot', 'depends' => 'product_id', 'on_delete' => 'set null',
+                    'keeps_name' => true,
                     'hint' => 'The lot number goes on the visit (for the pet passport and recalls).'],
                 'quantity' => ['type' => 'integer', 'required' => true, 'min' => 1, 'max' => StockService::MAX_QUANTITY, 'default' => 1],
                 'notes' => ['type' => 'textarea', 'list' => false],
@@ -532,9 +574,17 @@ final class Registry
             'validator' => ChargeService::class, // on a visit or an appointment, never both and never neither
             'fields' => [
                 'charge_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
-                'record_id' => ['type' => 'fk', 'ref' => 'clinical_history', 'label' => 'Visit', 'show_parent' => 'patient_id'],
-                'appointment_id' => ['type' => 'fk', 'ref' => 'appointments', 'show' => 'xl', 'show_parent' => 'patient_id'],
-                'service_id' => ['type' => 'fk', 'ref' => 'services', 'label' => 'Service', 'on_delete' => 'set null', 'show' => 'lg',
+                // Money charged is not undone by deleting what it was charged on: the two
+                // links are only cleared and the row keeps the name of what it was about
+                // («Επίσκεψη» 2026-11-03 — Λούνα), so a line is still readable after the
+                // visit or the appointment has been tidied away. The 'validator' insists on
+                // exactly one of the two when a charge is **saved**; a row left with
+                // neither is one whose parent has gone, and is read, not refused.
+                'record_id' => ['type' => 'fk', 'ref' => 'clinical_history', 'label' => 'Visit', 'show_parent' => 'patient_id',
+                    'on_delete' => 'set null', 'keeps_name' => true],
+                'appointment_id' => ['type' => 'fk', 'ref' => 'appointments', 'show' => 'xl', 'show_parent' => 'patient_id',
+                    'on_delete' => 'set null', 'keeps_name' => true],
+                'service_id' => ['type' => 'fk', 'ref' => 'services', 'label' => 'Service', 'on_delete' => 'set null', 'keeps_name' => true, 'show' => 'lg',
                     'hint' => 'From the price list; it fills in the description, the price and the VAT, which you can still change.'],
                 'description' => ['type' => 'text', 'required' => true],
                 'quantity' => ['type' => 'integer', 'required' => true, 'min' => 1, 'max' => StockService::MAX_QUANTITY, 'default' => 1, 'show' => 'md'],
@@ -649,6 +699,36 @@ final class Registry
         }
 
         return null;
+    }
+
+    /**
+     * The column a row keeps the name of a linked record in, once that record
+     * is gone: 'patient_id' → 'patient_name' (the Registry's 'keeps_name').
+     * Derived from the field's own name, so it is as safe an identifier as the
+     * field is (checkIdentifiers) and no table has to spell it out.
+     */
+    public static function keptName(string $column): string
+    {
+        return preg_replace('/_id$/', '', $column).'_name';
+    }
+
+    /**
+     * The links of $table that keep the name of what they pointed at:
+     * [column => the column it is kept in]. Empty for a table outside the
+     * Registry (notifications, attachments), which keeps none.
+     *
+     * @return array<string, string>
+     */
+    public static function keptNames(string $table): array
+    {
+        $out = [];
+        foreach (self::TABLES[$table]['fields'] ?? [] as $col => $f) {
+            if (! empty($f['keeps_name'])) {
+                $out[$col] = self::keptName($col);
+            }
+        }
+
+        return $out;
     }
 
     /** Tables that reference $table: [childTable => fkColumn]. */

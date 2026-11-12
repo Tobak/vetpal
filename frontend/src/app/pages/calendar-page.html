@@ -82,7 +82,9 @@
              [attr.href]="a.href" [title]="a.tooltip" (click)="open($event, a)"
              (dragstart)="$event.preventDefault()" (pointerdown)="dragStart($event, a)">
             <time>{{ a.time }}</time>
-            <strong>{{ a.patient }}</strong>
+            <!-- The pet's name is the one the appointment kept where the pet has been
+                 deleted (no code behind it): the day it was booked on stands, and says so. -->
+            <strong [class.gone]="a.patient && !a.patient_id">{{ a.patient }}</strong>
             <span>{{ a.reason }}</span>
             @if (manyRooms() && a.room) {
               <span class="cal-room">{{ a.room }}</span>

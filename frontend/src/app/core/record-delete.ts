@@ -43,8 +43,14 @@ export class RecordDelete {
     if (also.files) parts.push(also.files === 1 ? this.i18n.t('1 file') : this.i18n.t('%d files', also.files));
     const choices = this.off.choices(offer);
     const answer = await this.dialog.ask({
-      // What it is and which one: «Delete the patient «Λούνα»?»
-      title: this.i18n.t(`Delete the ${(this.meta.table(table)?.singular ?? table).toLowerCase()} «%s»?`, label || id),
+      // What it is and which one: «Delete the patient «Λούνα»?» — by name, never
+      // by code (`describe()` reads the name column, and the name a row kept of a
+      // record since deleted). A row with no name to go by is asked about without
+      // one rather than by its ID, which says nothing to the clinic: the ID is the
+      // app's own bookkeeping and is drawn nowhere a clinic reads.
+      title: label
+        ? this.i18n.t(`Delete the ${(this.meta.table(table)?.singular ?? table).toLowerCase()} «%s»?`, label)
+        : this.i18n.t('Delete this record?'),
       details: parts,
       choices,
       choicesTitle: choices.length ? this.off.title() : undefined,

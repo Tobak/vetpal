@@ -32,9 +32,10 @@ class AppointmentServiceTest extends TestCase
     }
 
     /** An appointment of this room at this hour, for the repository to answer with. */
-    private function clash(string $id, string $start, ?string $end, ?string $patient = 'Λούνα'): Appointment
+    private function clash(string $id, string $start, ?string $end, ?string $patient = 'Λούνα', ?string $kept = null): Appointment
     {
-        $a = new Appointment(['appointment_id' => $id, 'start_time' => $start, 'end_time' => $end, 'status' => 'scheduled']);
+        $a = new Appointment(['appointment_id' => $id, 'start_time' => $start, 'end_time' => $end, 'status' => 'scheduled',
+            'patient_name' => $kept]);
         $a->setRelation('patient', $patient === null ? null : new Patient(['name' => $patient]));
 
         return $a;
@@ -95,13 +96,21 @@ class AppointmentServiceTest extends TestCase
         $this->assertSame([], $this->service->rowWarnings($this->row(['room_id' => null])));
     }
 
-    /** A clash whose pet has gone is still named — by its code, there being nothing else. */
-    public function test_a_clash_without_a_patient_is_named_by_its_code(): void
+    /**
+     * A clash whose pet has been deleted is named by the name the appointment
+     * **kept** of it (the Registry's 'keeps_name') — and, with not even that, by
+     * the room and the hour alone. Never by the appointment's code: a clinic has
+     * never been shown one and would not know what to do with it.
+     */
+    public function test_a_clash_without_a_patient_is_named_by_the_name_it_kept(): void
     {
         $this->appointments->shouldReceive('clashesIn')->once()
-            ->andReturn(new Collection([$this->clash('A009', '2026-11-02 10:00:00', '2026-11-02 10:30:00', null)]));
+            ->andReturn(new Collection([$this->clash('A009', '2026-11-02 10:00:00', '2026-11-02 10:30:00', null, 'Λούνα — Μαρία')]));
+        $this->assertSame(['Room «Αίθουσα 1» is taken 10:00–10:30 (Λούνα — Μαρία).'], $this->service->rowWarnings($this->row()));
 
-        $this->assertSame(['Room «Αίθουσα 1» is taken 10:00–10:30 (A009).'], $this->service->rowWarnings($this->row()));
+        $this->appointments->shouldReceive('clashesIn')->once()
+            ->andReturn(new Collection([$this->clash('A009', '2026-11-02 10:00:00', '2026-11-02 10:30:00', null)]));
+        $this->assertSame(['Room «Αίθουσα 1» is taken 10:00–10:30.'], $this->service->rowWarnings($this->row()));
     }
 
     /** A room deleted between the save and the word is named by its code, not by nothing. */

@@ -35,6 +35,10 @@ class RecordServiceTest extends TestCase
         $this->repo->shouldReceive('labelRows')->andReturn([])->byDefault();
         $this->repo->shouldReceive('labelRowsFor')->andReturn([])->byDefault();
         $this->repo->shouldReceive('pluckWhereIn')->andReturn([])->byDefault(); // nothing linked
+        $this->repo->shouldReceive('parentLabels')->andReturn([])->byDefault();
+        // What a row keeps of a record being deleted ('keeps_name'): asserted where
+        // that is the point, ignored everywhere else.
+        $this->repo->shouldReceive('keepNames')->andReturn(0)->byDefault();
         // The clinic's first room, which an appointment's empty room box takes ('default_first').
         $this->repo->shouldReceive('firstId')->with('rooms', false)->andReturn('W001')->byDefault();
         $this->service = new RecordService($this->repo);
@@ -568,11 +572,14 @@ class RecordServiceTest extends TestCase
     {
         $links = [
             'patients|owner_id|O001' => ['P001', 'P002'],
+            'reminders|patient_id|P001,P002' => ['R001'],
+            'medications|patient_id|P001,P002' => ['T001', 'T002'],
+            'attachments|patient_id|P001,P002' => ['attachments/a.pdf', 'attachments/b.jpg'],
+            // 'set null' links: what was done and what was charged are not deleted with
+            // the pet, so neither they nor anything below them is ever asked about.
             'appointments|patient_id|P001,P002' => ['A001', 'A002', 'A003'],
             'clinical_history|patient_id|P001,P002' => ['H001'],
-            'reminders|patient_id|P001,P002' => ['R001'],
-            'attachments|patient_id|P001,P002' => ['attachments/a.pdf', 'attachments/b.jpg'],
-            'clinical_history|appointment_id|A001,A002,A003' => ['H009'], // 'set null': must not be asked
+            'charges|record_id|H001' => ['G001'],
         ];
         $asked = [];
         $this->repo->shouldReceive('pluckWhereIn')->andReturnUsing(function ($table, $column, $values) use ($links, &$asked) {
@@ -581,9 +588,34 @@ class RecordServiceTest extends TestCase
             return $links["$table|$column|".implode(',', $values)] ?? [];
         });
 
-        $this->assertSame(['counts' => ['patients' => 2, 'appointments' => 3, 'clinical_history' => 1, 'reminders' => 1], 'files' => 2],
+        $this->assertSame(['counts' => ['patients' => 2, 'reminders' => 1, 'medications' => 2], 'files' => 2],
             $this->service->deletePreview('owners', 'O001'));
-        $this->assertNotContains('clinical_history|appointment_id', $asked);
+        foreach (['appointments|patient_id', 'clinical_history|patient_id', 'charges|record_id'] as $never) {
+            $this->assertNotContains($never, $asked);
+        }
+    }
+
+    /**
+     * Deleting a pet leaves what was done and what was charged, each row keeping
+     * the pet's name in the words a dropdown offered it in — and keeping it
+     * **before** the delete, since afterwards there is nothing left to read it
+     * from.
+     */
+    public function test_delete_leaves_the_name_of_what_a_row_was_about(): void
+    {
+        Event::fake([RecordDeleted::class]);
+        $this->repo->shouldReceive('labelRowsFor')->with('patients', ['P001'])
+            ->andReturn([(object) ['id' => 'P001', 'label' => 'Λούνα', 'namesakes' => 1]]);
+        $this->repo->shouldReceive('parentLabels')->with('patients', 'owner_id', ['P001'])
+            ->andReturn(['P001' => 'Μαρία Παπαδοπούλου']);
+        $kept = ['P001' => 'Λούνα — Μαρία Παπαδοπούλου'];
+        // Both tables that keep a pet's name, and nothing else: a reminder goes with
+        // the pet, so it has nothing to remember it by.
+        $this->repo->shouldReceive('keepNames')->once()->with('appointments', 'patient_id', 'patient_name', $kept)->ordered();
+        $this->repo->shouldReceive('keepNames')->once()->with('clinical_history', 'patient_id', 'patient_name', $kept)->ordered();
+        $this->repo->shouldReceive('delete')->once()->with('patients', 'P001')->andReturn(1)->ordered();
+
+        $this->service->delete('patients', 'P001');
     }
 
     public function test_delete_reports_the_files_to_remove(): void

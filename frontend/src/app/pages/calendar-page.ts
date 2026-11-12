@@ -22,6 +22,12 @@ interface Appointment {
   status: string;
   reason: string | null;
   patient: string | null;
+  /**
+   * The pet's code, or null where the pet has been deleted: the name is then
+   * the one the appointment kept of it (the Registry's 'keeps_name'), and the
+   * card says as much rather than reading like any other.
+   */
+  patient_id: string | null;
   vet: string | null;
   /** The room it is booked into, by name; null where its room has been deleted. */
   room: string | null;
@@ -874,7 +880,12 @@ export class CalendarPage {
     const told = !!a.sms_sent_at || !!a.email_sent_at;
     const choices = this.off.choices({ sms: told && a.can_sms, email: told && a.can_email });
     const answer = await this.dialog.ask({
-      title: this.i18n.t('Delete appointment: %s, %s?', a.patient ?? a.id, `${a.start_time.slice(0, 10)} ${a.time}`),
+      // By the pet and the hour — and, where the pet is not known at all (its
+      // record deleted and the appointment saved before there was a name to keep),
+      // by the hour alone: the appointment's code says nothing to the clinic.
+      title: a.patient
+        ? this.i18n.t('Delete appointment: %s, %s?', a.patient, `${a.start_time.slice(0, 10)} ${a.time}`)
+        : this.i18n.t('Delete appointment: %s?', `${a.start_time.slice(0, 10)} ${a.time}`),
       message: a.reason ?? undefined,
       choices,
       choicesTitle: choices.length ? this.off.title() : undefined,

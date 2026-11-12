@@ -106,6 +106,13 @@
                   @for (c of info.contact; track $index) { · {{ c }} }
                 </div>
               }
+              <!-- What the empty box used to point at, where the record has been
+                   deleted and the row kept its name (the Registry's 'keeps_name'):
+                   the card still says what this charge was charged on, or what this
+                   appointment was for. It goes the moment another record is chosen. -->
+              @if (keptName(fd.name); as gone) {
+                <div class="form-text gone">{{ i18n.t('Was «%s» — no longer in the records.', gone) }}</div>
+              }
               <!-- The chosen record itself (a patient's owner): the same block without
                    a heading, the field above it being its name already. -->
               @if (fd.f.show_contact && infoFor(fd.name); as info) {

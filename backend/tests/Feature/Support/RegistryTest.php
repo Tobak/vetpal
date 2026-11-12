@@ -35,7 +35,11 @@ class RegistryTest extends TestCase
     {
         foreach (Registry::TABLES as $table => $m) {
             $this->assertTrue(Schema::hasTable($table), "table $table");
-            $userColumns = ['user_id', ...array_map([Tenant::class, 'linkUser'], array_keys(Tenant::CLEARED_LINKS[$table] ?? []))];
+            // Beside the fields: the user, the user copy of each link the database
+            // clears, and the name a row keeps of a cleared link's record once that
+            // record is deleted (the Registry's 'keeps_name').
+            $userColumns = ['user_id', ...array_map([Tenant::class, 'linkUser'], array_keys(Tenant::CLEARED_LINKS[$table] ?? [])),
+                ...array_values(Registry::keptNames($table))];
             $this->assertEqualsCanonicalizing([...array_keys($m['fields']), ...$userColumns, ...self::APP_COLUMNS[$table] ?? []],
                 Schema::getColumnListing($table), "columns of $table");
         }

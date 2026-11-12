@@ -123,6 +123,71 @@ class RecordServiceTest extends TestCase
         $this->assertDatabaseCount('patients', 0);
     }
 
+    /**
+     * Nothing deletes an appointment, a visit, a charge or a use of a material:
+     * each loses its link and keeps the name of what it was about, in the words
+     * a dropdown offered it in. Here the whole chain goes — the owner takes the
+     * pet with them, and what was done to the pet stands under the pet's name.
+     */
+    public function test_what_was_done_and_charged_outlives_the_pet_the_visit_and_the_material(): void
+    {
+        $patient = $this->makePatient();
+        $appointment = $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-10-20 09:00:00',
+            'status' => 'completed', 'room_id' => $this->roomId()]);
+        $visit = $this->create('clinical_history', ['patient_id' => $patient->patient_id, 'visit_date' => '2026-10-20',
+            'appointment_id' => $appointment->appointment_id, 'complaint' => 'Εμβόλιο']);
+        $charge = $this->create('charges', ['record_id' => $visit->record_id, 'description' => 'Εμβολιασμός', 'quantity' => 1, 'price' => '30.00']);
+        $product = $this->create('products', ['name' => 'Αμοξικιλλίνη', 'category' => 'medicine', 'unit' => 'ml']);
+        $batch = $this->create('stock_batches', ['product_id' => $product->product_id, 'lot_number' => 'LOT-7',
+            'received_date' => '2026-10-01', 'received_quantity' => 10]);
+        $use = $this->create('stock_usage', ['record_id' => $visit->record_id, 'product_id' => $product->product_id,
+            'batch_id' => $batch->batch_id, 'quantity' => 1]);
+
+        // The owner, and the pet with them: both of their records stand.
+        $this->service->delete('owners', $patient->owner_id);
+        $this->assertDatabaseCount('patients', 0);
+        foreach (['appointments' => $appointment->appointment_id, 'clinical_history' => $visit->record_id] as $table => $id) {
+            $row = $this->service->show($table, $id)['data'];
+            $this->assertNull($row['patient_id'], "$table lost its pet");
+            // The pet's own name and its owner's, as the dropdown said it.
+            $this->assertSame('Λούνα — Μαρία Παπαδοπούλου', $row['patient_name']);
+        }
+
+        // The visit: its charge and the material used stand, under its name — which
+        // is the one the visit itself kept of the pet, so nothing of the chain is lost.
+        $visitName = '2026-10-20 — Λούνα — Μαρία Παπαδοπούλου';
+        $this->service->delete('clinical_history', $visit->record_id);
+        $billed = $this->service->show('charges', $charge->charge_id)['data'];
+        $this->assertSame([null, $visitName], [$billed['record_id'], $billed['record_name']]);
+        $kept = $this->service->show('stock_usage', $use->usage_id)['data'];
+        $this->assertSame([null, $visitName], [$kept['record_id'], $kept['record_name']]);
+
+        // The lot, then the material itself: a use says what was given all the same.
+        $this->service->delete('stock_batches', $batch->batch_id);
+        $this->service->delete('products', $product->product_id);
+        $kept = $this->service->show('stock_usage', $use->usage_id)['data'];
+        $this->assertSame([null, 'LOT-7 — Αμοξικιλλίνη', null, 'Αμοξικιλλίνη'],
+            [$kept['batch_id'], $kept['batch_name'], $kept['product_id'], $kept['product_name']]);
+    }
+
+    /** A kept name is what a **deleted** record left: saving the link again clears it. */
+    public function test_choosing_another_record_clears_the_name_kept_of_the_deleted_one(): void
+    {
+        $patient = $this->makePatient();
+        $vet = $this->create('veterinarians', ['name' => 'Δρ. Τεστ', 'status' => 'active']);
+        $appointment = $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-10-20 09:00:00',
+            'status' => 'scheduled', 'veterinarian_id' => $vet->veterinarian_id, 'room_id' => $this->roomId()]);
+
+        $this->service->delete('veterinarians', $vet->veterinarian_id);
+        $this->assertSame('Δρ. Τεστ', $this->service->show('appointments', $appointment->appointment_id)['data']['veterinarian_name']);
+
+        // Saved with no vet at all: an empty box is the clinic's own doing and must not
+        // read as a vet who has been deleted.
+        $this->service->update('appointments', $appointment->appointment_id, ['patient_id' => $patient->patient_id,
+            'start_time' => '2026-10-20 09:00:00', 'status' => 'scheduled', 'veterinarian_id' => null, 'room_id' => $this->roomId()]);
+        $this->assertNull($this->service->show('appointments', $appointment->appointment_id)['data']['veterinarian_name']);
+    }
+
     public function test_list_with_search_sort_labels_and_counts(): void
     {
         $patient = $this->makePatient();

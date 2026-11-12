@@ -150,6 +150,12 @@ class RecordService
                 if ($with) {
                     $criteria['linked_parent'][$c] = [$f['ref'], $with]; // its parent's name (a patient's owner)
                 }
+                // A deleted record is in no table left to join to, and the name the row
+                // kept of it is the only place its name still is — so «Λούνα» finds the
+                // appointments of a pet that has gone as well as of one that has not.
+                if (! empty($f['keeps_name'])) {
+                    $criteria['like'][] = Registry::keptName($c);
+                }
             }
             if (in_array($f['type'], ['phone', 'vat'], true) && $digits !== '') {
                 $criteria['digits'][$c] = '%'.$digits.'%';
@@ -208,14 +214,41 @@ class RecordService
         [$column, $dir] = $m['order'] ?? [$m['pk'], 'asc'];
         $page = $this->records->paginate($table, [], $criteria, $this->sortOrder($table, $column, $dir), 0, $limit);
         $ids = array_map('strval', array_column($page['rows'], $m['pk']));
+        $shown = $this->shownNames($table, $ids);
+
+        return array_map(fn (string $id) => ['id' => $id, 'label' => $shown[$id] ?? $id], $ids);
+    }
+
+    /**
+     * What these records of $table are **called**: their label and, after it,
+     * whatever the table says names one — the pet an appointment or a visit is
+     * for, the owner a pet belongs to, the material a lot is of ('option_names',
+     * else 'option_with'). «Λούνα — Μαρία Παπαδοπούλου», «LOT-7 —
+     * Αμοξικιλλίνη»: the words a dropdown offers, which is how the clinic picked
+     * the record in the first place.
+     *
+     * It is what the search box answers with, and what a row keeps of a record
+     * being deleted (keepNames) — the same words in both, so what a list showed
+     * yesterday is what the row says tomorrow.
+     *
+     * @param  string[]  $ids
+     * @return array<string, string>
+     */
+    private function shownNames(string $table, array $ids): array
+    {
+        if (! $ids) {
+            return [];
+        }
+        $m = Registry::get($table);
         $labels = $this->labelsOf($table, $ids);
         $names = $m['option_names'] ?? $m['option_with'] ?? null;
-        $parents = $names && $ids ? $this->records->parentLabels($table, $names, $ids) : [];
+        $parents = $names ? $this->records->parentLabels($table, $names, $ids) : [];
+        $out = [];
+        foreach ($ids as $id) {
+            $out[$id] = ($labels[$id] ?? $id).(isset($parents[$id]) ? ' — '.$parents[$id] : '');
+        }
 
-        return array_map(fn (string $id) => [
-            'id' => $id,
-            'label' => ($labels[$id] ?? $id).(isset($parents[$id]) ? ' — '.$parents[$id] : ''),
-        ], $ids);
+        return $out;
     }
 
     public function labelsFor(string $table, array $rows): array
@@ -394,7 +427,9 @@ class RecordService
                 throw new RecordException([__($keep['message'])], 409);
             }
         }
-        $files = $this->filesOf($this->cascade($table, $id));
+        $affected = $this->cascade($table, $id);
+        $files = $this->filesOf($affected);
+        $this->keepNames($affected);
         try {
             $deleted = $this->records->delete($table, $id);
         } catch (QueryException $e) {
@@ -426,6 +461,46 @@ class RecordService
             'counts' => array_filter(array_map('count', $affected)),
             'files' => count($this->filesOf($affected)),
         ];
+    }
+
+    /**
+     * Before a delete: every row that links to one of the records about to go
+     * and keeps its name (the Registry's 'keeps_name') is given that name, in
+     * the words a dropdown would have offered it in (shownNames). What was done
+     * and what was charged outlive the pet, the vet, the room or the material
+     * they were about, and go on saying what they were about — «Λούνα — Μαρία
+     * Παπαδοπούλου» on an appointment whose pet has gone, where the bare nulled
+     * link would leave a day's work unreadable.
+     *
+     * $affected is the whole cascade and not the one record, because a deleted
+     * owner takes their pets with them and those pets' appointments must keep
+     * the pets' names all the same — nothing fires for a row the database
+     * deletes.
+     *
+     * It is written **before** the delete, which is what makes it safe: a name
+     * is only ever read while the link is empty, so a delete refused after this
+     * (a 409) leaves a name nothing shows, and the save that fills the link in
+     * again clears it (App\Support\Tenant::links).
+     *
+     * @param  array<string, string[]>  $affected
+     */
+    private function keepNames(array $affected): void
+    {
+        foreach ($affected as $parent => $ids) {
+            $keepers = [];
+            foreach (Registry::children($parent) as $child => $fk) {
+                if (isset(Registry::keptNames($child)[$fk])) {
+                    $keepers[$child] = $fk;
+                }
+            }
+            if (! $keepers || ! $ids) {
+                continue;
+            }
+            $names = $this->shownNames($parent, $ids);
+            foreach ($keepers as $child => $fk) {
+                $this->records->keepNames($child, $fk, Registry::keptName($fk), $names);
+            }
+        }
     }
 
     /**

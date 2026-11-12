@@ -44,14 +44,15 @@ class AppointmentService
         $out = [];
         foreach ($this->appointments->clashesIn((string) $row['room_id'], $from, $to,
             (string) $row['appointment_id'], self::ASSUMED_MINUTES) as $clash) {
-            $out[] = __('Room «:room» is taken :from–:to (:patient).', [
-                'room' => $room,
-                'from' => $clash->start_time->format('H:i'),
-                'to' => self::until($clash),
-                // A booking always has its pet (the link is required and cascades);
-                // its code is there for the day one is somehow missing all the same.
-                'patient' => $clash->patient->name ?? $clash->appointment_id,
-            ]);
+            $said = ['room' => $room, 'from' => $clash->start_time->format('H:i'), 'to' => self::until($clash)];
+            // Whose booking it is: the pet by name, or by the name the appointment kept
+            // of a pet since deleted (the Registry's 'keeps_name'). With neither — which
+            // takes a row saved before there was a name to keep — the clash is said
+            // without it, never by the appointment's code, which says nothing to anyone.
+            $patient = $clash->patient->name ?? $clash->patient_name;
+            $out[] = $patient === null
+                ? __('Room «:room» is taken :from–:to.', $said)
+                : __('Room «:room» is taken :from–:to (:patient).', $said + ['patient' => $patient]);
         }
 
         return $out;

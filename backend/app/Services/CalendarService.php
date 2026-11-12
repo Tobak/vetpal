@@ -36,11 +36,17 @@ class CalendarService
                 'end_time' => $a->end_time?->format('Y-m-d H:i:s'),
                 'status' => $a->status,
                 'reason' => $a->reason,
-                'patient' => $a->patient?->name,
-                'vet' => $a->veterinarian?->name,
+                // Each by name — and by the name the appointment **kept** where the
+                // record itself has been deleted (the Registry's 'keeps_name'): a pet,
+                // a vet or a room tidied away leaves the day it was booked on standing
+                // and still readable. `patient_id` says which of the two it is: a name
+                // with no code behind it has no card to open.
+                'patient_id' => $a->patient?->patient_id,
+                'patient' => $a->patient->name ?? $a->patient_name,
+                'vet' => $a->veterinarian->name ?? $a->veterinarian_name,
                 // The room by name, which a card shows only where the clinic has
-                // more than one (null for an appointment whose room was deleted).
-                'room' => $a->room?->name,
+                // more than one.
+                'room' => $a->room->name ?? $a->room_name,
                 // Whether the owner can be told at all, and whether each channel reaches
                 // them at all: not about a time that has gone, not without an email or a
                 // mobile number, and not at an address the owner hasn't confirmed.

@@ -112,6 +112,10 @@ class NotifyControllerTest extends TestCase
      */
     public function test_a_reminders_occurrence_keeps_what_was_sent_for_its_date(): void
     {
+        // The dates here are written out, and nothing is ever sent about a day that
+        // has passed — so the test stands on the morning before the first of them
+        // rather than on whatever day it is run (SKILLS §6).
+        $this->travelTo('2026-11-09 08:00:00');
         $this->api()->postJson('/api/records/reminders', ['patient_id' => $this->patient->patient_id,
             'title' => 'Εμβόλιο', 'start_date' => '2026-11-10', 'every_years' => '1'])->assertCreated();
         $occurrences = fn () => Tenant::table('notifications')->orderBy('due_date')->get(['id', 'due_date', 'sms_sent_at', 'email_sent_at'])->all();

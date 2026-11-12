@@ -154,9 +154,14 @@ class AccountingRepository
             $query->whereIn('e.entry_id', $ids);
         }
 
+        // The pet by name — or by the name the visit or the appointment **kept**
+        // of it when it was deleted (the Registry's 'keeps_name'): what the money
+        // was about is still «Επίσκεψη 2026-11-03 — Λούνα» once the pet has gone,
+        // where the join alone would leave the entry named by its date only.
         return $query->select('e.entry_id', 'e.record_id', 'e.appointment_id', 'e.batch_id',
-            'h.visit_date', 'a.start_time', 'hp.name as visit_patient', 'ap.name as appointment_patient',
-            'b.lot_number', 'p.name as product')
+            'h.visit_date', 'a.start_time', 'b.lot_number', 'p.name as product')
+            ->selectRaw('COALESCE(hp.name, h.patient_name) as visit_patient')
+            ->selectRaw('COALESCE(ap.name, a.patient_name) as appointment_patient')
             ->get()->all();
     }
 

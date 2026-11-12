@@ -148,11 +148,11 @@ export class RecordTable {
   protected hasMore = computed(() => this.rows().length < this.total());
   /**
    * Whether an empty list is empty because the **table** is, and so is worth
-   * offering the way to start it. Narrowed by a search or a filter it is not:
-   * «nothing here yet» would be untrue, and a «+ Add the first one» under a
-   * search that matched nothing answers a question nobody asked. A card's
-   * child list says nothing either — it has its own «+ Add» in the headline
-   * beside it.
+   * offering the way to start it — the «+ Νέα εγγραφή» button, on its own where
+   * the rows would be. Narrowed by a search or a filter it is not: a button
+   * offering to start a table that has records in it answers a question nobody
+   * asked, so that case keeps the bare «No records.». A card's child list keeps
+   * it too — it has its own «+ Add» in the headline beside it.
    */
   protected nothingYet = computed(() => this.sortable() && !this.q() && !Object.keys(this.filters()).length);
 
@@ -341,6 +341,17 @@ export class RecordTable {
     return c.computed ? (COMPUTED[c.computed.kind]?.(row, this.i18n) ?? '') : this.cell(row, c.name, c.f);
   }
 
+  /**
+   * The name a row **kept** of a linked record that has since been deleted
+   * (the Registry's `keeps_name`, in `patient_id` → `patient_name`): what a
+   * charge was charged on, what an appointment was for. Empty while the link
+   * itself is set — then the cell is the link, as always — so the two can
+   * never both be shown, and empty for every column that keeps no name.
+   */
+  protected kept(row: Row, col: string): string {
+    return row[col] == null ? (row[col.replace(/_id$/, '_name')] ?? '') : '';
+  }
+
   protected cell(row: Row, col: string, f: FieldMeta): string {
     const v = row[col];
     if (v == null) return '';
@@ -381,8 +392,15 @@ export class RecordTable {
   protected describe(row: Row): string {
     const m = this.m();
     const col = this.nameCol();
-    const name = this.cell(row, col, m.fields[col]); // a datetime already reads to the minute
-    const patient = col !== 'patient_id' && m.fields['patient_id'] ? this.cell(row, 'patient_id', m.fields['patient_id']) : '';
+    // …and where the record that named this one has been deleted, the name it
+    // kept of it, so the question is still «Να διαγραφεί …«Αμοξικιλλίνη»;» and
+    // never the code of the row (`kept`).
+    const name = this.cell(row, col, m.fields[col]) || this.kept(row, col); // a datetime already reads to the minute
+    // The pet only where the record **belongs** to one, which is a link to it: on
+    // the patients' own list `patient_id` is the pet's own code, and «Άρης — P019»
+    // was the one place a message still said one out loud.
+    const patient = col !== 'patient_id' && m.fields['patient_id']?.type === 'fk'
+      ? this.cell(row, 'patient_id', m.fields['patient_id']) || this.kept(row, 'patient_id') : '';
 
     return patient ? `${name} — ${patient}` : name;
   }

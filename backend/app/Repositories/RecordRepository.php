@@ -205,6 +205,32 @@ class RecordRepository
         return $values ? Tenant::table($table)->whereIn($column, $values)->pluck($pluck)->map(fn ($v) => (string) $v)->all() : [];
     }
 
+    /**
+     * The names of records about to be deleted, written onto the rows that
+     * link to them and keep that name (the Registry's 'keeps_name'):
+     * $names is [id => the words], $column the link and $into the column the
+     * name goes in. One UPDATE per distinct name — one statement for deleting
+     * one record, however many rows point at it — and the name is cut to the
+     * column's length (Registry::NAME_LENGTH) rather than letting a long one
+     * turn a delete into a 422. Returns how many rows kept a name.
+     *
+     * @param  array<string, string>  $names
+     */
+    public function keepNames(string $child, string $column, string $into, array $names): int
+    {
+        $ids = [];
+        foreach ($names as $id => $name) {
+            $ids[$name][] = (string) $id;
+        }
+        $rows = 0;
+        foreach ($ids as $name => $forThatName) {
+            $rows += Tenant::table($child)->whereIn($column, $forThatName)
+                ->update([$into => mb_substr((string) $name, 0, Registry::NAME_LENGTH)]);
+        }
+
+        return $rows;
+    }
+
     /** Insert or update by primary key: 'inserted' | 'updated' | 'unchanged'. */
     public function upsert(string $table, array $data): string
     {
@@ -335,11 +361,27 @@ class RecordRepository
         $m = Registry::get($table);
         $parentTable = $m['fields'][$column]['ref'];
         $pm = Registry::get($parentTable);
+        // Left joined, and falling back to the name the row **kept** of a record that
+        // has been deleted (the Registry's 'keeps_name'): a visit of a pet that has
+        // gone is still «2026-10-20 — Λούνα», here as in the dropdown it was picked
+        // from. A row with neither is left out, and the name it has of its own stands
+        // alone — which is what the inner join used to do for all of them.
+        $kept = Registry::keptNames($table)[$column] ?? null;
+        $label = $kept === null ? '`p`.`'.$pm['display'].'`' : 'COALESCE(`p`.`'.$pm['display']."`, `r`.`$kept`)";
 
-        return Tenant::table("$table as r")
-            ->join("$parentTable as p", fn ($j) => Tenant::on($j, 'p.'.$pm['pk'], 'r.'.$column))
+        $rows = Tenant::table("$table as r")
+            ->leftJoin("$parentTable as p", fn ($j) => Tenant::on($j, 'p.'.$pm['pk'], 'r.'.$column))
             ->whereIn('r.'.$m['pk'], $ids)
-            ->pluck('p.'.$pm['display'], 'r.'.$m['pk'])->map(fn ($v) => (string) $v)->all();
+            ->selectRaw("$label as label")->addSelect('r.'.$m['pk'].' as id')
+            ->get();
+        $out = [];
+        foreach ($rows as $r) {
+            if ($r->label !== null && $r->label !== '') {
+                $out[(string) $r->id] = (string) $r->label;
+            }
+        }
+
+        return $out;
     }
 
     /** ID of a reference record (species, breed) by Greek or English name; the collation ignores case and accents. */

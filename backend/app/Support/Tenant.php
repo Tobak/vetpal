@@ -36,14 +36,16 @@ final class Tenant
      * [table => [column => linked table]]
      */
     public const CLEARED_LINKS = [
-        // A deleted room must not take a day's appointments with it: they stand,
-        // without a room, and are asked for one the next time they are saved.
-        'appointments' => ['room_id' => 'rooms'],
-        'clinical_history' => ['appointment_id' => 'appointments'],
+        // Nothing deletes an appointment, a visit, a charge or a use of a
+        // material: what the clinic did and what it charged outlive the pet, the
+        // vet, the room, the material and the lot they were about, each row
+        // keeping the name of what it pointed at (the Registry's 'keeps_name').
+        'appointments' => ['patient_id' => 'patients', 'veterinarian_id' => 'veterinarians', 'room_id' => 'rooms'],
+        'clinical_history' => ['patient_id' => 'patients', 'appointment_id' => 'appointments'],
         'reminders' => ['veterinarian_id' => 'veterinarians'],
         'medications' => ['record_id' => 'clinical_history'],
-        'stock_usage' => ['batch_id' => 'stock_batches'],
-        'charges' => ['service_id' => 'services'],
+        'stock_usage' => ['record_id' => 'clinical_history', 'product_id' => 'products', 'batch_id' => 'stock_batches'],
+        'charges' => ['record_id' => 'clinical_history', 'appointment_id' => 'appointments', 'service_id' => 'services'],
         // The money stands whatever becomes of what it was about — the owner included,
         // or deleting one would change a turnover already reported.
         'ledger_entries' => ['owner_id' => 'owners', 'record_id' => 'clinical_history',
@@ -107,12 +109,25 @@ final class Tenant
         return self::links($table, ['user_id' => self::id()] + $row);
     }
 
-    /** Changed values: with the user copy of each cleared link among them. */
+    /**
+     * Changed values: with the user copy of each cleared link among them, and
+     * without the name kept of whatever such a link used to point at. That name
+     * is what a **deleted** record left behind (the Registry's 'keeps_name',
+     * written by App\Services\RecordService::keepNames) and is only read while
+     * the link is empty — so a save that writes the link, to another record or
+     * to nothing at all, clears it: a vet taken off an appointment by the clinic
+     * must not read as a vet who has been deleted.
+     */
     public static function links(string $table, array $values): array
     {
         foreach (self::CLEARED_LINKS[$table] ?? [] as $column => $linked) {
             if (array_key_exists($column, $values)) {
                 $values[self::linkUser($column)] = $values[$column] === null ? null : self::id();
+            }
+        }
+        foreach (Registry::keptNames($table) as $column => $name) {
+            if (array_key_exists($column, $values)) {
+                $values[$name] = null;
             }
         }
 

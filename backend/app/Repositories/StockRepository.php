@@ -88,12 +88,18 @@ class StockRepository
         return Tenant::table('stock_usage as u')
             ->join('products as p', fn ($j) => Tenant::on($j, 'p.product_id', 'u.product_id'))
             ->join('clinical_history as h', fn ($j) => Tenant::on($j, 'h.record_id', 'u.record_id'))
-            ->join('patients as pt', fn ($j) => Tenant::on($j, 'pt.patient_id', 'h.patient_id'))
-            ->join('owners as o', fn ($j) => Tenant::on($j, 'o.owner_id', 'pt.owner_id'))
+            // The pet and its owner are **left** joined: a controlled drug given to an
+            // animal is a line of a register the clinic answers for by law, and deleting
+            // the pet afterwards must not take it out of the register. The visit keeps
+            // the pet's name when that happens (the Registry's 'keeps_name'), which is
+            // what the line then says — with no code to link to.
+            ->leftJoin('patients as pt', fn ($j) => Tenant::on($j, 'pt.patient_id', 'h.patient_id'))
+            ->leftJoin('owners as o', fn ($j) => Tenant::on($j, 'o.owner_id', 'pt.owner_id'))
             ->leftJoin('stock_batches as b', fn ($j) => Tenant::on($j, 'b.batch_id', 'u.batch_id'))
             ->where('p.category', $category)->whereBetween('h.visit_date', [$from, $to])
             ->select('u.usage_id', 'h.visit_date as date', 'b.lot_number', 'u.quantity', 'u.notes', 'u.record_id',
-                'p.product_id', 'p.name as product', 'p.unit', 'pt.patient_id', 'pt.name as patient', 'o.name as owner')
+                'p.product_id', 'p.name as product', 'p.unit', 'pt.patient_id', 'o.name as owner')
+            ->selectRaw('COALESCE(pt.name, h.patient_name) as patient')
             ->get()->all();
     }
 

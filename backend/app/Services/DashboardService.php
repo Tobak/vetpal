@@ -60,13 +60,16 @@ class DashboardService
             ->map(fn (Appointment $a) => [
                 'id' => $a->appointment_id,
                 'start_time' => $a->start_time->format('Y-m-d H:i'),
-                // By code as well as by name: the dashboard links to the patient's card.
+                // By code as well as by name: the dashboard links to the patient's card
+                // — and has no code to link to where the pet has been deleted and only
+                // the name it kept is left (the Registry's 'keeps_name'), as for the vet
+                // and the room beside it.
                 'patient_id' => $a->patient?->patient_id,
-                'patient' => $a->patient?->name,
+                'patient' => $a->patient->name ?? $a->patient_name,
                 'reason' => $a->reason,
-                'vet' => $a->veterinarian?->name,
+                'vet' => $a->veterinarian->name ?? $a->veterinarian_name,
                 // The room by name, shown only where the clinic has more than one.
-                'room' => $a->room?->name,
+                'room' => $a->room->name ?? $a->room_name,
                 // Whether the owner can be told at all, and whether each channel reaches
                 // them at all: not about a time that has gone, not without an email or a
                 // mobile number, and not at an address the owner hasn't confirmed.

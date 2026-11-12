@@ -411,6 +411,11 @@ h1, h2, h3, .h3, .h4, .h5, .navbar-brand { letter-spacing: -.01em; }
 /* An empty list offers the way to start it, instead of saying only that it is empty. */
 .list-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .5rem 0; }
 .muted { color: var(--muted); }
+/* The name a row kept of a record that has since been deleted (the Registry's
+   'keeps_name'): a pet on an appointment, a visit on a charge. It is read, not
+   opened — there is no card any more — so it is said in the muted hand of a
+   value that is history, and never looks like the link beside it. */
+.gone { color: var(--muted); font-style: italic; }
 /* Links are bold instead of underlined; link-built blocks (buttons, menus, calendar cards,
    counters) keep their own weight. */
 a { text-decoration: none; font-weight: 600; }
@@ -649,9 +654,13 @@ th.sorted > a { color: var(--fg); }
    teal in the light theme and the letters' own gold in the dark one, so a
    table there is read as one warm column instead of a teal grid. Not the
    column titles (they are `th.sortable > a`, muted on purpose) and not the
-   pencil and the bin, which are controls and keep --muted. */
-.data-table tbody a:not(.icon-btn) { color: var(--list-link); }
-.data-table tbody a:not(.icon-btn):hover { color: var(--list-link-hover); }
+   pencil and the bin, which are controls and keep --muted. Nor a **button** that
+   happens to stand in the rows — «+ Νέα εγγραφή» where an empty table's rows
+   would be: a button carries its own colours (.btn's own `--bs-btn-color`), and
+   this rule outweighs them, which drew that label in the accent **on** the
+   accent and so in nothing at all. */
+.data-table tbody a:not(.icon-btn):not(.btn) { color: var(--list-link); }
+.data-table tbody a:not(.icon-btn):not(.btn):hover { color: var(--list-link-hover); }
 /* The links keep clear of the edit and delete icons beside them: last on the row,
    they would otherwise end hard against the pencil and read as part of it.
    Written as td.related to outweigh Bootstrap's own cell padding. */

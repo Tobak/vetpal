@@ -113,17 +113,26 @@ class CalendarServiceTest extends TestCase
         $this->serviceExpecting('2026-10-19', '2026-10-26', 'V001')->week('2026-10-21', 'V001');
     }
 
+    /**
+     * The names a card is read by — and the ones the appointment **kept** where the
+     * pet, the vet or the room has been deleted, since what the clinic did on a day
+     * stands whatever becomes of what it was about.
+     */
     public function test_appointments_are_flattened_with_patient_vet_and_room_names(): void
     {
         $a = new Appointment(['appointment_id' => 'A001', 'start_time' => '2026-10-20 09:00:00', 'end_time' => null, 'status' => 'completed',
             'reason' => 'Εμβόλιο', 'sms_sent_at' => '2026-10-19 18:04:11']);
-        $a->setRelation('patient', new Patient(['name' => 'Λούνα']));
+        $a->setRelation('patient', new Patient(['patient_id' => 'P001', 'name' => 'Λούνα']));
         $a->setRelation('veterinarian', new Veterinarian(['name' => 'Δρ. Κ']));
         $a->setRelation('room', new Room(['name' => 'Χειρουργείο']));
-        $b = new Appointment(['appointment_id' => 'A002', 'start_time' => '2026-10-21 10:00:00', 'end_time' => '2026-10-21 10:30:00', 'status' => 'scheduled', 'reason' => null]);
-        $b->setRelation('patient', new Patient(['name' => 'Μίλο']));
+        // Its pet, its vet and its room have all been deleted: the appointment stands,
+        // under the names it kept of them (the Registry's 'keeps_name') — and with no
+        // patient_id, which is what says there is no card to open.
+        $b = new Appointment(['appointment_id' => 'A002', 'start_time' => '2026-10-21 10:00:00', 'end_time' => '2026-10-21 10:30:00',
+            'status' => 'scheduled', 'reason' => null, 'patient_name' => 'Μίλο — Γιώργος Δήμου', 'veterinarian_name' => 'Δρ. Π',
+            'room_name' => 'Αίθουσα 2']);
+        $b->setRelation('patient', null);
         $b->setRelation('veterinarian', null);
-        // Its room was deleted: the appointment stands, in none.
         $b->setRelation('room', null);
 
         $week = $this->serviceExpecting('2026-10-19', '2026-10-26', null, [$a, $b])->week('2026-10-21', null);
@@ -132,11 +141,12 @@ class CalendarServiceTest extends TestCase
             // email. Neither can be told anything now: both times are behind us, and
             // these patients have no owner to reach (App\Support\Notifiable).
             ['id' => 'A001', 'start_time' => '2026-10-20 09:00:00', 'end_time' => null, 'status' => 'completed', 'reason' => 'Εμβόλιο',
-                'patient' => 'Λούνα', 'vet' => 'Δρ. Κ', 'room' => 'Χειρουργείο', 'can_sms' => false, 'can_email' => false,
+                'patient_id' => 'P001', 'patient' => 'Λούνα', 'vet' => 'Δρ. Κ', 'room' => 'Χειρουργείο', 'can_sms' => false, 'can_email' => false,
                 'reach_sms' => false, 'reach_email' => false, 'email_unconfirmed' => false,
                 'sms_sent_at' => '2026-10-19 18:04', 'email_sent_at' => null],
             ['id' => 'A002', 'start_time' => '2026-10-21 10:00:00', 'end_time' => '2026-10-21 10:30:00', 'status' => 'scheduled', 'reason' => null,
-                'patient' => 'Μίλο', 'vet' => null, 'room' => null, 'can_sms' => false, 'can_email' => false,
+                'patient_id' => null, 'patient' => 'Μίλο — Γιώργος Δήμου', 'vet' => 'Δρ. Π', 'room' => 'Αίθουσα 2',
+                'can_sms' => false, 'can_email' => false,
                 'reach_sms' => false, 'reach_email' => false, 'email_unconfirmed' => false,
                 'sms_sent_at' => null, 'email_sent_at' => null],
         ], $week['appointments']);

@@ -144,8 +144,39 @@ class RecordRepositoryTest extends TestCase
     public function test_parent_labels_join_the_parent_for_the_given_ids(): void
     {
         $q = $this->captureQueries(fn () => (new RecordRepository)->parentLabels('patients', 'owner_id', ['P001', "P2' OR 1=1"]));
-        $this->assertStringContainsString('from `patients` as `r` inner join `owners` as `p` on `p`.`owner_id` = `r`.`owner_id` and `p`.`user_id` = `r`.`user_id` '
+        $this->assertStringContainsString('select `p`.`name` as label, `r`.`patient_id` as `id` '
+            .'from `patients` as `r` left join `owners` as `p` on `p`.`owner_id` = `r`.`owner_id` and `p`.`user_id` = `r`.`user_id` '
             .'where `r`.`user_id` = ? and `r`.`patient_id` in (?, ?)', $this->sqlOf($q));
         $this->assertSame([self::TENANT, 'P001', "P2' OR 1=1"], $this->bindingsOf($q));
+    }
+
+    /**
+     * Where the link keeps a name ('keeps_name'), the parent is left joined and
+     * the kept name answers for one that has been deleted: a visit of a pet that
+     * has gone is still named by the pet.
+     */
+    public function test_parent_labels_fall_back_to_the_name_the_row_kept(): void
+    {
+        $q = $this->captureQueries(fn () => (new RecordRepository)->parentLabels('clinical_history', 'patient_id', ['H001']));
+        $this->assertStringContainsString('select COALESCE(`p`.`name`, `r`.`patient_name`) as label, `r`.`record_id` as `id` '
+            .'from `clinical_history` as `r` left join `patients` as `p` '
+            .'on `p`.`patient_id` = `r`.`patient_id` and `p`.`user_id` = `r`.`user_id`', $this->sqlOf($q));
+        $this->assertSame([self::TENANT, 'H001'], $this->bindingsOf($q));
+    }
+
+    /**
+     * The name of a record being deleted, onto the rows about to lose it: one
+     * UPDATE per distinct name, every value bound, and the clinic's own rows
+     * only.
+     */
+    public function test_keep_names_write_one_update_per_name(): void
+    {
+        $q = $this->captureQueries(fn () => $this->repo->keepNames('appointments', 'patient_id', 'patient_name',
+            ['P001' => 'Λούνα — Μαρία', 'P002' => 'Λούνα — Μαρία', 'P003' => "Τσάρλι' OR 1=1"]));
+        $this->assertCount(2, $q);
+        $this->assertStringContainsString('update `appointments` set `patient_name` = ? '
+            .'where `appointments`.`user_id` = ? and `patient_id` in (?, ?)', $this->sqlOf([$q[0]]));
+        $this->assertSame(['Λούνα — Μαρία', self::TENANT, 'P001', 'P002'], $this->bindingsOf([$q[0]]));
+        $this->assertSame(["Τσάρλι' OR 1=1", self::TENANT, 'P003'], $this->bindingsOf([$q[1]]));
     }
 }
