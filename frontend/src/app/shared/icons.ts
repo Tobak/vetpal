@@ -30,18 +30,14 @@ import { Component, input } from '@angular/core';
           <path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/>
         }
         @case ('user') { <circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/> }
-        <!-- The three themes (core/theme.ts). 'auto' is the same disc half
-             filled in: neither one thing nor the other, which is what
-             following the machine is. -->
+        <!-- The two themes (core/theme.ts): the switch in the bar shows the
+             one being drawn. There was a half-filled disc here too, for
+             «Match my device», and it went with that answer [195]. -->
         @case ('sun') {
           <circle cx="12" cy="12" r="4"/>
           <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/>
         }
         @case ('moon') { <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/> }
-        @case ('auto-theme') {
-          <circle cx="12" cy="12" r="8"/>
-          <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/>
-        }
         @case ('close') { <path d="M6 6l12 12M18 6L6 18"/> }
         @case ('eye') {
           <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
@@ -67,7 +63,7 @@ import { Component, input } from '@angular/core';
   `,
 })
 export class Icon {
-  readonly name = input.required<'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'download-folder' | 'close' | 'chart' | 'user' | 'copy' | 'check' | 'search' | 'alert' | 'sms' | 'email' | 'share' | 'shared' | 'sun' | 'moon' | 'auto-theme'>();
+  readonly name = input.required<'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'download-folder' | 'close' | 'chart' | 'user' | 'copy' | 'check' | 'search' | 'alert' | 'sms' | 'email' | 'share' | 'shared' | 'sun' | 'moon'>();
 }
 
 /** Loading indicator: two circular arrows, spinning (animation in styles.css: .spin-arrows). */

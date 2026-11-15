@@ -48,6 +48,21 @@ class AppointmentRepositoryTest extends TestCase
             $this->bindingsOf($q));
     }
 
+    /**
+     * The dashboard's count of a day: half-open on the two moments that bound
+     * it, both bound, and cancelled appointments left out — the figure is the
+     * work there is to see to, not what the diary once held.
+     */
+    public function test_count_between_leaves_the_cancelled_out_and_binds_both_moments(): void
+    {
+        $q = $this->captureQueries(fn () => (new AppointmentRepository)
+            ->countBetween('2026-11-02 00:00:00', '2026-11-03 00:00:00'));
+
+        $this->assertStringContainsString('where `status` != ? and `start_time` >= ? and `start_time` < ? '
+            .'and `appointments`.`user_id` = ?', $this->sqlOf($q));
+        $this->assertSame(['cancelled', '2026-11-02 00:00:00', '2026-11-03 00:00:00', self::TENANT], $this->bindingsOf($q));
+    }
+
     public function test_upcoming_lists_scheduled_appointments_from_a_date(): void
     {
         $q = $this->captureQueries(fn () => (new AppointmentRepository)->upcoming(new DateTimeImmutable('2026-10-21'), 10));

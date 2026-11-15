@@ -68,7 +68,12 @@ export class PatientPhoto {
     effect(() => {
       const patient = this.patientId();
       untracked(async () => {
-        const r = await this.api.get<AttachmentList>(`patients/${encodeURIComponent(patient)}/attachments`, {}, true);
+        // `only=photo`: the photo, where it came from and the upload limits,
+        // without the patient's files — this block needs none of them, and on
+        // an animal with a few X-rays behind it the list it used to read was
+        // 165 rows and 101 kB, every time the card opened, for a thumbnail.
+        const r = await this.api.get<AttachmentList>(`patients/${encodeURIComponent(patient)}/attachments`,
+          { only: 'photo' }, true);
         this.photoId.set(r.photo);
         this.credit.set(r.photo_source);
         this.maxMb = r.max_mb;

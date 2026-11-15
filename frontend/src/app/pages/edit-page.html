@@ -311,21 +311,34 @@
   @if (photoFor(); as patient) {
     <app-current-medications [patientId]="patient" />
     <!-- What the National Companion Animal Registry asks for, ready to copy (no connection: it allows none). -->
-    <app-pet-gov-summary [patientId]="patient" />
+    @if (storedRow(); as row) {
+      <app-pet-gov-summary [patientId]="patient" [row]="row" />
+    }
   }
 
   <!-- Lab results, imaging, letters: all of a patient's, or one visit's. -->
   @if (filesFor(); as f) {
-    <app-section class="card-section" [heading]="i18n.t('Files')">
-      <app-attachments [patientId]="f.patient" [recordId]="f.record" />
+    <!-- The files are read when the part is opened and not before: the list is
+         every file the animal has, which on one with a few X-rays behind it is
+         the biggest thing the card could fetch. -->
+    <app-section class="card-section" [heading]="i18n.t('Files')" [key]="id() ?? ''" (opened)="openSection('files')">
+      @if (sectionOpen('files')) {
+        <app-attachments [patientId]="f.patient" [recordId]="f.record" />
+      }
     </app-section>
   }
 
-  <!-- Each list of related records folds away; its table stays in the page, so the
-       number in the headline is right whether it is open or not. -->
+  <!-- Each list of related records folds away, and is **loaded when it is
+       opened**: five of them on a patient's card, each a page of rows with its
+       labels, all fetched for parts that start folded shut. The number in the
+       headline comes with the record instead (`?children=1`), so a folded part
+       still says how much is in it; once open, the list keeps that number up
+       to date itself. Opening it again later costs nothing — what is drawn
+       stays drawn (openedSections). -->
   @for (ch of children(); track ch.table) {
-    <app-section class="card-section" [heading]="meta.tableLabel(ch.table)"
-                 [count]="childTotals()[ch.table] ?? 0">
+    <app-section class="card-section" [heading]="meta.tableLabel(ch.table)" [key]="id() ?? ''"
+                 [count]="childTotals()[ch.table] ?? 0" (opened)="openSection(ch.table)">
+      @if (sectionOpen(ch.table)) {
       <div class="toolbar">
         @if ((childTotals()[ch.table] ?? 0) > 0) {
           <a [routerLink]="['/records', ch.table]" [queryParams]="viewAllParams(ch.fk)">
@@ -339,6 +352,7 @@
       </div>
       <app-record-table [table]="ch.table" [filters]="childFilters()[ch.table]" [sortable]="false" [lazy]="false"
                         (totalChange)="setChildTotal(ch.table, $event.total)" />
+      }
     </app-section>
   }
 }

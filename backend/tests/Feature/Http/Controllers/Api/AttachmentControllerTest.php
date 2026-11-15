@@ -30,6 +30,27 @@ class AttachmentControllerTest extends TestCase
         parent::tearDown();
     }
 
+    /**
+     * ?only=photo — what the photo block on a patient's card asks for: the
+     * photo, where it came from and the upload limits, and **not** the files.
+     * It used to read the whole list to find one id, which on an animal with
+     * a few X-rays behind it was a hundred kilobytes for a thumbnail.
+     */
+    public function test_only_photo_leaves_the_files_out(): void
+    {
+        $patient = $this->makePatient();
+        $this->api()->post("/api/patients/$patient->patient_id/attachments",
+            ['file' => $this->pdf('Ούρα.pdf'), 'kind' => 'lab'], ['Accept' => 'application/json'])->assertCreated();
+
+        $this->api()->getJson("/api/patients/$patient->patient_id/attachments")->assertOk()->assertJsonCount(1, 'data');
+
+        $this->api()->getJson("/api/patients/$patient->patient_id/attachments?only=photo")->assertOk()
+            ->assertJsonPath('data', [])
+            // Everything the photo block itself reads is still there.
+            ->assertJsonPath('photo', null)
+            ->assertJsonStructure(['photo', 'photo_source', 'kinds', 'max_mb', 'dicom_max_mb']);
+    }
+
     public function test_upload_list_view_and_delete_a_file(): void
     {
         $patient = $this->makePatient();

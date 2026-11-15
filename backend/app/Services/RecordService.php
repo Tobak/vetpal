@@ -336,13 +336,46 @@ class RecordService
         return $out;
     }
 
-    /** A record with the names of its linked records; RecordException 404 if unknown. */
-    public function show(string $table, string $id): array
+    /**
+     * A record with the names of its linked records; RecordException 404 if
+     * unknown. With $children, how many records hang off it per table as well
+     * — see cardCounts().
+     */
+    public function show(string $table, string $id, bool $children = false): array
     {
         $row = $this->records->find($table, $id) ?? throw RecordException::notFound();
         $row = $this->describeRows($table, [$row])[0];
 
-        return ['data' => $row, 'labels' => $this->labelsFor($table, [$row])];
+        return ['data' => $row, 'labels' => $this->labelsFor($table, [$row]),
+            ...($children ? ['children' => $this->cardCounts($table, $id)] : [])];
+    }
+
+    /**
+     * How many records hang off this one, per table — what the folding
+     * headlines of its card say («Ραντεβού (6)») before anything is opened.
+     *
+     * The card used to learn each number by **loading** that list: a page of
+     * rows, their labels and their own counts, for a part of the page nobody
+     * had unfolded yet — five such requests on a patient's card, against one
+     * COUNT each here. Asked for only where a card is being drawn (`?children=1`):
+     * the same route answers the background question «has this owner confirmed
+     * their address yet», which wants the row and nothing else.
+     *
+     * Every child, not only the ones the «Σχετικά» column names — which is
+     * what childCounts() above answers, for a whole page of rows at once: a
+     * card shows its own list of parts and decides which of them to draw, and
+     * a headline with no number is worse than one request too many.
+     *
+     * @return array<string, int>
+     */
+    public function cardCounts(string $table, string $id): array
+    {
+        $out = [];
+        foreach (Registry::children($table) as $child => $fk) {
+            $out[$child] = $this->records->countsBy($child, $fk, [$id])[$id] ?? 0;
+        }
+
+        return $out;
     }
 
     public function nextId(string $table): string

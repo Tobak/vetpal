@@ -218,6 +218,38 @@ class AccountingServiceTest extends TestCase
         $this->assertSame(1000, AccountingService::MAX_ENTRIES);
     }
 
+    /**
+     * The dashboard's two money figures: what came in on the day, and what is
+     * still owed whatever its date. An expense paid that day is money going
+     * the other way and is no part of the takings; a write-off never reaches
+     * here at all, the repository leaving it out.
+     */
+    public function test_the_days_money_is_what_came_in_that_day_and_what_is_still_owed(): void
+    {
+        $this->accounting->shouldReceive('paymentsByMethod')->once()->with('2026-10-31', '2026-10-31')->andReturn([
+            (object) ['kind' => 'income', 'method' => 'cash', 'taken' => '40.00', 'payments' => 2],
+            (object) ['kind' => 'income', 'method' => 'card', 'taken' => '55.50', 'payments' => 1],
+            (object) ['kind' => 'expense', 'method' => 'cash', 'taken' => '400.00', 'payments' => 1],
+        ]);
+        $this->accounting->shouldReceive('outstanding')->once()->andReturn([
+            (object) ['kind' => 'income', 'owed' => '1570.00', 'entries' => 6],
+            // What the clinic itself still owes is somebody else's report.
+            (object) ['kind' => 'expense', 'owed' => '200.00', 'entries' => 1],
+        ]);
+
+        $this->assertSame(['collected_eur' => 95.5, 'owed_eur' => 1570.0, 'owed_entries' => 6],
+            $this->service->dayMoney('2026-10-31'));
+    }
+
+    public function test_a_day_with_no_money_in_it_answers_zeros(): void
+    {
+        $this->accounting->shouldReceive('paymentsByMethod')->once()->with('2026-11-01', '2026-11-01')->andReturn([]);
+        $this->accounting->shouldReceive('outstanding')->once()->andReturn([]);
+
+        $this->assertSame(['collected_eur' => 0.0, 'owed_eur' => 0.0, 'owed_entries' => 0],
+            $this->service->dayMoney('2026-11-01'));
+    }
+
     /** Every report call the service makes, answered with nothing unless said otherwise. */
     private function expectRange(string $from, string $to, array $totals = [], array $months = [],
         int $entriesTotal = 0, array $entries = []): void

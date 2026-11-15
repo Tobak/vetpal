@@ -50,8 +50,17 @@ class RecordControllerTest extends TestCase
 
     public function test_show_store_update_destroy_delegate(): void
     {
-        $this->service->shouldReceive('show')->once()->with('owners', 'O001')->andReturn(['data' => ['owner_id' => 'O001'], 'labels' => []]);
-        $this->assertSame('O001', $this->controller->show($this->service, 'owners', 'O001')->getData(true)['data']['owner_id']);
+        // No ?children=1: the row alone, which is what the background «has this
+        // address been confirmed yet?» question asks for.
+        $this->service->shouldReceive('show')->once()->with('owners', 'O001', false)->andReturn(['data' => ['owner_id' => 'O001'], 'labels' => []]);
+        $this->assertSame('O001', $this->controller->show(Request::create('/api/records/owners/O001'), $this->service, 'owners', 'O001')
+            ->getData(true)['data']['owner_id']);
+
+        // With it: the counts a card's folding headlines are written from.
+        $this->service->shouldReceive('show')->once()->with('owners', 'O001', true)
+            ->andReturn(['data' => ['owner_id' => 'O001'], 'labels' => [], 'children' => ['patients' => 2]]);
+        $this->assertSame(['patients' => 2], $this->controller->show(Request::create('/api/records/owners/O001?children=1'),
+            $this->service, 'owners', 'O001')->getData(true)['children']);
 
         // A save that went through may still be worth a word (a room booked twice
         // over): the answer carries it, and an owner has nothing to say.

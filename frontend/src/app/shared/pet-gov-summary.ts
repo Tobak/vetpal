@@ -70,33 +70,52 @@ export class PetGovSummary {
   private api = inject(Api);
 
   readonly patientId = input.required<string>();
+  /**
+   * The animal as the card already read it — its row and the names of what it
+   * links to. Handed in rather than asked for again: this block sits on the
+   * patient's card and nowhere else, and the card has just loaded exactly
+   * this. It used to make the same request a second time.
+   */
+  readonly row = input.required<Shown>();
   protected readonly petGovUrl = PET_GOV_URL;
   protected readonly petGovInfoUrl = PET_GOV_INFO_URL;
   protected open = signal(false);
   /** The label of what was just copied (its button shows a tick for a moment). */
   protected copied = signal<string | null>(null);
 
-  private patient = signal<Shown | null>(null);
   private owner = signal<Row | null>(null);
+  /**
+   * Whether the owner has been read (they may have none). Nothing is drawn
+   * until then — the animal's half is here from the start now, and half the
+   * lines with «Λείπει» against them, under a badge counting them, is a
+   * wrong answer rather than an early one.
+   */
+  private ready = signal(false);
+
+  /**
+   * Whose animal it is, off the row the card handed in. A computed and not the
+   * row itself: the row is a new object after every save, and the effect would
+   * then fetch the same owner again for a change of microchip number.
+   */
+  private ownerId = computed(() => this.row().data['owner_id'] ?? null);
 
   constructor() {
     effect(() => {
-      const id = this.patientId();
-      untracked(() => this.load(id));
+      const ownerId = this.ownerId();
+      untracked(() => this.loadOwner(ownerId));
     });
   }
 
-  private async load(id: string): Promise<void> {
-    const patient = await this.api.get<Shown>(`records/patients/${encodeURIComponent(id)}`, {}, true);
-    const ownerId = patient.data['owner_id'];
-    const owner = ownerId ? (await this.api.get<{ data: Row }>(`records/owners/${encodeURIComponent(ownerId)}`, {}, true)).data : null;
-    this.patient.set(patient);
-    this.owner.set(owner);
+  /** The owner's own row: their ΑΦΜ and address are on it and on no label. */
+  private async loadOwner(ownerId: string | null): Promise<void> {
+    this.ready.set(false);
+    this.owner.set(ownerId ? (await this.api.get<{ data: Row }>(`records/owners/${encodeURIComponent(ownerId)}`, {}, true)).data : null);
+    this.ready.set(true);
   }
 
   /** The owner's lines, then the animal's, labelled as in the rest of VetPal. */
   protected lines = computed<{ title: string; lines: Line[] }[] | null>(() => {
-    const p = this.patient();
+    const p = this.ready() ? this.row() : null;
     if (!p) return null;
     const o = this.owner() ?? {};
     const d = p.data;

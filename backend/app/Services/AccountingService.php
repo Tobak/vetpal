@@ -166,6 +166,38 @@ class AccountingService
         ];
     }
 
+    /**
+     * The two money figures of the dashboard's day: what the clinic took that
+     * day, and what it is still owed.
+     *
+     * Taken is income paid **on** the day, a write-off left out by the
+     * repository — it settles an entry without a cent changing hands, and the
+     * figure answers «what came in today». Owed carries no date at all: a debt
+     * is owed now or it is not, which is the rule the debtors report is read
+     * by (AccountingService::debtors) and the reason the two live in one
+     * answer rather than one range.
+     *
+     * @param  string  $day  Y-m-d
+     * @return array{collected_eur: float, owed_eur: float, owed_entries: int}
+     */
+    public function dayMoney(string $day): array
+    {
+        $collected = 0.0;
+        foreach ($this->accounting->paymentsByMethod($day, $day) as $row) {
+            if ((string) $row->kind === 'income') {
+                $collected += self::eur((string) $row->taken);
+            }
+        }
+        $owed = ['owed_eur' => 0.0, 'owed_entries' => 0];
+        foreach ($this->accounting->outstanding() as $row) {
+            if ((string) $row->kind === 'income') {
+                $owed = ['owed_eur' => self::eur((string) $row->owed), 'owed_entries' => (int) $row->entries];
+            }
+        }
+
+        return ['collected_eur' => round($collected, 2), ...$owed];
+    }
+
     /* ------------------------------------------------------------- the small */
 
     /**

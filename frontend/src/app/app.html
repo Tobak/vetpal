@@ -37,7 +37,7 @@
         <app-icon name="user" /><span class="nav-user-name">{{ auth.user()!.name }}</span>
       </a>
     }
-    <app-theme-switch class="nav-right me-2" [class.ms-auto]="!auth.user()" (opened)="closeMenus()" />
+    <app-theme-switch class="nav-right me-2" [class.ms-auto]="!auth.user()" />
     <app-lang-switch class="nav-right me-2" (opened)="closeMenus()" (chosen)="keepLang($event)" />
     @if (auth.user()) {
       <button class="navbar-toggler" type="button" aria-controls="main-nav" [attr.aria-expanded]="menuOpen()"
@@ -65,11 +65,11 @@
           <li class="nav-sep"></li>
           <!-- What an animal is: the species and the breeds, the reference lists a patient points at. -->
           <li class="nav-item nav-dropdown">
-            <button type="button" class="nav-link" [class.active]="onKindsPage()" aria-haspopup="true" [attr.aria-expanded]="kindsOpen()"
-                    (click)="$event.stopPropagation(); clinicOpen.set(false); stockOpen.set(false); booksOpen.set(false); kindsOpen.set(!kindsOpen())">
+            <button type="button" class="nav-link" [class.active]="onKindsPage()" aria-haspopup="true" [attr.aria-expanded]="openMenu() === 'kinds'"
+                    (click)="$event.stopPropagation(); toggleMenu('kinds')">
               {{ i18n.t('Animal types') }} <span class="caret" aria-hidden="true">▾</span>
             </button>
-            @if (kindsOpen()) {
+            @if (openMenu() === 'kinds') {
               <ul class="dropdown-menu show">
                 @for (t of meta.names(true); track t) {
                   @if (meta.table(t)?.menu !== false) {
@@ -82,11 +82,11 @@
           <li class="nav-sep"></li>
           <!-- The clinic itself: who works in it and the rooms they work in. -->
           <li class="nav-item nav-dropdown">
-            <button type="button" class="nav-link" [class.active]="onClinicPage()" aria-haspopup="true" [attr.aria-expanded]="clinicOpen()"
-                    (click)="$event.stopPropagation(); kindsOpen.set(false); stockOpen.set(false); booksOpen.set(false); clinicOpen.set(!clinicOpen())">
+            <button type="button" class="nav-link" [class.active]="onClinicPage()" aria-haspopup="true" [attr.aria-expanded]="openMenu() === 'clinic'"
+                    (click)="$event.stopPropagation(); toggleMenu('clinic')">
               {{ i18n.t('Clinic') }} <span class="caret" aria-hidden="true">▾</span>
             </button>
-            @if (clinicOpen()) {
+            @if (openMenu() === 'clinic') {
               <ul class="dropdown-menu show">
                 @for (t of meta.names('clinic'); track t) {
                   @if (meta.table(t)?.menu !== false) {
@@ -98,11 +98,11 @@
           </li>
           <!-- Materials: one menu item opening its lists and the controlled-drugs register. -->
           <li class="nav-item nav-dropdown">
-            <button type="button" class="nav-link" [class.active]="onStockPage()" aria-haspopup="true" [attr.aria-expanded]="stockOpen()"
-                    (click)="$event.stopPropagation(); kindsOpen.set(false); clinicOpen.set(false); booksOpen.set(false); stockOpen.set(!stockOpen())">
+            <button type="button" class="nav-link" [class.active]="onStockPage()" aria-haspopup="true" [attr.aria-expanded]="openMenu() === 'stock'"
+                    (click)="$event.stopPropagation(); toggleMenu('stock')">
               {{ i18n.t('Materials') }} <span class="caret" aria-hidden="true">▾</span>
             </button>
-            @if (stockOpen()) {
+            @if (openMenu() === 'stock') {
               <ul class="dropdown-menu show">
                 @for (t of meta.names('stock'); track t) {
                   @if (meta.table(t)?.menu !== false) {
@@ -117,11 +117,11 @@
           <!-- The clinic's own books: its lists, and the two reports over them. The
                entries open newest first, which is the way money is read. -->
           <li class="nav-item nav-dropdown">
-            <button type="button" class="nav-link" [class.active]="onBooksPage()" aria-haspopup="true" [attr.aria-expanded]="booksOpen()"
-                    (click)="$event.stopPropagation(); kindsOpen.set(false); clinicOpen.set(false); stockOpen.set(false); booksOpen.set(!booksOpen())">
+            <button type="button" class="nav-link" [class.active]="onBooksPage()" aria-haspopup="true" [attr.aria-expanded]="openMenu() === 'books'"
+                    (click)="$event.stopPropagation(); toggleMenu('books')">
               {{ i18n.t('Income and expenses') }} <span class="caret" aria-hidden="true">▾</span>
             </button>
-            @if (booksOpen()) {
+            @if (openMenu() === 'books') {
               <ul class="dropdown-menu show">
                 @for (t of meta.names('accounting'); track t) {
                   @if (meta.table(t)?.menu !== false) {
@@ -137,10 +137,26 @@
             }
           </li>
           <li class="nav-sep"></li>
-          <li class="nav-item"><a class="nav-link" routerLink="/import" routerLinkActive="active">{{ i18n.t('Import') }}</a></li>
-          <li class="nav-item"><a class="nav-link" routerLink="/how-to" routerLinkActive="active">{{ i18n.t('How to') }}</a></li>
-          <!-- Passes the page it was opened from, sent with the message. -->
-          <li class="nav-item"><a class="nav-link" routerLink="/support" routerLinkActive="active" [state]="{ from: url() }">{{ i18n.t('Help & feedback') }}</a></li>
+          <!-- The three that are about working the app rather than about the
+               clinic's records: a spreadsheet brought in, the guide, and writing
+               to us. Grouped like the four menus before them [193] — none of them
+               is opened in the course of a morning, and three more words at the
+               end of the row were three the bar gave up its own width for, which
+               is what sends the whole menu behind the ☰ (nav-roomy, §3). -->
+          <li class="nav-item nav-dropdown">
+            <button type="button" class="nav-link" [class.active]="onMorePage()" aria-haspopup="true" [attr.aria-expanded]="openMenu() === 'more'"
+                    (click)="$event.stopPropagation(); toggleMenu('more')">
+              {{ i18n.t('More') }} <span class="caret" aria-hidden="true">▾</span>
+            </button>
+            @if (openMenu() === 'more') {
+              <ul class="dropdown-menu show">
+                <li><a class="dropdown-item" routerLink="/import" routerLinkActive="active">{{ i18n.t('Import') }}</a></li>
+                <li><a class="dropdown-item" routerLink="/how-to" routerLinkActive="active">{{ i18n.t('How to') }}</a></li>
+                <!-- Passes the page it was opened from, sent with the message. -->
+                <li><a class="dropdown-item" routerLink="/support" routerLinkActive="active" [state]="{ from: url() }">{{ i18n.t('Help & feedback') }}</a></li>
+              </ul>
+            }
+          </li>
         </ul>
         }
         <div class="nav-actions d-flex align-items-center gap-2">

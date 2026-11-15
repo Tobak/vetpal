@@ -18,6 +18,9 @@ import { GlobalSearch } from './shared/global-search';
 import { NavBar } from './shared/directives';
 import { Icon, Spinner } from './shared/icons';
 
+/** The bar's dropdowns, by name; '' is none of them open. */
+type NavMenu = '' | 'kinds' | 'clinic' | 'stock' | 'books' | 'more';
+
 /** Page frame: navbar (collapses on small screens), language flags, messages, loading screen. */
 @Component({
   selector: 'app-root',
@@ -35,10 +38,13 @@ export class App {
   private router = inject(Router);
   protected readonly petGovUrl = PET_GOV_URL;
   protected menuOpen = signal(false);
-  protected kindsOpen = signal(false);
-  protected clinicOpen = signal(false);
-  protected stockOpen = signal(false);
-  protected booksOpen = signal(false);
+  /**
+   * Which of the bar's five dropdowns is open, '' when none is: one signal
+   * and not five booleans, so they close one another by construction instead
+   * of by every button remembering to turn the others off — which is four
+   * lines per button and five places to forget the fifth.
+   */
+  protected openMenu = signal<NavMenu>('');
   protected url = signal('');
   /**
    * Read beside the calendar rather than among the records: what a pet is due is
@@ -98,6 +104,11 @@ export class App {
     const url = this.url();
     return url.startsWith('/accounting/') || this.meta.names('accounting').some(t => url.startsWith(`/records/${t}`));
   });
+  /** One of the three pages behind «More» is open: the item shows as current. */
+  protected onMorePage = computed(() => {
+    const url = this.url();
+    return ['/import', '/how-to', '/support'].some(p => url.startsWith(p));
+  });
   /** The tables standing with the calendar, and the rest of the main ones after them. */
   protected calendarTables = (): string[] => this.WITH_CALENDAR.filter(t => this.meta.table(t));
   protected mainTables = (): string[] => this.meta.names(false).filter(t => !this.WITH_CALENDAR.includes(t));
@@ -123,10 +134,7 @@ export class App {
     // Close the mobile menu after choosing a page.
     this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(e => {
       this.menuOpen.set(false);
-      this.kindsOpen.set(false);
-      this.clinicOpen.set(false);
-      this.stockOpen.set(false);
-      this.booksOpen.set(false);
+      this.openMenu.set('');
       this.url.set(e.urlAfterRedirects);
       this.bare.set(this.wantsNoChrome());
     });
@@ -161,10 +169,12 @@ export class App {
   @HostListener('document:click')
   @HostListener('document:keydown.escape')
   protected closeMenus(): void {
-    this.kindsOpen.set(false);
-    this.clinicOpen.set(false);
-    this.stockOpen.set(false);
-    this.booksOpen.set(false);
+    this.openMenu.set('');
+  }
+
+  /** The one that was clicked opens, and whichever was open closes with it; clicked again it closes itself. */
+  protected toggleMenu(menu: NavMenu): void {
+    this.openMenu.set(this.openMenu() === menu ? '' : menu);
   }
 
   protected async logout(): Promise<void> {

@@ -24,6 +24,37 @@ class RecordServiceTest extends TestCase
         $this->service = app(RecordService::class);
     }
 
+    /**
+     * What a card's folding headlines are written from: one count per child
+     * table, **every** child and not only the ones a list's «Σχετικά» column
+     * names (childCounts, which answers for a whole page of rows at once).
+     * A patient's medications and prescriptions are in neither column and
+     * have a headline on the card all the same.
+     */
+    public function test_a_cards_children_are_counted_one_per_table(): void
+    {
+        $patient = $this->makePatient();
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-11-02 10:00:00', 'status' => 'scheduled']);
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-11-03 10:00:00', 'status' => 'scheduled']);
+        $this->create('clinical_history', ['patient_id' => $patient->patient_id, 'visit_date' => '2026-11-02']);
+
+        $counts = $this->service->cardCounts('patients', $patient->patient_id);
+
+        $this->assertSame(2, $counts['appointments']);
+        $this->assertSame(1, $counts['clinical_history']);
+        // Counted though the Registry gives patients no «Σχετικά» column at all.
+        $this->assertSame(0, $counts['medications']);
+        $this->assertSame(0, $counts['prescriptions']);
+        $this->assertSame(0, $counts['reminders']);
+        // And a record of another table is nobody's child here.
+        $this->assertArrayNotHasKey('owners', $counts);
+
+        // The same numbers come with the record when it is asked for them.
+        $shown = $this->service->show('patients', $patient->patient_id, true);
+        $this->assertSame($counts, $shown['children']);
+        $this->assertArrayNotHasKey('children', $this->service->show('patients', $patient->patient_id));
+    }
+
     public function test_registry_details_a_sterilization_date_only_while_sterilized(): void
     {
         $owner = $this->service->create('owners', ['name' => 'Μαρία'])['id'];

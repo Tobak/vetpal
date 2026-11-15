@@ -229,66 +229,19 @@
 }
 
 /* ── Dark ─────────────────────────────────────────────────────────────────
-   Two selectors and one set of values, and **neither of them is the
-   default**: VetPal is light until the reader says otherwise (core/theme.ts),
-   so a page with no attribute on it at all is light and is painted that way
-   before main.ts has run — which is the common case and the one that must
-   never flash. The attribute is the reader's own choice (shared/theme-switch.ts):
-   [data-theme="dark"] is dark on any machine, and [data-theme="auto"] is the
-   only thing the machine's own setting is read for. That one is written by
-   JavaScript, so whoever chooses «Match my device» on a dark machine may see
-   one light frame on a hard reload — the price of the default being light,
-   and the CSP forbids the inline script that would settle it sooner. Every
-   colour is written once above as --d-*; what is repeated here is only the
-   aliasing, so the two can never disagree about a value. */
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="auto"] {
-    color-scheme: dark;
-    --bg: var(--d-bg); --card: var(--d-card); --sunken: var(--d-sunken);
-    --row-odd: var(--d-row-odd); --row-even: var(--d-row-even);
-    --line: var(--d-line); --grid: var(--d-grid);
-    --fg: var(--d-fg); --muted: var(--d-muted);
-    --faint: var(--d-faint); --fainter: var(--d-fainter); --arrow: var(--d-arrow);
-    --list-link: var(--d-list-link); --list-link-hover: var(--d-list-link-hover);
-    --list-count-bg: var(--d-list-count-bg);
-    --nav-ink: var(--d-list-link); --nav-ink-hover: var(--d-list-link-hover);
-    --stat-ink: var(--d-list-link);
-    --on-accent: var(--d-on-accent);
-    --accent: var(--d-accent); --accent-soft: var(--d-accent-soft);
-    --accent-hover: var(--d-accent-hover); --accent-hover-line: var(--d-accent-hover-line);
-    --accent-strong: var(--d-accent-strong); --accent-mid: var(--d-accent-mid);
-    --accent-line: var(--d-accent-line);
-    --brand-orange: var(--d-brand-orange); --orange-deep: var(--d-orange-deep);
-    --danger: var(--d-danger); --danger-soft: var(--d-danger-soft);
-    --danger-face: var(--d-danger-face); --danger-line: var(--d-danger-line);
-    --warn: var(--d-warn); --warn-soft: var(--d-warn-soft); --warn-deep: var(--d-warn-deep);
-    --warn-text: var(--d-warn-text); --warn-mark: var(--d-warn-mark);
-    --ok: var(--d-ok); --ok-soft: var(--d-ok-soft);
-    --info-soft: var(--d-info-soft); --info-line: var(--d-info-line);
-    --tint-ok: var(--d-tint-ok); --tint-info: var(--d-tint-info); --tint-bad: var(--d-tint-bad);
-    --tint-partly: var(--d-tint-partly); --tint-neutral: var(--d-tint-neutral);
-    --tint-male: var(--d-tint-male); --tint-female: var(--d-tint-female);
-    --today-tint: var(--d-today-tint);
-    --stat-bg: var(--d-stat-bg); --stat-bg-hover: var(--d-stat-bg-hover);
-    --stat-line-hover: var(--d-stat-line-hover);
-    --emblem-a: var(--d-emblem-a); --emblem-b: var(--d-emblem-b); --emblem-c: var(--d-emblem-c);
-    --bar-stopped: var(--d-bar-stopped); --bar-leaving: var(--d-bar-leaving);
-    --flash-ok-bg: var(--d-flash-ok-bg); --flash-ok-line: var(--d-flash-ok-line); --flash-ok-fg: var(--d-flash-ok-fg);
-    --flash-bad-bg: var(--d-flash-bad-bg); --flash-bad-line: var(--d-flash-bad-line); --flash-bad-fg: var(--d-flash-bad-fg);
-    --flash-warn-bg: var(--d-flash-warn-bg); --flash-warn-line: var(--d-flash-warn-line); --flash-warn-fg: var(--d-flash-warn-fg);
-    --group-stock: var(--d-group-stock); --group-accounting: var(--d-group-accounting);
-    --pay-bg: var(--d-pay-bg); --pay-mark: var(--d-pay-mark);
-    --shadow-1: var(--d-shadow-1); --shadow-2: var(--d-shadow-2); --shadow-3: var(--d-shadow-3);
-    --ring: var(--d-ring); --ring-danger: var(--d-ring-danger);
-    --veil: var(--d-veil); --veil-dark: var(--d-veil-dark);
-    --glass: var(--d-glass); --glass-dim: var(--d-glass-dim);
-    /* Bootstrap's own surfaces, so a dropdown, a modal and a form control do
-       not stay white under the app's dark page before main.ts has run and
-       set data-bs-theme (which is what flips the rest of its components). */
-    --bs-body-bg: var(--d-bg); --bs-body-color: var(--d-fg); --bs-border-color: var(--d-line);
-    --bs-link-color-rgb: var(--d-list-link-rgb); --bs-link-hover-color-rgb: var(--d-list-link-hover-rgb);
-  }
-}
+   One selector, and it is **not the default**: VetPal is light until the
+   reader says otherwise (core/theme.ts), so a page with no attribute on it at
+   all is light and is painted that way before main.ts has run — the common
+   case, and the one that must never flash. [data-theme="dark"] is the
+   reader's own choice (shared/theme-switch.ts) and is dark on any machine.
+   prefers-color-scheme is read **nowhere** in this file [195]: it was the
+   whole of «Match my device», and with that answer gone the machine's own
+   setting no longer decides what a clinic is shown — the switch in the bar
+   does, in one click. Whoever has chosen dark may see one light frame on a
+   hard reload, the price of the default being light, and the CSP forbids the
+   inline script that would settle it sooner. Every colour is written once
+   above as --d-*; what is repeated here is only the aliasing, so the two can
+   never disagree about a value. */
 :root[data-theme="dark"] {
     color-scheme: dark;
     --bg: var(--d-bg); --card: var(--d-card); --sunken: var(--d-sunken);
@@ -340,12 +293,10 @@
    reports are printed from the page, so the ink has to be the light theme's
    whatever the screen is set to. */
 @media print {
-  /* All three selectors, and the two attribute ones on purpose: each of the
-     dark rules above is (0,2,0) and a bare :root here is (0,1,0), so it would
-     lose to them on specificity and a reader on «Match my device» with a dark
-     machine would have printed a black page. prefers-color-scheme goes on
-     matching while printing; it describes the reader, not the paper. */
-  :root, :root[data-theme="auto"], :root[data-theme="dark"] {
+  /* Both selectors, and the attribute one on purpose: the dark rule above is
+     (0,2,0) and a bare :root here is (0,1,0), so it would lose to it on
+     specificity and a reader on dark would have printed a black page. */
+  :root, :root[data-theme="dark"] {
     color-scheme: light;
     --bg: #fff; --card: #fff; --sunken: #fff; --row-odd: #fff; --row-even: #fff;
     --fg: #000; --muted: #333; --line: #999; --grid: #999;
@@ -543,15 +494,53 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 .lang-switch .dropdown-menu { position: absolute; top: calc(100% + 4px); right: 0; min-width: 10rem; }
 .lang-switch .dropdown-item { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
 .lang-switch .dropdown-item.active { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
-/* Light or dark (shared/theme-switch.ts): the language switcher's twin for
-   its list and its manners, but a bare icon for its button — two bordered
-   pills side by side read as heavier than the bar can carry, and the ~45px a
-   second one costs is width the Greek menu has not got at 1760 (SKILLS §3:
-   the whole of it stays on one row). So it is drawn like the magnifier
-   beside it: the mark alone, no frame and no caret. */
+/* Light or dark (shared/theme-switch.ts): a bare icon and not a bordered pill
+   like the flag beside it — two of those side by side read as heavier than
+   the bar can carry, and the ~45px a second one costs is width the Greek menu
+   has not got at 1760 (SKILLS §3: the whole of it stays on one row). So it is
+   drawn like the magnifier: the mark alone, no frame and no caret. It is a
+   switch now [195] and carries no menu of its own, so it is outside
+   .lang-switch — which is also what stops that one's flag rules (24×16 and a
+   hairline frame, for a flag) sizing a sun. */
 .theme-current { padding: .3rem; border-color: transparent; background: none; color: var(--muted); }
 .theme-current:hover, .theme-current:focus-visible { border-color: transparent; background: var(--accent-soft); color: var(--accent); }
-.theme-current svg { width: 17px; height: 17px; }
+.theme-current svg { width: 17px; height: 17px; display: block; }
+/* The one theme crossing into the other [195][196]. The page is photographed,
+   the theme changes under it and the new page is faded in over the old
+   (core/theme.ts: a view transition), so the whole viewport crosses as **one
+   picture** — a checkbox, a scrollbar, a form control's own furniture and
+   every SVG with it, none of which a transition on colour properties can
+   reach, which is why they used to snap while the rest eased [196].
+
+   The old snapshot is left standing still and only the new one fades in over
+   it: the default is to fade both out and in at once under plus-lighter
+   blending, which brightens everything through the middle of a light↔dark
+   crossing — a white flash on the way to the dark theme. Opaque underneath
+   and normal blending above, and there is nothing to flash. */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+  ::view-transition-new(root) { animation: theme-in .25s ease; mix-blend-mode: normal; }
+}
+@keyframes theme-in { from { opacity: 0; } to { opacity: 1; } }
+/* And **one** clock while it crosses [196]: anything with a transition of its
+   own — Bootstrap gives a form control and a button .15s on border and shadow
+   — would go on easing in the live page under the photograph and arrive after
+   it, which is the whole of what «the page changes in parts» looks like. The
+   class is on <html> for the length of the crossing and no longer. */
+.theme-swapping *, .theme-swapping *::before, .theme-swapping *::after { transition: none !important; }
+/* The long way round, for a browser that cannot photograph a page: every
+   colour property of every element over the same quarter-second (!important,
+   or an element's own transition leaves it behind the rest). It is the class
+   core/theme.ts puts on <html> for the length of the switch alone — a page
+   opening in the reader's colour has nothing to cross from, and nothing is
+   left carrying a transition it did not ask for. The pieces that CSS cannot
+   animate still snap here; that is the browser's limit, not a choice. */
+@media (prefers-reduced-motion: no-preference) {
+  .theme-fading, .theme-fading *, .theme-fading *::before, .theme-fading *::after {
+    transition: background-color .25s ease, border-color .25s ease, color .25s ease,
+                fill .25s ease, stroke .25s ease, box-shadow .25s ease, outline-color .25s ease !important;
+  }
+}
 .lang-switch .dropdown-item svg { flex: none; }
 .lang-switch svg { width: 24px; height: 16px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); display: block; }
 
@@ -944,6 +933,18 @@ th.sorted > a { color: var(--fg); }
    expense (and a loss) would be drawn in the income's green without this. */
 .stat strong.money-in { color: var(--accent); }
 .stat strong.money-out { color: var(--orange-deep); }
+/* And one figure that is neither: what the clinic is still owed, which is not
+   a way money went but a thing to do. Red, as everything on the dashboard that
+   wants doing today is — the due badge, a material at zero — and only while
+   there is anything owed, so the colour is never decoration. */
+.stat strong.money-due { color: var(--danger); }
+/* The day's own four figures (the dashboard's first row): no emblem is pressed
+   into these, so the card is as tall as what it says instead of holding a
+   mark's room open, and the figure is larger because this is the row the page
+   is opened for. The nine counter cards keep their own height below. */
+.stat-day { min-height: 0; justify-content: center; gap: .15rem; }
+.stat-day strong { font-size: 2.4rem; }
+@media (max-width: 575.98px) { .stat-day strong { font-size: 1.9rem; } }
 /* Each record type's mark, pressed into the card: tilted, grey, worn, and
    printed out of register — the dark copy up-left and the near-white one
    down-right sink it below the surface (.em-a/.em-b/.em-c in table-emblem.ts).

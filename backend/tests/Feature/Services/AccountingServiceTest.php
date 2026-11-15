@@ -186,6 +186,33 @@ class AccountingServiceTest extends TestCase
         });
     }
 
+    /**
+     * The dashboard's two money figures over real payments: what was taken on
+     * the day — a write-off and an expense paid the same day being neither —
+     * and what is still owed, which has no day about it.
+     */
+    public function test_the_days_money_counts_what_came_in_and_what_is_still_owed(): void
+    {
+        $bill = $this->entry('income', 'services', '2026-10-20', '50.00', owner: $this->patient->owner_id);
+        $this->pay($bill['id'], '20.00');                                   // 20 of it, on 2026-10-28
+        $rent = $this->entry('expense', 'rent', '2026-10-01', '400.00');
+        $this->pay($rent['id'], '400.00');                                  // the same day, the other way
+        $forgiven = $this->entry('income', 'services', '2026-10-21', '10.00', owner: $this->patient->owner_id);
+        $this->pay($forgiven['id'], '10.00', 'write_off');                  // settled without a cent
+
+        $day = $this->service->dayMoney('2026-10-28');
+
+        $this->assertSame(20.0, $day['collected_eur']);
+        // 30 left of the bill; the forgiven one owes nothing any more.
+        $this->assertSame(30.0, $day['owed_eur']);
+        $this->assertSame(1, $day['owed_entries']);
+
+        // Another day took nothing, and owes exactly the same.
+        $quiet = $this->service->dayMoney('2026-10-27');
+        $this->assertSame(0.0, $quiet['collected_eur']);
+        $this->assertSame(30.0, $quiet['owed_eur']);
+    }
+
     /* ------------------------------------------------------------------ helpers */
 
     /** @return array{id: string, data: array} */

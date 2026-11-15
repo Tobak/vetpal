@@ -166,7 +166,31 @@ export class EditPage implements MayLeave {
   protected options = signal<Partial<Record<string, Option[]>>>({});
   protected errors = signal<string[]>([]);
   protected saving = signal(false);
+  /**
+   * How many records hang off this one, per table: the number in each folding
+   * headline. It comes with the record itself now (`?children=1`, one COUNT
+   * per child on the server) rather than from each list reporting its own
+   * total — a list that is not drawn until it is opened can report nothing,
+   * and a headline with no number beside it is worse than the request it
+   * saved. A list that **is** open keeps it up to date all the same
+   * (setChildTotal), so adding or deleting a row still moves the headline.
+   */
   protected childTotals = signal<Partial<Record<string, number>>>({});
+  /**
+   * The parts of the card that have been opened at least once, by the name
+   * each is known by here — a child table, 'files', or 'weight' for the
+   * chart over the visits. What costs a request is drawn only once its part
+   * has been opened, and stays drawn afterwards: folding it away again
+   * throws nothing away, and opening it a second time asks for nothing.
+   *
+   * A patient's card used to make eleven requests on the way in, six of them
+   * for parts that start folded shut — the five related lists and the files,
+   * which on an animal with a few X-rays behind it was 101 kB of file rows
+   * nobody had asked to see.
+   */
+  protected openedSections = signal<ReadonlySet<string>>(new Set());
+  /** The names of the records this one links to, as the show route answers them (for the pet.gov block). */
+  private storedLabels = signal<Record<string, Record<string, string>>>({});
   /** A visit's materials, edited in its form. */
   protected materials = signal<MaterialRow[]>([]);
   protected isVisit = computed(() => this.table() === 'clinical_history');
@@ -244,6 +268,17 @@ export class EditPage implements MayLeave {
   protected childFilters = computed(() => Object.fromEntries(this.children().map(ch => [ch.table, { [ch.fk]: this.id()! }])));
   /** A saved patient: their photo on the card. */
   protected photoFor = computed(() => (this.table() === 'patients' && !this.isNew() ? this.id() : null));
+  /**
+   * The animal as it was read, for the pet.gov block — which used to ask for
+   * exactly this a second time. A computed and not an object written in the
+   * template: a new one every change detection would set its input again and
+   * send it back to the server for the owner.
+   */
+  protected storedRow = computed(() => {
+    const data = this.stored();
+
+    return data ? { data, labels: this.storedLabels() } : null;
+  });
   /** Files: all of a saved patient's, or a saved visit's (of the patient it was saved with). */
   protected filesFor = computed(() => {
     if (this.isNew()) return null;
@@ -428,6 +463,8 @@ export class EditPage implements MayLeave {
     this.errors.set([]);
     this.stored.set(null);
     this.childTotals.set({});
+    this.openedSections.set(new Set());
+    this.storedLabels.set({});
     this.badFields.set(new Map());
     this.unmatchedFields.set(new Set());
     this.leaving = false; // a merge lands here, on the record it was merged into
@@ -448,12 +485,17 @@ export class EditPage implements MayLeave {
       this.baseline.set(prefill);
     } else {
       try {
-        const r = await this.api.get<{ data: Values }>(`records/${table}/${encodeURIComponent(id)}`);
+        // With the children's counts: the folding headlines are written from
+        // them, and nothing below is loaded until it is opened.
+        const r = await this.api.get<{ data: Values; labels?: Record<string, Record<string, string>>;
+          children?: Partial<Record<string, number>> }>(`records/${table}/${encodeURIComponent(id)}`, { children: '1' });
         const v: Values = {};
         for (const [name, f] of Object.entries(m.fields)) v[name] = toInput(f, r.data[name]);
         this.values.set(v);
         this.baseline.set(v);
         this.stored.set(r.data);
+        this.storedLabels.set(r.labels ?? {});
+        this.childTotals.set(r.children ?? {});
         this.mergeInto.set('');
         this.mergeOptions.set([]);
         if (m.lookup) {
@@ -1050,6 +1092,17 @@ export class EditPage implements MayLeave {
 
   protected viewAllParams(fk: string): Record<string, string> {
     return { [fk]: this.id()!, sort: this.meta.table(this.table())!.pk, dir: 'desc' };
+  }
+
+  /** Whether a part of the card has been opened, and so whether what it holds is drawn at all. */
+  protected sectionOpen(name: string): boolean {
+    return this.openedSections().has(name);
+  }
+
+  /** It has been opened: what it holds is drawn from now on, and loads itself. */
+  protected openSection(name: string): void {
+    if (this.openedSections().has(name)) return;
+    this.openedSections.update(open => new Set(open).add(name));
   }
 
   protected setChildTotal(table: string, total: number): void {

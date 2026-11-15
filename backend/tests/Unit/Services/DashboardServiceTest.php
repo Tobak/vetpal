@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\Patient;
 use App\Repositories\AppointmentRepository;
 use App\Repositories\RecordRepository;
+use App\Services\AccountingService;
 use App\Services\DashboardService;
 use App\Services\NotificationService;
 use App\Services\NotifyService;
@@ -13,6 +14,7 @@ use App\Services\StockService;
 use App\Services\StorageService;
 use App\Support\Registry;
 use Carbon\CarbonImmutable;
+use DateTimeImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Collection;
 use Mockery;
@@ -22,6 +24,9 @@ class DashboardServiceTest extends TestCase
 {
     /** What the repository answers for the controlled drugs, told apart from the table counts. */
     private const CONTROLLED = 99;
+
+    /** What the mocked day answers, each figure told apart from every other. */
+    private const DAY = ['appointments' => 7, 'visits' => 3, 'collected_eur' => 95.5, 'owed_eur' => 1570.0, 'owed_entries' => 6];
 
     /**
      * A service whose repositories expect the notifications of $from (Y-m-d, start of day) and `upcoming`
@@ -37,7 +42,13 @@ class DashboardServiceTest extends TestCase
         }
         // The dashboard's one card that is a category and not a table.
         $records->shouldReceive('count')->with('products', ['category' => 'controlled'])->andReturn(self::CONTROLLED);
+        // The day's own visits: the one count asked for a single day.
+        $records->shouldReceive('count')->with('clinical_history', ['visit_date' => $from])->andReturn(self::DAY['visits']);
         $repo = Mockery::mock(AppointmentRepository::class);
+        // The day's appointments: half-open on the day's own two moments, whatever
+        // hour the list below it starts from.
+        $next = (new DateTimeImmutable($from))->modify('+1 day')->format('Y-m-d');
+        $repo->shouldReceive('countBetween')->once()->with("$from 00:00:00", "$next 00:00:00")->andReturn(self::DAY['appointments']);
         $repo->shouldReceive('upcoming')->once()
             ->withArgs(fn (DateTimeInterface $f, int $limit, ?string $v) => $f->format('Y-m-d H:i:s') === $listFrom && $limit === 10 && $v === $vet)
             ->andReturn(new Collection($appointments));
@@ -54,7 +65,14 @@ class DashboardServiceTest extends TestCase
         $notify = Mockery::mock(NotifyService::class);
         $notify->shouldReceive('pending')->once()->with($from, $vet)->andReturn(['date' => $from, 'days' => 5]);
 
-        return new DashboardService($records, $repo, $notifications, $stock, Mockery::mock(StorageService::class), $notify);
+        // The two money figures of the same day, which the books answer for.
+        $accounting = Mockery::mock(AccountingService::class);
+        $accounting->shouldReceive('dayMoney')->once()->with($from)->andReturn([
+            'collected_eur' => self::DAY['collected_eur'], 'owed_eur' => self::DAY['owed_eur'],
+            'owed_entries' => self::DAY['owed_entries'],
+        ]);
+
+        return new DashboardService($records, $repo, $notifications, $stock, Mockery::mock(StorageService::class), $notify, $accounting);
     }
 
     public function test_counts_every_table_and_lists_the_next_ten_from_today_by_default(): void
@@ -73,6 +91,9 @@ class DashboardServiceTest extends TestCase
         $this->assertSame([['id' => 'A001', 'start_time' => '2026-10-22 10:15', 'patient_id' => 'P001', 'patient' => 'Λούνα', 'reason' => 'Έλεγχος',
             'vet' => null, 'room' => null, 'can_sms' => false, 'can_email' => false, 'reach_sms' => false, 'reach_email' => false,
             'email_unconfirmed' => false, 'sms_sent_at' => null, 'email_sent_at' => '2026-10-21 08:30']], $summary['upcoming']);
+        // The day the page opens on: its appointments and visits, what came in
+        // and what is still owed — in that order, which is the order they are read.
+        $this->assertSame(self::DAY, $summary['day']);
         $this->assertSame([['id' => 1]], $summary['notifications']);
         $this->assertSame(['date' => now()->format('Y-m-d'), 'days' => 5], $summary['notify']);
         $this->assertSame(['low' => [], 'expiring' => [['batch_id' => 'L001']]], $summary['stock']);
@@ -87,6 +108,10 @@ class DashboardServiceTest extends TestCase
         $summary = $this->serviceListingFrom($day, [], '', 'V001')->summary($day, null, 'V001');
         // The dropdown shows the vet the lists were actually read for.
         $this->assertSame('V001', $summary['vet']);
+        // The day's four figures are the clinic's own, as the record counts are:
+        // a visit names no vet at all and money is nobody's in particular, so
+        // the mock is asked for them without one.
+        $this->assertSame(self::DAY, $summary['day']);
 
         // «All vets» arrives as an empty string and means no vet at all.
         $this->assertNull($this->serviceListingFrom($day)->summary($day, null, '')['vet']);

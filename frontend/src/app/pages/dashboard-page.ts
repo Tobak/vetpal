@@ -9,12 +9,21 @@ import { Meta, Option } from '../core/meta';
 import { SLOW_POLL_MS, pollWhileVisible } from '../core/poll';
 import { DatePicker } from '../shared/date-picker';
 import { Icon } from '../shared/icons';
+import { money } from '../shared/money';
 import { NotifyButton } from '../shared/notify-button';
 import { TableEmblem } from '../shared/table-emblem';
 import { fileSize } from '../shared/sizes';
 
 interface Dashboard {
   date: string;
+  /**
+   * What the chosen day itself came to: the appointments it holds (cancelled
+   * ones left out), the visits written on it, what was taken that day and
+   * what the clinic is still owed — that last one of no date at all, a debt
+   * being owed now or not. The clinic's own, never the vet the lists below
+   * are filtered to (the backend's DashboardService::day).
+   */
+  day: { appointments: number; visits: number; collected_eur: number; owed_eur: number; owed_entries: number };
   /** The vet both lists are filtered to, as the server read it; null: all of them. */
   vet: string | null;
   counts: Partial<Record<string, number>>;
@@ -72,12 +81,18 @@ type Channel = 'sms' | 'email';
  * the reminders' notifications: each shows from a week before its date until
  * that day, so an earlier date shows what was due then.
  *
- * Read in the order a clinic reads it: the counter cards, which are an index as
- * much as a count; the one row that tells every owner at once; then the two
- * lists the day turns on, **together** — what is due this week and who is
- * coming in are the same question asked twice, and the materials used to stand
- * between them; and last the materials themselves, what to order and what to
- * throw away being a week's chore rather than the morning's.
+ * Read in the order a clinic reads it: the **day's own four figures** — how
+ * many are coming, how many have been seen, what came in and what is still
+ * owed — which is what the morning is; the one row that tells every owner at
+ * once; then the two lists the day turns on, **together** — what is due this
+ * week and who is coming in are the same question asked twice, and the
+ * materials used to stand between them; then the materials themselves, what to
+ * order and what to throw away being a week's chore rather than the morning's;
+ * and last the counter cards, an index as much as a count, which is what they
+ * are worth. They opened the page until the day's figures were written: a row
+ * of nine identical cards saying how many species and breeds are on file is a
+ * row of numbers no decision follows from, in the one place every reader
+ * starts.
  */
 @Component({
   selector: 'app-dashboard-page',
@@ -120,6 +135,61 @@ type Channel = 'sms' | 'email';
           <a routerLink="/profile" fragment="space">{{ i18n.t('Ask for more space') }}</a>
         </div>
       }
+      <!-- The day, first: four figures a clinic acts on, where the row counts of
+           the reference tables used to stand. «46 breeds» is true every morning
+           and changes nothing; how many animals are coming, how many have been
+           seen, what has come in and what is still owed are the morning itself.
+           Each opens where that figure is worked on, and the two that are money
+           carry their colour — the one still owed in the app's own red, which is
+           what a thing to do is drawn in everywhere else on this page. -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+          <!-- The day on the calendar, not the week: this figure is one day's. -->
+          <a class="card card-body stat stat-day h-100" [routerLink]="['/calendar']" [queryParams]="dayParams()">
+            <strong>{{ d.day.appointments }}</strong>
+            <span>{{ i18n.t('Appointments') }}</span>
+          </a>
+        </div>
+        <div class="col-6 col-lg-3">
+          <!-- The visits of that one day, which is what «από … έως …» narrows a
+               list of events to (Registry 'order' + periodColumn). -->
+          <a class="card card-body stat stat-day h-100" [routerLink]="['/records/clinical_history']" [queryParams]="periodParams()">
+            <strong>{{ d.day.visits }}</strong>
+            <span>{{ i18n.t('Visits') }}</span>
+          </a>
+        </div>
+        <div class="col-6 col-lg-3">
+          <!-- What came in that day, by the books' own reckoning: the report
+               opens on the same single day, where it is broken down by how it
+               was paid. -->
+          <a class="card card-body stat stat-day h-100" [routerLink]="['/accounting/report']" [queryParams]="periodParams()">
+            <strong [class.money-in]="d.day.collected_eur > 0">{{ euro(d.day.collected_eur) }}</strong>
+            <span>{{ i18n.t('Collected') }}</span>
+          </a>
+        </div>
+        <div class="col-6 col-lg-3">
+          <!-- The one figure here that is not about the day at all, and the one
+               that is a thing to do: red while anything is owed, and the
+               debtors report is where it is chased. The entries it is owed on
+               follow the word, as a series badge follows a reminder. -->
+          <a class="card card-body stat stat-day h-100" routerLink="/accounting/debtors">
+            <strong [class.money-due]="d.day.owed_eur > 0">{{ euro(d.day.owed_eur) }}</strong>
+            <span>{{ i18n.t('Owed') }}@if (d.day.owed_entries) { <span class="muted"> · {{ d.day.owed_entries }}</span> }</span>
+          </a>
+        </div>
+      </div>
+      <!-- Then the records themselves [197]: the same counter cards as ever, an
+           index as much as a count, and second — under the day's four figures
+           and over everything there is to do about the day. They were last of
+           all, below the materials, on the reasoning that a clinic opens the
+           dashboard to read its morning and not to be told how many breeds are
+           on file; what that cost is that the shortest way into every list was
+           also the furthest down the page, a scroll past two lists of a length
+           nobody can predict. Second is both: the morning is still what the
+           page opens on, and the cards are a row away from it. -->
+      <div class="toolbar section">
+        <h2 class="h5">{{ i18n.t('Records') }}</h2>
+      </div>
       <div class="row g-3 mb-4">
         @for (t of tables; track t) {
           <div class="col-6 col-md-4 col-lg-3 col-xl">
@@ -476,6 +546,8 @@ export class DashboardPage {
   protected readonly today = ymd(new Date());
   /** For the space warning. */
   protected size = fileSize;
+  /** The day's two money figures, in the separators of the language being read. */
+  protected euro = (eur: number): string => money(eur, this.i18n.lang());
   /** How far ahead notifications show (the backend's NotificationService::SHOW_DAYS_BEFORE). */
   protected readonly notificationDays = 7;
   /** How far ahead expiring batches show (the backend's StockService::EXPIRY_DAYS). */
@@ -495,6 +567,21 @@ export class DashboardPage {
   });
   /** What the appointments card and Open calendar carry over: the week shown, and the same vet. */
   protected calendarParams = computed(() => ({ week: this.data()?.date ?? this.today, vet: this.data()?.vet ?? null }));
+  /**
+   * The day's own appointments open the calendar on **that day** (?view=day),
+   * not the week around it: the figure beside the link counted one day, and a
+   * week of columns would not add up to it.
+   */
+  protected dayParams = computed(() => ({ ...this.calendarParams(), view: 'day' }));
+  /**
+   * And the day's visits and money open their list and their report narrowed
+   * to the same single day, which is «από … έως …» with both ends on it.
+   */
+  protected periodParams = computed(() => {
+    const day = this.data()?.date ?? this.today;
+
+    return { from: day, to: day };
+  });
 
   /** What the two buttons would do, and what each says it will send. */
   protected sms = computed(() => this.plan('sms'));

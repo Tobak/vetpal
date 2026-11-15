@@ -66,6 +66,22 @@ class AppointmentRepository
             ->get();
     }
 
+    /**
+     * How many appointments start in [$from, $to) — the dashboard's count of a
+     * day's work. Cancelled ones are left out: the figure is what the clinic
+     * has to see to, not what its diary once held. Half-open on the two
+     * moments that bound the day, as every period in the app is, and never
+     * DATE(start_time), which no index can help with.
+     */
+    public function countBetween(string $from, string $to): int
+    {
+        return Appointment::query()
+            ->where('status', '!=', 'cancelled')
+            ->where('start_time', '>=', $from)
+            ->where('start_time', '<', $to)
+            ->count();
+    }
+
     private function withNames()
     {
         // The owner comes along for the notify buttons: whether an SMS or an email

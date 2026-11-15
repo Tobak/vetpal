@@ -32,9 +32,13 @@ class RecordController extends Controller
     }
 
     /** GET /records/{table}/{id} */
-    public function show(RecordService $records, string $table, string $id): JsonResponse
+    public function show(Request $request, RecordService $records, string $table, string $id): JsonResponse
     {
-        return response()->json($records->show($table, $id));
+        // ?children=1: with the counts the card's folding headlines are written
+        // from (App\Services\RecordService::cardCounts). Off by default — the
+        // same route is the background «confirmed yet?» question, which wants
+        // the row alone.
+        return response()->json($records->show($table, $id, $request->boolean('children')));
     }
 
     /** POST /records/{table} — the ID is generated. */

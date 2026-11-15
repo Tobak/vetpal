@@ -4,6 +4,7 @@ namespace Tests\Feature\Services;
 
 use App\Services\DashboardService;
 use App\Services\NotificationService;
+use App\Services\RecordService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesClinicRecords;
 use Tests\TestCase;
@@ -29,6 +30,11 @@ class DashboardServiceTest extends TestCase
             // Not a table but the dashboard's own card: the materials under control.
             'controlled' => 0], $summary['counts']);
         $this->assertSame(['low' => [], 'expiring' => []], $summary['stock']);
+        // Nothing is on today: every appointment made above is a day ahead or more.
+        $this->assertSame(['appointments' => 0, 'visits' => 0, 'collected_eur' => 0.0,
+            'owed_eur' => 0.0, 'owed_entries' => 0], $summary['day']);
+        // Tomorrow's dashboard counts tomorrow's one appointment.
+        $this->assertSame(1, $service->summary(now()->addDay()->format('Y-m-d'))['day']['appointments']);
         $this->assertCount(10, $summary['upcoming']);
         $this->assertSame(now()->addDay()->format('Y-m-d 09:00'), $summary['upcoming'][0]['start_time']);
 
@@ -36,6 +42,52 @@ class DashboardServiceTest extends TestCase
         $fromDay5 = $service->summary(now()->addDays(5)->format('Y-m-d'));
         $this->assertCount(8, $fromDay5['upcoming']); // days 5..12
         $this->assertSame(now()->addDays(5)->format('Y-m-d 09:00'), $fromDay5['upcoming'][0]['start_time']);
+    }
+
+    /**
+     * The four figures the dashboard opens on, over real records: the day's
+     * appointments without the cancelled ones, the visits written on it, what
+     * was taken that day and what is still owed — the last of those of no day
+     * at all.
+     */
+    public function test_the_day_counts_its_appointments_its_visits_and_its_money(): void
+    {
+        $this->travelTo(now()->startOfDay()->addHours(8));
+        $this->seedClinic();
+        $patient = $this->makePatient();
+        $day = now()->format('Y-m-d');
+        $records = app(RecordService::class);
+        foreach (['scheduled', 'completed', 'cancelled'] as $i => $status) {
+            $this->create('appointments', ['patient_id' => $patient->patient_id,
+                'start_time' => $day.' 1'.$i.':00:00', 'status' => $status]);
+        }
+        // One at the very last minute of the day is still the day's; tomorrow's is not.
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => $day.' 23:45:00', 'status' => 'scheduled']);
+        $this->create('appointments', ['patient_id' => $patient->patient_id,
+            'start_time' => now()->addDay()->format('Y-m-d').' 09:00:00', 'status' => 'scheduled']);
+        $this->create('clinical_history', ['patient_id' => $patient->patient_id, 'visit_date' => $day]);
+        $this->create('clinical_history', ['patient_id' => $patient->patient_id, 'visit_date' => now()->subDay()->format('Y-m-d')]);
+        // A bill half paid today: 40 in, 60 still owed.
+        $bill = $records->create('ledger_entries', ['kind' => 'income', 'category' => 'services', 'entry_date' => $day,
+            'description' => 'Επίσκεψη', 'amount' => '100.00', 'vat_amount' => '0.00', 'status' => 'unpaid',
+            'owner_id' => $patient->owner_id]);
+        $records->create('payments', ['entry_id' => $bill['id'], 'paid_on' => $day, 'amount' => '40.00', 'method' => 'cash']);
+
+        $today = app(DashboardService::class)->summary($day)['day'];
+
+        // Three of the four: the cancelled one is not work to see to, and
+        // tomorrow's belongs to tomorrow.
+        $this->assertSame(3, $today['appointments']);
+        $this->assertSame(1, $today['visits']);
+        $this->assertSame(40.0, $today['collected_eur']);
+        $this->assertSame(60.0, $today['owed_eur']);
+        $this->assertSame(1, $today['owed_entries']);
+
+        // Yesterday took nothing and holds nothing — but is owed exactly the same,
+        // a debt being owed now or not at all.
+        $yesterday = app(DashboardService::class)->summary(now()->subDay()->format('Y-m-d'))['day'];
+        $this->assertSame(['appointments' => 0, 'visits' => 1, 'collected_eur' => 0.0,
+            'owed_eur' => 60.0, 'owed_entries' => 1], $yesterday);
     }
 
     /**

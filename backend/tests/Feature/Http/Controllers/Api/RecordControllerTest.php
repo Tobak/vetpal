@@ -390,6 +390,44 @@ class RecordControllerTest extends TestCase
             ->assertJsonPath('data.name', 'Λούνα')->assertJsonPath('labels.owner_id.'.$patient->owner_id, 'Μαρία Παπαδοπούλου');
     }
 
+    /**
+     * ?children=1: how many records hang off this one, per table — the numbers
+     * a card's folding headlines are written from, so that a part nobody has
+     * opened still says how much is in it without its list being loaded.
+     * Without the flag the route answers the row alone, which is what the
+     * background «has this address been confirmed yet?» question wants.
+     */
+    public function test_show_counts_the_children_when_it_is_asked_to(): void
+    {
+        $patient = $this->makePatient();
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-11-02 10:00:00', 'status' => 'scheduled']);
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-11-03 10:00:00', 'status' => 'cancelled']);
+        $this->create('clinical_history', ['patient_id' => $patient->patient_id, 'visit_date' => '2026-11-02']);
+
+        $this->api()->getJson('/api/records/patients/'.$patient->patient_id.'?children=1')->assertOk()
+            // Every appointment, the cancelled one too: this is how many rows the
+            // list holds, not how much work there is (the dashboard's day figure).
+            ->assertJsonPath('children.appointments', 2)
+            ->assertJsonPath('children.clinical_history', 1)
+            // A child with nothing in it is counted all the same, or its headline
+            // would have no number where every other one has one.
+            ->assertJsonPath('children.reminders', 0)
+            ->assertJsonPath('children.prescriptions', 0);
+
+        $this->api()->getJson('/api/records/patients/'.$patient->patient_id)->assertOk()->assertJsonMissingPath('children');
+    }
+
+    /** Another clinic's records are nobody's children: the counts go through the tenant like every other read. */
+    public function test_the_counts_are_this_clinics_own(): void
+    {
+        $patient = $this->makePatient();
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-11-02 10:00:00', 'status' => 'scheduled']);
+        $this->otherClinic();
+
+        $this->api()->getJson('/api/records/patients/'.$patient->patient_id.'?children=1')->assertOk()
+            ->assertJsonPath('children.appointments', 1);
+    }
+
     public function test_update_keeps_the_id_and_validates(): void
     {
         $patient = $this->makePatient();

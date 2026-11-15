@@ -24,12 +24,19 @@ class AttachmentController extends Controller
     // How the bytes leave, shared with the owners' portal (App\Support\SendsFiles).
     use SendsFiles;
 
+    /**
+     * ?only=photo asks for everything but the files: the photo, where it came
+     * from and the upload limits. The photo block on a patient's card was
+     * reading the **whole** list to find one id — 165 rows and 101 kB on a
+     * patient with a few X-rays, every time the card opened, for a thumbnail.
+     */
     public function index(Request $request, AttachmentService $attachments, string $id): JsonResponse
     {
         $record = $request->query('record_id');
+        $files = $request->query('only') !== 'photo';
 
         return response()->json([
-            'data' => $attachments->list($id, is_string($record) && $record !== '' ? $record : null),
+            'data' => $files ? $attachments->list($id, is_string($record) && $record !== '' ? $record : null) : [],
             'photo' => $attachments->photoId($id),
             'photo_source' => $attachments->photoSource($id),
             'kinds' => AttachmentService::KINDS,

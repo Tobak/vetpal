@@ -13,9 +13,11 @@ use DateTimeImmutable;
 use DateTimeInterface;
 
 /**
- * Record counts, the next scheduled appointments from a chosen date (today's
- * from the current hour on), and the reminders' notifications due within a
- * week of it, and the materials running low or expiring.
+ * What the chosen day came to (`day`: its appointments, its visits, what was
+ * taken and what is still owed), the record counts, the next scheduled
+ * appointments from that date (today's from the current hour on), and the
+ * reminders' notifications due within a week of it, and the materials running
+ * low or expiring.
  *
  * It also carries what the dashboard's two «tell everyone» buttons would send
  * from that day (`notify`), counted by the very rules that would send it.
@@ -32,13 +34,13 @@ class DashboardService
 
     public function __construct(private RecordRepository $records, private AppointmentRepository $appointments,
         private NotificationService $notifications, private StockService $stock, private StorageService $storage,
-        private NotifyService $notify) {}
+        private NotifyService $notify, private AccountingService $accounting) {}
 
     /**
      * @param  string  $date  Y-m-d: list scheduled appointments from that day on; today from the current hour on if empty or invalid
      * @param  ?User  $user  the signed-in account, for how full its space is; left out when there is none
      * @param  ?string  $vetId  only this vet's appointments and reminders; all of them when empty
-     * @return array{date: string, counts: array<string, int>, upcoming: array, notifications: array, stock: array, notify: array, vet: string|null, storage?: array}
+     * @return array{date: string, day: array<string, float|int>, counts: array<string, int>, upcoming: array, notifications: array, stock: array, notify: array, vet: string|null, storage?: array}
      */
     public function summary(string $date = '', ?User $user = null, ?string $vetId = null): array
     {
@@ -81,7 +83,7 @@ class DashboardService
             ])->all();
 
         return [
-            'date' => $from->format('Y-m-d'), 'counts' => $counts, 'upcoming' => $upcoming,
+            'date' => $from->format('Y-m-d'), 'day' => $this->day($from), 'counts' => $counts, 'upcoming' => $upcoming,
             // The vet the lists are filtered to, as the server read it: the dropdown
             // then shows what is actually listed, not what was asked for.
             'vet' => $vet,
@@ -91,6 +93,36 @@ class DashboardService
             'notify' => $this->notify->pending($from->format('Y-m-d'), $vet),
             'stock' => $this->stock->alerts(CarbonImmutable::instance($from)),
             ...($user === null ? [] : ['storage' => $this->storage->summary($user)]),
+        ];
+    }
+
+    /**
+     * What the day itself came to: the appointments it holds, the visits
+     * written on it, what was taken that day and what the clinic is still
+     * owed. The four figures the dashboard opens on — a day of work, where it
+     * used to open on how many species and breeds the reference lists hold,
+     * which no decision follows from.
+     *
+     * The clinic's own, never one doctor's, by the same rule as the record
+     * counts, the space and the materials above: a visit carries no vet at
+     * all and money is nobody's in particular, so a half-filtered row of
+     * figures would say less than an honest unfiltered one. The lists below
+     * are the vet's; these four are the practice's.
+     *
+     * Owed is the one figure with no date in it: a debt is owed now or it is
+     * not (App\Services\AccountingService::dayMoney).
+     *
+     * @return array{appointments: int, visits: int, collected_eur: float, owed_eur: float, owed_entries: int}
+     */
+    private function day(DateTimeImmutable $from): array
+    {
+        $day = $from->format('Y-m-d');
+
+        return [
+            'appointments' => $this->appointments->countBetween($day.' 00:00:00',
+                $from->modify('+1 day')->format('Y-m-d').' 00:00:00'),
+            'visits' => $this->records->count('clinical_history', ['visit_date' => $day]),
+            ...$this->accounting->dayMoney($day),
         ];
     }
 
