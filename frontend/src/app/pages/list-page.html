@@ -13,6 +13,24 @@
     <a class="btn btn-primary btn-sm" [routerLink]="['/records', table(), 'new']" [queryParams]="newParams()">+ {{ i18n.t('New') }}</a>
   </div>
 
+  <!-- A list read by a date can be asked for a period — the one question the
+       calendar and the cards cannot answer: a month, a quarter, last year.
+       Either box on its own is «from this day on» or «up to this day». -->
+  @if (periodColumn()) {
+    <div class="period">
+      <label class="form-label" [for]="'from-' + table()">{{ i18n.t('From date') }}</label>
+      <app-date-picker [inputId]="'from-' + table()" [small]="true" [value]="period().from"
+                       [ariaLabel]="i18n.t('From date')" (valueChange)="onPeriod('from', $event)" />
+      <label class="form-label" [for]="'to-' + table()">{{ i18n.t('To date') }}</label>
+      <app-date-picker [inputId]="'to-' + table()" [small]="true" [value]="period().to"
+                       [ariaLabel]="i18n.t('To date')" (valueChange)="onPeriod('to', $event)" />
+      @if (period().from || period().to) {
+        <a class="clear" [routerLink]="[]" [queryParams]="{ from: null, to: null }" queryParamsHandling="merge"
+           [title]="i18n.t('Clear filter')">✕ {{ i18n.t('All dates') }}</a>
+      }
+    </div>
+  }
+
   @for (f of filters() | keyvalue; track f.key) {
     <p class="filter">
       {{ meta.fieldLabel(table(), f.key) }}:
@@ -26,6 +44,6 @@
     </p>
   }
 
-  <app-record-table [table]="table()" [filters]="filters()" [q]="q()" [sort]="sort()"
+  <app-record-table [table]="table()" [filters]="filters()" [period]="period()" [q]="q()" [sort]="sort()"
                     (sortChange)="onSort($event)" (totalChange)="shown.set($event)" />
 }

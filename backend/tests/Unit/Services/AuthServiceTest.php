@@ -54,6 +54,8 @@ class AuthServiceTest extends TestCase
         $result = (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(), app(SubscriptionService::class)))->login($request, 'a@example.com', 'pw', true);
         $this->assertSame(['id' => 5, 'name' => 'A', 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic',
             'is_admin' => false, 'is_owner' => true, 'clinic' => 'A',
+            // The practice's letterhead, empty until the owner fills it in.
+            'practice' => ['address' => null, 'town' => null, 'postal_code' => null, 'phone' => null, 'vat_number' => null],
             'ends_at' => null, 'ended' => false, 'keeps_until' => null], $result);
         $this->assertNotSame($before, $request->session()->getId(), 'new session ID after login');
     }
@@ -84,6 +86,9 @@ class AuthServiceTest extends TestCase
         $user->id = 1;
         $this->assertSame(['id' => 1, 'name' => 'A', 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic',
             'is_admin' => false, 'is_owner' => true, 'clinic' => 'A',
+            // Where the practice is and how it is reached: the clinic's own row,
+            // and what a printed prescription has to carry.
+            'practice' => ['address' => null, 'town' => null, 'postal_code' => null, 'phone' => null, 'vat_number' => null],
             // Where the subscription stands: nothing at all for a clinic that is
             // not leaving (App\Services\SubscriptionService::state).
             'ends_at' => null, 'ended' => false, 'keeps_until' => null], (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(), app(SubscriptionService::class)))->publicUser($user));

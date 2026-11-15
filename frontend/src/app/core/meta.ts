@@ -87,12 +87,15 @@ export interface TableMeta {
   /** Its menu group (the clinic itself, materials, the books), apart from the main tables and reference lists. */
   group?: 'clinic' | 'stock' | 'accounting';
   /**
-   * false: its list has no «Related» column. The child is recorded on the
-   * record's own card (an entry's payments), so a column of links to a list
-   * that is nearly always empty is noise — and the server reads no counts for
-   * one either.
+   * Which children a **list row** links to in its «Related» column: all of
+   * them by default, `false` for none, or exactly those named. The column is
+   * for a list of *things* — an owner's animals, a material's lots — where
+   * «how many, and show me» is what the list is read with; a list of *events*
+   * (an appointment, a visit, a prescription) has none, every part of such a
+   * record being on its own card, which the row's own name opens. The server
+   * reads no counts for a child that is not shown.
    */
-  related?: boolean;
+  related?: boolean | string[];
   /**
    * Its display column is **said by the server**, in the language of whoever
    * asked, out of what the row still links to (the books' entries: «Επίσκεψη

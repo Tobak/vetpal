@@ -310,6 +310,26 @@ export class CalendarPage {
   /** Where an appointment form returns to: this week, this vet, this room. */
   protected returnParams = computed(() => ({ return: this.calendarUrl(this.monday(), this.vet(), this.room()) }));
   protected newButtonParams = computed(() => this.newParams(this.monday() >= this.today ? this.monday() : this.today, '09:00'));
+  /**
+   * The same appointments as a list: the days on screen as its period — the
+   * week, or the one day — and the vet and the room it is narrowed to, under
+   * the names the list filters by. Newest first, because a list is read down
+   * from the top while a grid is read across; and the dates are then the
+   * reader's to widen to a month or a year, which is the whole point of
+   * leaving the calendar for it.
+   */
+  protected listParams = computed(() => {
+    const from = this.from();
+
+    return {
+      from,
+      to: ymd(addDays(parseYmd(from), this.days() - 1)),
+      veterinarian_id: this.vet() || null,
+      room_id: this.room() || null,
+      sort: 'start_time',
+      dir: 'desc',
+    };
+  });
 
   /** The date shown in the picker: the picked date if it is in this week, else Monday. */
   protected pickerValue = computed(() => {

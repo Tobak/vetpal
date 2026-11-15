@@ -83,7 +83,14 @@ class AuthService
 
         return ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'locale' => $user->locale,
             'plan' => $clinic->plan ?? 'basic', 'is_admin' => (bool) $user->is_admin,
-            'is_owner' => $user->isOwner(), 'clinic' => (string) $clinic->name]
+            'is_owner' => $user->isOwner(), 'clinic' => (string) $clinic->name,
+            // The practice's letterhead, the clinic's like its name: read by the
+            // settings page that sets it, and by anything that says in writing
+            // where the clinic is. A colleague reads it too — they print the
+            // same prescriptions.
+            'practice' => ['address' => $clinic->address, 'town' => $clinic->town,
+                'postal_code' => $clinic->postal_code, 'phone' => $clinic->phone,
+                'vat_number' => $clinic->vat_number]]
             // Whether the clinic is leaving, and when: the bar, the guard and the
             // page a stopped clinic is held at are drawn from this, and a
             // colleague reads it too, so it rides on the payload every page

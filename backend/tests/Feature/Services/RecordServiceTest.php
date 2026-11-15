@@ -197,7 +197,13 @@ class RecordServiceTest extends TestCase
         $page = $this->service->list('patients', $opt, 0, 25);
         $this->assertSame(1, $page['total']);
         $this->assertSame('Μαρία Παπαδοπούλου', $page['labels']['owner_id'][$patient->owner_id]);
-        $this->assertSame(1, $page['counts']['appointments'][$patient->patient_id]);
+        // An animal's own records are the parts of its card, so its list links to
+        // none of them and counts none of them either (the Registry's 'related').
+        $this->assertSame([], $page['counts']);
+
+        // A list that does link to its children counts those: an owner's animals.
+        $owners = $this->service->list('owners', $this->service->listOptions('owners', []), 0, 25);
+        $this->assertSame([$patient->owner_id => 1], $owners['counts']['patients']);
     }
 
     public function test_options_and_next_id(): void
@@ -281,11 +287,16 @@ class RecordServiceTest extends TestCase
 
         // The entry's payments are recorded on its own card, so its list has no
         // «Related» column — and then counting what the column would show is a
-        // query per page for nothing.
+        // query per page for nothing. An animal's list says the same of all five
+        // of its children.
         $this->assertSame([], $this->service->childCounts('ledger_entries', [$entry->entry_id]));
-        // A table that does have the column still gets them.
-        $this->assertSame([$patient->patient_id => 1],
-            $this->service->childCounts('patients', [$patient->patient_id])['appointments'] ?? []);
+        $this->assertSame([], $this->service->childCounts('patients', [$patient->patient_id]));
+
+        // A table that does have the column gets them — and **only** the children
+        // it names: an owner's animals, never the entries of the books against them.
+        $counts = $this->service->childCounts('owners', [$patient->owner_id]);
+        $this->assertSame(['patients'], array_keys($counts));
+        $this->assertSame([$patient->owner_id => 1], $counts['patients']);
     }
 
     /**

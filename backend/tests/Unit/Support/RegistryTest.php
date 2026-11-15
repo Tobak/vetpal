@@ -52,17 +52,55 @@ class RegistryTest extends TestCase
 
     public function test_children_lists_the_tables_pointing_here(): void
     {
-        $this->assertSame(['appointments' => 'patient_id', 'clinical_history' => 'patient_id', 'reminders' => 'patient_id', 'medications' => 'patient_id'], Registry::children('patients'));
+        $this->assertSame(['appointments' => 'patient_id', 'clinical_history' => 'patient_id', 'reminders' => 'patient_id',
+            'medications' => 'patient_id', 'prescriptions' => 'patient_id'], Registry::children('patients'));
         $this->assertSame(['breeds' => 'species_id', 'patients' => 'species_id'], Registry::children('species'));
         $this->assertSame(['medications' => 'record_id', 'stock_usage' => 'record_id',
-            'charges' => 'record_id', 'ledger_entries' => 'record_id'], Registry::children('clinical_history'));
-        $this->assertSame(['stock_batches' => 'product_id', 'stock_usage' => 'product_id'], Registry::children('products'));
+            'charges' => 'record_id', 'ledger_entries' => 'record_id', 'prescriptions' => 'record_id'], Registry::children('clinical_history'));
+        $this->assertSame(['stock_batches' => 'product_id', 'stock_usage' => 'product_id',
+            'prescription_items' => 'product_id'], Registry::children('products'));
+        // A prescribed medicine may have been written into what the animal takes
+        // at home, and the row remembers which medication it made.
+        $this->assertSame(['prescription_items' => 'medication_id'], Registry::children('medications'));
+        $this->assertSame(['prescription_items' => 'prescription_id'], Registry::children('prescriptions'));
         $this->assertSame([], Registry::children('stock_usage'));
         // The books: an owner's account hangs off them, and an entry's payments off it.
         // A charge belongs to the visit or appointment it was run up on, not to the
         // entry, which is the rollup of them — as products.stock is of its uses.
         $this->assertSame(['patients' => 'owner_id', 'ledger_entries' => 'owner_id'], Registry::children('owners'));
         $this->assertSame(['payments' => 'entry_id'], Registry::children('ledger_entries'));
+    }
+
+    /**
+     * The «Related» column of a list: every child a table names has to be one
+     * it really has, or the column would link to nothing and the server would
+     * count a table that is not there. And the lists of **events** carry no
+     * such column at all — an appointment, a visit, a prescription, a
+     * medication and an entry of the books are each one thing that happened,
+     * read on their own card.
+     */
+    public function test_related_names_children_the_table_really_has(): void
+    {
+        foreach (Registry::TABLES as $table => $m) {
+            $related = $m['related'] ?? true;
+            $this->assertTrue(is_bool($related) || is_array($related), "$table: related is a flag or a list");
+            foreach (is_array($related) ? $related : [] as $child) {
+                $this->assertArrayHasKey($child, Registry::children($table), "$table: related names $child, which is no child of it");
+            }
+            $this->assertSame(is_array($related) ? array_values($related) : [],
+                array_keys(is_array($related) ? Registry::relatedChildren($table) : []), "$table: the order it named them in");
+        }
+
+        $this->assertSame(['patients' => 'owner_id'], Registry::relatedChildren('owners'));
+        $this->assertSame([], Registry::relatedChildren('patients'));
+        $this->assertSame(['appointments' => 'veterinarian_id'], Registry::relatedChildren('veterinarians'));
+        $this->assertSame(['appointments' => 'room_id'], Registry::relatedChildren('rooms')); // every child: no flag at all
+        $this->assertSame(['stock_batches' => 'product_id'], Registry::relatedChildren('products'));
+        $this->assertSame(['stock_usage' => 'batch_id'], Registry::relatedChildren('stock_batches'));
+
+        $none = array_keys(array_filter(Registry::TABLES, fn (array $m) => ($m['related'] ?? true) === false));
+        $this->assertSame(['patients', 'appointments', 'clinical_history', 'medications',
+            'services', 'ledger_entries', 'prescriptions'], $none);
     }
 
     /**
@@ -93,8 +131,10 @@ class RegistryTest extends TestCase
                 $this->assertTrue(method_exists($m['describer'], 'descriptions'), "$table: {$m['describer']}");
             }
         }
-        // The only one so far: a room booked twice over is said, never refused.
-        $this->assertSame(['appointments'], array_keys(array_filter(Registry::TABLES, fn (array $m) => isset($m['warner']))));
+        // The two: a room booked twice over is said, never refused — and so is
+        // how long a prescription is good for, which the clinic never typed.
+        $this->assertSame(['appointments', 'prescriptions'],
+            array_keys(array_filter(Registry::TABLES, fn (array $m) => isset($m['warner']))));
         $this->assertSame(['ledger_entries'], array_keys(array_filter(Registry::TABLES, fn (array $m) => isset($m['describer']))));
     }
 
@@ -152,8 +192,10 @@ class RegistryTest extends TestCase
             $this->assertNotSame(false, $m['fields'][$column]['list'] ?? null, "$table is ordered by a column it hides: $column");
             $this->assertContains($dir, ['asc', 'desc'], "order of $table");
         }
-        // The two lists nobody opens from the menu keep their code order.
-        $this->assertSame(['stock_usage', 'charges'], array_values(array_diff(array_keys(Registry::TABLES), $ordered)));
+        // The lists nobody opens from the menu keep their code order — which for
+        // a prescription's medicines is the order they were written in.
+        $this->assertSame(['stock_usage', 'charges', 'prescription_items'],
+            array_values(array_diff(array_keys(Registry::TABLES), $ordered)));
     }
 
     /**

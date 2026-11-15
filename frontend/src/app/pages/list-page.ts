@@ -4,15 +4,22 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { I18n } from '../core/i18n';
 import { Meta } from '../core/meta';
+import { DatePicker } from '../shared/date-picker';
 import { RecordTable, SortState } from '../shared/record-table';
 
+/** A day out of the address, or nothing: only a real `Y-m-d` narrows a list. */
+function day(value: string | null): string | null {
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+}
+
 /**
- * /records/:table — searchable, sortable list. Search, sort and filters
- * (e.g. ?patient_id=P001) live in the URL, so back/forward and bookmarks work.
+ * /records/:table — searchable, sortable list. Search, sort, filters
+ * (e.g. ?patient_id=P001) and the period a list of events is narrowed to
+ * (?from=&to=) all live in the URL, so back/forward and bookmarks work.
  */
 @Component({
   selector: 'app-list-page',
-  imports: [RecordTable, RouterLink, KeyValuePipe],
+  imports: [RecordTable, RouterLink, KeyValuePipe, DatePicker],
   templateUrl: './list-page.html',
 })
 export class ListPage {
@@ -41,6 +48,21 @@ export class ListPage {
     }
     return out;
   });
+  /**
+   * The column this list can be narrowed to a period by: its own order, when
+   * that is a date (the server keeps the same rule, Registry::periodColumn).
+   * Null for a list ordered by a name, which gets no date boxes at all.
+   */
+  protected periodColumn = computed(() => {
+    const m = this.m();
+    const column = m?.order?.[0];
+
+    return column && ['date', 'datetime'].includes(m!.fields[column]?.type) ? column : null;
+  });
+  /** «Από … έως …», out of the URL like everything else a list is asked. */
+  protected period = computed(() => (this.periodColumn()
+    ? { from: day(this.query().get('from')), to: day(this.query().get('to')) }
+    : { from: null, to: null }));
   protected sort = computed<SortState | null>(() => {
     const s = this.query().get('sort');
     return s && this.m()?.fields[s] ? { sort: s, dir: this.query().get('dir') === 'desc' ? 'desc' : 'asc' } : null;
@@ -88,6 +110,11 @@ export class ListPage {
 
   protected onSort(s: SortState): void {
     this.navigate({ sort: s.sort, dir: s.dir });
+  }
+
+  /** One end of the period, into the address — emptied, it is simply dropped. */
+  protected onPeriod(end: 'from' | 'to', value: string | null): void {
+    this.navigate({ [end]: value || null });
   }
 
   protected newParams(): Record<string, string> {

@@ -25,6 +25,7 @@ use Illuminate\Filesystem\FilesystemAdapter;
  * What is **not** shown is as deliberate as what is:
  *   a cancelled appointment       — they were told it is off
  *   a visit's notes               — where the clinic writes to itself
+ *   a prescription's notes        — the same, and the medicines say the rest
  *   a file nobody shared          — the tick is the whole of the sharing
  *   the room an appointment is in  — an owner is told a pet, a day and an hour
  */
@@ -45,6 +46,14 @@ class PortalService
      * this one is a backstop against a page of thousands, not a page size.
      */
     public const FILES = 2000;
+
+    /**
+     * How many medicines a prescription is read with. A prescription is a sheet
+     * of paper — a handful of medicines — so this is a backstop against one
+     * page asking for everything, not a page size: it caps the lines read for
+     * a page of ROWS prescriptions.
+     */
+    public const MEDICINES = 20;
 
     public function __construct(
         private PortalRepository $portal,
@@ -97,6 +106,10 @@ class PortalService
                 $this->portal->dueReminders($at, $patientId, limit: self::ROWS)),
             'visits' => array_map(fn (object $row) => $this->visit($row),
                 $this->portal->visits($at, $patientId, limit: self::ROWS)),
+            // The prescriptions their vet wrote for the animal, each with the
+            // medicines on it: the one thing in here the owner is not merely
+            // shown but entitled to hold.
+            'prescriptions' => $this->prescriptions($at, $patientId),
             'files' => array_map(fn (object $row) => $this->file($row),
                 $this->portal->sharedFiles($at, $patientId, limit: self::FILES)),
             // The names of the kinds, in English as every other piece of metadata
@@ -206,6 +219,68 @@ class PortalService
             'complaint' => $row->complaint === null ? null : (string) $row->complaint,
             'diagnosis' => $row->diagnosis === null ? null : (string) $row->diagnosis,
             'treatment' => $row->treatment === null ? null : (string) $row->treatment,
+        ];
+    }
+
+    /**
+     * One pet's prescriptions, each carrying its own medicines. Two reads and
+     * not one per prescription: the lines are asked for by the (clinic,
+     * prescription) keys of the rows just read — documents whose owner has
+     * already been proved — and handed back under the prescription they belong
+     * to, so the page needs no matching of its own.
+     *
+     * A prescription with no medicines on it (one a clinic began through the
+     * generic API and left) is left out: there is nothing of it to read.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function prescriptions(PortalOwner $at, string $patientId): array
+    {
+        $rows = $this->portal->prescriptions($at, $patientId, limit: self::ROWS);
+        $keys = array_map(fn (object $row) => ['user_id' => (int) $row->user_id,
+            'prescription_id' => (string) $row->prescription_id], $rows);
+        $byPrescription = [];
+        foreach ($this->portal->prescriptionItems($keys, limit: self::ROWS * self::MEDICINES) as $item) {
+            $byPrescription[$item->user_id.':'.$item->prescription_id][] = $this->medicine($item);
+        }
+
+        $out = [];
+        foreach ($rows as $row) {
+            $medicines = $byPrescription[$row->user_id.':'.$row->prescription_id] ?? [];
+            if ($medicines === []) {
+                continue;
+            }
+            $out[] = [
+                'clinic_id' => (int) $row->user_id,
+                'id' => (string) $row->prescription_id,
+                'patient_id' => (string) $row->patient_id,
+                'patient' => (string) $row->patient,
+                'issued_on' => (string) $row->issued_on,
+                'valid_until' => $row->valid_until === null ? null : (string) $row->valid_until,
+                'cascade_use' => (string) $row->cascade_use,
+                'vet' => $row->vet === null ? null : (string) $row->vet,
+                'medicines' => $medicines,
+            ];
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, mixed> */
+    private function medicine(object $row): array
+    {
+        return [
+            'id' => (string) $row->item_id,
+            'medicine' => (string) $row->medicine,
+            'form' => $row->form === null ? null : (string) $row->form,
+            'strength' => $row->strength === null ? null : (string) $row->strength,
+            'quantity' => $row->quantity === null ? null : (string) $row->quantity,
+            'dose' => $row->dose === null ? null : (string) $row->dose,
+            'frequency' => $row->frequency === null ? null : (string) $row->frequency,
+            'route' => $row->route === null ? null : (string) $row->route,
+            'days' => $row->days === null ? null : (int) $row->days,
+            'warnings' => $row->warnings === null ? null : (string) $row->warnings,
+            'withdrawal_period' => $row->withdrawal_period === null ? null : (string) $row->withdrawal_period,
         ];
     }
 

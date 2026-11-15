@@ -38,6 +38,40 @@ class ProfileControllerTest extends TestCase
         $this->getJson('/api/user', $this->stateful)->assertJsonPath('user.name', 'Κλινική Λευκός');
     }
 
+    /**
+     * The practice's letterhead, which heads every prescription it prints: the
+     * boxes are tidied the way an owner's own are (digits only in a phone, an
+     * ΑΦΜ without its EL prefix), an empty one is stored as nothing, and a
+     * wrong ΑΦΜ is refused in the words a record's would be.
+     */
+    public function test_the_practice_details_are_saved_tidied_and_checked(): void
+    {
+        $this->putJson('/api/user/practice', ['address' => ' Λ. Αλεξάνδρας 12 ', 'town' => 'Αθήνα',
+            'postal_code' => '11473', 'phone' => '210 654 3210', 'vat_number' => 'EL094014201'], $this->stateful)
+            ->assertOk()
+            ->assertJsonPath('user.practice.address', 'Λ. Αλεξάνδρας 12')
+            ->assertJsonPath('user.practice.phone', '2106543210')
+            ->assertJsonPath('user.practice.vat_number', '094014201');
+
+        $this->getJson('/api/user', $this->stateful)->assertJsonPath('user.practice.town', 'Αθήνα');
+
+        // Emptied: the sheet then says less rather than printing a blank line.
+        $this->putJson('/api/user/practice', ['address' => '', 'town' => '', 'postal_code' => '',
+            'phone' => '', 'vat_number' => ''], $this->stateful)
+            ->assertOk()->assertJsonPath('user.practice.address', null)->assertJsonPath('user.practice.vat_number', null);
+
+        $this->putJson('/api/user/practice', ['vat_number' => '123456789'], $this->stateful)
+            ->assertUnprocessable()->assertJsonPath('errors.vat_number.0', "VAT number: invalid VAT number '123456789' (9 digits)");
+    }
+
+    /** They are the clinic's, so they are the account holder's to set. */
+    public function test_a_colleague_cannot_set_the_practice_details(): void
+    {
+        $colleague = $this->subUser();
+        $this->apiAs($colleague)->putJson('/api/user/practice', ['town' => 'Πάτρα'])->assertForbidden();
+        $this->assertNull($this->user->fresh()->town);
+    }
+
     /** The email an account signs in with can't be changed through the app at all. */
     public function test_the_email_cant_be_changed(): void
     {
@@ -420,6 +454,7 @@ class ProfileControllerTest extends TestCase
         $this->postJson('/api/logout', [], $this->stateful)->assertNoContent();
         $this->app['auth']->forgetGuards(); // the test's app instance keeps the resolved user otherwise
         $this->putJson('/api/user/details', ['name' => 'X', 'email' => 'x@example.com'])->assertUnauthorized();
+        $this->putJson('/api/user/practice', ['town' => 'Αθήνα'])->assertUnauthorized();
         $this->putJson('/api/user/password', [])->assertUnauthorized();
         $this->putJson('/api/user/locale', ['locale' => 'el'])->assertUnauthorized();
         $this->getJson('/api/user/storage')->assertUnauthorized();

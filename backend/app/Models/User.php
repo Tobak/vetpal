@@ -25,6 +25,15 @@ class User extends Authenticatable
         'email',
         'locale',
         'password',
+        // The practice's own letterhead, typed in its settings: where it is,
+        // how it is reached and its ΑΦΜ. What a printed prescription has to
+        // carry (Reg. (EU) 2019/6 art. 105(5)(d)), and nothing an account can
+        // see or pay with — so ordinary fields, unlike plan and clinic_id.
+        'address',
+        'town',
+        'postal_code',
+        'phone',
+        'vat_number',
     ];
 
     /** As the database's defaults, so a new account (not yet read back) is already active, on Basic, not an administrator. */

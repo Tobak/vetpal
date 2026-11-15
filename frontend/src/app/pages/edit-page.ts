@@ -25,6 +25,7 @@ import { Charges } from '../shared/charges';
 import { RecordTable } from '../shared/record-table';
 import { Section } from '../shared/section';
 import { MaterialRow, VisitMaterials } from '../shared/visit-materials';
+import { MedicineRow, PrescriptionItems } from '../shared/prescription-items';
 import { money } from '../shared/money';
 
 type Values = Record<string, string | null>;
@@ -46,13 +47,15 @@ interface Saved {
  * ?patient_id=P001 or a calendar slot's &start_time=…); after saving, the
  * app returns to ?return=… An existing record also lists its related records;
  * a patient's card has their photo and files, a visit its own files. A visit's form also
- * edits the materials used in it, saved together (POST/PUT /api/visits).
+ * edits the materials used in it, saved together (POST/PUT /api/visits), and a
+ * prescription's the medicines on it (POST/PUT /api/prescriptions), which is
+ * also where its printable sheet is opened from.
  * A species or breed can be merged into another (a duplicate: GET/POST /api/merge/…).
  */
 @Component({
   selector: 'app-edit-page',
   imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
-    PetGovSummary, WeightChart, Charges, BillPayments],
+    PetGovSummary, WeightChart, Charges, BillPayments, PrescriptionItems],
   templateUrl: './edit-page.html',
 })
 export class EditPage implements MayLeave {
@@ -143,6 +146,8 @@ export class EditPage implements MayLeave {
   private baseline = signal<Values>({});
   /** The same for a visit's materials, which are saved with the record itself. */
   private materialsBaseline = signal<MaterialRow[]>([]);
+  /** And for a prescription's medicines, saved with it in the same way. */
+  private itemsBaseline = signal<MedicineRow[]>([]);
   /**
    * On the way out for good (saved, deleted, merged): the question has either
    * been asked already or there is nothing left to ask about. Cleared by
@@ -165,6 +170,16 @@ export class EditPage implements MayLeave {
   /** A visit's materials, edited in its form. */
   protected materials = signal<MaterialRow[]>([]);
   protected isVisit = computed(() => this.table() === 'clinical_history');
+  /** A prescription's medicines, written in its form and saved with it. */
+  protected items = signal<MedicineRow[]>([]);
+  protected isPrescription = computed(() => this.table() === 'prescriptions');
+  /**
+   * A saved prescription: the sheet it is printed from (/prescriptions/Q001).
+   * Not on a new one — there is nothing to print until it has been written —
+   * and not on the form either: the document is a page of its own, laid out
+   * for paper, because that is what is handed over and signed.
+   */
+  protected printable = computed(() => (this.isPrescription() && !this.isNew() ? this.id() : null));
   /** Reference records (species, breeds) that can be merged into this one's duplicate… or this one into another. */
   protected mergeOptions = signal<Option[]>([]);
   protected mergeInto = signal('');
@@ -215,6 +230,10 @@ export class EditPage implements MayLeave {
     stock_batches: ['ledger_entries'], // its cost is the bill block above
     ledger_entries: ['payments'], // taken and listed in the payments card above
     services: ['charges'],
+    prescriptions: ['prescription_items'], // the medicines are written in the form itself
+    // As a service would otherwise list every charge ever made from it: a
+    // material would list every prescription that has ever named it.
+    products: ['prescription_items'],
   };
 
   /** Related lists, less the ones this card shows better itself. */
@@ -288,7 +307,8 @@ export class EditPage implements MayLeave {
       .some(name => (values[name] ?? '') !== (baseline[name] ?? ''));
 
     return changed
-      || (this.isVisit() && JSON.stringify(this.materials()) !== JSON.stringify(this.materialsBaseline()));
+      || (this.isVisit() && JSON.stringify(this.materials()) !== JSON.stringify(this.materialsBaseline()))
+      || (this.isPrescription() && JSON.stringify(this.items()) !== JSON.stringify(this.itemsBaseline()));
   });
 
   constructor() {
@@ -515,6 +535,11 @@ export class EditPage implements MayLeave {
     this.materialsBaseline.set(rows);
   }
 
+  /** The same for a prescription's medicines — the empty one a new card opens with included. */
+  protected itemsLoaded(rows: MedicineRow[]): void {
+    this.itemsBaseline.set(rows);
+  }
+
   /**
    * The card after a save it stays on: the row the server wrote back into the
    * boxes, so they say what was saved rather than what was typed — a phone
@@ -525,7 +550,8 @@ export class EditPage implements MayLeave {
    * left of the way out itself, since the reader is still here.
    *
    * A visit's materials stay as they are drawn — they were just saved in the
-   * same transaction — so the baseline takes them as they stand.
+   * same transaction — so the baseline takes them as they stand, and a
+   * prescription's medicines likewise.
    */
   private settle(data?: Values): void {
     if (!data) return;
@@ -535,6 +561,7 @@ export class EditPage implements MayLeave {
     this.baseline.set(v);
     this.stored.set(data);
     if (this.isVisit()) this.materialsBaseline.set(this.materials());
+    if (this.isPrescription()) this.itemsBaseline.set(this.items());
     this.leaving = false;
   }
 
@@ -895,14 +922,23 @@ export class EditPage implements MayLeave {
       // heard the old time, so offer to write to them about the new one.
       const retell = this.beingCalledOff() ? [] : await this.askMoved();
       if (retell === null) return;
-      // A visit goes with its materials (one transaction: a refused row saves nothing).
-      const [path, body] = this.isVisit() ? ['visits', { ...this.values(), materials: this.materials() }] : [`records/${table}`, this.values()];
+      // A visit goes with its materials, and a prescription with its medicines
+      // (one transaction either way: a refused row saves nothing).
+      const [path, body] = this.isVisit()
+        ? ['visits', { ...this.values(), materials: this.materials() }]
+        : this.isPrescription()
+          ? ['prescriptions', { ...this.values(), items: this.items() }]
+          : [`records/${table}`, this.values()];
       const r = this.isNew()
         ? await this.api.post<Saved>(path, body)
         : await this.api.put<Saved>(`${path}/${encodeURIComponent(this.id()!)}`, body);
       this.meta.invalidate(table);
       if (this.isVisit()) {
         ['stock_usage', 'stock_batches', 'products'].forEach(t => this.meta.invalidate(t));
+      }
+      if (this.isPrescription()) {
+        // The medicines, and what a ticked one has just put among the animal's own.
+        ['prescription_items', 'medications'].forEach(t => this.meta.invalidate(t));
       }
       // Only now that it really is off: the record is still there to be marked.
       const told = await this.off.tell(this.m().notify?.about, this.id()!, [...tell, ...retell]);

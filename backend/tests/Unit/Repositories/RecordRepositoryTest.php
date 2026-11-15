@@ -41,6 +41,42 @@ class RecordRepositoryTest extends TestCase
         $this->assertCount(2, $queries); // count + page
     }
 
+    /**
+     * A period narrows the list on the day column, with both days whole and
+     * both bound. A **datetime** column is compared against the moments that
+     * bound them — `>= from 00:00:00` and `< the day after to` — rather than
+     * DATE(column), which no index can help with: an appointment at 18:30
+     * belongs to its own day and must not be left out of it.
+     */
+    public function test_paginate_narrows_to_a_period_on_the_whole_of_both_days(): void
+    {
+        $hours = $this->captureQueries(fn () => $this->repo->paginate('appointments', [], null,
+            ['column' => 'start_time', 'dir' => 'desc'], 0, 25,
+            ['column' => 'start_time', 'from' => '2026-11-01', 'to' => '2026-11-30']));
+
+        $this->assertStringContainsString('`start_time` >= ? and `start_time` < ?', $this->sqlOf($hours));
+        $this->assertStringNotContainsString('date(', strtolower($this->sqlOf($hours)));
+        $this->assertSame([self::TENANT, '2026-11-01 00:00:00', '2026-12-01 00:00:00'], array_slice($this->bindingsOf($hours), 0, 3));
+
+        // A plain date column is compared as it is stored, both ends included.
+        $days = $this->captureQueries(fn () => $this->repo->paginate('clinical_history', [], null,
+            ['column' => 'visit_date', 'dir' => 'desc'], 0, 25,
+            ['column' => 'visit_date', 'from' => '2026-11-01', 'to' => '2026-11-30']));
+
+        $this->assertStringContainsString('`visit_date` >= ? and `visit_date` <= ?', $this->sqlOf($days));
+        $this->assertSame([self::TENANT, '2026-11-01', '2026-11-30'], array_slice($this->bindingsOf($days), 0, 3));
+
+        // One end alone, and no period at all.
+        $open = $this->captureQueries(fn () => $this->repo->paginate('prescriptions', [], null,
+            ['column' => 'issued_on', 'dir' => 'desc'], 0, 25, ['column' => 'issued_on', 'from' => null, 'to' => '2026-11-30']));
+        $this->assertStringContainsString('`issued_on` <= ?', $this->sqlOf($open));
+        $this->assertStringNotContainsString('`issued_on` >=', $this->sqlOf($open));
+
+        $none = $this->captureQueries(fn () => $this->repo->paginate('appointments', [], null,
+            ['column' => 'start_time', 'dir' => 'desc'], 0, 25));
+        $this->assertStringNotContainsString('`start_time` >=', $this->sqlOf($none));
+    }
+
     public function test_paginate_orders_linked_columns_by_name_and_options_by_label_order(): void
     {
         $linked = $this->sqlOf($this->captureQueries(fn () => $this->repo->paginate('patients', [], null,

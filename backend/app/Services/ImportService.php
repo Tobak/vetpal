@@ -45,7 +45,17 @@ use ZipArchive;
  */
 class ImportService
 {
-    /** What can be imported (stock is left out: imported quantities would bypass its movements). */
+    /**
+     * What can be imported (stock is left out: imported quantities would bypass
+     * its movements).
+     *
+     * Prescriptions are left out too, and for a reason of their own: a
+     * prescription is a document the clinic issued, not a list it types in from
+     * a spreadsheet, and two of its columns are the app's own — the validity the
+     * law sets and the medication a ticked line made — so a file could not carry
+     * them back unchanged, which is what this export promises. They are read in
+     * the app and nowhere else.
+     */
     public const TABLES = ['owners', 'patients', 'veterinarians', 'appointments', 'clinical_history', 'medications'];
 
     public const MAX_BYTES = 20 * 1024 * 1024;

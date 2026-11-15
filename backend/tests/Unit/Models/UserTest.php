@@ -15,9 +15,15 @@ class UserTest extends TestCase
         $this->assertArrayNotHasKey('remember_token', $user->toArray());
     }
 
-    public function test_only_name_email_locale_and_password_are_mass_assignable(): void
+    /**
+     * The account's own details and the practice's letterhead, and nothing that
+     * decides what an account may see or has paid for: plan, active, is_admin
+     * and clinic_id are set in the repository and never by mass assignment.
+     */
+    public function test_only_the_accounts_own_details_and_its_letterhead_are_mass_assignable(): void
     {
-        $this->assertSame(['name', 'email', 'locale', 'password'], (new User)->getFillable());
+        $this->assertSame(['name', 'email', 'locale', 'password', 'address', 'town', 'postal_code', 'phone', 'vat_number'],
+            (new User)->getFillable());
         $this->assertFalse((new User(['is_admin' => true]))->getAttribute('is_admin')); // not mass assignable: stays the default
     }
 

@@ -64,6 +64,49 @@ interface Outcome { ok?: string; errors?: string[] }
         <div><button class="btn btn-primary" type="submit" [disabled]="busy() === 'details'">{{ i18n.t('Save') }}</button></div>
       </form>
 
+      <!-- The practice's letterhead. The owner's card, like the money and the
+           people: these are the clinic's details, and everyone working in it
+           prints the same ones. -->
+      @if (owner()) {
+        <form class="card card-body mb-3" (submit)="savePractice($event, address.value, town.value, postal.value, phone.value, vat.value)">
+          <h2 class="h5">{{ i18n.t('The practice') }}</h2>
+          <p class="muted">{{ i18n.t('Where the practice is and how it is reached. This heads every prescription you print, which by law must carry it.') }}</p>
+          @if (practice().ok) { <div class="alert alert-success">{{ i18n.t(practice().ok!) }}</div> }
+          @for (e of practice().errors ?? []; track $index) { <div class="alert alert-danger">{{ i18n.t(e) }}</div> }
+          <div class="row g-3">
+            <div class="col-md-8">
+              <label class="form-label" for="practice-address">{{ i18n.t('Address') }}</label>
+              <input #address class="form-control" id="practice-address" autocomplete="street-address" maxlength="150"
+                     [value]="auth.user()?.practice?.address ?? ''">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="practice-postal">{{ i18n.t('Postal code') }}</label>
+              <input #postal class="form-control" id="practice-postal" autocomplete="postal-code" maxlength="20"
+                     [value]="auth.user()?.practice?.postal_code ?? ''">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="practice-town">{{ i18n.t('Town') }}</label>
+              <input #town class="form-control" id="practice-town" autocomplete="address-level2" maxlength="100"
+                     [value]="auth.user()?.practice?.town ?? ''">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="practice-phone">{{ i18n.t('Phone') }}</label>
+              <input #phone class="form-control" id="practice-phone" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="20"
+                     [value]="auth.user()?.practice?.phone ?? ''">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="practice-vat">{{ i18n.t('VAT number') }}</label>
+              <input #vat class="form-control" id="practice-vat" inputmode="numeric" maxlength="9"
+                     [value]="auth.user()?.practice?.vat_number ?? ''">
+              <div class="form-text">{{ i18n.t('9 digits') }}</div>
+            </div>
+          </div>
+          <div class="mt-3">
+            <button class="btn btn-primary" type="submit" [disabled]="busy() === 'practice'">{{ i18n.t('Save') }}</button>
+          </div>
+        </form>
+      }
+
       <!-- Password -->
       <form #passwordForm class="card card-body mb-3" (submit)="savePassword($event, current, next, again, passwordForm)">
         <h2 class="h5">{{ i18n.t('Password') }}</h2>
@@ -340,12 +383,13 @@ export class ProfilePage {
   protected readonly langs = LANGS;
 
   protected details = signal<Outcome>({});
+  protected practice = signal<Outcome>({});
   protected password = signal<Outcome>({});
   protected language = signal<Outcome>({});
   protected space = signal<Outcome>({});
   protected smsSaved = signal<Outcome>({});
   protected peopleSaved = signal<Outcome>({});
-  protected busy = signal<'details' | 'password' | 'space' | 'sms' | 'people' | null>(null);
+  protected busy = signal<'details' | 'practice' | 'password' | 'space' | 'sms' | 'people' | null>(null);
 
   private api = inject(Api);
   private dialog = inject(Dialog);
@@ -590,6 +634,28 @@ export class ProfilePage {
       this.details.set({ ok: await this.auth.updateDetails(name) });
     } catch (e) {
       this.details.set({ errors: apiErrors(e) });
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  /**
+   * The practice's letterhead. Every box may be left empty — a practice that
+   * has not filled them in can still write a prescription, and the sheet
+   * simply says less, with the card that prints it saying what is missing.
+   */
+  protected async savePractice(event: Event, address: string, town: string, postalCode: string,
+    phone: string, vatNumber: string): Promise<void> {
+    event.preventDefault();
+    this.busy.set('practice');
+    try {
+      this.practice.set({
+        ok: await this.auth.updatePractice({
+          address, town, postal_code: postalCode, phone, vat_number: vatNumber,
+        }),
+      });
+    } catch (e) {
+      this.practice.set({ errors: apiErrors(e) });
     } finally {
       this.busy.set(null);
     }

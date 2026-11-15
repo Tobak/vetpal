@@ -32,13 +32,17 @@ const COMPUTED: Record<string, (row: Row, i18n: I18n) => string> = {
  * Where a «Related» link goes when those records are not read on a list at
  * all: a room's appointments are read on the **calendar**, which narrows to
  * one room (`?room=W001`) exactly as it narrows to one vet — so «Ραντεβού 57»
- * beside a room opens its week rather than a list of rows. Keyed
- * «parent.child»; everything else goes to the child's own list, filtered by
- * the column that links it (a patient's appointments among them, which are
- * read as a list on purpose).
+ * beside a room, or beside the vet whose week it is, opens that week rather
+ * than a list of rows. Keyed «parent.child»; everything else goes to the
+ * child's own list, filtered by the column that links it — an owner's animals,
+ * a material's lots, a lot's uses, which are read as lists on purpose.
  */
 const READ_AT: Record<string, { link: string; param: string }> = {
   'rooms.appointments': { link: '/calendar', param: 'room' },
+  // A vet's appointments are read the same way a room's are: a day's work is a
+  // calendar, not a list of rows — and it is the one way from a vet to their own
+  // week, the card having no such button.
+  'veterinarians.appointments': { link: '/calendar', param: 'vet' },
 };
 
 /** How many rows with a link still out one list watches at a time. */
@@ -78,6 +82,14 @@ export class RecordTable {
   readonly table = input.required<string>();
   /** Fixed filters, e.g. {patient_id: 'P001'}; their columns are hidden. */
   readonly filters = input<Record<string, string>>({});
+  /**
+   * The days the list is narrowed to, where the table is read by a date
+   * (Registry `order` on a date column): either bound on its own is a
+   * half-open period, and both empty is no period at all. It narrows the same
+   * rows rather than changing which records are being listed, so it behaves
+   * like a search — the rows on screen stay until the new ones replace them.
+   */
+  readonly period = input<{ from: string | null; to: string | null }>({ from: null, to: null });
   readonly q = input('');
   readonly sort = input<SortState | null>(null);
   readonly sortable = input(true);
@@ -127,12 +139,24 @@ export class RecordTable {
 
     return out;
   });
-  /** The «Related» links per row — none where the table says its list has no such column. */
-  protected children = computed(() => (this.m().related === false
-    ? [] : Object.entries(this.m().children).map(([table, fk]) => {
-      const at = READ_AT[`${this.table()}.${table}`];
-      return { table, fk: at?.param ?? fk, link: at?.link ?? `/records/${table}` };
-    })));
+  /**
+   * The «Related» links per row: the children the table says are worth the jump
+   * (all of them by default, none for `false`, exactly those it names for a
+   * list) — and each to where those records are really read, which for a room's
+   * and a vet's appointments is the calendar and not a list (READ_AT).
+   */
+  protected children = computed(() => {
+    const related = this.m().related ?? true;
+    if (related === false) return [];
+    const shown = Array.isArray(related) ? related : null;
+
+    return Object.entries(this.m().children)
+      .filter(([table]) => !shown || shown.includes(table))
+      .map(([table, fk]) => {
+        const at = READ_AT[`${this.table()}.${table}`];
+        return { table, fk: at?.param ?? fk, link: at?.link ?? `/records/${table}` };
+      });
+  });
   /**
    * What the list is sorted by: what the page asks for, else the table's own
    * order (Registry 'order') — by name, or newest first — since the code column
@@ -157,7 +181,7 @@ export class RecordTable {
   protected nothingYet = computed(() => this.sortable() && !this.q() && !Object.keys(this.filters()).length);
 
   /** What is being listed; a string, so equal queries (even from new objects) don't reload. */
-  private queryKey = computed(() => JSON.stringify([this.table(), this.filters(), this.q(), this.activeSort()]));
+  private queryKey = computed(() => JSON.stringify([this.table(), this.filters(), this.period(), this.q(), this.activeSort()]));
   /** Which records (table + filters) the rows shown belong to. */
   private dataKey = computed(() => JSON.stringify([this.table(), this.filters()]));
   private shownKey = signal<string | null>(null);
@@ -297,8 +321,10 @@ export class RecordTable {
     // background, with a mark of their own over the table instead.
     const again = !first || this.shownKey() === key;
     try {
+      const { from, to } = this.period();
       const page = await this.api.get<Page>(`records/${this.table()}`, {
-        ...this.filters(), q: this.q(), ...this.activeSort(), offset: first ? 0 : this.rows().length, limit: this.meta.pageSize,
+        ...this.filters(), ...(from ? { from } : {}), ...(to ? { to } : {}),
+        q: this.q(), ...this.activeSort(), offset: first ? 0 : this.rows().length, limit: this.meta.pageSize,
       }, again);
       if (gen !== this.generation) return; // a newer reload started meanwhile
       if (first) {

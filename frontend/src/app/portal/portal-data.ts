@@ -69,6 +69,40 @@ export interface PortalVisit {
   treatment: string | null;
 }
 
+/**
+ * A prescription their vet wrote, with the medicines on it. The one thing in
+ * the portal an owner is not merely shown but entitled to hold — so it is read
+ * in full here, and printable.
+ *
+ * What the clinic wrote to itself (the prescription's notes) is not in it, as
+ * a visit's notes are not: what is meant for the owner is on the medicines.
+ */
+export interface PortalPrescription {
+  clinic_id: number;
+  id: string;
+  patient_id: string;
+  patient: string;
+  issued_on: string;
+  valid_until: string | null;
+  cascade_use: string;
+  vet: string | null;
+  medicines: PortalMedicine[];
+}
+
+export interface PortalMedicine {
+  id: string;
+  medicine: string;
+  form: string | null;
+  strength: string | null;
+  quantity: string | null;
+  dose: string | null;
+  frequency: string | null;
+  route: string | null;
+  days: number | null;
+  warnings: string | null;
+  withdrawal_period: string | null;
+}
+
 export interface PortalFile {
   clinic_id: number;
   id: number;
@@ -106,6 +140,7 @@ export interface PortalPetPayload {
   past_appointments: PortalAppointment[];
   reminders: PortalReminder[];
   visits: PortalVisit[];
+  prescriptions: PortalPrescription[];
   files: PortalFile[];
   kinds: Record<string, string>;
 }

@@ -1361,3 +1361,86 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
 
 /* A file shared with the animal's owner: the tick on the patient's card filled in. */
 .icon-btn.shared { color: var(--accent); background: var(--accent-soft); }
+
+/* ------------------------------------------------------------ prescriptions */
+
+/* The medicines on a prescription, written inside its form (shared/
+   prescription-items.ts). A block each and not a table row: a medicine carries
+   what the law asks about it — form, strength, quantity, the dosage regimen,
+   warnings — and a row of twelve boxes is unreadable at any width. */
+.rx-items { display: flex; flex-direction: column; gap: .75rem; }
+.rx-item { margin: 0; padding: .75rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sunken); }
+.rx-item-head { display: flex; align-items: center; gap: .5rem; width: 100%; float: none; margin: 0 0 .5rem; padding: 0; color: var(--muted); font-size: .82rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.rx-item-head .icon-btn { margin-left: auto; }
+.rx-ticks { display: flex; flex-wrap: wrap; gap: .25rem 2rem; margin-top: .25rem; }
+.rx-ticks .form-check { min-width: 15rem; }
+/* A withdrawal period is for a food-producing animal: out of the way of a
+   clinic that never treats one, and there the moment it does. */
+.rx-food > summary { color: var(--muted); cursor: pointer; font-size: .85rem; }
+
+/* ------ the sheet itself (pages/prescription-page.ts): one page of A4 ------ */
+
+.rx-sheet { max-width: 21cm; margin: 0 auto; padding: 1.5cm; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); color: var(--fg); }
+.rx-sheet p { margin: 0 0 .15rem; }
+.rx-sheet h2 { margin: 0 0 .35rem; color: var(--muted); font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.rx-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding-bottom: .75rem; border-bottom: 2px solid var(--fg); }
+.rx-practice-name { font-size: 1.15rem; font-weight: 700; }
+.rx-number { text-align: right; }
+.rx-title { font-weight: 700; letter-spacing: .08em; }
+.rx-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem 2rem; padding: .9rem 0; border-bottom: 1px solid var(--line); }
+.rx-name { font-size: 1.05rem; font-weight: 600; }
+.rx-medicines { padding: .9rem 0; }
+/* A medicine is never split across two sheets: half a dosage is worse than a
+   short page, and this is the one document a reader must not misread. */
+.rx-medicine { break-inside: avoid; margin-bottom: .8rem; padding-left: .25rem; }
+.rx-medicine-name { font-size: 1.05rem; font-weight: 600; }
+.rx-medicine dl { display: grid; grid-template-columns: auto 1fr; gap: .1rem .75rem; margin: .15rem 0 0; }
+.rx-medicine dl > div { display: contents; }
+.rx-medicine dt { color: var(--muted); font-weight: 400; }
+.rx-medicine dd { margin: 0; overflow-wrap: anywhere; }
+.rx-missing { color: var(--muted); }
+.rx-terms { padding: .75rem 0; border-top: 1px solid var(--line); }
+.rx-sign { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1.5rem; margin-top: 1.5rem; }
+.rx-signature { min-width: 8cm; padding-top: .35rem; border-top: 1px solid var(--fg); color: var(--muted); font-size: .85rem; text-align: center; }
+
+@media print {
+  /* Ink on paper: no card, no border, no shadow, and the printer's own margin
+     does the spacing — a printed border round a prescription reads as a
+     screenshot of one. No @page here on purpose: it would be the whole app's,
+     and the register and the reports print as they always have.
+     The sheet's own toolbar carries `no-print`, which the rule above hides. */
+  .rx-sheet { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #fff; color: #000; }
+  .rx-sheet h2, .rx-medicine dt, .rx-signature { color: #333; }
+  .rx-head { border-bottom-color: #000; }
+  .rx-signature { border-top-color: #000; }
+}
+
+/* The prescriptions on an animal's portal page: a block each, read rather than
+   filled in, and printable one at a time (portal/portal-pet-page.ts). */
+.portal-rx-list { list-style: none; margin: 0; padding: 0; }
+.portal-rx { padding: .6rem 0; border-top: 1px solid var(--line); }
+.portal-rx:first-child { border-top: 0; }
+.portal-rx-head { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .75rem; }
+.portal-rx-medicines { list-style: none; margin: .4rem 0 0; padding: 0; }
+.portal-rx-medicines > li { padding: .35rem 0 .35rem .75rem; border-left: 2px solid var(--accent-soft); }
+.portal-rx-medicines > li + li { margin-top: .35rem; }
+.portal-rx-warn { color: var(--warn-text); }
+
+@media print {
+  /* An owner printing one prescription gets that prescription: while the page
+     carries the class, every other part of it and every other prescription is
+     held back, so the paper is the document and not the website. */
+  .portal-printing app-section:not(.rx-section) { display: none !important; }
+  .portal-printing .portal-pet-head { display: none !important; }
+  .portal-printing .portal-rx:not(.printing) { display: none !important; }
+  .portal-printing .portal-rx { border-top: 0; }
+  .portal-rx-medicines > li { break-inside: avoid; }
+}
+
+/* «Από … έως …» over a list read by a date (pages/list-page.html): the two
+   pickers on one line with the lists' own toolbar above them, and the way out
+   of the period beside them — the same ✕ a filter chip carries. */
+.period { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin: 0 0 1rem; }
+.period .form-label { margin: 0; color: var(--muted); font-size: .85rem; }
+/* The way out of the period, muted like a filter chip's: it is not part of the answer. */
+.period .clear { margin-left: .25rem; color: var(--muted); text-decoration: none; }

@@ -7,6 +7,7 @@ use App\Services\ChargeService;
 use App\Services\LedgerService;
 use App\Services\MedicationService;
 use App\Services\NotificationService;
+use App\Services\PrescriptionService;
 use App\Services\StockService;
 use Illuminate\Support\Facades\Lang;
 use LogicException;
@@ -26,9 +27,23 @@ use LogicException;
  * option_with (a linked record whose name follows in dropdowns: a patient's owner —
  * and the one the import narrows a name lookup by), option_names (the same for the
  * dropdown alone, where a name lookup by it would make no sense: an appointment's pet),
- * related (false: its list has no «Related» column, and no counts are read for one —
- * the child is recorded on the record's own card, so a column of links to an empty
- * list is noise),
+ * related (which children a **list row** links to in its «Related» column, with a count:
+ * every one of them by default, `false` for none, or a list naming exactly those worth
+ * the jump — Registry::relatedChildren(), and no counts are read for the rest, one
+ * COUNT … GROUP BY per child per page being the price of each.
+ *
+ * The rule the answers follow: the column belongs on a list of **things** — an owner, a
+ * species, a breed, a room, a material, a lot — where «how many, and show me» is the
+ * question the list is read with; it does not belong on a list of **events** — an
+ * appointment, a visit, a prescription, a medication, an entry of the books — where the
+ * row is one thing that happened and everything hanging off it is on its own card, a
+ * click away through the row's own name. A link also goes where the records are really
+ * read rather than to their list (a room's and a vet's appointments open the calendar:
+ * READ_AT in frontend/src/app/shared/record-table.ts).
+ *
+ * This is the **list's** question, not the card's: a card still holds every child it has,
+ * which is what a card is for (edit-page's own `hiddenChildren` is where one is left off
+ * because the card shows it better),
  * deletable (only records with this status and a 'future' time still ahead can be
  * deleted; 'message' explains it),
  * keep_first (['message' => …]: the record a 'default_first' field falls back to — the
@@ -63,6 +78,12 @@ use LogicException;
  * ledger (saving or deleting one changes the books — a batch's cost, a charge, a payment:
  * the stored row is passed on to App\Listeners\AdjustLedger, which is the only way an
  * entry's amount, paid_amount and status are kept),
+ * validity (saving or deleting one works a prescription's `valid_until` out again — the
+ * prescription itself, or one of the medicines on it: the stored row is passed on to
+ * App\Listeners\StampValidity, so a medicine moved from one prescription to another is
+ * worked out on both. The date is the law's and not the clinic's, so it is written this
+ * way and not by the card's endpoint: a row the generic API or an import wrote is dated
+ * all the same),
  * notify (the owner can be told about these rows: 'about' is what
  * App\Repositories\NotifyRepository calls them, 'due' is the field holding the time
  * they are told of (the very one that map names), 'off' is the field and value that
@@ -170,6 +191,10 @@ final class Registry
         'owners' => [
             'subtitle' => ['phone', 'email'],
             'label' => 'Owners', 'singular' => 'Owner',
+            // Their animals, which is what an owner is read for. Not the entries
+            // of the books against them: what anybody owes is a report of its own
+            // (/accounting/debtors), and the owner's card lists them all the same.
+            'related' => ['patients'],
             'pk' => 'owner_id', 'prefix' => 'O', 'display' => 'name',
             'detail' => 'phone',              // tells namesakes apart in dropdowns
             'detail_always' => true,          // …and is on every one of them: an owner is
@@ -226,6 +251,12 @@ final class Registry
             // (shared/age-text.ts), and it is listed here so it reads where a vet
             // expects it — what the animal is, then how old, then whose.
             'subtitle' => ['species_id', 'breed_id', 'sex', 'age', 'owner_id'],
+            // No «Related» column: an animal's appointments, visits, reminders,
+            // medications and prescriptions are the five parts of its own card,
+            // each with its count in the headline, and the row's name opens that
+            // card. Five links and five counted columns per page said the same
+            // thing twice and took the width the list needs for the animal.
+            'related' => false,
             'option_with' => 'owner_id', // dropdowns: "Λούνα — Μαρία Παπαδοπούλου"
             'order' => ['name', 'asc'],
             'fields' => [
@@ -297,6 +328,12 @@ final class Registry
             'label' => 'Vets', 'singular' => 'Vet', 'group' => 'clinic',
             'pk' => 'veterinarian_id', 'prefix' => 'V', 'display' => 'name',
             'order' => ['name', 'asc'],
+            // Their appointments, and they open the **calendar** on this vet
+            // rather than a list of rows (READ_AT in shared/record-table.ts), the
+            // way a room's already do: that is where a day's work is read. Not
+            // their reminders or the prescriptions they signed — those are read
+            // about the animal, never about the vet.
+            'related' => ['appointments'],
             'fields' => [
                 'veterinarian_id' => ['type' => 'text', 'required' => true],
                 'name' => ['type' => 'text', 'required' => true],
@@ -350,6 +387,10 @@ final class Registry
             // Booking a room that is already taken at that hour is saved and said, not refused.
             'warner' => AppointmentService::class,
             'menu' => false, // the calendar is where appointments are read; the list is still reached from a patient (and the dashboard)
+            // And no «Related» column: an appointment is one thing that happened
+            // at an hour, and the visit it led to, what was charged and the bill
+            // are all on its own card.
+            'related' => false,
             'fields' => [
                 'appointment_id' => ['type' => 'text', 'required' => true, 'show' => 'md'],
                 // The animal it is for. Deleting the pet does not delete the appointment
@@ -390,6 +431,12 @@ final class Registry
         'clinical_history' => [
             'label' => 'Clinical History', 'singular' => 'Clinical History',
             'menu' => false, // reached from its patient (and the dashboard), not the main menu
+            // A visit is an event too: its medicines, the materials it used, what
+            // it charged, its bill and the prescriptions written at it are the
+            // parts of its card — and the card already leaves three of them out
+            // as said better elsewhere (edit-page's `hiddenChildren`), which a
+            // column of five links beside every row contradicted.
+            'related' => false,
             'pk' => 'record_id', 'prefix' => 'H', 'display' => 'visit_date',
             'order' => ['visit_date', 'desc'],
             // Dropdowns: the pet and its owner follow the date, as an appointment's
@@ -459,6 +506,9 @@ final class Registry
         'medications' => [
             'label' => 'Medications', 'singular' => 'Medication',
             'menu' => false, // added and listed on its patient (and visit)
+            // Its one child is the prescription line that wrote it, which is a
+            // link back to where it came from and no reason for a column.
+            'related' => false,
             'pk' => 'medication_id', 'prefix' => 'T', 'display' => 'drug',
             'order' => ['start_date', 'desc'],
             'validator' => MedicationService::class, // it must end after it starts
@@ -486,12 +536,24 @@ final class Registry
             'label' => 'Materials', 'singular' => 'Material', 'group' => 'stock',
             'pk' => 'product_id', 'prefix' => 'M', 'display' => 'name', 'detail' => 'unit',
             'order' => ['name', 'asc'],
+            // Its lots: «how many have I got of this, and show me» is the question
+            // a materials list is read with. Not every use of it ever, nor every
+            // prescription that has named it — a service's charges are left off
+            // its own list for the same reason.
+            'related' => ['stock_batches'],
             'fields' => [
                 'product_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
                 'name' => ['type' => 'text', 'required' => true],
                 'category' => ['type' => 'enum', 'required' => true, 'show' => 'md', 'options' => [
                     'vaccine' => 'Vaccine', 'medicine' => 'Medicine', 'controlled' => 'Controlled drug',
                     'consumable' => 'Consumable', 'food' => 'Food', 'other' => 'Other']],
+                // The one thing about a medicine the law reads differently, and a
+                // column of its own rather than another category: a material *is* a
+                // vaccine, a medicine or a controlled drug, and being an antimicrobial
+                // cuts across all three. A prescription line copies it from here.
+                'antimicrobial' => ['type' => 'enum', 'options' => ['no' => 'No', 'yes' => 'Yes'], 'default' => 'no',
+                    'label' => 'Antimicrobial', 'show' => 'xl',
+                    'hint' => 'A prescription naming an antimicrobial is valid for five days instead of three weeks.'],
                 'unit' => ['type' => 'text', 'show' => 'lg'],
                 'stock' => ['type' => 'integer', 'min' => 0, 'max' => StockService::MAX_QUANTITY, 'default' => 0, 'label' => 'In stock',
                     'hint' => 'Correct it after a count; new batches and uses in visits change it by themselves.'],
@@ -505,6 +567,10 @@ final class Registry
             'ledger' => true, // what it cost becomes an expense
             'pk' => 'batch_id', 'prefix' => 'L', 'display' => 'lot_number', 'detail' => 'expiry_date',
             'order' => ['expiry_date', 'asc'], // what goes off first is what the clinic is looking for
+            // What came off this lot — the one question a lot is traced by, and
+            // the controlled-drugs register's own. Not the expense it became:
+            // that is the batch's own cost, read on its card.
+            'related' => ['stock_usage'],
             // Dropdowns: the material follows the lot number ("LOT-7 — Αμοξικιλλίνη"),
             // which is the only thing that says what a lot is — and where the lots are
             // already narrowed to one material (a visit's use of it), it is what the
@@ -557,6 +623,10 @@ final class Registry
             'label' => 'Services', 'singular' => 'Service', 'group' => 'accounting',
             'pk' => 'service_id', 'prefix' => 'C', 'display' => 'name', 'detail' => 'price',
             'order' => ['name', 'asc'],
+            // A price list row has one child: every charge ever made from it,
+            // which is what the card already leaves off for being noise, and a
+            // count of it says nothing about the price.
+            'related' => false,
             'fields' => [
                 'service_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
                 'name' => ['type' => 'text', 'required' => true],
@@ -666,6 +736,132 @@ final class Registry
                 'notes' => ['type' => 'textarea', 'list' => false],
             ],
         ],
+        /*
+         * The prescription (κτηνιατρική συνταγή) and the medicines on it. Last
+         * in the file because a medicine may point at a material and the tables
+         * are in dependency order; in the menu it reads after the appointments,
+         * which is where a clinic looks for it.
+         *
+         * It is a **document**, not a note: what the law asks for whenever a
+         * prescription-only medicine is supplied rather than given by the vet on
+         * the spot (Reg. (EU) 2019/6 art. 34 and 105), with thirteen things it
+         * must carry and five years to be kept. So its fields are those thirteen
+         * and not what would be handy — the owner's address and the vet's licence
+         * number are read off their own records, and the rest is here.
+         *
+         * Nothing of it reaches the state's platform, which is for food-producing
+         * animals alone and lets no software in: for one of those the prescription
+         * is issued on gov.gr and only its code is written down here.
+         */
+        'prescriptions' => [
+            'label' => 'Prescriptions', 'singular' => 'Prescription',
+            // Written and read on the animal's own card, like its visits and what
+            // it takes at home, so it is not in the menu either: a prescription
+            // follows an examination of one animal and is looked up for one
+            // animal. The way in that does not go through a pet — a pharmacy
+            // ringing about «Q014» — is the search box, which this table is in
+            // (App\Services\SearchService).
+            'menu' => false,
+            'pk' => 'prescription_id', 'prefix' => 'Q', 'display' => 'issued_on',
+            'order' => ['issued_on', 'desc'],
+            // As a visit's: the pet and its owner follow the date, a bare date
+            // naming a prescription no better than it names a visit.
+            'option_names' => 'patient_id',
+            // The medicines are written on the prescription's own card, so a
+            // «Related» column of links to a list of them would say nothing.
+            'related' => false,
+            // Saving or deleting one works its validity out again from the
+            // medicines on it (App\Listeners\StampValidity), as 'ledger' keeps
+            // an entry's paid amount — so the date is right whether the card,
+            // the generic API or an import wrote the row.
+            'validity' => true,
+            // How long it is good for, which the law and not the clinic decides:
+            // said once it is saved (App\Services\PrescriptionService).
+            'warner' => PrescriptionService::class,
+            'fields' => [
+                'prescription_id' => ['type' => 'text', 'required' => true, 'show' => 'md'],
+                // As on a visit: deleting the pet, the vet or the visit only clears
+                // the link and the row keeps the name, because what was prescribed
+                // has to go on saying what it was for and who signed for it.
+                'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'label_with_parent' => true,
+                    'show_parent' => 'owner_id', 'on_delete' => 'set null', 'keeps_name' => true],
+                'veterinarian_id' => ['type' => 'fk', 'ref' => 'veterinarians', 'required' => true, 'label' => 'Vet',
+                    'show' => 'lg', 'on_delete' => 'set null', 'keeps_name' => true,
+                    'hint' => 'Who prescribed it. Their licence number is printed from their own record.'],
+                // The visit it was written at — only that pet's, as a visit's own
+                // appointment is. A prescription follows a clinical examination
+                // (art. 105(3)), so the visit is what it hangs off.
+                'record_id' => ['type' => 'fk', 'ref' => 'clinical_history', 'label' => 'Visit', 'list' => false,
+                    'depends' => 'patient_id', 'on_delete' => 'set null', 'keeps_name' => true],
+                'issued_on' => ['type' => 'date', 'required' => true, 'label' => 'Issued on', 'past' => true],
+                // Worked out from the medicines, never typed: five days when one of
+                // them is an antimicrobial, three weeks otherwise.
+                'valid_until' => ['type' => 'date', 'label' => 'Valid until', 'show' => 'md', 'readonly' => true,
+                    'hint' => 'The law sets it: five days from the day it was issued when a medicine on it is an antimicrobial, three weeks otherwise.'],
+                'cascade_use' => ['type' => 'enum', 'options' => ['no' => 'No', 'yes' => 'Yes'], 'default' => 'no',
+                    'label' => 'Under the cascade', 'list' => false,
+                    'hint' => 'A medicine used outside its authorisation (Reg. 2019/6 art. 112–114). The printed prescription then says so.'],
+                'state_code' => ['type' => 'text', 'label' => 'gov.gr prescription code', 'list' => false,
+                    'section' => 'For food-producing animals',
+                    'hint' => 'For a food-producing animal the prescription is issued on gov.gr; write its code here. VetPal sends nothing there.'],
+                'notes' => ['type' => 'textarea', 'list' => false],
+            ],
+        ],
+        'prescription_items' => [
+            'label' => 'Prescribed medicines', 'singular' => 'Prescribed medicine',
+            'menu' => false, // written on the prescription's own card
+            'pk' => 'item_id', 'prefix' => 'N', 'display' => 'medicine',
+            // Its prescription's validity turns on the antimicrobial answer
+            // below, so saving or deleting one works that date out again; the
+            // stored row comes with it, so a medicine moved from one
+            // prescription to another is worked out on both.
+            'validity' => true,
+            'fields' => [
+                'item_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
+                'prescription_id' => ['type' => 'fk', 'ref' => 'prescriptions', 'required' => true, 'label' => 'Prescription',
+                    'show_parent' => 'patient_id'],
+                // The material it came off the shelf as, where the clinic stocks it:
+                // it fills in the name and whether it is an antimicrobial, and the
+                // line keeps both either way, so a prescription still reads once the
+                // material has been tidied away.
+                'product_id' => ['type' => 'fk', 'ref' => 'products', 'label' => 'Material', 'list' => false,
+                    'on_delete' => 'set null', 'keeps_name' => true,
+                    'hint' => 'From the materials, if you stock it: it fills in the name and the antimicrobial answer. A medicine you do not stock needs none.'],
+                'medicine' => ['type' => 'text', 'required' => true, 'label' => 'Medicine'],
+                'form' => ['type' => 'text', 'label' => 'Form', 'show' => 'md', 'hint' => 'e.g. tablets, suspension, injection'],
+                'strength' => ['type' => 'text', 'label' => 'Strength', 'show' => 'md', 'hint' => 'e.g. 250 mg, 50 mg/ml'],
+                'quantity' => ['type' => 'text', 'label' => 'Quantity', 'show' => 'lg',
+                    'hint' => 'What is handed over or dispensed: «2 boxes of 20 tablets», «1 vial»'],
+                'dose' => ['type' => 'text', 'show' => 'lg', 'hint' => 'e.g. 0.5 ml, ½ tablet'],
+                'frequency' => ['type' => 'text', 'list' => false, 'hint' => 'e.g. twice a day, every 8 hours'],
+                'route' => ['type' => 'enum', 'list' => false, 'options' => [
+                    'oral' => 'By mouth', 'injection' => 'Injection', 'topical' => 'On the skin',
+                    'eye' => 'In the eye', 'ear' => 'In the ear', 'other' => 'Other']],
+                'days' => ['type' => 'integer', 'min' => 1, 'max' => 365, 'label' => 'For (days)', 'list' => false,
+                    'hint' => 'How long the course lasts. Empty: until it is finished.'],
+                // What the whole prescription's validity turns on.
+                'antimicrobial' => ['type' => 'enum', 'options' => ['no' => 'No', 'yes' => 'Yes'], 'default' => 'no',
+                    'label' => 'Antimicrobial', 'show' => 'xl',
+                    'hint' => 'Yes makes the prescription valid for five days instead of three weeks.'],
+                'withdrawal_period' => ['type' => 'text', 'label' => 'Withdrawal period', 'list' => false,
+                    'section' => 'For food-producing animals',
+                    'hint' => 'For a food-producing animal the prescription must say it, even when it is zero.'],
+                'warnings' => ['type' => 'text', 'label' => 'Warnings', 'list' => false,
+                    'hint' => 'Anything the owner must be told: keep away from cats, do not give with food…'],
+                // The one tick that writes somewhere else: saving the prescription
+                // also puts this medicine among what the animal takes at home.
+                'add_to_medications' => ['type' => 'enum', 'options' => ['no' => 'No', 'yes' => 'Yes'], 'default' => 'no',
+                    'label' => 'Add to the medications', 'list' => false,
+                    'hint' => 'Yes: saving the prescription also records it as something the animal takes at home.'],
+                // The medication the tick above made, once it has been made: what
+                // keeps a second save from making a second one, and a link worth
+                // reading. The app writes it and nothing types into it; deleting
+                // the medication only clears it, so the tick will make another.
+                'medication_id' => ['type' => 'fk', 'ref' => 'medications', 'label' => 'Medication', 'list' => false,
+                    'readonly' => true, 'on_delete' => 'set null'],
+                'notes' => ['type' => 'textarea', 'list' => false],
+            ],
+        ],
     ];
 
     /**
@@ -729,6 +925,41 @@ final class Registry
         }
 
         return $out;
+    }
+
+    /**
+     * The column a list can be narrowed to a period by — «από … έως …» — which
+     * is the table's own `order` when that is a date or a datetime: the day a
+     * list of **events** is read by and sorted by, and the one question a
+     * calendar cannot answer (a month, a quarter, last year).
+     *
+     * Null for a list ordered by a name — owners, materials, the price list —
+     * where a period would mean nothing. So a table gets the two date boxes by
+     * being ordered by its date, and nothing else has to know.
+     */
+    public static function periodColumn(string $table): ?string
+    {
+        $column = self::TABLES[$table]['order'][0] ?? null;
+        $type = $column === null ? null : (self::TABLES[$table]['fields'][$column]['type'] ?? null);
+
+        return in_array($type, ['date', 'datetime'], true) ? $column : null;
+    }
+
+    /**
+     * The children a list row's «Related» column links to, with their counts:
+     * all of them by default, none where the table says `related` false, and
+     * exactly those it names where it gives a list (see the note above).
+     * [childTable => fkColumn].
+     */
+    public static function relatedChildren(string $table): array
+    {
+        $related = self::TABLES[$table]['related'] ?? true;
+        if ($related === false) {
+            return [];
+        }
+        $children = self::children($table);
+
+        return is_array($related) ? array_intersect_key($children, array_flip($related)) : $children;
     }
 
     /** Tables that reference $table: [childTable => fkColumn]. */

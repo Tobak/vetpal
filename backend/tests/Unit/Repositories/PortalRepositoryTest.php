@@ -82,7 +82,7 @@ class PortalRepositoryTest extends TestCase
     /** A read across their practices carries every pair; one about a single record, that pair alone. */
     public function test_a_read_across_their_practices_carries_every_pair(): void
     {
-        foreach (['pets', 'appointments ahead', 'reminders', 'visits', 'shared files', 'one shared file'] as $what) {
+        foreach (['pets', 'appointments ahead', 'reminders', 'visits', 'shared files', 'one shared file', 'prescriptions'] as $what) {
             $bindings = $this->bindingsOf($this->captureQueries($this->reads()[$what]));
 
             $this->assertContains(7, $bindings, "$what: the second clinic");
@@ -109,7 +109,8 @@ class PortalRepositoryTest extends TestCase
         foreach (['pets' => fn () => $this->portal->pets($this->nobody()),
             'visits' => fn () => $this->portal->visits($this->nobody(), null, 50),
             'files' => fn () => $this->portal->sharedFiles($this->nobody(), null, 50),
-            'file' => fn () => $this->portal->findSharedFile($this->nobody(), 3)] as $what => $read) {
+            'file' => fn () => $this->portal->findSharedFile($this->nobody(), 3),
+            'prescriptions' => fn () => $this->portal->prescriptions($this->nobody(), null, 50)] as $what => $read) {
             $queries = $this->captureQueries($read);
             $this->assertStringContainsString('`user_id` = ?', $this->sqlOf($queries), $what);
             $this->assertContains(-1, $this->bindingsOf($queries), "$what: an id no row can have");
@@ -127,6 +128,39 @@ class PortalRepositoryTest extends TestCase
         $files = $this->sqlOf($this->captureQueries(fn () => $this->portal->sharedFiles($this->who(), null, 20)));
         $this->assertStringContainsString('`a`.`shared_at` is not null', $files);
         $this->assertStringContainsString('`a`.`kind` != ?', $files);
+    }
+
+    /**
+     * A prescription's medicines are asked for by the (clinic, prescription)
+     * keys of rows already read, so both halves are in the query here too —
+     * and no keys means no query at all rather than a query matching anything.
+     */
+    public function test_the_medicines_are_asked_for_by_clinic_and_prescription(): void
+    {
+        $queries = $this->captureQueries(fn () => $this->portal->prescriptionItems([
+            ['user_id' => 1, 'prescription_id' => 'Q001'],
+            ['user_id' => 7, 'prescription_id' => 'Q009'],
+        ], 50));
+
+        $sql = $this->sqlOf($queries);
+        $this->assertStringContainsString('from `prescription_items` as `i`', $sql);
+        $this->assertStringContainsString('(`i`.`user_id` = ? and `i`.`prescription_id` = ?) or (`i`.`user_id` = ? and `i`.`prescription_id` = ?)', $sql);
+        $this->assertSame([1, 'Q001', 7, 'Q009'], $this->bindingsOf($queries));
+        // The clinic's own notes about a medicine are never read.
+        $this->assertStringNotContainsString('`i`.`notes`', $sql);
+
+        $this->assertSame([], $this->portal->prescriptionItems([], 50));
+    }
+
+    /** A prescription's own notes are where the clinic writes to itself, like a visit's. */
+    public function test_a_prescriptions_notes_are_not_read(): void
+    {
+        $sql = $this->sqlOf($this->captureQueries(fn () => $this->portal->prescriptions($this->who(), null, 50)));
+
+        $this->assertStringContainsString('`r`.`valid_until`', $sql);
+        $this->assertStringNotContainsString('`r`.`notes`', $sql);
+        // Who signed it, by name or by the name the row kept of a deleted vet.
+        $this->assertStringContainsString('COALESCE(v.name, r.veterinarian_name) as vet', $sql);
     }
 
     /** A visit's notes are where a clinic writes to itself: never selected. */
@@ -164,6 +198,7 @@ class PortalRepositoryTest extends TestCase
             'shared files' => fn () => $this->portal->sharedFiles($who, null, 50),
             'one shared file' => fn () => $this->portal->findSharedFile($who, 3),
             'a photo' => fn () => $this->portal->petPhoto($who, 1, 'P001'),
+            'prescriptions' => fn () => $this->portal->prescriptions($who, null, 50),
         ];
     }
 }

@@ -4,13 +4,25 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { Api, apiErrors } from '../core/api';
 import { I18n } from '../core/i18n';
 import { Section } from '../shared/section';
-import { PortalPetPayload, dayAndTime, daysFromToday, longDate, petPhotoUrl } from './portal-data';
+import { PortalMedicine, PortalPetPayload, dayAndTime, daysFromToday, longDate, petPhotoUrl } from './portal-data';
 import { PortalFiles } from './portal-files';
 import { PortalWhen } from './portal-when';
 import { watchPortalPage } from './portal-watch';
 
 /** How the clinic's codes read to an owner, who has never seen them. */
 const SEX: Record<string, string> = { Male: 'Male', Female: 'Female', Unknown: 'Unknown' };
+
+/**
+ * And how a medicine is given. Written out here rather than read from the
+ * table definitions, as the sexes above are: the portal is outside the
+ * clinic's app and has none of its metadata — its reader is in no clinic —
+ * so the codes a prescription carries are turned into words it already
+ * knows (the medications' own options, in all three dictionaries).
+ */
+const ROUTE: Record<string, string> = {
+  oral: 'By mouth', injection: 'Injection', topical: 'On the skin',
+  eye: 'In the eye', ear: 'In the ear', other: 'Other',
+};
 
 /**
  * /portal/pets/:clinic/:id — one animal, at one practice: who it is, what is
@@ -28,6 +40,10 @@ const SEX: Record<string, string> = { Male: 'Male', Female: 'Female', Unknown: '
 @Component({
   selector: 'app-portal-pet-page',
   imports: [PortalFiles, PortalWhen, RouterLink, Section],
+  // Printing one prescription prints that prescription: while the class is on
+  // the page, the stylesheet holds back every other part of it and every other
+  // prescription (printOne() below, `.portal-printing` in styles.css).
+  host: { '[class.portal-printing]': 'printing() !== null' },
   template: `
     @if (errors().length) {
       <div class="alert alert-danger"><ul class="mb-0">
@@ -147,6 +163,52 @@ const SEX: Record<string, string> = { Male: 'Male', Female: 'Female', Unknown: '
         }
       </app-section>
 
+      <!-- The prescriptions their vet wrote: the one thing here an owner is
+           not merely shown but entitled to hold, so each is read in full and
+           can be printed on its own (printOne() below). -->
+      <app-section class="rx-section" [heading]="i18n.t('Prescriptions')" [count]="d.prescriptions.length" [open]="true">
+        @if (d.prescriptions.length) {
+          <ul class="portal-rx-list">
+            @for (p of d.prescriptions; track p.id) {
+              <li class="portal-rx" [class.printing]="printing() === p.id">
+                <div class="portal-rx-head">
+                  <strong><app-portal-when [at]="p.issued_on" /></strong>
+                  @if (p.valid_until) {
+                    @if (expired(p.valid_until)) {
+                      <span class="badge text-bg-secondary">{{ i18n.t('Expired') }}</span>
+                    } @else {
+                      <span class="badge text-bg-success">{{ i18n.t('Valid until') }} {{ longDate(p.valid_until, i18n.lang()) }}</span>
+                    }
+                  }
+                  @if (p.vet) { <span class="muted">{{ p.vet }}</span> }
+                  <button type="button" class="btn btn-outline-secondary btn-sm ms-auto no-print" (click)="printOne(p.id)">
+                    {{ i18n.t('Print') }}
+                  </button>
+                </div>
+                <ul class="portal-rx-medicines">
+                  @for (m of p.medicines; track m.id) {
+                    <li>
+                      <strong>{{ m.medicine }}{{ m.strength ? ' ' + m.strength : '' }}</strong>
+                      @if (what(m); as rest) { <span class="muted"> — {{ rest }}</span> }
+                      @if (how(m); as dosage) { <div>{{ dosage }}</div> }
+                      @if (m.warnings) { <div class="portal-rx-warn">{{ m.warnings }}</div> }
+                      @if (m.withdrawal_period) {
+                        <div class="muted">{{ i18n.t('Withdrawal period') }}: {{ m.withdrawal_period }}</div>
+                      }
+                    </li>
+                  }
+                </ul>
+                @if (p.cascade_use === 'yes') {
+                  <p class="muted mb-0">{{ i18n.t('Prescribed under the cascade (Reg. (EU) 2019/6, art. 112–114), on the responsibility of the prescribing veterinarian.') }}</p>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted mb-0">{{ i18n.t('No prescription has been written for this animal yet.') }}</p>
+        }
+      </app-section>
+
       <!-- No count beside the headline: a DICOM study is one line and many
            images, so a number of files would say 162 of a list of two — and
            the clinic's own Files part carries no count either. -->
@@ -225,6 +287,43 @@ export class PortalPetPage {
 
   protected sexOf(code: string): string {
     return SEX[code] ?? code;
+  }
+
+  /* -------------------------------------------------------- prescriptions */
+
+  /** Which prescription is being printed, so that only it is on the paper. */
+  protected printing = signal<string | null>(null);
+
+  /**
+   * Print one prescription. The class goes on the page first — the print view
+   * is built from the DOM as it stands — and comes off again when the dialog
+   * is done with, so the page is itself again whether the owner printed or
+   * thought better of it.
+   */
+  protected printOne(id: string): void {
+    this.printing.set(id);
+    setTimeout(() => {
+      window.addEventListener('afterprint', () => this.printing.set(null), { once: true });
+      window.print();
+    });
+  }
+
+  /** Whether a prescription's day has gone by: Y-m-d compares as text. */
+  protected expired(validUntil: string): boolean {
+    return validUntil < new Date().toISOString().slice(0, 10);
+  }
+
+  /** What the medicine is, after its name: «δισκία, 20 δισκία». */
+  protected what(m: PortalMedicine): string {
+    return [m.form, m.quantity].filter(Boolean).join(', ');
+  }
+
+  /** And how to give it: «1 δισκίο, ανά 12 ώρες, από το στόμα, για 7 ημέρες». */
+  protected how(m: PortalMedicine): string {
+    const route = m.route ? this.i18n.t(ROUTE[m.route] ?? m.route) : null;
+
+    return [m.dose, m.frequency, route, m.days ? this.i18n.t('for %d days', m.days) : null]
+      .filter(Boolean).join(', ');
   }
 
   /**

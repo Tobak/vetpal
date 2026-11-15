@@ -91,6 +91,69 @@ class PortalServiceTest extends TestCase
         $this->assertStringNotContainsString('συνεργάζεται', json_encode($page, JSON_UNESCAPED_UNICODE));
     }
 
+    /**
+     * The prescriptions written for their animal, each with its medicines: the
+     * one thing in the portal an owner is not merely shown but entitled to
+     * hold. What the clinic wrote to itself is not in it, as a visit's notes
+     * are not, and a prescription naming no medicine yet is left out.
+     */
+    public function test_a_prescription_is_read_with_its_medicines_and_without_the_clinics_notes(): void
+    {
+        $vet = $this->create('veterinarians', ['name' => 'Ελένη Παπαδοπούλου', 'status' => 'active']);
+        $prescription = $this->create('prescriptions', ['patient_id' => $this->pet->patient_id,
+            'veterinarian_id' => $vet->veterinarian_id, 'issued_on' => '2026-11-15', 'valid_until' => '2026-11-20',
+            'notes' => 'Ο ιδιοκτήτης δεν συνεργάζεται']);
+        $this->create('prescription_items', ['prescription_id' => $prescription->prescription_id,
+            'medicine' => 'Αμοξικιλλίνη', 'strength' => '250 mg', 'dose' => '1 δισκίο', 'frequency' => 'ανά 12 ώρες',
+            'route' => 'oral', 'days' => 7, 'warnings' => 'Με τροφή', 'antimicrobial' => 'yes',
+            'notes' => 'παρακολούθηση ήπατος']);
+        // Begun and left without a medicine: there is nothing of it to read.
+        $this->create('prescriptions', ['patient_id' => $this->pet->patient_id,
+            'veterinarian_id' => $vet->veterinarian_id, 'issued_on' => '2026-11-10']);
+
+        $page = $this->portal->petPage($this->who(), (int) $this->user->id, $this->pet->patient_id);
+
+        $this->assertCount(1, $page['prescriptions']);
+        $read = $page['prescriptions'][0];
+        $this->assertSame(['clinic_id', 'id', 'patient_id', 'patient', 'issued_on', 'valid_until',
+            'cascade_use', 'vet', 'medicines'], array_keys($read));
+        $this->assertSame('2026-11-20', $read['valid_until']);
+        $this->assertSame('Ελένη Παπαδοπούλου', $read['vet']);
+        $this->assertSame(['id', 'medicine', 'form', 'strength', 'quantity', 'dose', 'frequency',
+            'route', 'days', 'warnings', 'withdrawal_period'], array_keys($read['medicines'][0]));
+        $this->assertSame('Αμοξικιλλίνη', $read['medicines'][0]['medicine']);
+        $this->assertSame('Με τροφή', $read['medicines'][0]['warnings']);
+        $this->assertSame(7, $read['medicines'][0]['days']);
+        // Neither the prescription's notes nor the medicine's reach the owner.
+        $said = json_encode($page, JSON_UNESCAPED_UNICODE);
+        $this->assertStringNotContainsString('συνεργάζεται', $said);
+        $this->assertStringNotContainsString('παρακολούθηση', $said);
+    }
+
+    public function test_another_clients_prescription_is_not_theirs_to_read(): void
+    {
+        $other = $this->create('owners', ['name' => 'Κώστας Δήμου', 'email' => 'kostas@example.com']);
+        $theirPet = $this->create('patients', ['owner_id' => $other->owner_id, 'name' => 'Ρεξ',
+            'species_id' => $this->speciesId('Dog')]);
+        $vet = $this->create('veterinarians', ['name' => 'Ελένη', 'status' => 'active']);
+        $theirs = $this->create('prescriptions', ['patient_id' => $theirPet->patient_id,
+            'veterinarian_id' => $vet->veterinarian_id, 'issued_on' => '2026-11-15']);
+        $this->create('prescription_items', ['prescription_id' => $theirs->prescription_id, 'medicine' => 'Κεφαλεξίνη']);
+
+        // Their own pet's page carries none of it…
+        $page = $this->portal->petPage($this->who(), (int) $this->user->id, $this->pet->patient_id);
+        $this->assertSame([], $page['prescriptions']);
+        $this->assertStringNotContainsString('Κεφαλεξίνη', json_encode($page, JSON_UNESCAPED_UNICODE));
+
+        // …and the other client's pet is not a page they can open at all.
+        try {
+            $this->portal->petPage($this->who(), (int) $this->user->id, $theirPet->patient_id);
+            $this->fail('another client’s pet was read');
+        } catch (RecordException $e) {
+            $this->assertSame(404, $e->status);
+        }
+    }
+
     public function test_a_file_is_in_the_portal_only_once_it_is_shared(): void
     {
         $attachments = app(AttachmentService::class);

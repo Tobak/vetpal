@@ -67,13 +67,37 @@ class SearchServiceTest extends TestCase
 
     public function test_the_tables_come_in_their_own_order(): void
     {
-        // One word in all four: the pet, its owner, an appointment's reason and a material.
+        // One word in all five: the pet, its owner, an appointment's reason, a
+        // prescription written for it (found by the pet's name, as an
+        // appointment is) and a material.
         $patient = $this->makePatient(['name' => 'Ζεύς']);
         $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-11-02 11:00:00', 'status' => 'scheduled', 'reason' => 'Ζεύς']);
+        $vet = $this->create('veterinarians', ['name' => 'Ελένη', 'status' => 'active']);
+        $this->create('prescriptions', ['patient_id' => $patient->patient_id, 'veterinarian_id' => $vet->veterinarian_id,
+            'issued_on' => '2026-11-02']);
         $this->create('products', ['name' => 'Ζεύς', 'category' => 'consumable', 'unit' => 'τεμ.']);
         $this->create('owners', ['name' => 'Ζεύς Οικονόμου', 'phone' => '306900000002']);
 
-        $this->assertSame(['patients', 'owners', 'appointments', 'products'], array_column($this->search->search('Ζεύς'), 'table'));
+        $this->assertSame(['patients', 'owners', 'appointments', 'prescriptions', 'products'],
+            array_column($this->search->search('Ζεύς'), 'table'));
+    }
+
+    /**
+     * A prescription is in no menu, so the box is the way in that does not go
+     * through a pet: its code off a sheet a pharmacy is holding, and the words
+     * it answers with name the animal it was written for.
+     */
+    public function test_a_prescription_is_found_by_its_code_and_names_its_animal(): void
+    {
+        $patient = $this->makePatient();
+        $vet = $this->create('veterinarians', ['name' => 'Ελένη', 'status' => 'active']);
+        $prescription = $this->create('prescriptions', ['patient_id' => $patient->patient_id,
+            'veterinarian_id' => $vet->veterinarian_id, 'issued_on' => '2026-11-02']);
+
+        // Named by the day and the animal, as an appointment is.
+        $this->assertSame([['table' => 'prescriptions', 'id' => $prescription->prescription_id,
+            'label' => '2026-11-02 — Λούνα']],
+            $this->search->search($prescription->prescription_id));
     }
 
     public function test_it_takes_no_more_than_a_few_of_each_table(): void

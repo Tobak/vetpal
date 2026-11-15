@@ -146,7 +146,39 @@ class RecordControllerTest extends TestCase
         $this->api()->getJson('/api/records/appointments?q=Completed')->assertJsonPath('total', 10);
         $this->api()->getJson('/api/records/appointments?q=%25')->assertJsonPath('total', 0);
         $this->api()->getJson('/api/records/appointments?patient_id='.$patient->patient_id)->assertJsonPath('total', 30);
-        $this->api()->getJson('/api/records/patients')->assertJsonPath('counts.appointments.'.$patient->patient_id, 30);
+        // An animal's list links to none of its records — they are the parts of
+        // its card — so it carries no counts either; an owner's list counts the
+        // one child it does link to (the Registry's 'related').
+        $this->api()->getJson('/api/records/patients')->assertJsonPath('counts', []);
+        $this->api()->getJson('/api/records/owners')->assertJsonPath('counts.patients.'.$patient->owner_id, 1);
+    }
+
+    /**
+     * «Από … έως …» — what a calendar cannot be asked: a month, and the hours
+     * of its last day included. Only for a list read by a date; a list ordered
+     * by a name is not narrowed by one, and neither is a day that is no day.
+     */
+    public function test_a_list_read_by_a_date_is_narrowed_to_a_period(): void
+    {
+        $patient = $this->makePatient();
+        foreach (['2026-10-31 09:00:00', '2026-11-01 00:30:00', '2026-11-30 23:30:00', '2026-12-01 08:00:00'] as $at) {
+            $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => $at,
+                'room_id' => $this->roomId(), 'status' => 'scheduled']);
+        }
+        $this->create('clinical_history', ['patient_id' => $patient->patient_id, 'visit_date' => '2026-11-15']);
+        $this->create('clinical_history', ['patient_id' => $patient->patient_id, 'visit_date' => '2026-12-02']);
+
+        // November, with both of its edge hours — half past midnight on the 1st
+        // and half past eleven at night on the 30th — and neither neighbour.
+        $this->api()->getJson('/api/records/appointments?from=2026-11-01&to=2026-11-30')->assertJsonPath('total', 2);
+        // One end alone.
+        $this->api()->getJson('/api/records/appointments?from=2026-11-01')->assertJsonPath('total', 3);
+        $this->api()->getJson('/api/records/appointments?to=2026-11-30')->assertJsonPath('total', 3);
+        // A plain date column, both ends included.
+        $this->api()->getJson('/api/records/clinical_history?from=2026-11-01&to=2026-11-30')->assertJsonPath('total', 1);
+        // No day at all, and a list ordered by a name: neither is narrowed.
+        $this->api()->getJson('/api/records/appointments?from=χθες')->assertJsonPath('total', 4);
+        $this->api()->getJson('/api/records/patients?from=2026-11-01&to=2026-11-30')->assertJsonPath('total', 1);
     }
 
     public function test_owners_are_found_by_phone_however_typed_but_not_by_a_column_the_list_hides(): void

@@ -51,6 +51,12 @@ final class Tenant
         'ledger_entries' => ['owner_id' => 'owners', 'record_id' => 'clinical_history',
             'appointment_id' => 'appointments', 'batch_id' => 'stock_batches'],
         'attachments' => ['record_id' => 'clinical_history'],
+        // A prescription is a document the clinic answers for and keeps for five
+        // years: nothing deletes it either, and it goes on saying which animal it
+        // was for, who signed it and what was prescribed.
+        'prescriptions' => ['patient_id' => 'patients', 'veterinarian_id' => 'veterinarians',
+            'record_id' => 'clinical_history'],
+        'prescription_items' => ['product_id' => 'products', 'medication_id' => 'medications'],
     ];
 
     private ?int $id = null;

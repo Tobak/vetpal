@@ -71,6 +71,11 @@ export const routes: Routes = [
       // app's navbar and bars are left off it.
       { path: 'pay/:token', data: { bare: true }, loadComponent: () => import('./pages/pay-page').then(m => m.PayPage), title: 'VetPal' },
       { path: 'how-to', loadComponent: () => import('./pages/how-to-page').then(m => m.HowToPage), title: 'VetPal' },
+      // The prescription as it is handed over: one sheet, laid out for paper.
+      // A page of its own and not the record's card — the card is a form the
+      // clinic types into, this is the document the law describes — and loaded
+      // only when one is printed.
+      { path: 'prescriptions/:id', loadComponent: () => import('./pages/prescription-page').then(m => m.PrescriptionPage), title: 'VetPal' },
       // Loaded only when opened: the DICOM parser and decoders stay out of the main bundle.
       { path: 'viewer', loadComponent: () => import('./pages/dicom-viewer-page').then(m => m.DicomViewerPage), title: 'VetPal' },
       { path: 'records/:table', component: ListPage, title: 'VetPal' },

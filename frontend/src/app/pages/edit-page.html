@@ -223,6 +223,13 @@
         <app-visit-materials [recordId]="id()" [(rows)]="materials" (loaded)="materialsLoaded($event)" />
       </app-section>
     }
+    @if (isPrescription()) {
+      <!-- The medicines, saved with the prescription. Open, not folded: they are
+           what the document *is*, and a prescription cannot be saved without one. -->
+      <app-section [heading]="meta.tableLabel('prescription_items')" [count]="items().length" [open]="true">
+        <app-prescription-items [prescriptionId]="id()" [(rows)]="items" (loaded)="itemsLoaded($event)" />
+      </app-section>
+    }
     <div class="d-flex gap-2 mt-3">
       <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? i18n.t('Saving…') : i18n.t('Save') }}</button>
       <a class="btn btn-outline-secondary" [routerLink]="returnLink()">{{ i18n.t('Cancel') }}</a>
@@ -233,6 +240,10 @@
       <!-- A saved room: the calendar, narrowed to this room. -->
       @if (calendarRoom(); as room) {
         <a class="btn btn-outline-secondary" [routerLink]="['/calendar']" [queryParams]="{ room: room }">{{ i18n.t('Open in Calendar') }}</a>
+      }
+      <!-- A saved prescription: the sheet, laid out for paper and signed there. -->
+      @if (printable(); as prescription) {
+        <a class="btn btn-outline-secondary" [routerLink]="['/prescriptions', prescription]">{{ i18n.t('Print the prescription') }}</a>
       }
       @if (stored(); as s) {
         <!-- Deletes cascade: the dialog lists what goes with it. Some records can't go (a past appointment). -->

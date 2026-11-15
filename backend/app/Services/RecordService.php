@@ -69,6 +69,7 @@ class RecordService
         return [
             'q' => mb_substr(trim(is_string($params['q'] ?? null) ? $params['q'] : ''), 0, 100),
             'filters' => $filters,
+            'period' => self::period($table, $params),
             'sort' => $asked ? $sort : $column,
             'dir' => match (true) {
                 ($params['dir'] ?? '') === 'desc' => 'desc',
@@ -78,11 +79,40 @@ class RecordService
         ];
     }
 
+    /**
+     * The days a list is narrowed to, from `?from=` and `?to=` (either alone is
+     * a half-open period, and both missing is no period at all). Only for a
+     * table read by a date (Registry::periodColumn), and only a real
+     * `Y-m-d` — anything else is no period rather than an error, as a filter
+     * naming no record is.
+     *
+     * @param  array<string, mixed>  $params
+     * @return array{column: string, from: ?string, to: ?string}|null
+     */
+    private static function period(string $table, array $params): ?array
+    {
+        $column = Registry::periodColumn($table);
+        if ($column === null) {
+            return null;
+        }
+        $day = function (mixed $v): ?string {
+            if (! is_string($v) || $v === '') {
+                return null;
+            }
+            $d = DateTime::createFromFormat('!Y-m-d', $v);
+
+            return $d && $d->format('Y-m-d') === $v ? $v : null;
+        };
+        [$from, $to] = [$day($params['from'] ?? null), $day($params['to'] ?? null)];
+
+        return $from === null && $to === null ? null : ['column' => $column, 'from' => $from, 'to' => $to];
+    }
+
     /** One page of a list: rows, total, linked-record labels and child counts. */
     public function list(string $table, array $opt, int $offset, int $limit): array
     {
         $page = $this->records->paginate($table, $opt['filters'], $this->searchCriteria($table, $opt['q']),
-            $this->sortOrder($table, $opt['sort'], $opt['dir']), $offset, min(100, max(1, $limit)));
+            $this->sortOrder($table, $opt['sort'], $opt['dir']), $offset, min(100, max(1, $limit)), $opt['period'] ?? null);
 
         $rows = $this->describeRows($table, $page['rows']);
 
@@ -295,13 +325,11 @@ class RecordService
     /** Number of related records per row: [childTable => [id => count]]. */
     public function childCounts(string $table, array $ids): array
     {
-        // A table whose list has no «Related» column asks for no counts either:
-        // one COUNT … GROUP BY per child table, per page, for nothing.
-        if (! (Registry::get($table)['related'] ?? true)) {
-            return [];
-        }
+        // Only the children the list really links to (the Registry's 'related'):
+        // each of the others would be one COUNT … GROUP BY per page for a column
+        // nobody is shown.
         $out = [];
-        foreach (Registry::children($table) as $child => $fk) {
+        foreach (Registry::relatedChildren($table) as $child => $fk) {
             $out[$child] = $this->records->countsBy($child, $fk, $ids);
         }
 
@@ -367,12 +395,13 @@ class RecordService
         }
         // The stored row goes to the listeners that compare against it: stock
         // movements, a charge or payment moved to another record (both entries
-        // have to be worked out again), a changed time or patient that makes a
-        // told owner untold, and the address an owner's portal account hangs
-        // off ('confirm': only the row as it was says which address to look for
-        // elsewhere — App\Listeners\ForgetPortalAccount).
+        // have to be worked out again), a prescribed medicine moved to another
+        // prescription (both validities likewise), a changed time or patient
+        // that makes a told owner untold, and the address an owner's portal
+        // account hangs off ('confirm': only the row as it was says which
+        // address to look for elsewhere — App\Listeners\ForgetPortalAccount).
         $compared = ! empty($m['moves_stock']) || ! empty($m['ledger']) || ! empty($m['notify']['retell'])
-            || Registry::confirmField($table) !== null;
+            || ! empty($m['validity']) || Registry::confirmField($table) !== null;
         RecordSaved::dispatch($table, $id, $compared ? $stored : []);
 
         return $this->records->find($table, $id);
@@ -413,7 +442,7 @@ class RecordService
         $rule = $m['deletable'] ?? null;
         $keep = $m['keep_first'] ?? null;
         $row = [];
-        if ($rule || $keep || ! empty($m['moves_stock']) || ! empty($m['ledger'])) {
+        if ($rule || $keep || ! empty($m['moves_stock']) || ! empty($m['ledger']) || ! empty($m['validity'])) {
             $row = $this->records->find($table, $id) ?? throw RecordException::notFound();
             if ($rule && ! self::isDeletable($rule, $row)) {
                 throw new RecordException([__($rule['message'])], 409);
@@ -439,9 +468,12 @@ class RecordService
             throw RecordException::notFound();
         }
         // The deleted row itself for the listeners that need it: stock to give
-        // back, the books to work out again, and the address a portal account
-        // hangs off — a deleted owner takes their way in with them.
-        $wanted = ! empty($m['moves_stock']) || ! empty($m['ledger']) || Registry::confirmField($table) !== null;
+        // back, the books to work out again, the prescription a deleted medicine
+        // leaves behind (its validity may now be three weeks and not five days),
+        // and the address a portal account hangs off — a deleted owner takes
+        // their way in with them.
+        $wanted = ! empty($m['moves_stock']) || ! empty($m['ledger']) || ! empty($m['validity'])
+            || Registry::confirmField($table) !== null;
         RecordDeleted::dispatch($table, $id, $files, $wanted ? $row : []);
     }
 

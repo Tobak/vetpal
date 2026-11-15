@@ -5,6 +5,7 @@ namespace App\Repositories;
 use App\Support\Notifiable;
 use App\Support\Registry;
 use App\Support\Tenant;
+use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -32,14 +33,31 @@ class RecordRepository
      * @param  array{column: string, dir: string, linked?: string, codes?: string[]}  $order
      *                                                                                        sort by the column; with 'linked' (a table) by the linked record's name instead of its ID;
      *                                                                                        with 'codes' in that order (option codes listed by their translated label)
+     * @param  array{column: string, from: ?string, to: ?string}|null  $period
+     *                                                                          the days the list is narrowed to (`Y-m-d`), either bound on its own
      * @return array{rows: array<int, array<string, mixed>>, total: int}
      */
-    public function paginate(string $table, array $filters, ?array $search, array $order, int $offset, int $limit): array
+    public function paginate(string $table, array $filters, ?array $search, array $order, int $offset, int $limit, ?array $period = null): array
     {
         $pk = Registry::get($table)['pk'];
         $query = Tenant::table($table);
         foreach ($filters as $column => $value) {
             $query->where($column, $value);
+        }
+        if ($period) {
+            // The whole of both days. A datetime column is compared against the
+            // **moments** that bound them — `>= from 00:00:00` and `< the day
+            // after to` — rather than DATE(column), which no index can help
+            // with: an appointment at 18:30 belongs to its own day.
+            $datetime = Registry::get($table)['fields'][$period['column']]['type'] === 'datetime';
+            if ($period['from'] !== null) {
+                $query->where($period['column'], '>=', $datetime ? $period['from'].' 00:00:00' : $period['from']);
+            }
+            if ($period['to'] !== null && $datetime) {
+                $query->where($period['column'], '<', CarbonImmutable::parse($period['to'])->addDay()->format('Y-m-d').' 00:00:00');
+            } elseif ($period['to'] !== null) {
+                $query->where($period['column'], '<=', $period['to']);
+            }
         }
         if ($search) {
             $query->where(function (Builder $w) use ($search) {

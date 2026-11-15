@@ -19,15 +19,23 @@ namespace App\Services;
  */
 class SearchService
 {
-    /** The tables it looks in, in the order it shows them. */
-    public const TABLES = ['patients', 'owners', 'appointments', 'products'];
+    /**
+     * The tables it looks in, in the order it shows them: the animal, whose it
+     * is, its hours, the prescriptions written for it, then the shelf.
+     *
+     * Prescriptions are here because they are in no menu (they are written and
+     * read on the animal's card), and a document kept for five years has to be
+     * findable without one — a pharmacy ringing about «Q014», or a code read
+     * off a sheet. The pet's name finds them too, after the pet herself.
+     */
+    public const TABLES = ['patients', 'owners', 'appointments', 'prescriptions', 'products'];
 
     /** At most this many from each, which is what keeps it a way in. */
     public const PER_TABLE = 5;
 
     /**
      * Below this nothing is looked for at all: one letter matches most of a
-     * clinic, which is four tables scanned to answer nothing anybody asked.
+     * clinic, which is five tables scanned to answer nothing anybody asked.
      */
     public const MIN_LENGTH = 2;
 

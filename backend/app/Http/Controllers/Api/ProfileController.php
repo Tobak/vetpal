@@ -8,6 +8,8 @@ use App\Services\PlanService;
 use App\Services\ProfileService;
 use App\Services\SubscriptionService;
 use App\Support\PasswordPolicy;
+use App\Support\VatNumber;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -15,6 +17,7 @@ use Illuminate\Validation\Rule;
 /**
  * The signed-in user's settings:
  *   PUT /user/details   {name}                                      the name only: the email it signs in with never changes
+ *   PUT /user/practice  {address, town, postal_code, phone, vat_number}  the letterhead a prescription is printed on (the owner's)
  *   PUT /user/password  {current_password, password, password_confirmation}
  *   PUT /user/locale    {locale}                                   en | el | es | it
  *   GET /user/storage                                               what its files take, and the room it can add
@@ -51,6 +54,41 @@ class ProfileController extends Controller
         ], ['email.in' => __('The email you sign in with can’t be changed here. Write to us and we will change it for you.')]);
 
         return response()->json(['message' => __('Your details were saved.'), 'user' => $this->profile->updateDetails($user, $data['name'])]);
+    }
+
+    /**
+     * The practice's own details, which head every prescription it prints: its
+     * address, how it is reached and its ΑΦΜ. The clinic's row, not the
+     * signed-in one — the route is the owner's — so everyone working in the
+     * clinic prints the same letterhead.
+     *
+     * Every box may be left empty: a practice that has not filled them in can
+     * still write a prescription, and the sheet simply says less. The ΑΦΜ is
+     * checked the way an owner's is (App\Support\VatNumber), by the same words.
+     */
+    public function practice(Request $request): JsonResponse
+    {
+        foreach (['address', 'town', 'postal_code', 'vat_number'] as $field) {
+            $request->merge([$field => trim((string) $request->input($field))]);
+        }
+        // Digits only, as the Registry's 'phone' type keeps them.
+        $request->merge(['phone' => preg_replace('/\D/', '', (string) $request->input('phone'))]);
+        $request->merge(['vat_number' => preg_replace('/^(EL|GR)/i', '', preg_replace('/[\s\-.]/', '', (string) $request->input('vat_number')))]);
+        $data = $request->validate([
+            'address' => ['nullable', 'string', 'max:150'],
+            'town' => ['nullable', 'string', 'max:100'],
+            'postal_code' => ['nullable', 'string', 'max:20'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'vat_number' => ['nullable', 'string', function (string $attribute, mixed $value, Closure $fail) {
+                if ($value !== '' && ! VatNumber::isValid((string) $value)) {
+                    $fail(__(":field: invalid VAT number ':value' (9 digits)",
+                        ['field' => __('VAT number'), 'value' => $value]));
+                }
+            }],
+        ]);
+
+        return response()->json(['message' => __('Your details were saved.'),
+            'user' => $this->profile->updatePractice($request->user()->clinicRow(), $data)]);
     }
 
     public function password(Request $request): JsonResponse

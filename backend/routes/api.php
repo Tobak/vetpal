@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\OwnerEmailController;
 use App\Http\Controllers\Api\OwnerMessageController;
 use App\Http\Controllers\Api\PortalAuthController;
 use App\Http\Controllers\Api\PortalController;
+use App\Http\Controllers\Api\PrescriptionController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\RecordController;
 use App\Http\Controllers\Api\SearchController;
@@ -128,6 +129,10 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     // What belongs to the account holder rather than to whoever is working today:
     // the money, and who may sign in at all (App\Http\Middleware\EnsureClinicOwner).
     Route::middleware(EnsureClinicOwner::class)->group(function () {
+        // The practice's letterhead — its address, phone and ΑΦΜ — which heads
+        // every prescription the clinic prints. The clinic's own details, so
+        // they are the owner's to set and everyone in it prints the same ones.
+        Route::put('/user/practice', [ProfileController::class, 'practice']);
         // The clinic's own file space: at least what its plan comes with, in blocks it adds itself (not charged yet).
         // A package of SMS: picking one makes an order and hands back the token of
         // the page it is paid at, and only the payment adds the messages. Not
@@ -261,6 +266,14 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     // A visit saved together with the materials used in it.
     Route::post('/visits', [VisitController::class, 'store']);
     Route::put('/visits/{id}', [VisitController::class, 'update']);
+
+    // A prescription saved together with the medicines on it, and what the
+    // printed sheet says. Nothing of this goes near the state's own platform:
+    // it is for food-producing animals alone and admits no software, so for one
+    // of those the prescription is issued on gov.gr and only its code is kept here.
+    Route::post('/prescriptions', [PrescriptionController::class, 'store']);
+    Route::put('/prescriptions/{id}', [PrescriptionController::class, 'update']);
+    Route::get('/prescriptions/{id}/document', [PrescriptionController::class, 'document']);
 
     // Generic CRUD; {table} only matches tables defined in the Registry.
     Route::prefix('records/{table}')->whereIn('table', array_keys(Registry::TABLES))

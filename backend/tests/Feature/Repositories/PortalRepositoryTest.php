@@ -176,7 +176,58 @@ class PortalRepositoryTest extends TestCase
         $this->assertSame([], $this->portal->visits($nobody, null, 50));
         $this->assertSame([], $this->portal->dueReminders($nobody, null, 50));
         $this->assertSame([], $this->portal->sharedFiles($nobody, null, 50));
+        $this->assertSame([], $this->portal->prescriptions($nobody, null, 50));
         $this->assertNull($this->portal->findSharedFile($nobody, 1));
         $this->assertNull($this->portal->pet($nobody, $this->user->id, $this->mine->patient_id));
+    }
+
+    /**
+     * A prescription of hers, newest first, with the vet who signed it — and
+     * never the neighbour's, whose pet is at the very same practice.
+     */
+    public function test_her_prescriptions_are_hers_at_both_practices_and_nobody_elses(): void
+    {
+        $vet = $this->create('veterinarians', ['name' => 'Ελένη Παπαδοπούλου', 'status' => 'active']);
+        foreach ([$this->mine->patient_id => '2026-11-10', $this->neighbours->patient_id => '2026-11-12'] as $pet => $day) {
+            $this->create('prescriptions', ['patient_id' => $pet, 'veterinarian_id' => $vet->veterinarian_id,
+                'issued_on' => $day, 'valid_until' => '2026-12-01']);
+        }
+        $hersAtTheOther = Tenant::act($this->otherId, function () {
+            $vet = $this->create('veterinarians', ['name' => 'Κώστας Δήμου', 'status' => 'active']);
+
+            return $this->create('prescriptions', ['patient_id' => $this->atTheOther->patient_id,
+                'veterinarian_id' => $vet->veterinarian_id, 'issued_on' => '2026-11-14']);
+        });
+
+        $read = $this->portal->prescriptions($this->who(), null, 50);
+
+        // Both practices, newest first, and not the neighbour's.
+        $this->assertSame(['2026-11-14', '2026-11-10'], array_map(fn (object $r) => $r->issued_on, $read));
+        $this->assertSame(['Μίκα', 'Λούνα'], array_map(fn (object $r) => $r->patient, $read));
+        $this->assertSame(['Κώστας Δήμου', 'Ελένη Παπαδοπούλου'], array_map(fn (object $r) => $r->vet, $read));
+        $this->assertSame($hersAtTheOther->prescription_id, $read[0]->prescription_id);
+
+        // Narrowed to one pet, it is that pet's alone.
+        $atThisOne = $this->portal->prescriptions($this->who()->at((int) $this->user->id), $this->mine->patient_id, 50);
+        $this->assertSame(['Λούνα'], array_map(fn (object $r) => $r->patient, $atThisOne));
+    }
+
+    public function test_the_medicines_are_read_by_the_keys_of_prescriptions_already_hers(): void
+    {
+        $vet = $this->create('veterinarians', ['name' => 'Ελένη', 'status' => 'active']);
+        $hers = $this->create('prescriptions', ['patient_id' => $this->mine->patient_id,
+            'veterinarian_id' => $vet->veterinarian_id, 'issued_on' => '2026-11-10']);
+        $this->create('prescription_items', ['prescription_id' => $hers->prescription_id, 'medicine' => 'Αμοξικιλλίνη']);
+        $neighbours = $this->create('prescriptions', ['patient_id' => $this->neighbours->patient_id,
+            'veterinarian_id' => $vet->veterinarian_id, 'issued_on' => '2026-11-10']);
+        $this->create('prescription_items', ['prescription_id' => $neighbours->prescription_id, 'medicine' => 'Κεφαλεξίνη']);
+
+        $keys = [['user_id' => (int) $this->user->id, 'prescription_id' => $hers->prescription_id]];
+        $items = $this->portal->prescriptionItems($keys, 50);
+
+        $this->assertSame(['Αμοξικιλλίνη'], array_map(fn (object $i) => $i->medicine, $items));
+        // The same code at another clinic is another prescription altogether.
+        $this->assertSame([], $this->portal->prescriptionItems(
+            [['user_id' => $this->otherId, 'prescription_id' => $hers->prescription_id]], 50));
     }
 }

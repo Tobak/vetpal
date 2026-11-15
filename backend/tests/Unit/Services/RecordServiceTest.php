@@ -56,14 +56,44 @@ class RecordServiceTest extends TestCase
 
     public function test_list_options_accept_only_known_columns_and_strings(): void
     {
-        $this->assertSame(['q' => 'λούνα', 'filters' => ['owner_id' => 'O001'], 'sort' => 'name', 'dir' => 'desc'],
+        $this->assertSame(['q' => 'λούνα', 'filters' => ['owner_id' => 'O001'], 'period' => null, 'sort' => 'name', 'dir' => 'desc'],
             $this->service->listOptions('patients', ['q' => '  λούνα ', 'owner_id' => 'O001', 'sort' => 'name', 'dir' => 'desc', 'junk' => 'x']));
 
         // Nothing asked for (or nothing that is a column): the table's own order.
-        $this->assertSame(['q' => '', 'filters' => [], 'sort' => 'name', 'dir' => 'asc'],
+        $this->assertSame(['q' => '', 'filters' => [], 'period' => null, 'sort' => 'name', 'dir' => 'asc'],
             $this->service->listOptions('patients', ['q' => ['x'], 'owner_id' => ['O1'], 'name' => 'Λούνα', 'sort' => 'password', 'dir' => 'DROP']));
 
         $this->assertSame(100, mb_strlen($this->service->listOptions('owners', ['q' => str_repeat('α', 500)])['q']));
+    }
+
+    /**
+     * «Από … έως …»: a list read by a date can be asked for a period, which is
+     * the one question the calendar and the cards cannot answer. Either bound
+     * on its own is a half-open period; a list ordered by a **name** has no
+     * such column and is asked nothing; and anything that is not a real day is
+     * no period rather than an error, as a filter naming no record is.
+     */
+    public function test_a_list_read_by_a_date_takes_a_period(): void
+    {
+        $period = fn (string $table, array $params) => $this->service->listOptions($table, $params)['period'];
+
+        $this->assertSame(['column' => 'start_time', 'from' => '2026-11-01', 'to' => '2026-11-30'],
+            $period('appointments', ['from' => '2026-11-01', 'to' => '2026-11-30']));
+        $this->assertSame(['column' => 'visit_date', 'from' => '2026-11-01', 'to' => null],
+            $period('clinical_history', ['from' => '2026-11-01']));
+        $this->assertSame(['column' => 'issued_on', 'from' => null, 'to' => '2026-11-30'],
+            $period('prescriptions', ['to' => '2026-11-30']));
+
+        $this->assertNull($period('appointments', []));
+        $this->assertNull($period('appointments', ['from' => '', 'to' => null]));
+        // Not a day: 31 November, a time, an array, something else entirely.
+        $this->assertNull($period('appointments', ['from' => '2026-11-31']));
+        $this->assertNull($period('appointments', ['from' => '2026-11-01 10:00']));
+        $this->assertNull($period('appointments', ['from' => ['2026-11-01']]));
+        $this->assertNull($period('appointments', ['from' => 'χθες']));
+        // A list ordered by a name has no period at all.
+        $this->assertNull($period('patients', ['from' => '2026-11-01', 'to' => '2026-11-30']));
+        $this->assertNull($period('owners', ['from' => '2026-11-01']));
     }
 
     /**
@@ -163,14 +193,30 @@ class RecordServiceTest extends TestCase
         $this->repo->shouldReceive('labelRowsFor')->once()->with('owners', ['O001'])->andReturn([(object) ['id' => 'O001', 'label' => 'Μαρία', 'detail' => null, 'namesakes' => 1]]);
         $this->repo->shouldReceive('labelRowsFor')->once()->with('species', ['S001'])->andReturn([(object) ['id' => 'S001', 'label' => 'Σκύλος', 'namesakes' => 1]]);
         $this->repo->shouldNotReceive('labelRows');
-        $this->repo->shouldReceive('countsBy')->with('appointments', 'patient_id', ['P001'])->andReturn(['P001' => 3]);
-        $this->repo->shouldReceive('countsBy')->with('clinical_history', 'patient_id', ['P001'])->andReturn([]);
-        $this->repo->shouldReceive('countsBy')->with('reminders', 'patient_id', ['P001'])->andReturn([]);
+        // An animal's own records are read on its card, so its list links to none
+        // of them — and not one COUNT … GROUP BY is run for a column nobody is
+        // shown (the Registry's 'related').
+        $this->repo->shouldNotReceive('countsBy');
 
         $page = $this->service->list('patients', ['q' => '', 'filters' => [], 'sort' => 'patient_id', 'dir' => 'asc'], 0, 25);
         $this->assertSame(1, $page['total']);
         $this->assertSame(['owner_id' => ['O001' => 'Μαρία'], 'species_id' => ['S001' => 'Σκύλος']], $page['labels']);
-        $this->assertSame(['appointments' => ['P001' => 3], 'clinical_history' => [], 'reminders' => [], 'medications' => []], $page['counts']);
+        $this->assertSame([], $page['counts']);
+    }
+
+    /**
+     * And a list that does link to its children counts those — only those: an
+     * owner's animals, never the entries of the books against them.
+     */
+    public function test_a_list_counts_the_children_it_links_to_and_no_others(): void
+    {
+        $this->repo->shouldReceive('paginate')->andReturn(['rows' => [['owner_id' => 'O001', 'name' => 'Μαρία']], 'total' => 1]);
+        $this->repo->shouldReceive('countsBy')->once()->with('patients', 'owner_id', ['O001'])->andReturn(['O001' => 2]);
+        $this->repo->shouldNotReceive('countsBy')->with('ledger_entries', Mockery::any(), Mockery::any());
+
+        $page = $this->service->list('owners', ['q' => '', 'filters' => [], 'sort' => 'owner_id', 'dir' => 'asc'], 0, 25);
+
+        $this->assertSame(['patients' => ['O001' => 2]], $page['counts']);
     }
 
     /* --------------------------------------------------------- searching */

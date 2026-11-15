@@ -15,6 +15,12 @@
        [routerLink]="[]" [queryParams]="{ view: 'week' }" queryParamsHandling="merge">{{ i18n.t('Week') }}</a>
     <a class="btn btn-outline-secondary btn-sm" [class.active]="view() === 'day'" [attr.aria-current]="view() === 'day' ? 'true' : null"
        [routerLink]="[]" [queryParams]="{ view: 'day' }" queryParamsHandling="merge">{{ i18n.t('Day') }}</a>
+    <!-- The same appointments as a list, which is what a grid cannot be read as:
+         sorted, searched, and asked for a period longer than a week. It carries
+         what the calendar is narrowed to — the days on screen, the vet, the
+         room — and leaves the calendar for the list's own page, so the dates
+         can then be widened to a month or a year. -->
+    <a class="btn btn-outline-secondary btn-sm" routerLink="/records/appointments" [queryParams]="listParams()">{{ i18n.t('List') }}</a>
   </nav>
   <div class="cal-filter d-flex flex-wrap gap-2">
     <!-- Any date: the backend shows the week (Monday–Sunday) that contains it. -->

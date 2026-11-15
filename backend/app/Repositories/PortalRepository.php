@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * What an animal's owner reads in the portal: their own pets, appointments,
- * reminders, visits and the files a vet has shared with them — at every
- * clinic that lists their address.
+ * reminders, visits, the prescriptions written for them and the files a vet
+ * has shared with them — at every clinic that lists their address.
  *
  * This is the one place in VetPal that reads **across** clinics on purpose,
  * so it is written to say so. It does not go through App\Support\Tenant,
@@ -161,6 +161,66 @@ class PortalRepository
             ->limit($limit)
             ->select('h.user_id', 'h.record_id', 'h.patient_id', 'p.name as patient', 'h.visit_date',
                 'h.weight_kg', 'h.complaint', 'h.diagnosis', 'h.treatment')
+            ->get()->all();
+    }
+
+    /**
+     * Their pets' prescriptions, newest first — the documents their vet wrote
+     * for them, which they are the ones entitled to hold.
+     *
+     * prescriptions.notes is not among the columns and is not to be added, for
+     * the same reason a visit's notes are not: that is where a clinic writes to
+     * itself. What is meant for the owner is on the medicines — the dose, the
+     * course and the warnings (prescriptionItems() below).
+     *
+     * @return array<int, object>
+     */
+    public function prescriptions(PortalOwner $who, ?string $patientId, int $limit): array
+    {
+        return $this->ofTheirPets(DB::table('prescriptions as r'), 'r', $who, $patientId)
+            ->leftJoin('veterinarians as v', fn ($j) => Tenant::on($j, 'v.veterinarian_id', 'r.veterinarian_id'))
+            ->orderByDesc('r.issued_on')->orderByDesc('r.prescription_id')
+            ->limit($limit)
+            ->select('r.user_id', 'r.prescription_id', 'r.patient_id', 'p.name as patient',
+                'r.issued_on', 'r.valid_until', 'r.cascade_use',
+                // The vet by name, or the name the prescription kept of one since
+                // deleted: who signed it is part of the document.
+                DB::raw('COALESCE(v.name, r.veterinarian_name) as vet'))
+            ->get()->all();
+    }
+
+    /**
+     * The medicines on prescriptions **already read** by prescriptions() above:
+     * $keys are the (user_id, prescription_id) pairs of those rows, so these
+     * lines are of documents whose owner has already been proved. Narrowed on
+     * both halves all the same, and an empty set matches nothing rather than
+     * everything — the one mistake this class could make.
+     *
+     * @param  array<int, array{user_id: int, prescription_id: string}>  $keys
+     * @return array<int, object>
+     */
+    public function prescriptionItems(array $keys, int $limit): array
+    {
+        $query = DB::table('prescription_items as i');
+        if ($keys === []) {
+            return []; // nothing to ask about
+        }
+        $query->where(function (Builder $w) use ($keys) {
+            foreach ($keys as $key) {
+                $w->orWhere(fn (Builder $one) => $one
+                    ->where('i.user_id', $key['user_id'])
+                    ->where('i.prescription_id', $key['prescription_id']));
+            }
+        });
+
+        // Not here: what the clinic keeps for itself (notes), what it stocked it
+        // from (product_id) and the tick that copied it into the animal's
+        // medications. What the owner is handed is what the medicine is and how
+        // to give it.
+        return $query->orderBy('i.user_id')->orderBy('i.prescription_id')->orderBy('i.item_id')
+            ->limit($limit)
+            ->select('i.user_id', 'i.prescription_id', 'i.item_id', 'i.medicine', 'i.form', 'i.strength',
+                'i.quantity', 'i.dose', 'i.frequency', 'i.route', 'i.days', 'i.warnings', 'i.withdrawal_period')
             ->get()->all();
     }
 

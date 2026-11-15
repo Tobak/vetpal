@@ -180,6 +180,26 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       ],
     },
     {
+      id: 'prescriptions', title: 'Prescriptions',
+      intro: 'The prescription a client takes to the pharmacy. A written one is required whenever you supply a prescription-only medicine rather than give it yourself, and the law says what it must carry and how long it lasts: VetPal writes that sheet, dates it and keeps it.',
+      steps: [
+        'On the patient\'s card, under Prescriptions, click + Add. Prescriptions are not in the menu: like visits and medications, they belong to one animal and are written and read on its card.',
+        'Choose the animal, the vet prescribing it and, if it follows one, the visit. The date is the day it is issued.',
+        'Write each medicine: pick it from your materials if you stock it — that fills in the name and whether it is an antimicrobial — or type a medicine you do not stock. Then the form, the strength, how much is dispensed, the dose, how often, how, and for how many days.',
+        'Tick Antimicrobial where it is one. The prescription is then valid five days instead of three weeks, and the date is worked out for you: you never type it.',
+        'Tick Add to the medications on a line you also want among what the animal takes at home. It is added once, however often you save.',
+        'Save, then Print the prescription: one sheet with your letterhead, the animal, the owner, the medicines, the validity and a line to sign.',
+      ],
+      tips: [
+        'To find one without going through the animal — a pharmacy ringing about a sheet in front of them — type its code in the search box at the top: «Q014» opens it, and so does the pet\'s name.',
+        'Fill your practice\'s address in once under Profile, and each vet\'s licence number on their own card: every sheet then carries them. The print page says plainly what is still missing.',
+        'The owner reads the prescription in their own page as well, and can print it from there.',
+        'For a food-producing animal the prescription is issued on gov.gr; write its code on the prescription here and keep this sheet as your own record. VetPal sends nothing to that platform — it admits no software.',
+        'Keep prescriptions for five years. Deleting a pet does not delete them: each one goes on saying which animal it was for.',
+      ],
+      shots: [],
+    },
+    {
       id: 'files', title: 'Files and DICOM images',
       intro: 'Lab results, letters, photos and imaging are kept with the patient (and optionally a visit).',
       steps: [
@@ -559,6 +579,26 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         { name: 'patient-files', caption: 'Η τρέχουσα αγωγή στην αρχή της καρτέλας, και μετά τα αρχεία.' },
         { name: 'medication-new', caption: 'Νέο φάρμακο αγωγής.' },
       ],
+    },
+    {
+      id: 'prescriptions', title: 'Συνταγές',
+      intro: 'Η συνταγή που παίρνει ο πελάτης στο φαρμακείο. Γραπτή συνταγή απαιτείται όποτε χορηγείται φάρμακο που υπόκειται σε συνταγή και δεν το δίνετε εσείς επί τόπου· ο νόμος ορίζει τι πρέπει να αναφέρει και πόσο ισχύει, και το VetPal γράφει αυτό το φύλλο, βάζει την ημερομηνία και το φυλάσσει.',
+      steps: [
+        'Στην καρτέλα του ασθενή, στις Συνταγές, πατήστε + Προσθήκη. Οι συνταγές δεν είναι στο μενού: όπως οι επισκέψεις και η φαρμακευτική αγωγή, ανήκουν σε ένα ζώο και γράφονται και διαβάζονται στην καρτέλα του.',
+        'Επιλέξτε το ζώο, τον κτηνίατρο που συνταγογραφεί και, αν ακολουθεί κάποια, την επίσκεψη. Η ημερομηνία είναι η ημέρα έκδοσης.',
+        'Γράψτε κάθε φάρμακο: επιλέξτε το από τα υλικά σας αν το έχετε στο απόθεμα — συμπληρώνεται το όνομα και αν είναι αντιμικροβιακό — ή γράψτε φάρμακο που δεν έχετε. Μετά μορφή, περιεκτικότητα, πόσο χορηγείται, δόση, συχνότητα, οδό και για πόσες ημέρες.',
+        'Σημειώστε το Αντιμικροβιακό όπου είναι: η συνταγή ισχύει τότε πέντε ημέρες αντί για τρεις εβδομάδες, και η ημερομηνία υπολογίζεται μόνη της — δεν τη γράφετε ποτέ.',
+        'Σημειώστε την Προσθήκη στη φαρμακευτική αγωγή σε όποια γραμμή θέλετε να μπει και σε όσα παίρνει το ζώο στο σπίτι. Προστίθεται μία φορά, όσες αποθηκεύσεις και να γίνουν.',
+        'Αποθηκεύστε και πατήστε Εκτύπωση συνταγής: ένα φύλλο με τα στοιχεία του ιατρείου, το ζώο, τον ιδιοκτήτη, τα φάρμακα, την ισχύ και γραμμή για υπογραφή.',
+      ],
+      tips: [
+        'Για να βρείτε μία χωρίς να περάσετε από το ζώο — όταν τηλεφωνεί ένα φαρμακείο με τη συνταγή μπροστά του — γράψτε τον κωδικό της στην αναζήτηση επάνω: το «Q014» την ανοίγει, όπως και το όνομα του ζώου.',
+        'Συμπληρώστε μία φορά τη διεύθυνση του ιατρείου στο Προφίλ, και τον αριθμό άδειας κάθε κτηνιάτρου στη δική του καρτέλα: τότε κάθε φύλλο τα έχει. Η σελίδα εκτύπωσης λέει καθαρά τι λείπει ακόμη.',
+        'Ο ιδιοκτήτης διαβάζει τη συνταγή και στη δική του σελίδα, και μπορεί να την εκτυπώσει από εκεί.',
+        'Για ζώο παραγωγής τροφίμων η συνταγή εκδίδεται στο gov.gr· γράψτε εδώ τον κωδικό της και κρατήστε αυτό το φύλλο ως δικό σας αρχείο. Το VetPal δεν στέλνει τίποτα σε εκείνη την πλατφόρμα — δεν δέχεται λογισμικό.',
+        'Κρατήστε τις συνταγές πέντε χρόνια. Η διαγραφή ενός ζώου δεν τις διαγράφει: κάθε μία εξακολουθεί να λέει για ποιο ζώο ήταν.',
+      ],
+      shots: [],
     },
     {
       id: 'files', title: 'Αρχεία και εικόνες DICOM',
@@ -942,6 +982,26 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       ],
     },
     {
+      id: 'prescriptions', title: 'Recetas',
+      intro: 'La receta que el cliente lleva a la farmacia. Hace falta una receta escrita siempre que se dispense un medicamento sujeto a prescripción y no lo administre usted en el momento; la ley dice qué debe constar en ella y cuánto vale, y VetPal escribe esa hoja, la fecha y la conserva.',
+      steps: [
+        'En la ficha del paciente, en Recetas, pulse + Añadir. Las recetas no están en el menú: como las visitas y la medicación, pertenecen a un animal y se escriben y se leen en su ficha.',
+        'Elija el animal, el veterinario que la prescribe y, si sigue a una, la visita. La fecha es el día de emisión.',
+        'Escriba cada medicamento: elíjalo de sus materiales si lo tiene en existencias —así se rellenan el nombre y si es un antimicrobiano— o escriba uno que no tenga. Después la forma, la concentración, lo que se dispensa, la dosis, la frecuencia, la vía y durante cuántos días.',
+        'Marque Antimicrobiano cuando lo sea: la receta vale entonces cinco días en lugar de tres semanas, y la fecha se calcula sola — usted nunca la escribe.',
+        'Marque Añadir a la medicación en la línea que quiera tener también entre lo que el animal toma en casa. Se añade una sola vez, por muchas veces que guarde.',
+        'Guarde y pulse Imprimir la receta: una hoja con los datos de su clínica, el animal, el propietario, los medicamentos, la validez y una línea para firmar.',
+      ],
+      tips: [
+        'Para encontrar una sin pasar por el animal —una farmacia que llama con la hoja delante— escriba su código en el buscador de arriba: «Q014» la abre, y el nombre del animal también.',
+        'Rellene una vez la dirección de la clínica en Perfil, y el número de colegiado de cada veterinario en su propia ficha: así cada hoja los lleva. La página de impresión dice con claridad qué falta todavía.',
+        'El propietario lee la receta también en su propia página, y puede imprimirla desde allí.',
+        'Para un animal productor de alimentos la receta se emite en gov.gr; escriba aquí su código y conserve esta hoja como registro propio. VetPal no envía nada a esa plataforma: no admite programas.',
+        'Conserve las recetas cinco años. Eliminar un animal no las elimina: cada una sigue diciendo de qué animal era.',
+      ],
+      shots: [],
+    },
+    {
       id: 'files', title: 'Archivos e imágenes DICOM',
       intro: 'Análisis, cartas, fotos e imágenes se guardan con el paciente (y opcionalmente con una visita).',
       steps: [
@@ -1321,6 +1381,26 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         { name: 'patient-files', caption: 'Le terapie in corso all\'inizio della scheda, poi i file.' },
         { name: 'medication-new', caption: 'Una nuova terapia.' },
       ],
+    },
+    {
+      id: 'prescriptions', title: 'Ricette',
+      intro: 'La ricetta che il cliente porta in farmacia. Una ricetta scritta serve ogni volta che si fornisce un medicinale soggetto a prescrizione e non lo somministra lei sul posto; la legge stabilisce cosa deve riportare e quanto vale, e VetPal scrive quel foglio, lo data e lo conserva.',
+      steps: [
+        'Nella scheda del paziente, in Ricette, prema + Aggiungi. Le ricette non sono nel menu: come le visite e le terapie, appartengono a un animale e si scrivono e si leggono nella sua scheda.',
+        'Scelga l\'animale, il veterinario che la prescrive e, se segue una visita, la visita. La data è il giorno di emissione.',
+        'Scriva ogni medicinale: lo scelga dai suoi materiali se è in magazzino — così vengono compilati il nome e se è un antimicrobico — oppure scriva un medicinale che non tiene. Poi la forma, la concentrazione, quanto viene fornito, la dose, la frequenza, la via e per quanti giorni.',
+        'Spunti Antimicrobico quando lo è: la ricetta vale allora cinque giorni invece di tre settimane, e la data viene calcolata da sé — non la scrive mai.',
+        'Spunti Aggiungi alla terapia sulla riga che vuole avere anche fra ciò che l\'animale prende a casa. Viene aggiunta una volta sola, per quante volte salvi.',
+        'Salvi e prema Stampa la ricetta: un foglio con i dati del suo ambulatorio, l\'animale, il proprietario, i medicinali, la validità e una riga per la firma.',
+      ],
+      tips: [
+        'Per trovarne una senza passare dall\'animale — una farmacia che telefona con il foglio davanti — scriva il suo codice nella ricerca in alto: «Q014» la apre, e anche il nome dell\'animale.',
+        'Compili una volta l\'indirizzo dell\'ambulatorio in Profilo, e il numero di iscrizione di ogni veterinario nella sua scheda: così ogni foglio li riporta. La pagina di stampa dice chiaramente cosa manca ancora.',
+        'Il proprietario legge la ricetta anche nella sua pagina, e può stamparla da lì.',
+        'Per un animale destinato alla produzione di alimenti la ricetta è emessa su gov.gr; scriva qui il suo codice e conservi questo foglio come proprio archivio. VetPal non invia nulla a quella piattaforma: non ammette programmi.',
+        'Conservi le ricette cinque anni. Eliminare un animale non le elimina: ognuna continua a dire di quale animale era.',
+      ],
+      shots: [],
     },
     {
       id: 'files', title: 'File e immagini DICOM',

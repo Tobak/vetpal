@@ -31,6 +31,19 @@ export interface User {
   is_owner: boolean;
   /** The name of the clinic being worked in — the owner's own name, or whoever invited them. */
   clinic: string;
+  /**
+   * The practice's letterhead: where it is, how it is reached and its ΑΦΜ.
+   * The clinic's, like its name — so everyone working in it prints the same
+   * details — and what a printed prescription has to carry. Each is null
+   * until the owner has filled it in on their settings page.
+   */
+  practice: {
+    address: string | null;
+    town: string | null;
+    postal_code: string | null;
+    phone: string | null;
+    vat_number: string | null;
+  };
   /** Set while an administrator is viewing this account ("log in as"): who they are, so a banner can offer the way back. */
   impersonator?: { id: number; name: string };
 }
@@ -123,6 +136,17 @@ export class Auth {
   /** Name and email; a new email needs the current password. */
   async updateDetails(name: string): Promise<string> {
     const r = await this.api.put<{ user: User; message: string }>('user/details', { name });
+    this.user.set(r.user);
+    return r.message;
+  }
+
+  /**
+   * The practice's letterhead, which heads every prescription the clinic
+   * prints. The clinic's own details, so the server takes them only from the
+   * account the clinic belongs to.
+   */
+  async updatePractice(practice: User['practice']): Promise<string> {
+    const r = await this.api.put<{ user: User; message: string }>('user/practice', practice);
     this.user.set(r.user);
     return r.message;
   }
