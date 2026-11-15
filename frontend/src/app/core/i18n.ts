@@ -1,7 +1,4 @@
 import { Injectable, effect, signal } from '@angular/core';
-import { LANG_EL } from './lang-el';
-import { LANG_ES } from './lang-es';
-import { LANG_IT } from './lang-it';
 
 export type Lang = 'en' | 'el' | 'es' | 'it';
 
@@ -12,8 +9,38 @@ export const LANGS: { code: Lang; name: string }[] = [
   { code: 'el', name: 'Ελληνικά' },
 ];
 
-/** Translations per language; English is the source text itself. */
-const DICTIONARIES: Partial<Record<Lang, Record<string, string>>> = { el: LANG_EL, es: LANG_ES, it: LANG_IT };
+/**
+ * Translations per language, each fetched the first time that language is
+ * read — the three are a quarter of a megabyte between them and a reader uses
+ * one, or none at all in English, so importing all three put the Greek and the
+ * Italian in front of a Spanish clinic and the initial bundle past its budget.
+ * `main.ts` awaits this language's dictionary **before** the app is drawn, so
+ * t() stays synchronous and nothing is read in English first; one picked later
+ * (the switcher, the account's own after signing in) arrives through `loaded`.
+ */
+const DICTIONARIES: Partial<Record<Lang, Record<string, string>>> = {};
+
+/** Bumped as a dictionary arrives, and read by t(): what is on screen is then translated again. */
+const loaded = signal(0);
+
+/** Fetch a language's dictionary, once. English is the source text itself. */
+export async function loadDictionary(lang: Lang): Promise<void> {
+  if (lang === 'en' || DICTIONARIES[lang]) {
+    return;
+  }
+  try {
+    DICTIONARIES[lang] =
+      lang === 'el'
+        ? (await import('./lang-el')).LANG_EL
+        : lang === 'es'
+          ? (await import('./lang-es')).LANG_ES
+          : (await import('./lang-it')).LANG_IT;
+    loaded.update(n => n + 1);
+  } catch {
+    // the chunk didn't arrive (offline, or an index.html older than the
+    // deploy): t() answers with its English argument, so the app still reads
+  }
+}
 
 /**
  * UI translation. Strings are written in English in the code and passed
@@ -29,6 +56,7 @@ export class I18n {
     effect(() => {
       const lang = this.lang();
       document.documentElement.lang = lang;
+      void loadDictionary(lang); // a language picked during the visit brings its own
       try {
         localStorage.setItem('vetpal.lang', lang);
       } catch {
@@ -39,17 +67,20 @@ export class I18n {
 
   /** Translate; with args the string is a format with %s / %d, e.g. t('Record %s created.', id). */
   t(text: string, ...args: (string | number)[]): string {
+    loaded(); // so a dictionary that arrives mid-visit redraws what it was asked for
     const s = DICTIONARIES[this.lang()]?.[text] ?? text;
     return args.length ? format(s, args) : s;
   }
 
   /** A 'table:…' entry wins for names that read differently as a table (Species → Είδη / Especies). */
   tableName(label: string): string {
+    loaded();
     return DICTIONARIES[this.lang()]?.['table:' + label] ?? this.t(label);
   }
 }
 
-function initialLang(): Lang {
+/** The language this visit opens in: the last choice in this browser, else the browser's own. */
+export function initialLang(): Lang {
   try {
     const saved = localStorage.getItem('vetpal.lang');
     if (LANGS.some(l => l.code === saved)) {
