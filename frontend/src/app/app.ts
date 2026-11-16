@@ -4,6 +4,7 @@ import { filter } from 'rxjs';
 import { Auth, goToLogin } from './core/auth';
 import { Flash } from './core/flash';
 import { I18n, Lang } from './core/i18n';
+import { Installable } from './core/installable';
 import { Loading } from './core/loading';
 import { Meta } from './core/meta';
 import { PET_GOV_URL } from './core/pet-gov';
@@ -39,6 +40,7 @@ export class App {
   /** How many appointment requests are waiting: the badge on the menu item. */
   protected waiting = inject(RequestsWaiting);
   private scroll = inject(ScrollMemory);
+  private installable = inject(Installable);
   private router = inject(Router);
   protected readonly petGovUrl = PET_GOV_URL;
   protected menuOpen = signal(false);
@@ -166,6 +168,8 @@ export class App {
       this.openMenu.set('');
       this.url.set(e.urlAfterRedirects);
       this.bare.set(this.wantsNoChrome());
+      // Installable where the portal is read and nowhere else [226].
+      this.installable.forUrl(e.urlAfterRedirects);
     });
     this.router.events
       .pipe(filter(e => e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError))

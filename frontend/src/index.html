@@ -11,10 +11,13 @@
        its default on purpose: `black-translucent` draws white letters, and
        this app's default theme is **light**. -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <!-- Standalone from the home screen. The manifest's `display` is what modern
-       browsers read; these two are what older iOS and Android read. -->
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
+  <!-- Standalone from the home screen: the manifest's `display` is what modern
+       browsers read, and the two `…-capable` metas are what older iOS and
+       Android read. None of the three is here any more [226]: the clinic's app
+       is not a thing to install and the owners' portal is, and one index.html
+       serves both — so `core/installable.ts` puts them in the head while the
+       address is the portal's and takes them out again when it is not. The
+       title stays: it names a home-screen copy and offers nothing. -->
   <meta name="apple-mobile-web-app-title" content="VetPal">
   <!-- Versioned links: bump ?v= when the icons change (these files are copied as they are).
        The app's own CSS/JS get ?v=N automatically: npm run build → scripts/version-assets.mjs.
@@ -25,7 +28,6 @@
   <!-- So the owners' portal can be added to an iPhone's home screen, which is the
        only way iOS (16.4+) delivers a push notification at all — see core/push.ts.
        Relative start_url and scope, so the one file serves both layouts. -->
-  <link rel="manifest" href="manifest.webmanifest?v=1">
   <meta name="theme-color" content="#e8862a">
 </head>
 <body>

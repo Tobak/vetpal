@@ -24,6 +24,12 @@ import { PortalAuth } from './portal-auth';
  * refused to prompt without a gesture has asked nothing and is not counted
  * [217]. `sync` asks for nothing at all, ever.
  *
+ * In the **installed app** the rule is the other one [225]: there the answer
+ * is kept for the run and not in storage, so every opening of it asks again
+ * until the browser itself holds an answer — granted, or refused. An app put
+ * on a home screen to be told things, telling its reader nothing, is the one
+ * case where asking once and giving up is the wrong way round.
+ *
  * `state()` is what the card draws, and every honest case is one of its
  * values rather than a switch that does nothing:
  *
@@ -49,22 +55,34 @@ const WORKER = 'portal-sw.js';
 const ASKED = 'vetpal.push.asked';
 
 /**
- * And that the **installed app** has been asked once, which is a question of
- * its own [217]: adding the portal to a home screen is the plainest thing an
- * owner can do to say they want it, and on an iPhone it is the only thing
- * that makes a push possible at all. So an install earns the ask again,
- * whatever was answered in a browser tab before it.
+ * The **installed app** keeps no such answer at all [225], which is the other
+ * half of the same thought. Adding the portal to a home screen is the plainest
+ * thing an owner can do to say they want it, and on an iPhone it is the only
+ * thing that makes a push possible — so an app that is being told nothing is
+ * an app that is not doing its job, and it asks **every time it is opened**
+ * until the browser itself has an answer: granted, or refused. «Not now» holds
+ * for the run it was said in and no longer.
  *
- * On iOS it changes nothing by itself — a home-screen app has its own storage
- * and would not have read the tab's answer anyway — and on Android, where the
- * app and the tab share it, it is the whole of the difference.
+ * [217] gave the app a key of its own (`vetpal.push.asked.app`) so that
+ * installing earned the ask once more. Once, though, was the whole of it: on
+ * Android the app shares its storage with the browser, so a reader who had
+ * answered once was never asked again however many times they installed it,
+ * and on iOS the app's storage dies with the app, so the key could never do
+ * more there than this does. Keeping the answer in the run rather than in
+ * storage says the rule itself, and says it the same on both.
  */
-const ASKED_APP = 'vetpal.push.asked.app';
 
 @Injectable({ providedIn: 'root' })
 export class Push {
   private api = inject(Api);
   private auth = inject(PortalAuth);
+
+  /**
+   * That the reader has been asked since this page was opened. It is the whole
+   * of the installed app's memory of it [225]: a dialog answered «Not now» does
+   * not come back in the same run, and the next start asks again.
+   */
+  private askedThisRun = false;
 
   /** What the card draws; undefined until it has been worked out. */
   readonly state = signal<PushState | undefined>(undefined);
@@ -127,8 +145,9 @@ export class Push {
    * not ask and so has told the reader nothing, which is the one case the
    * portal puts the question itself (`portal/portal-shell.ts`, [224]).
    *
-   * Asked **once per browser, for every answer given**, and that is the whole
-   * of what makes this safe to do on a page load. A prompt is the kind of
+   * Asked **once per browser, for every answer given** — and, in the installed
+   * app, once per opening of it [225] — and that is the whole of what makes
+   * this safe to do on a page load. A prompt is the kind of
    * thing a reader dismisses by reflex, and in Chrome a dismissal sticks —
    * «denied» outlives the tab and only they can undo it in the browser's own
    * settings. Asking again after that would spend that one answer for
@@ -302,38 +321,41 @@ export class Push {
   }
 
   /**
-   * Whether this browser has been asked before. Kept here and not on the
-   * account, like the theme: a permission belongs to the browser it was given
-   * in, and the same owner on their phone and on the surgery's computer is
-   * two devices with two answers.
+   * Whether this browser has been asked before. Kept beside the theme and not
+   * on the account: a permission belongs to the browser it was given in, and
+   * the same owner on their phone and on the surgery's computer is two devices
+   * with two answers.
    *
    * A browser that will not keep it (private mode, site data blocked) answers
    * «not asked» every time, and the ask is then once per visit rather than
    * once ever — which is the right way for this to fail, since the reader can
    * still dismiss it and nothing is stored about them anywhere.
    *
-   * The installed app keeps its own answer (`ASKED_APP`), so installing the
-   * portal asks once more [217].
+   * **The installed app is that case on purpose** [225]: it keeps the answer
+   * for the run and nowhere else, so every start of it asks again until the
+   * browser has a real answer to give (see `ASKED`'s companion note above).
    */
   private asked(): boolean {
+    if (installed()) {
+      return this.askedThisRun;
+    }
     try {
-      return localStorage.getItem(this.answerKey()) === '1';
+      return localStorage.getItem(ASKED) === '1';
     } catch {
       return false;
     }
   }
 
   private remember(): void {
+    this.askedThisRun = true;
+    if (installed()) {
+      return;
+    }
     try {
-      localStorage.setItem(this.answerKey(), '1');
+      localStorage.setItem(ASKED, '1');
     } catch {
       // Nothing to do: see asked().
     }
-  }
-
-  /** Which of the two answers this is — the app's own, or the browser's. */
-  private answerKey(): string {
-    return installed() ? ASKED_APP : ASKED;
   }
 
   /** How many devices in all; a failure here is no reason to say anything. */

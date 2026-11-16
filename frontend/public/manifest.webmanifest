@@ -1,7 +1,7 @@
 {
   "name": "VetPal",
   "short_name": "VetPal",
-  "start_url": "./",
+  "start_url": "portal",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

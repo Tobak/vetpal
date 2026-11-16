@@ -165,9 +165,10 @@ export class PortalShell {
     // find in the settings. Once per answer given, and where the browser will
     // not prompt from a page load (Safari, Firefox) it is the bar below
     // instead, whose button is the gesture they want — so in the installed
-    // app on an iPhone, where nothing else can prompt, the bar is there on
-    // every start until it has been answered [217]. Installing is itself an
-    // occasion to ask: the app keeps its own answer, apart from the tab's.
+    // app on an iPhone, where nothing else can prompt, the question is put on
+    // every start until the browser itself has an answer [217][225] — an app
+    // installed to be told things and telling its reader nothing is the one
+    // case where asking once and giving up is the wrong way round.
     // Best effort, as the language below is.
     this.push.sync()
       .then(() => this.push.askOnFirstVisit())
