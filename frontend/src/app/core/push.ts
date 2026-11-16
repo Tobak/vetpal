@@ -10,15 +10,19 @@ import { PortalAuth } from './portal-auth';
  * browser's leave — a service worker to receive it with every tab shut
  * (public/portal-sw.js), the reader's own permission, and a subscription
  * registered with the browser maker's push service — and this is where the
- * three are asked for, in that order and **only from a click**. Nothing here
- * runs by itself except `sync`, which asks for nothing.
+ * three are asked for, in that order.
  *
- * The one rule that matters: `enable()` is called from the switch on the
- * settings page and nowhere else. A permission prompt that appears because a
- * page loaded is the thing every reader has learned to dismiss, and a
- * dismissal in Chrome is close to permanent — «denied» survives the tab, and
- * an owner who has never heard of the feature would have refused it for good
- * before reading what it was.
+ * The rule that matters is **when** they are asked for. Until [204] it was
+ * from the switch on the settings page and nowhere else, because a permission
+ * prompt that appears because a page loaded is the thing every reader has
+ * learned to dismiss and a dismissal in Chrome is close to permanent — but an
+ * owner who never opens the settings page was then never told anything at
+ * all, which is most of them. So `askOnFirstVisit` asks for them, and what
+ * keeps that honest is counting **answers** and not page loads: a browser
+ * that has shown the reader a prompt, or had one of our two buttons pressed,
+ * is never asked again by itself (`settle`, `localStorage`), while one that
+ * refused to prompt without a gesture has asked nothing and is not counted
+ * [217]. `sync` asks for nothing at all, ever.
  *
  * `state()` is what the card draws, and every honest case is one of its
  * values rather than a switch that does nothing:
@@ -43,6 +47,19 @@ const WORKER = 'portal-sw.js';
  * not about the account.
  */
 const ASKED = 'vetpal.push.asked';
+
+/**
+ * And that the **installed app** has been asked once, which is a question of
+ * its own [217]: adding the portal to a home screen is the plainest thing an
+ * owner can do to say they want it, and on an iPhone it is the only thing
+ * that makes a push possible at all. So an install earns the ask again,
+ * whatever was answered in a browser tab before it.
+ *
+ * On iOS it changes nothing by itself — a home-screen app has its own storage
+ * and would not have read the tab's answer anyway — and on Android, where the
+ * app and the tab share it, it is the whole of the difference.
+ */
+const ASKED_APP = 'vetpal.push.asked.app';
 
 @Injectable({ providedIn: 'root' })
 export class Push {
@@ -102,12 +119,12 @@ export class Push {
    * being told is what happens by default rather than something to go and
    * find in the settings [204].
    *
-   * Asked **once per browser, whatever comes of it**, and that is the whole
+   * Asked **once per browser, for every answer given**, and that is the whole
    * of what makes this safe to do on a page load. A prompt is the kind of
    * thing a reader dismisses by reflex, and in Chrome a dismissal sticks —
    * «denied» outlives the tab and only they can undo it in the browser's own
-   * settings. Asking again on the next page load would spend that one answer
-   * for nothing. The switch on the settings page stays the way back in.
+   * settings. Asking again after that would spend that one answer for
+   * nothing. The switch on the settings page stays the way back in.
    *
    * Two browsers will not prompt from a page load at all: Safari (and so
    * every browser on an iPhone) and Firefox both require a **user gesture**,
@@ -115,25 +132,38 @@ export class Push {
    * on — it is most of the owners — so the ask is drawn in the page instead
    * (`offer`), and its button is the gesture. Chrome needs no such thing and
    * gets the browser's own prompt directly.
+   *
+   * What is spent is an **answer** and not a page load [217]. A browser that
+   * prompted has had its one go, dismissal included, and `settle` is where
+   * that is written down. A browser that **threw** asked the reader nothing —
+   * Safari, and so the installed app on an iPhone, which is where this
+   * feature is read — so nothing is spent and the bar is drawn again on the
+   * next start, until it is answered by either of its two buttons. That is
+   * the difference between a reader who said no and an app that was opened,
+   * had a line at the top of it, and was closed again.
    */
   async askOnFirstVisit(): Promise<void> {
     if (this.asked() || this.state() !== 'off') {
       return;
     }
-    this.remember();
     try {
       // Granted, and the device is subscribed by the same call: on by default.
       if (await this.enable() === 'off' && !this.refused()) {
-        // Nothing was asked — the browser wanted a gesture, so we ask for one.
+        // The prompt was shown and waved away (Chrome), or the browser would
+        // not show it without a gesture and said nothing (Firefox). Either
+        // way the bar is the ask now.
         this.offer.set(true);
       }
     } catch {
+      // It refused to prompt at all and threw: the reader has not been asked,
+      // and `settle` was never reached, so this browser's ask is still unspent.
       this.offer.set(true);
     }
   }
 
-  /** «Not now»: the ask goes, and does not come back by itself. */
+  /** «Not now»: an answer, so the ask goes and does not come back by itself. */
   dismissOffer(): void {
+    this.remember();
     this.offer.set(false);
   }
 
@@ -232,6 +262,10 @@ export class Push {
     this.state.set(state);
     // Whatever came of it, the ask in the page has had its answer.
     this.offer.set(false);
+    // And so has this browser: everything that reaches here has either shown
+    // the reader a prompt or been pressed by them, which is the one thing
+    // `askOnFirstVisit` will not do a second time by itself [217].
+    this.remember();
     await this.count();
 
     return state;
@@ -247,10 +281,13 @@ export class Push {
    * «not asked» every time, and the ask is then once per visit rather than
    * once ever — which is the right way for this to fail, since the reader can
    * still dismiss it and nothing is stored about them anywhere.
+   *
+   * The installed app keeps its own answer (`ASKED_APP`), so installing the
+   * portal asks once more [217].
    */
   private asked(): boolean {
     try {
-      return localStorage.getItem(ASKED) === '1';
+      return localStorage.getItem(this.answerKey()) === '1';
     } catch {
       return false;
     }
@@ -258,10 +295,15 @@ export class Push {
 
   private remember(): void {
     try {
-      localStorage.setItem(ASKED, '1');
+      localStorage.setItem(this.answerKey(), '1');
     } catch {
       // Nothing to do: see asked().
     }
+  }
+
+  /** Which of the two answers this is — the app's own, or the browser's. */
+  private answerKey(): string {
+    return installed() ? ASKED_APP : ASKED;
   }
 
   /** How many devices in all; a failure here is no reason to say anything. */

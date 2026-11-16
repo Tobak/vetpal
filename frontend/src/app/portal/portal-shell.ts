@@ -77,7 +77,9 @@ import { Icon } from '../shared/icons';
       <!-- The first-visit ask, on the browsers that will not prompt from a page
            load (Safari, and so every browser on an iPhone; Firefox). The button
            is the user gesture those two want — core/push.ts says why. It is
-           shown once per browser and never after an answer. -->
+           never shown after an answer, and until one is given it is drawn on
+           every start, because a line at the top of an app that was opened
+           and closed again asked the reader nothing [217]. -->
       @if (push.offer()) {
         <div class="flash flash-ask" role="status">
           <span>{{ i18n.t('Shall we let you know here when your clinic books, moves or cancels an appointment?') }}</span>
@@ -153,9 +155,12 @@ export class PortalShell {
     // the subscription sent again so the server's row matches it. Then, the
     // **first time** this browser opens the portal, the ask itself [204]:
     // being told is what happens by default, rather than something to go and
-    // find in the settings. Once per browser whatever comes of it, and where
-    // the browser will not prompt from a page load (Safari, Firefox) it is
-    // the bar below instead, whose button is the gesture they want.
+    // find in the settings. Once per answer given, and where the browser will
+    // not prompt from a page load (Safari, Firefox) it is the bar below
+    // instead, whose button is the gesture they want — so in the installed
+    // app on an iPhone, where nothing else can prompt, the bar is there on
+    // every start until it has been answered [217]. Installing is itself an
+    // occasion to ask: the app keeps its own answer, apart from the tab's.
     // Best effort, as the language below is.
     this.push.sync()
       .then(() => this.push.askOnFirstVisit())
