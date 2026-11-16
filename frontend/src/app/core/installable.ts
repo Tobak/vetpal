@@ -1,8 +1,13 @@
 import { Injectable } from '@angular/core';
 import { portalHost } from './portal-host';
 
-/** Beside index.html, which is where the link in it used to point. */
-const MANIFEST = 'manifest.webmanifest?v=1';
+/**
+ * Beside index.html, which is where the link in it used to point. The `?v=`
+ * is bumped whenever the file itself changes — it is copied as it is and a
+ * browser holds on to an installed app's manifest — which [227] did, the
+ * `theme_color` being the brand's own orange and that having moved.
+ */
+const MANIFEST = 'manifest.webmanifest?v=2';
 
 /**
  * The two that make a copy on a home screen run as an **app** rather than open

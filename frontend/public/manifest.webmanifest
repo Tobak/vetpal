@@ -6,7 +6,7 @@
   "display": "standalone",
   "orientation": "any",
   "background_color": "#ffffff",
-  "theme_color": "#e8862a",
+  "theme_color": "#e67e22",
   "related_applications": [
     { "platform": "webapp", "url": "manifest.webmanifest" },
     { "platform": "webapp", "url": "https://portal.vetpal.net/manifest.webmanifest" },

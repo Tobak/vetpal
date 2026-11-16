@@ -80,10 +80,15 @@ const M = { top: 84, right: 40, bottom: 56, left: 72 };
  * page — a photograph is not re-coloured by a dark screen either, and a dark
  * chart would reach the printer as a black rectangle. The lightbox shows it
  * on its own card in both themes.
+ *
+ * They are the **light** theme's own values written out, though, so they are
+ * re-chosen whenever it is [227] — a picture of a clinic's record printed in
+ * last year's greys beside a page in this year's is the one way this can go
+ * wrong.
  */
 const C = {
-  surface: '#ffffff', text: '#1d2330', muted: '#6b7385', grid: '#e2e5eb',
-  line: '#138a72', // the app's teal, saturated enough for a data mark (checked for contrast on white)
+  surface: '#ffffff', text: '#0f172a', muted: '#64748b', grid: '#e2e8f0',
+  line: '#1e6b52', // the app's teal, dark enough for a data mark on white (6.4:1)
 };
 const FONT = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 

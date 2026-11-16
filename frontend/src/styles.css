@@ -45,15 +45,19 @@
 :root {
   color-scheme: light;
   /* ── Surfaces, lines and text ───────────────────────────────────────── */
-  --bg: #f6f7f9; --fg: #1d2330; --muted: #6b7385; --line: #e2e5eb;
+  /* The greys are **one** ramp [227]: the canvas, the divider, the three
+     strengths of type and the two faint ones are steps of the same slate the
+     design system names, so a rule, a stripe and a timestamp are one grey at
+     different strengths rather than four near-misses of each other. */
+  --bg: #f8fafc; --fg: #0f172a; --muted: #64748b; --line: #e2e8f0;
   --card: #fff;
-  --sunken: #fafbfc;        /* a column title, a table foot: a shade under the card */
-  --row-odd: #f1f3f6; --row-even: #fff;
-  --grid: #c7cdd8;          /* the dotted rule between cells */
+  --sunken: #f8fafc;        /* a column title, a table foot: a shade under the card */
+  --row-odd: #f1f5f9; --row-even: #fff;
+  --grid: #cbd5e1;          /* the dotted rule between cells */
   --on-accent: #fff;        /* letters on any filled brand surface */
-  --faint: #b5bac5;         /* a day outside the month */
-  --fainter: #c9cdd5;       /* …and one that cannot be chosen at all */
-  --arrow: #c3c8d2;         /* a sort arrow at rest */
+  --faint: #94a3b8;         /* a day outside the month */
+  --fainter: #cbd5e1;       /* …and one that cannot be chosen at all */
+  --arrow: #cbd5e1;         /* a sort arrow at rest */
   /* A list's own links, and the counter beside the «Σχετικά» ones. Tokens of
      their own because the dark theme takes them out of the teal: a table is
      read as one column of type and a teal line through a page of warm letters
@@ -70,40 +74,50 @@
   --stat-ink: var(--accent-mid);
 
   /* ── Brand ──────────────────────────────────────────────────────────── */
-  --accent: #2f7d6d; --accent-soft: #e7f0f0;
-  --accent-hover: #286b5d; --accent-hover-line: #265f53;
-  --accent-strong: #24604f; /* pressed */
-  --accent-mid: #3d9381;    /* a figure on a grey card: softer than the accent */
-  --accent-line: #8fc0b5;   /* a focused field's edge */
+  /* The teal-forest of the design system [227], a step deeper than the teal
+     it replaces (6.4:1 on a card against 5.0:1), with its own pressed and
+     hovered shades and the sage it tints a surface with. */
+  --accent: #1e6b52; --accent-soft: #e8f3ef;
+  --accent-hover: #15543f; --accent-hover-line: #15543f;
+  --accent-strong: #0f3f2f; /* pressed */
+  --accent-mid: #2d8468;    /* a figure on a grey card: softer than the accent */
+  /* A focused field's edge, which is now the brand itself [227] and no
+     longer a paler cousin of it: the ring below is the glow, and the line is
+     what somebody who cannot make out a .15 glow is left with. */
+  --accent-line: #1e6b52;
   /* The mark's own orange: a second *brand* colour and never a state, so it
      may stand on a brand surface and on money going out, nowhere else. */
-  --brand-orange: #e8862a; --orange-deep: #b8651a;
+  --brand-orange: #e67e22; --orange-deep: #d35400;
 
   /* ── Meaning: wrong, worth watching, well ───────────────────────────── */
-  --danger: #c0392b; --danger-soft: #fdecea; --danger-face: #fdf3f2; --danger-line: #f6d5d1;
-  --warn: #c27c0e; --warn-soft: #fdf6e8; --warn-deep: #9a6208;
-  --warn-text: #8a5200; --warn-mark: #b26a00;
-  --ok: #138a72; --ok-soft: #e8f6ef;
-  --info-soft: #e7f0fd; --info-line: #3b6fd8;
+  /* The design system's four clinical states [227]. «Well» is an emerald
+     now and no longer a teal a shade off the brand's: a colour means a
+     state here, and the one state that must never be read as «ours» was
+     the one wearing the house colour. */
+  --danger: #dc2626; --danger-soft: #fee2e2; --danger-face: #fef2f2; --danger-line: #fecaca;
+  --warn: #d97706; --warn-soft: #fffbeb; --warn-deep: #b45309;
+  --warn-text: #92400e; --warn-mark: #d97706;
+  --ok: #16a34a; --ok-soft: #f0fdf4;
+  --info-soft: #f0f9ff; --info-line: #0284c7;
 
   /* ── Option pills: a tint per state, pale enough for both row stripes ─ */
-  --tint-ok: #e8f6ef; --tint-info: #e7f0fd; --tint-bad: #fdecea;
-  --tint-partly: #fbefd9; --tint-neutral: #e6e9ee;
-  --tint-male: #e8ecfa; --tint-female: #fce8f1;
+  --tint-ok: #dcfce7; --tint-info: #e0f2fe; --tint-bad: #fee2e2;
+  --tint-partly: #fef3c7; --tint-neutral: #e2e8f0;
+  --tint-male: #e7edfb; --tint-female: #fce7f3;
   /* Today's column on the calendar. Fainter than every other tint here
      because it washes a full column top to bottom, where the rest colour a
      pill or a card; the day's own headline keeps --accent-soft. */
-  --today-tint: #f7fbfb;
+  --today-tint: #f4faf7;
 
   /* ── The dashboard's counter cards and their worn emblems ───────────── */
-  --stat-bg: #edeff3; --stat-bg-hover: #dfe4ec; --stat-line-hover: #b9d7d0;
-  --emblem-a: #b4bcc8; --emblem-b: #fbfcfd; --emblem-c: #d5dae2;
+  --stat-bg: #f1f5f9; --stat-bg-hover: #e2e8f0; --stat-line-hover: #d1e7dd;
+  --emblem-a: #b8c3d1; --emblem-b: #fbfdff; --emblem-c: #dbe3ec;
 
   /* ── Standing bars: a state, not an error ───────────────────────────── */
-  --bar-stopped: #8a4b00; --bar-leaving: #a66a1f;
-  --flash-ok-bg: #c4e5d2; --flash-ok-line: #156037; --flash-ok-fg: #0d4022;
-  --flash-bad-bg: #f8d2cd; --flash-bad-line: #a32e22; --flash-bad-fg: #7a1a12;
-  --flash-warn-bg: #ffe9b8; --flash-warn-line: #8f6409; --flash-warn-fg: #5c3d00;
+  --bar-stopped: #92400e; --bar-leaving: #b45309;
+  --flash-ok-bg: #bbf7d0; --flash-ok-line: #15803d; --flash-ok-fg: #14532d;
+  --flash-bad-bg: #fecaca; --flash-bad-line: #b91c1c; --flash-bad-fg: #7f1d1d;
+  --flash-warn-bg: #fde68a; --flash-warn-line: #b45309; --flash-warn-fg: #78350f;
 
   /* ── The three worlds (SKILLS §4) ───────────────────────────────────── */
   --group-stock: #3f5a8f; --group-accounting: #6b4a86;
@@ -153,34 +167,39 @@
      the hex above would reach every link of **ours** and none of its own.
      Keep them in step with the two hexes; nothing else may use them. */
   --d-list-link-rgb: 230, 198, 103; --d-list-link-hover-rgb: 243, 217, 139;
-  --d-on-accent: #0f211d;
+  --d-on-accent: #002116;
 
-  --d-accent: #4fb09b; --d-accent-soft: #1d3b35;
-  --d-accent-hover: #5cc0aa; --d-accent-hover-line: #6ccbb6;
-  --d-accent-strong: #6ccbb6; --d-accent-mid: #5cc0aa; --d-accent-line: #4fb09b;
-  --d-brand-orange: #f0a055; --d-orange-deep: #e59a52;
+  /* The design system's own light-on-dark teal [227] — it names one, which
+     is the whole reason the dark theme moves with the light: the mint a
+     filled brand surface takes in the dark is the same family as the
+     teal-forest it is in the day, a shade chosen against near-black rather
+     than the day's colour turned up. */
+  --d-accent: #8cd5b7; --d-accent-soft: #163b30;
+  --d-accent-hover: #a7f2d2; --d-accent-hover-line: #a7f2d2;
+  --d-accent-strong: #a7f2d2; --d-accent-mid: #8cd5b7; --d-accent-line: #8cd5b7;
+  --d-brand-orange: #ffb783; --d-orange-deep: #fc8f34;
 
-  --d-danger: #f0766a; --d-danger-soft: #3a211f; --d-danger-face: #2e1c1a; --d-danger-line: #5a3330;
-  --d-warn: #e0a33c; --d-warn-soft: #332a18; --d-warn-deep: #e8b457;
-  --d-warn-text: #e0a33c; --d-warn-mark: #e0a33c;
-  --d-ok: #3fb79b; --d-ok-soft: #17322c;
-  --d-info-soft: #1b2a40; --d-info-line: #6b9aec;
+  --d-danger: #f87171; --d-danger-soft: #3b1d1d; --d-danger-face: #2c1818; --d-danger-line: #5b2a2a;
+  --d-warn: #fbbf24; --d-warn-soft: #37280f; --d-warn-deep: #fcd34d;
+  --d-warn-text: #fbbf24; --d-warn-mark: #fbbf24;
+  --d-ok: #4ade80; --d-ok-soft: #14321f;
+  --d-info-soft: #0d2a3d; --d-info-line: #38bdf8;
 
-  --d-tint-ok: #1b3a33; --d-tint-info: #1c2c42; --d-tint-bad: #3d2321;
-  --d-tint-partly: #3a2f18; --d-tint-neutral: #2c323a;
+  --d-tint-ok: #14321f; --d-tint-info: #0e2a3a; --d-tint-bad: #3b1d1d;
+  --d-tint-partly: #3a2c10; --d-tint-neutral: #2c323a;
   --d-tint-male: #242b45; --d-tint-female: #3d2334;
   --d-today-tint: #1a2328;
 
-  --d-stat-bg: #22262d; --d-stat-bg-hover: #2a2f38; --d-stat-line-hover: #3a6b60;
+  --d-stat-bg: #22262d; --d-stat-bg-hover: #2a2f38; --d-stat-line-hover: #3f7d62;
   /* The emblem is pressed **into** the card either way, so the hollow's
      shadow goes darker than the card and the lit edge lighter — which is
      the opposite pair of greys to the light theme's. */
   --d-emblem-a: #10141a; --d-emblem-b: #343b45; --d-emblem-c: #282d35;
 
-  --d-bar-stopped: #7a4300; --d-bar-leaving: #935c1a;
-  --d-flash-ok-bg: #1b3f2a; --d-flash-ok-line: #4caf7a; --d-flash-ok-fg: #a8e6c1;
-  --d-flash-bad-bg: #43201c; --d-flash-bad-line: #e0695c; --d-flash-bad-fg: #f8bfb8;
-  --d-flash-warn-bg: #3d2f12; --d-flash-warn-line: #d9a53a; --d-flash-warn-fg: #f3d396;
+  --d-bar-stopped: #78350f; --d-bar-leaving: #92400e;
+  --d-flash-ok-bg: #16341f; --d-flash-ok-line: #4ade80; --d-flash-ok-fg: #bbf7d0;
+  --d-flash-bad-bg: #431d1d; --d-flash-bad-line: #f87171; --d-flash-bad-fg: #fecaca;
+  --d-flash-warn-bg: #3d2f12; --d-flash-warn-line: #fbbf24; --d-flash-warn-fg: #fde68a;
 
   --d-group-stock: #7e9ad6; --d-group-accounting: #b08fd0;
   --d-pay-bg: #101216; --d-pay-mark: #aab3c4;
@@ -190,21 +209,27 @@
   --d-shadow-1: 0 2px 8px rgba(0, 0, 0, .45);
   --d-shadow-2: 0 6px 18px rgba(0, 0, 0, .55);
   --d-shadow-3: 0 18px 48px rgba(0, 0, 0, .65);
-  --d-ring: 0 0 0 .2rem rgba(79, 176, 155, .35);
-  --d-ring-danger: 0 0 0 .2rem rgba(240, 118, 106, .35);
+  --d-ring: 0 0 0 3px rgba(140, 213, 183, .3);
+  --d-ring-danger: 0 0 0 3px rgba(248, 113, 113, .3);
   --d-veil: rgba(0, 0, 0, .6); --d-veil-dark: rgba(0, 0, 0, .75);
   --d-glass: rgba(28, 32, 38, .92); --d-glass-dim: rgba(28, 32, 38, .8);
 
 
   /* ── Shape, depth and focus ─────────────────────────────────────────── */
   --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px; --r-pill: 999px;
-  --shadow-1: 0 2px 8px rgba(29, 35, 48, .07);
-  --shadow-2: 0 6px 18px rgba(29, 35, 48, .1);
-  --shadow-3: 0 18px 48px rgba(29, 35, 48, .28);
-  --ring: 0 0 0 .2rem rgba(47, 125, 109, .2);
-  --ring-danger: 0 0 0 .2rem rgba(192, 57, 43, .2);
-  --veil: rgba(29, 35, 48, .45);      /* the dimmed page under a dialog */
-  --veil-dark: rgba(29, 35, 48, .7);  /* …and under the picture viewer */
+  /* Two shadows and not one blur [227]: a close, nearly opaque one for the
+     edge and a wider, fainter one for the fall, which is how a card lifts a
+     millimetre off the page instead of floating a centimetre over it — the
+     design system asks for no heavy shadow anywhere, a page of diagnostics
+     being noisy enough. The third is for what is drawn **over** a page and
+     has a veil under it to do most of the separating. */
+  --shadow-1: 0 1px 3px rgba(15, 23, 42, .06), 0 1px 2px -1px rgba(15, 23, 42, .04);
+  --shadow-2: 0 4px 6px -1px rgba(15, 23, 42, .07), 0 2px 4px -2px rgba(15, 23, 42, .05);
+  --shadow-3: 0 20px 25px -5px rgba(15, 23, 42, .14), 0 8px 10px -6px rgba(15, 23, 42, .08);
+  --ring: 0 0 0 3px rgba(30, 107, 82, .15);
+  --ring-danger: 0 0 0 3px rgba(220, 38, 38, .15);
+  --veil: rgba(15, 23, 42, .35);      /* the dimmed page under a dialog */
+  --veil-dark: rgba(15, 23, 42, .7);  /* …and under the picture viewer */
   --glass: rgba(255, 255, 255, .92);  /* a round button over an image */
   --glass-dim: rgba(255, 255, 255, .75);
 
@@ -217,14 +242,24 @@
 
   /* Brand colour for Bootstrap components */
   --bs-body-font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --bs-primary: var(--accent); --bs-primary-rgb: 47, 125, 109;
+  /* Bootstrap keeps a radius scale of its own, and until [227] nothing
+     pointed it at the app's: a button, a field, a select and a dropdown drew
+     Bootstrap's .375rem while every box the app draws itself used one of the
+     five above, which is the same drift the «no literal below :root» rule
+     exists to stop — only a corner rather than a colour. The design system
+     asks for one base geometry for the things a clinic types into and
+     presses (8px, --r-md), and this is where the app's controls take it. */
+  --bs-border-radius: var(--r-md); --bs-border-radius-sm: var(--r-sm);
+  --bs-border-radius-lg: var(--r-lg); --bs-border-radius-xl: var(--r-xl);
+  --bs-border-radius-xxl: var(--r-xl); --bs-border-radius-pill: var(--r-pill);
+  --bs-primary: var(--accent); --bs-primary-rgb: 30, 107, 82;
   /* Every plain link in the app is Bootstrap's, and Bootstrap's is this:
      the brand teal on paper and on a light screen, the letters' gold in the
      dark (where the two -rgb lines below are overridden), so a link reads as
      one of the words around it rather than as the one cold thing on a warm
      page — the dashboard's «Materials →», a card's links, the portal's. */
-  --bs-link-color: var(--list-link); --bs-link-color-rgb: 47, 125, 109;
-  --bs-link-hover-color: var(--list-link-hover); --bs-link-hover-color-rgb: 36, 96, 79;
+  --bs-link-color: var(--list-link); --bs-link-color-rgb: 30, 107, 82;
+  --bs-link-hover-color: var(--list-link-hover); --bs-link-hover-color-rgb: 15, 84, 63;
   --bs-body-bg: var(--bg);
 }
 
@@ -302,7 +337,7 @@
     --fg: #000; --muted: #333; --line: #999; --grid: #999;
     --list-link: var(--accent); --list-link-hover: var(--accent); --list-count-bg: var(--accent-soft);
     --nav-ink: var(--muted); --nav-ink-hover: var(--accent); --stat-ink: var(--accent-mid);
-    --bs-link-color-rgb: 47, 125, 109; --bs-link-hover-color-rgb: 36, 96, 79;
+    --bs-link-color-rgb: 30, 107, 82; --bs-link-hover-color-rgb: 15, 84, 63;
     --shadow-1: none; --shadow-2: none; --shadow-3: none;
   }
 }
