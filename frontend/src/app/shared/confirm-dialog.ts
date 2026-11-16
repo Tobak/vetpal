@@ -75,7 +75,13 @@ export class ConfirmDialog {
       const cancel = this.cancel();
       if (open && cancel) {
         this.returnFocus ??= document.activeElement as HTMLElement | null;
-        cancel.nativeElement.focus();
+        // Nothing is scrolled to reach it [221]: the card is centred on the
+        // screen and already whole, so the only thing a browser could do to
+        // "reveal" the button is move something that was in the right place —
+        // the page under the backdrop, or a tall card past its own question to
+        // the buttons at its foot. Tab is left alone: a box below the fold is
+        // reached by scrolling to it, which is what the trap below is for.
+        cancel.nativeElement.focus({ preventScroll: true });
       } else if (!open && this.returnFocus) {
         this.returnFocus.focus?.();
         this.returnFocus = null;

@@ -157,7 +157,10 @@ export class QuickAppointment {
       if (cancel && !this.returnFocus) {
         this.returnFocus = document.activeElement as HTMLElement | null;
         // The pet is the question; everything else has an answer already.
-        document.getElementById('quick-patient')?.focus();
+        // Nothing is scrolled to put the cursor in it [221]: the dialog is
+        // centred, and on a phone the one thing a browser would move is the
+        // page under the backdrop.
+        document.getElementById('quick-patient')?.focus({ preventScroll: true });
       }
     });
   }

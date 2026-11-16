@@ -51,7 +51,9 @@ export class Lightbox {
       const close = this.closeButton();
       if (open && close) {
         this.returnFocus ??= document.activeElement as HTMLElement | null;
-        close.nativeElement.focus();
+        // Centred over the page and nothing to scroll to [221], as the
+        // confirmation dialog's own opening focus is.
+        close.nativeElement.focus({ preventScroll: true });
       } else if (!open && this.returnFocus) {
         this.returnFocus.focus?.();
         this.returnFocus = null;

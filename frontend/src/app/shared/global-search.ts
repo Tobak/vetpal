@@ -109,8 +109,9 @@ export class GlobalSearch {
     this.text.set('');
     this.hits.set([]);
     this.active.set(0);
-    // After the panel is in the page.
-    setTimeout(() => this.box()?.nativeElement.focus());
+    // After the panel is in the page, and without moving it [221]: the panel
+    // is over the page and the page under it stays where the reader left it.
+    setTimeout(() => this.box()?.nativeElement.focus({ preventScroll: true }));
   }
 
   protected close(): void {

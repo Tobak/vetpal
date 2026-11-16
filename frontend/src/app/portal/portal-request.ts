@@ -179,8 +179,11 @@ export class PortalRequestDialog {
       const cancel = this.cancel();
       if (cancel && !this.returnFocus) {
         this.returnFocus = document.activeElement as HTMLElement | null;
-        // The day is the question; everything else has an answer already.
-        document.getElementById('ask-day')?.focus();
+        // The day is the question; everything else has an answer already —
+        // and nothing is scrolled to reach it [221], the dialog being centred
+        // and taller than a phone, so a browser revealing the box would have
+        // scrolled the card past its own title.
+        document.getElementById('ask-day')?.focus({ preventScroll: true });
       }
     });
   }

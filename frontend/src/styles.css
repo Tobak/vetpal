@@ -452,7 +452,9 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 .search-open { display: inline-flex; align-items: center; padding: .2rem .45rem; }
 .search-backdrop { align-items: flex-start; padding-top: 4.5rem; }
 .search-palette { width: min(34rem, 100%); padding: .75rem; border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow-3); }
-.search-hits { list-style: none; margin: .5rem 0 0; padding: 0; max-height: min(60vh, 24rem); overflow-y: auto; }
+/* `svh` and not `vh` [221]: how much of the screen the answers may take is a
+   screenful measure, and `vh` is the screen the phone's bars are hidden on. */
+.search-hits { list-style: none; margin: .5rem 0 0; padding: 0; max-height: min(60svh, 24rem); overflow-y: auto; overscroll-behavior: contain; }
 .search-hit { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; padding: .45rem .6rem; border-radius: var(--r-md); color: var(--fg); }
 /* The one the arrow keys are on reads like a hovered one: there is only ever one of either. */
 .search-hit:hover, .search-hit:focus-visible, .search-hit.active { background: var(--accent-soft); }
@@ -484,7 +486,19 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
    centred backdrop that cannot be scrolled to reach them [220]. The portal's
    «Ζητήστε ραντεβού», with two dates, seven radio buttons and a reason, is
    taller than a phone the moment the keyboard is up. */
-.dialog { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .25rem 1rem; width: min(30rem, 100%); max-height: 100%; overflow-y: auto; padding: 1.4rem 1.5rem 1.2rem; border-radius: var(--r-xl); background: var(--card); color: var(--fg); box-shadow: var(--shadow-3); }
+/* And it grows **downwards and never sideways** [221]: `overflow-y: auto` alone
+   left `overflow-x` computing to `auto` as well, so a card holding one long
+   unbroken word — a file's name in a delete question, an owner's address
+   beside a tick box, a lot number in a refusal — was given a horizontal
+   scrollbar of its own instead (357px of content in a 286px card on a 320px
+   screen). `clip` on that axis and `overflow-wrap: anywhere` inherited by
+   everything in it are the pair: the word breaks, the card takes another line
+   for it, and there is nothing left to scroll to. The same `overflow-wrap` the
+   flash bar took in [218], for the same reason and in one declaration rather
+   than one per part, so a part added later is covered by being inside it.
+   `overscroll-behavior: contain` keeps a drag that reaches the end of a tall
+   dialog from going on to scroll the page underneath it. */
+.dialog { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .25rem 1rem; width: min(30rem, 100%); max-height: 100%; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; overflow-wrap: anywhere; padding: 1.4rem 1.5rem 1.2rem; border-radius: var(--r-xl); background: var(--card); color: var(--fg); box-shadow: var(--shadow-3); }
 /* A phone gives the card every pixel it can [220]: 1rem of padding instead of
    1.5, and **one column** — the round mark goes above the title instead of
    beside it, which hands the words the 2.6rem of mark and the 1rem of gap as
@@ -496,7 +510,7 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 .dialog-icon { display: flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
 .dialog-icon.danger { background: var(--danger-soft); color: var(--danger); }
 .dialog-text h2 { margin: .45rem 0 .35rem; }
-.dialog-message { margin: 0 0 .5rem; color: var(--muted); overflow-wrap: anywhere; }
+.dialog-message { margin: 0 0 .5rem; color: var(--muted); }
 .dialog-details { margin: .25rem 0 .25rem; padding: .55rem .8rem; border-radius: var(--r-md); background: var(--danger-face); border: 1px solid var(--danger-line); font-size: .9rem; }
 .dialog-details strong { color: var(--danger); }
 .dialog-details ul { margin: .25rem 0 0; padding-left: 1.1rem; }
@@ -511,6 +525,10 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
    «Διαγραφή») are wider than a phone [220], and a button whose words are
    split over three lines reads worse than one on a row of its own. */
 .dialog-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem; margin-top: .9rem; }
+/* The card's own wrapping stops at its buttons [221]: an answer takes a row of
+   its own rather than having its one Greek word broken in half, which is what
+   the wrapping above was for and what a button is not. */
+.dialog-actions .btn { overflow-wrap: normal; }
 /* Booking from a calendar slot (shared/quick-appointment.ts): the dialog's own
    card, without the round mark a confirmation carries — this one asks for
    something rather than about something, so the boxes start at the left edge. */
@@ -982,7 +1000,20 @@ th.sorted > a { color: var(--fg); }
 .lightbox-backdrop { z-index: 1090; background: var(--veil-dark); }
 .lightbox { margin: 0; max-width: 100%; padding: .6rem; border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow-3); }
 .lightbox-frame { position: relative; }
-.lightbox-frame img { display: block; max-width: min(90vw, 1200px); max-height: calc(100vh - 7rem); border-radius: var(--r-md); object-fit: contain; background: var(--bg); }
+/* **The picture is as wide as its card and never wider** [221]: `90vw` was
+   measured against the screen while the card is measured against the screen
+   *less* the backdrop's padding and its own — so on anything narrower than
+   512px the image hung 10–13px out over the card's rounded corner, and on a
+   notched phone in landscape, where that padding also carries the safe-area
+   insets, by 50 and more. `100%` is read against the card instead, which is
+   the one box the image is actually in, and the 1200px cap goes on doing the
+   only job it ever had: holding a big photograph to a reading size on a desktop.
+   The height is the same mistake on the other axis: `100vh` is the **large**
+   viewport (§`svh`), so a tall photograph was sized for a screen with the
+   browser's bars hidden and pushed its own caption and close button off a
+   screen that still had them — and the insets of the installed app are not in
+   `vh` at all. `svh` less the padding, and less the insets, is what is there. */
+.lightbox-frame img { display: block; max-width: min(100%, 1200px); max-height: calc(100svh - 7rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border-radius: var(--r-md); object-fit: contain; background: var(--bg); }
 .lightbox-tools { position: absolute; top: .5rem; right: .5rem; display: flex; gap: .35rem; }
 .lightbox-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--glass); color: var(--fg); box-shadow: var(--shadow-1); cursor: pointer; font-size: 1.5rem; line-height: 1; }
 .lightbox-btn:hover, .lightbox-btn:focus-visible { background: var(--accent); color: var(--on-accent); }
@@ -1445,8 +1476,12 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
 .form-text.confirmed { display: flex; align-items: center; gap: .3rem; color: var(--accent); }
 .form-text.confirmed svg { width: 15px; height: 15px; }
 
-/* What the months come to, over the page (pages/profile-page.ts). */
-.bill-panel { width: min(44rem, 100%); max-height: min(80vh, 36rem); overflow: auto; padding: 1.1rem 1.25rem; border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow-3); }
+/* What the months come to, over the page (pages/profile-page.ts). Down and not
+   sideways like every other panel over a page [221], and `svh` for the same
+   reason the rest of them take it: the table inside is in its own
+   `.table-responsive` box, which is where a table that wants more room than a
+   phone has is given it. */
+.bill-panel { width: min(44rem, 100%); max-height: min(80svh, 36rem); overflow: clip auto; overscroll-behavior: contain; padding: 1.1rem 1.25rem; border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow-3); }
 .bill-head { display: flex; align-items: flex-start; gap: 1rem; margin-bottom: .75rem; }
 .bill-head h2 { flex: 1 1 auto; }
 .bill-total { font-size: 1.3rem; margin-right: .4rem; }
