@@ -237,6 +237,28 @@ class RecordServiceTest extends TestCase
         $this->assertSame([$patient->owner_id => 1], $owners['counts']['patients']);
     }
 
+    /**
+     * A list searched in Latin letters (App\Support\Greeklish): the animal's
+     * own name through the column, whose it is through the linked name, and an
+     * **option** through its label in the reader's language — «thiliko» is
+     * Θηλυκό, which is a code of its own ('Female') in the row and matched
+     * where the labels are, in PHP.
+     */
+    public function test_a_list_is_searched_in_latin_letters_too(): void
+    {
+        $patient = $this->makePatient(['sex' => 'Female']);
+        // Another animal, another owner and the other option, so each of the
+        // three questions below has exactly one right answer.
+        $other = $this->create('owners', ['name' => 'Γιώργος Οικονόμου', 'phone' => '306900000002']);
+        $this->create('patients', ['owner_id' => $other->owner_id, 'name' => 'Ρόκυ',
+            'species_id' => $this->speciesId('Dog'), 'sex' => 'Male']);
+
+        foreach (['louna', 'papadopoulou', 'thiliko'] as $typed) {
+            $page = $this->service->list('patients', $this->service->listOptions('patients', ['q' => $typed]), 0, 25);
+            $this->assertSame([$patient->patient_id], array_column($page['data'], 'patient_id'), "«{$typed}»");
+        }
+    }
+
     public function test_options_and_next_id(): void
     {
         $patient = $this->makePatient();

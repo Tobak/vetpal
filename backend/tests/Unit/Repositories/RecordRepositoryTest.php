@@ -36,9 +36,43 @@ class RecordRepositoryTest extends TestCase
         $this->assertContains("%$evil%", $this->bindingsOf($queries));
         $this->assertStringContainsString('where `patients`.`user_id` = ? and `owner_id` = ?', $sql);
         $this->assertStringContainsString('`sex` in (?)', $sql);
-        $this->assertStringContainsString('`owner_id` in (select `owner_id` from `owners` where `user_id` = ? and `name` like ?)', $sql);
+        $this->assertStringContainsString('`owner_id` in (select `owner_id` from `owners` where `user_id` = ? and (`name` like ?))', $sql);
         $this->assertStringContainsString('limit 10 offset 25', $sql);
         $this->assertCount(2, $queries); // count + page
+    }
+
+    /**
+     * The Greeklish pattern (App\Support\Greeklish) is a value like any other
+     * — bound, never written into the SQL — and the columns it is asked of are
+     * the Registry's. It is asked of the linked record's name as well, so
+     * «papadopoulou» finds the owner's pets and not only the owner.
+     */
+    public function test_paginate_binds_the_greeklish_pattern_and_never_writes_it_into_the_sql(): void
+    {
+        $pattern = '(?:[λΛ])(?:[οό]|[ωώ])';
+        $queries = $this->captureQueries(fn () => $this->repo->paginate('patients', [],
+            ['pattern' => '%lo%', 'like' => ['name'], 'in' => [], 'linked' => ['owner_id' => 'owners'],
+                'regexp' => ['pattern' => $pattern, 'columns' => ['name']]],
+            ['column' => 'name', 'dir' => 'asc'], 0, 10));
+
+        $sql = $this->sqlOf($queries);
+        $this->assertStringContainsString('`name` like ? or `name` regexp ?', $sql);
+        $this->assertStringContainsString('(`name` like ? or `name` regexp ?)', $sql); // the owner's name too
+        $this->assertStringNotContainsString($pattern, $sql);
+        $this->assertContains($pattern, $this->bindingsOf($queries));
+    }
+
+    /** A table named by an hour has no Greek in its name to look for, so it is not asked. */
+    public function test_a_linked_name_that_is_not_words_is_not_asked_for_greeklish(): void
+    {
+        $queries = $this->captureQueries(fn () => $this->repo->paginate('clinical_history', [],
+            ['pattern' => '%lo%', 'like' => ['diagnosis'], 'in' => [], 'linked' => ['appointment_id' => 'appointments'],
+                'regexp' => ['pattern' => '[λΛ]', 'columns' => ['diagnosis']]],
+            ['column' => 'visit_date', 'dir' => 'asc'], 0, 10));
+
+        $sql = $this->sqlOf($queries);
+        $this->assertStringContainsString('from `appointments`', $sql);
+        $this->assertStringNotContainsString('`start_time` regexp', $sql);
     }
 
     /**

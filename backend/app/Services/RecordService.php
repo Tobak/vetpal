@@ -8,6 +8,7 @@ use App\Exceptions\RecordException;
 use App\Http\Middleware\SetLocale;
 use App\Repositories\RecordRepository;
 use App\Support\DbErrors;
+use App\Support\Greeklish;
 use App\Support\Registry;
 use App\Support\Tenant;
 use App\Support\VatNumber;
@@ -162,6 +163,14 @@ class RecordService
      * own card, or by the column it does see. The **code** is the one exception:
      * its column is drawn on no list any more (SKILLS §4) but typing P001 is how
      * people look a record up, and nothing about that answer is puzzling.
+     *
+     * Latin letters also match the Greek they were typed for — «louna» finds
+     * Λούνα, «thiliko» Θηλυκό (App\Support\Greeklish): a REGEXP of the Greek
+     * shapes those letters can stand for, OR-ed with everything above, on the
+     * columns that hold words (a code and a date are Latin and a number, and a
+     * Greek pattern could only ever not match them). It adds rows and takes
+     * none away, and a query with a Greek letter in it is not translated at
+     * all — the LIKE answers that one, accents and all.
      */
     private function searchCriteria(string $table, string $q): ?array
     {
@@ -170,6 +179,11 @@ class RecordService
         }
         $criteria = ['pattern' => '%'.addcslashes($q, '\\%_').'%', 'like' => [], 'in' => [], 'linked' => []];
         $digits = preg_match('/^(EL|GR)?[\d\s+\-.()]+$/i', $q) ? preg_replace('/\D/', '', $q) : '';
+        $greeklish = Greeklish::pattern($q);
+        if ($greeklish !== null) {
+            $criteria['regexp'] = ['pattern' => $greeklish, 'columns' => []];
+        }
+        $pk = Registry::get($table)['pk'];
         foreach (Registry::get($table)['fields'] as $c => $f) {
             if (($f['list'] ?? true) === false) {
                 continue;
@@ -185,6 +199,7 @@ class RecordService
                 // appointments of a pet that has gone as well as of one that has not.
                 if (! empty($f['keeps_name'])) {
                     $criteria['like'][] = Registry::keptName($c);
+                    $this->alsoGreeklish($criteria, Registry::keptName($c));
                 }
             }
             if (in_array($f['type'], ['phone', 'vat'], true) && $digits !== '') {
@@ -192,13 +207,16 @@ class RecordService
             }
             if ($f['type'] !== 'enum') {
                 $criteria['like'][] = $c;
+                if (in_array($f['type'], ['text', 'textarea'], true) && $c !== $pk) {
+                    $this->alsoGreeklish($criteria, $c);
+                }
 
                 continue;
             }
             $codes = [];
             foreach ($f['options'] as $code => $label) {
                 foreach ([$code, ...$this->labelsInAllLocales($label)] as $text) {
-                    if (str_contains(self::fold($text), self::fold($q))) {
+                    if (str_contains(self::fold($text), self::fold($q)) || Greeklish::matching($greeklish, $text)) {
                         $codes[] = (string) $code;
                         break;
                     }
@@ -210,6 +228,19 @@ class RecordService
         }
 
         return $criteria;
+    }
+
+    /**
+     * This column is searched by the Greeklish pattern too, when what was
+     * typed had one (`$criteria['regexp']` is only there if it did).
+     *
+     * @param  array<string, mixed>  $criteria
+     */
+    private function alsoGreeklish(array &$criteria, string $column): void
+    {
+        if (isset($criteria['regexp'])) {
+            $criteria['regexp']['columns'][] = $column;
+        }
     }
 
     /**

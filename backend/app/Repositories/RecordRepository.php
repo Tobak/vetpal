@@ -26,10 +26,11 @@ class RecordRepository
      * One page of rows plus the total number of matches.
      *
      * @param  array<string, string>  $filters  column => exact value
-     * @param  array{pattern: string, like: string[], in: array<string, string[]>, linked?: array<string, string>, linked_parent?: array<string, array{string, string}>, digits?: array<string, string>}|null  $search
-     *                                                                                                                                                                                                                  text search: LIKE $pattern on the 'like' columns, OR the column's value in the
-     *                                                                                                                                                                                                                  given codes, OR (linked: column => table) the linked record's name LIKE $pattern,
-     *                                                                                                                                                                                                                  OR (digits: column => pattern) the column LIKE its digits-only pattern
+     * @param  array{pattern: string, like: string[], in: array<string, string[]>, linked?: array<string, string>, linked_parent?: array<string, array{string, string}>, digits?: array<string, string>, regexp?: array{pattern: string, columns: string[]}}|null  $search
+     *                                                                                                                                                                                                                                                                      text search: LIKE $pattern on the 'like' columns, OR the column's value in the
+     *                                                                                                                                                                                                                                                                      given codes, OR (linked: column => table) the linked record's name LIKE $pattern,
+     *                                                                                                                                                                                                                                                                      OR (digits: column => pattern) the column LIKE its digits-only pattern, OR
+     *                                                                                                                                                                                                                                                                      (regexp) the Greeklish pattern on the columns that hold words
      * @param  array{column: string, dir: string, linked?: string, codes?: string[]}  $order
      *                                                                                        sort by the column; with 'linked' (a table) by the linked record's name instead of its ID;
      *                                                                                        with 'codes' in that order (option codes listed by their translated label)
@@ -71,6 +72,12 @@ class RecordRepository
                 foreach ($search['digits'] ?? [] as $column => $pattern) {
                     $w->orWhere($column, 'like', $pattern);
                 }
+                // The Greek that Latin letters were typed for: «louna» finds Λούνα
+                // (App\Support\Greeklish). The pattern is a binding like any other
+                // value; the columns are the Registry's, as every identifier here is.
+                foreach ($search['regexp']['columns'] ?? [] as $column) {
+                    $w->orWhereRaw('`'.$column.'` regexp ?', [$search['regexp']['pattern']]);
+                }
                 // Linked records by their parent's name, e.g. clinical history whose patient's owner matches.
                 foreach ($search['linked_parent'] ?? [] as $column => [$refTable, $parentColumn]) {
                     $ref = Registry::get($refTable);
@@ -78,13 +85,13 @@ class RecordRepository
                     $parent = Registry::get($parentTable);
                     $w->orWhereIn($column, fn (Builder $sub) => $sub->select($ref['pk'])->from($refTable)->where('user_id', Tenant::id())
                         ->whereIn($parentColumn, fn (Builder $p) => $p->select($parent['pk'])->from($parentTable)->where('user_id', Tenant::id())
-                            ->where($parent['display'], 'like', $search['pattern'])));
+                            ->where(fn (Builder $n) => self::named($n, $parent, $search))));
                 }
                 // Linked records by name, e.g. patients whose owner's name matches.
                 foreach ($search['linked'] ?? [] as $column => $refTable) {
                     $ref = Registry::get($refTable);
                     $w->orWhereIn($column, fn (Builder $sub) => $sub->select($ref['pk'])->from($refTable)->where('user_id', Tenant::id())
-                        ->where($ref['display'], 'like', $search['pattern']));
+                        ->where(fn (Builder $n) => self::named($n, $ref, $search)));
                 }
             });
         }
@@ -109,6 +116,25 @@ class RecordRepository
             'rows' => $query->offset(max(0, $offset))->limit($limit)->get()->map(fn ($r) => self::strip($table, (array) $r))->all(),
             'total' => $total,
         ];
+    }
+
+    /**
+     * The name a linked record is found by: LIKE what was typed, or — when
+     * Latin letters were typed for Greek ones — the Greeklish pattern as well,
+     * so «papadopoulou» finds the owner's pets and not only the owner. Only a
+     * name made of words is asked that: a table named by an hour or a day
+     * («2026-11-02 11:00:00») has no Greek in it to find.
+     *
+     * @param  array<string, mixed>  $meta  the Registry entry of the table the name is in
+     * @param  array<string, mixed>  $search
+     */
+    private static function named(Builder $w, array $meta, array $search): void
+    {
+        $display = $meta['display'];
+        $w->where($display, 'like', $search['pattern']);
+        if (isset($search['regexp']) && in_array($meta['fields'][$display]['type'] ?? '', ['text', 'textarea'], true)) {
+            $w->orWhereRaw('`'.$display.'` regexp ?', [$search['regexp']['pattern']]);
+        }
     }
 
     public function find(string $table, string $id): ?array

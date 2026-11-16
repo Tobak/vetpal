@@ -46,6 +46,55 @@ class SearchServiceTest extends TestCase
         $this->assertSame($owner, $this->search->search('690 000 0001')[0]['id']);
     }
 
+    /**
+     * The same box typed into with the keyboard in the layout the last thing
+     * left it in: Greek written in Latin letters (App\Support\Greeklish). It is
+     * the whole of why this is here — a clinic answering the phone types the
+     * animal's name, not the layout switch first.
+     */
+    public function test_it_finds_a_pet_whose_name_was_typed_in_latin_letters(): void
+    {
+        $patient = $this->makePatient();
+
+        $this->assertSame([['table' => 'patients', 'id' => $patient->patient_id, 'label' => 'Λούνα — Μαρία Παπαδοπούλου']],
+            $this->search->search('louna'));
+        // Half a name, as a box is typed into.
+        $this->assertSame($patient->patient_id, $this->search->search('loun')[0]['id']);
+    }
+
+    /**
+     * A surname in Latin letters finds the owner **and** her animals, as the
+     * Greek does: a patient's list draws whose it is, and the name it draws is
+     * searched the same way.
+     */
+    public function test_an_owner_and_their_pets_are_found_by_a_surname_in_latin_letters(): void
+    {
+        $patient = $this->makePatient();
+
+        $this->assertSame([
+            ['table' => 'patients', 'id' => $patient->patient_id, 'label' => 'Λούνα — Μαρία Παπαδοπούλου'],
+            ['table' => 'owners', 'id' => $patient->owner_id, 'label' => 'Μαρία Παπαδοπούλου'],
+        ], $this->search->search('papadopoulou'));
+    }
+
+    public function test_a_word_in_an_appointment_typed_in_latin_letters(): void
+    {
+        $patient = $this->makePatient();
+        $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => '2026-11-02 11:00:00',
+            'status' => 'scheduled', 'reason' => 'Εμβόλιο']);
+
+        $this->assertSame('2026-11-02 11:00:00 — Λούνα', $this->search->search('emvolio')[0]['label']);
+    }
+
+    /** Latin letters that are not the Greek of anything here find nothing, as they should. */
+    public function test_latin_letters_of_another_name_find_nothing(): void
+    {
+        $this->makePatient();
+
+        $this->assertSame([], $this->search->search('oikonomou'));
+        $this->assertSame([], $this->search->search('rocky'));
+    }
+
     public function test_a_record_is_found_by_its_code(): void
     {
         $patient = $this->makePatient();

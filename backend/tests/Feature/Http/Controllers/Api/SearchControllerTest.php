@@ -27,6 +27,16 @@ class SearchControllerTest extends TestCase
             ->assertJsonPath('hits.0.label', 'Λούνα — Μαρία Παπαδοπούλου');
     }
 
+    /** The same question with the keyboard in the other layout (App\Support\Greeklish). */
+    public function test_it_answers_greek_records_to_latin_letters(): void
+    {
+        $patient = $this->makePatient();
+
+        $this->api()->getJson('/api/search?q=louna')->assertOk()
+            ->assertJsonPath('hits.0.id', $patient->patient_id)
+            ->assertJsonPath('hits.0.label', 'Λούνα — Μαρία Παπαδοπούλου');
+    }
+
     public function test_one_letter_and_no_letter_answer_nothing(): void
     {
         $this->makePatient();

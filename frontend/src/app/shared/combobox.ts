@@ -1,10 +1,12 @@
 import { Component, ElementRef, computed, effect, inject, input, model, output, signal, viewChild } from '@angular/core';
 import { Option } from '../core/meta';
 import { I18n, fold } from '../core/i18n';
+import { greeklish } from '../core/greeklish';
 
 /**
  * Searchable dropdown: a text box that filters the options as you type
- * (ignoring case and accents), with arrow keys / Enter / Escape.
+ * (ignoring case and accents, and taking Greek typed in Latin letters —
+ * «louna» offers Λούνα), with arrow keys / Enter / Escape.
  *
  * With `parentValue` set, only options whose `parent` matches are offered
  * (breeds of the chosen species); picking an option while no parent is
@@ -64,8 +66,18 @@ export class Combobox {
   });
 
   protected shown = computed(() => {
-    const f = fold(this.typing() ? this.filter() : '');
-    return this.allowed().filter(o => fold(o.label).includes(f)).slice(0, 200);
+    const typed = this.typing() ? this.filter() : '';
+    const f = fold(typed);
+    // Latin letters also offer the Greek they were typed for — «louna» is
+    // Λούνα (core/greeklish.ts) — beside the plain match and never instead of
+    // it, so nothing that used to be offered stops being offered.
+    const greek = greeklish(typed);
+    return this.allowed()
+      .filter(o => {
+        const label = fold(o.label);
+        return label.includes(f) || (greek !== null && greek.test(label));
+      })
+      .slice(0, 200);
   });
 
   constructor() {

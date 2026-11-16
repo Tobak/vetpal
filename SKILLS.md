@@ -1,7 +1,7 @@
 # VetPal — coding skills and conventions
 
 How this project is built and the rules it follows, gathered from the whole
-development history in this folder (214 requests: from a small PHP CRUD app to
+development history in this folder (216 requests: from a small PHP CRUD app to
 the current Laravel 12 + Angular 20 app). Use it as the checklist for any new
 change. Request numbers in brackets (e.g. [52]) refer to the history, which is
 `skills/history.md`.
@@ -20,7 +20,7 @@ your change touches, before you make it, exactly as this file is read.
 | `skills/backend.md` | **§2 Backend skills**: the Registry, repositories, services, prepared statements, and the rules of every feature on the server — notifications and telling an owner, the plans, periods, orders and billing, the owners' portal, a clinic's people, the books, prescriptions, hospitalization, imports, attachments and DICOM, stock, merging, the password policy | any change under `backend/` |
 | `skills/frontend.md` | **§3 Frontend skills**: Angular 20 standalone components and signals, the metadata-driven list/card pages, i18n and the three dictionaries, the loading rules, the flash bar, scroll memory, folding card sections, the portal's own area, the navbar's measuring, dark mode, CSP, fonts and the build | any change under `frontend/` |
 | `skills/ui.md` | **§4 UI/UX rules learned from feedback**: what a list column is for, the dialogs, the calendar's rules, the badges and pills, the sort arrows, the striping and the grid, and that wording must match behaviour | any change a clinic sees |
-| `skills/history.md` | **§9 Project history**: all 214 requests in order — what every `[NN]` in these files points at | a `[NN]` matters, or you need why something is the way it is |
+| `skills/history.md` | **§9 Project history**: all 216 requests in order — what every `[NN]` in these files points at | a `[NN]` matters, or you need why something is the way it is |
 
 The sections keep the numbers they have always had, so a cross-reference
 written anywhere — "(section 6)", "§2", "§CSP and static files" — still means
@@ -85,7 +85,7 @@ them, in whichever file they now live.
 - **No test touches the network**: `Tests\TestCase` binds an `UncompromisedVerifier` that answers "fine" for every password, so the breached-password check never calls out; the refusal is covered by binding one that answers the opposite (`ProfileControllerTest`).
 - **Freeze the clock for anything dated**: `Carbon::setTestNow()` while writing `account_events` and again for "now" when reading bills (`BillingServiceTest` pins exact euro figures that way), and clear it in `tearDown`.
 - **The signed-in user is cached in the test's app**: after changing that account's row (`created_at`, `name`, a plan), call `$this->app['auth']->forgetGuards()` or the next request still sees the old values.
-- Run: the tests covering the change (`php artisan test --filter=NotifyService`, or the test files' paths). The **whole** suite — `php artisan test --parallel` (after migration changes: `--recreate-databases`), 1583 tests as this is written (`php artisan test --list-tests`, which needs no run) — **only when the user asks for it**; see §8.
+- Run: the tests covering the change (`php artisan test --filter=NotifyService`, or the test files' paths). The **whole** suite — `php artisan test --parallel` (after migration changes: `--recreate-databases`), 1624 tests as this is written (`php artisan test --list-tests`, which needs no run) — **only when the user asks for it**; see §8.
 - **The schema is built one worker at a time** (`Tests\TestCase::migratingAlone`): each `--parallel` worker has its own database but they all run `migrate:fresh` at the same moment, and MariaDB deadlocks on its own dictionary when several `alter table … add constraint … foreign key` run at once (error 1213 on a different table every run, tens to hundreds of errors). The first test of a process holds a lock file (`sys_get_temp_dir()`) while it migrates, so the building takes turns and the tests themselves still run in parallel. A run killed by those deadlocks can leave an orphan `.ibd` behind, and `drop database` then fails with 1010 "Directory not empty": delete the stray file from `C:/xampp/mysql/data/vetpal_test_test_N/` and drop the database again.
 - **A test about "today" travels to this morning** (`travelTo(now()->startOfDay()->addHours(8))`) rather than picking an hour: today's appointments are only ever notified while they are still ahead, so a suite run late in the evening would otherwise fail by itself.
 
