@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CalendarController;
 use App\Http\Controllers\Api\ClinicUserController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\DocumentController;
 use App\Http\Controllers\Api\ImpersonationController;
 use App\Http\Controllers\Api\ImportController;
 use App\Http\Controllers\Api\MergeController;
@@ -304,6 +305,14 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     Route::post('/prescriptions', [PrescriptionController::class, 'store']);
     Route::put('/prescriptions/{id}', [PrescriptionController::class, 'update']);
     Route::get('/prescriptions/{id}/document', [PrescriptionController::class, 'document']);
+
+    // The other two sheets the clinic prints and hands over: the statements an
+    // owner signs (the GDPR information and consent, and the consents to
+    // treatment, to anaesthesia and to euthanasia) and an animal's clinical
+    // history. Reads, both of them — a signed statement is paper the practice
+    // files, and nothing of it is written here (App\Services\DocumentService).
+    Route::get('/owners/{id}/statements', [DocumentController::class, 'statements']);
+    Route::get('/patients/{id}/history', [DocumentController::class, 'history']);
 
     // Generic CRUD; {table} only matches tables defined in the Registry.
     Route::prefix('records/{table}')->whereIn('table', array_keys(Registry::TABLES))

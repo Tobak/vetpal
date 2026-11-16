@@ -122,24 +122,24 @@ interface Sheet {
         </div>
       }
 
-      <article class="rx-sheet">
-        <header class="rx-head">
-          <div class="rx-practice">
-            <p class="rx-practice-name">{{ d.practice.name }}</p>
+      <article class="sheet">
+        <header class="sheet-head">
+          <div class="sheet-practice">
+            <p class="sheet-practice-name">{{ d.practice.name }}</p>
             @if (practiceWhere(); as where) { <p>{{ where }}</p> }
             @if (practiceReach(); as reach) { <p>{{ reach }}</p> }
           </div>
-          <div class="rx-number">
-            <p class="rx-title">{{ i18n.t('VETERINARY PRESCRIPTION') }}</p>
+          <div class="sheet-ref">
+            <p class="sheet-title">{{ i18n.t('VETERINARY PRESCRIPTION') }}</p>
             <p>{{ i18n.t('No.') }} {{ d.prescription.prescription_id }}</p>
             <p>{{ i18n.t('Issued on') }}: <strong>{{ longDate(d.prescription.issued_on) }}</strong></p>
           </div>
         </header>
 
-        <section class="rx-who">
+        <section class="sheet-who">
           <div>
             <h2>{{ i18n.t('Animal') }}</h2>
-            <p class="rx-name">{{ d.prescription.patient ?? d.prescription.patient_name ?? '—' }}</p>
+            <p class="sheet-name">{{ d.prescription.patient ?? d.prescription.patient_name ?? '—' }}</p>
             @if (animal(); as line) { <p>{{ line }}</p> }
             @if (d.prescription.microchip) {
               <p>{{ meta.fieldLabel('patients', 'microchip') }}: {{ d.prescription.microchip }}</p>
@@ -147,7 +147,7 @@ interface Sheet {
           </div>
           <div>
             <h2>{{ i18n.t('Owner') }}</h2>
-            <p class="rx-name">{{ d.prescription.owner ?? '—' }}</p>
+            <p class="sheet-name">{{ d.prescription.owner ?? '—' }}</p>
             @if (ownerWhere(); as where) { <p>{{ where }}</p> }
             @if (d.prescription.owner_phone) { <p>{{ d.prescription.owner_phone }}</p> }
             @if (d.prescription.owner_vat_number) {
@@ -159,9 +159,9 @@ interface Sheet {
         <section class="rx-medicines">
           <h2>{{ i18n.t('Prescribed') }}</h2>
           @for (m of d.items; track m.item_id; let i = $index) {
-            <div class="rx-medicine">
-              <p class="rx-medicine-name">{{ i + 1 }}. {{ m.medicine }}{{ m.strength ? ' ' + m.strength : '' }}</p>
-              <dl>
+            <div class="sheet-entry">
+              <p class="sheet-name">{{ i + 1 }}. {{ m.medicine }}{{ m.strength ? ' ' + m.strength : '' }}</p>
+              <dl class="sheet-pairs">
                 @if (m.form) {
                   <div><dt>{{ meta.fieldLabel('prescription_items', 'form') }}</dt><dd>{{ m.form }}</dd></div>
                 }
@@ -185,11 +185,11 @@ interface Sheet {
               </dl>
             </div>
           } @empty {
-            <p class="rx-missing">{{ i18n.t('No medicines on this prescription.') }}</p>
+            <p class="sheet-muted">{{ i18n.t('No medicines on this prescription.') }}</p>
           }
         </section>
 
-        <section class="rx-terms">
+        <section class="sheet-part">
           @if (d.prescription.valid_until) {
             <p>
               <strong>{{ i18n.t('Valid until') }}: {{ longDate(d.prescription.valid_until) }}</strong>
@@ -208,15 +208,15 @@ interface Sheet {
           }
         </section>
 
-        <footer class="rx-sign">
-          <div class="rx-vet">
-            <p class="rx-name">{{ d.prescription.vet ?? d.prescription.veterinarian_name ?? '—' }}</p>
+        <footer class="sheet-sign">
+          <div class="sheet-vet">
+            <p class="sheet-name">{{ d.prescription.vet ?? d.prescription.veterinarian_name ?? '—' }}</p>
             @if (d.prescription.vet_specialty) { <p>{{ d.prescription.vet_specialty }}</p> }
             @if (d.prescription.vet_license_number) {
               <p>{{ meta.fieldLabel('veterinarians', 'license_number') }}: {{ d.prescription.vet_license_number }}</p>
             }
           </div>
-          <div class="rx-signature">
+          <div class="sheet-signature">
             <span>{{ i18n.t('Signature and stamp') }}</span>
           </div>
         </footer>

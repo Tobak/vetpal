@@ -204,6 +204,25 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       shots: [],
     },
     {
+      id: 'documents', title: 'Printed statements and the clinical history',
+      intro: 'What a clinic hands over on paper, besides a prescription: the statements an owner signs — on the use of their data, and the consents — and an animal\'s whole clinical history. Each is a sheet of its own, laid out for paper, and neither is stored: the signed paper is the record.',
+      steps: [
+        'Open an owner\'s card and press Print the statements. The dropdown at the top chooses which one: the information and consent on the use of personal data, the consent to veterinary treatment, the consent to anaesthesia and surgery, or the consent to euthanasia.',
+        'The first two are about the owner and name every animal of theirs. The last two are about one animal, so choose which one beside the dropdown — an owner with a single animal has it chosen already.',
+        'The sheet carries your letterhead, the owner\'s details, the animals, and a line for the date and the signature. What no record of yours can answer for is left open to be filled in by hand: the procedure and its day, on the anaesthesia sheet.',
+        'Press Print. The toolbar and the notes on screen are not printed — only the sheet is.',
+        'For an animal\'s history, open the patient\'s card and press Print the clinical history: the animal with its identification and its health, then its visits, its stays in the clinic, the prescriptions written for it and what it takes at home — newest first.',
+        'Your own notes are left off that sheet until you tick With the practice’s own notes: a history printed for an owner or for a colleague should not carry what you wrote to yourself unless you mean it to.',
+      ],
+      tips: [
+        'The wording of the statements is a general one and is not legal advice. Read it against what your practice actually does with the data, and have your own adviser look at it — the page says so above the sheet.',
+        'Fill your practice\'s address and telephone number in once under Profile: a statement names the practice as the one answerable for the data, so the page says plainly when either is missing.',
+        'Nothing is written down about a statement having been signed. File the paper as you file a signed prescription.',
+        'An animal with hundreds of records prints the most recent of each part, and the page says so on screen when that happens.',
+      ],
+      shots: [],
+    },
+    {
       id: 'hospital', title: 'Hospitalization',
       intro: 'An animal kept in the clinic: since when, in which cage, what it is in for, and the sheet of checks written while it is there. The dashboard says who is in all day.',
       steps: [
@@ -625,6 +644,25 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Ο ιδιοκτήτης διαβάζει τη συνταγή και στη δική του σελίδα, και μπορεί να την εκτυπώσει από εκεί.',
         'Για ζώο παραγωγής τροφίμων η συνταγή εκδίδεται στο gov.gr· γράψτε εδώ τον κωδικό της και κρατήστε αυτό το φύλλο ως δικό σας αρχείο. Το VetPal δεν στέλνει τίποτα σε εκείνη την πλατφόρμα — δεν δέχεται λογισμικό.',
         'Κρατήστε τις συνταγές πέντε χρόνια. Η διαγραφή ενός ζώου δεν τις διαγράφει: κάθε μία εξακολουθεί να λέει για ποιο ζώο ήταν.',
+      ],
+      shots: [],
+    },
+    {
+      id: 'documents', title: 'Έντυπες δηλώσεις και ιατρικό ιστορικό',
+      intro: 'Όσα δίνει τυπωμένα το ιατρείο, πέρα από μια συνταγή: τις δηλώσεις που υπογράφει ο ιδιοκτήτης — για τη χρήση των δεδομένων του και τις συναινέσεις — και όλο το ιατρικό ιστορικό ενός ζώου. Κάθε ένα είναι δικό του φύλλο, φτιαγμένο για χαρτί, και κανένα δεν αποθηκεύεται: το υπογεγραμμένο χαρτί είναι το αρχείο.',
+      steps: [
+        'Ανοίξτε την καρτέλα ενός ιδιοκτήτη και πατήστε Εκτύπωση δηλώσεων. Η λίστα επάνω επιλέγει ποια: ενημέρωση και συγκατάθεση για τη χρήση προσωπικών δεδομένων, συγκατάθεση για κτηνιατρικές πράξεις, συγκατάθεση για αναισθησία και χειρουργική επέμβαση, ή συγκατάθεση για ευθανασία.',
+        'Οι δύο πρώτες αφορούν τον ιδιοκτήτη και αναγράφουν όλα τα ζώα του. Οι δύο τελευταίες αφορούν ένα ζώο, οπότε επιλέξτε ποιο δίπλα στη λίστα — όταν ο ιδιοκτήτης έχει ένα ζώο, είναι ήδη επιλεγμένο.',
+        'Το φύλλο έχει τα στοιχεία του ιατρείου, τα στοιχεία του ιδιοκτήτη, τα ζώα και γραμμή για την ημερομηνία και την υπογραφή. Ό,τι δεν μπορεί να απαντήσει καμία εγγραφή μένει ανοιχτό για να συμπληρωθεί με το χέρι: η επέμβαση και η ημέρα της, στο φύλλο της αναισθησίας.',
+        'Πατήστε Εκτύπωση. Η γραμμή εργαλείων και οι σημειώσεις στην οθόνη δεν τυπώνονται — μόνο το φύλλο.',
+        'Για το ιστορικό ενός ζώου, ανοίξτε την καρτέλα του ασθενή και πατήστε Εκτύπωση ιστορικού: το ζώο με την ταυτοποίηση και την υγεία του, και μετά οι επισκέψεις του, οι νοσηλείες του, οι συνταγές που γράφτηκαν για αυτό και η αγωγή που παίρνει στο σπίτι — με τα πιο πρόσφατα πρώτα.',
+        'Οι δικές σας σημειώσεις μένουν έξω από το φύλλο μέχρι να σημειώσετε το «Με τις σημειώσεις του ιατρείου»: ένα ιστορικό που τυπώνεται για τον ιδιοκτήτη ή για συνάδελφο δεν πρέπει να έχει ό,τι γράψατε στον εαυτό σας, εκτός αν το θέλετε.',
+      ],
+      tips: [
+        'Το κείμενο των δηλώσεων είναι γενικό και δεν αποτελεί νομική συμβουλή. Ελέγξτε το με βάση το τι κάνει πραγματικά το ιατρείο σας με τα δεδομένα και δείξτε το στον δικό σας σύμβουλο — η σελίδα το λέει πάνω από το φύλλο.',
+        'Συμπληρώστε μία φορά τη διεύθυνση και το τηλέφωνο του ιατρείου στο Προφίλ: η δήλωση ονομάζει το ιατρείο υπεύθυνο για τα δεδομένα, και η σελίδα λέει καθαρά όταν λείπει κάποιο από τα δύο.',
+        'Δεν καταγράφεται πουθενά ότι μια δήλωση υπογράφηκε. Αρχειοθετήστε το χαρτί όπως αρχειοθετείτε μια υπογεγραμμένη συνταγή.',
+        'Ζώο με εκατοντάδες εγγραφές τυπώνει τις πιο πρόσφατες κάθε ενότητας, και η σελίδα το λέει στην οθόνη όταν συμβαίνει.',
       ],
       shots: [],
     },
@@ -1054,6 +1092,25 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       shots: [],
     },
     {
+      id: 'documents', title: 'Declaraciones impresas y el historial clínico',
+      intro: 'Lo que una clínica entrega en papel, además de una receta: las declaraciones que firma el propietario — sobre el uso de sus datos y los consentimientos — y todo el historial clínico de un animal. Cada uno es una hoja propia, compuesta para papel, y ninguno se guarda: el papel firmado es el registro.',
+      steps: [
+        'Abra la ficha de un propietario y pulse Imprimir las declaraciones. La lista de arriba elige cuál: la información y el consentimiento sobre el uso de datos personales, el consentimiento para la atención veterinaria, el consentimiento para anestesia y cirugía, o el consentimiento para la eutanasia.',
+        'Las dos primeras son del propietario y nombran todos sus animales. Las dos últimas se refieren a un solo animal, así que elija cuál junto a la lista — si el propietario tiene un único animal, ya está elegido.',
+        'La hoja lleva los datos de su clínica, los del propietario, los animales y una línea para la fecha y la firma. Lo que ningún registro suyo puede responder se deja abierto para rellenar a mano: la intervención y su fecha, en la hoja de anestesia.',
+        'Pulse Imprimir. La barra de herramientas y los avisos de la pantalla no se imprimen — solo la hoja.',
+        'Para el historial de un animal, abra la ficha del paciente y pulse Imprimir el historial: el animal con su identificación y su salud, y después sus visitas, sus ingresos en la clínica, las recetas escritas para él y lo que toma en casa — lo más reciente primero.',
+        'Sus propias notas quedan fuera de esa hoja hasta que marque «Con las notas propias de la clínica»: un historial impreso para el propietario o para un colega no debe llevar lo que usted escribió para sí mismo, salvo que así lo quiera.',
+      ],
+      tips: [
+        'El texto de las declaraciones es general y no es asesoramiento jurídico. Compruébelo con lo que su clínica hace realmente con los datos y que lo revise su propio asesor — la página lo dice encima de la hoja.',
+        'Rellene una vez la dirección y el teléfono de su clínica en el Perfil: la declaración nombra a la clínica como responsable de los datos, y la página avisa con claridad cuando falta alguno de los dos.',
+        'No se anota en ninguna parte que una declaración se haya firmado. Archive el papel como archiva una receta firmada.',
+        'Un animal con cientos de registros imprime los más recientes de cada parte, y la página lo dice en pantalla cuando ocurre.',
+      ],
+      shots: [],
+    },
+    {
       id: 'hospital', title: 'Hospitalización',
       intro: 'Un animal que se queda en la clínica: desde cuándo, en qué jaula, por qué, y la hoja de controles que se escribe mientras está allí. El panel dice todo el día quién está ingresado.',
       steps: [
@@ -1475,6 +1532,25 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Il proprietario legge la ricetta anche nella sua pagina, e può stamparla da lì.',
         'Per un animale destinato alla produzione di alimenti la ricetta è emessa su gov.gr; scriva qui il suo codice e conservi questo foglio come proprio archivio. VetPal non invia nulla a quella piattaforma: non ammette programmi.',
         'Conservi le ricette cinque anni. Eliminare un animale non le elimina: ognuna continua a dire di quale animale era.',
+      ],
+      shots: [],
+    },
+    {
+      id: 'documents', title: 'Dichiarazioni stampate e storia clinica',
+      intro: 'Quello che una clinica consegna su carta, oltre a una prescrizione: le dichiarazioni che il proprietario firma — sull’uso dei suoi dati e i consensi — e tutta la storia clinica di un animale. Ognuno è un foglio a sé, impaginato per la carta, e nessuno dei due viene archiviato: il foglio firmato è l’archivio.',
+      steps: [
+        'Apra la scheda di un proprietario e prema Stampa le dichiarazioni. L’elenco in alto sceglie quale: l’informativa e il consenso sull’uso dei dati personali, il consenso alle cure veterinarie, il consenso ad anestesia e intervento chirurgico, o il consenso all’eutanasia.',
+        'Le prime due riguardano il proprietario e nominano tutti i suoi animali. Le ultime due riguardano un solo animale, quindi scelga quale accanto all’elenco — se il proprietario ha un solo animale, è già scelto.',
+        'Il foglio porta i dati della sua clinica, quelli del proprietario, gli animali e una riga per la data e la firma. Ciò a cui nessun archivio può rispondere resta aperto da compilare a mano: l’intervento e la sua data, nel foglio dell’anestesia.',
+        'Prema Stampa. La barra degli strumenti e gli avvisi sullo schermo non vengono stampati — solo il foglio.',
+        'Per la storia clinica di un animale, apra la scheda del paziente e prema Stampa la storia clinica: l’animale con la sua identificazione e la sua salute, e poi le visite, i ricoveri, le prescrizioni scritte per lui e quello che prende a casa — prima le più recenti.',
+        'Le sue note interne restano fuori da quel foglio finché non spunta «Con le note interne della clinica»: una storia clinica stampata per il proprietario o per un collega non deve portare quello che ha scritto per sé, a meno che non lo voglia.',
+      ],
+      tips: [
+        'Il testo delle dichiarazioni è generico e non è un parere legale. Lo verifichi rispetto a ciò che la sua clinica fa davvero con i dati e lo faccia esaminare dal suo consulente — la pagina lo dice sopra il foglio.',
+        'Compili una volta l’indirizzo e il telefono della sua clinica nel Profilo: la dichiarazione indica la clinica come responsabile dei dati, e la pagina dice chiaramente quando manca uno dei due.',
+        'Non viene annotato da nessuna parte che una dichiarazione è stata firmata. Archivi il foglio come archivia una prescrizione firmata.',
+        'Un animale con centinaia di voci stampa le più recenti di ogni parte, e la pagina lo dice sullo schermo quando succede.',
       ],
       shots: [],
     },

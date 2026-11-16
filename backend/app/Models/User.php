@@ -108,6 +108,32 @@ class User extends Authenticatable
         return $this->clinic_id === null ? $this : ($this->clinicOwner ?? $this);
     }
 
+    /**
+     * The practice's letterhead, as every sheet the app prints heads itself:
+     * its name, where it is, how it is reached and its ΑΦΜ
+     * (App\Services\ProfileService::updatePractice writes it).
+     *
+     * One copy for all of them — the prescription, the statements an owner
+     * signs, an animal's history — because it is one letterhead: a second
+     * array of the same five columns would be the thing that drifts. Ask it of
+     * the **clinic's** row (`clinicRow()`), so a colleague invited into a
+     * clinic prints the clinic's and not their own blank one.
+     *
+     * @return array<string, string|null>
+     */
+    public function letterhead(): array
+    {
+        return [
+            'name' => (string) $this->name,
+            'address' => $this->address,
+            'town' => $this->town,
+            'postal_code' => $this->postal_code,
+            'phone' => $this->phone,
+            'vat_number' => $this->vat_number,
+            'email' => (string) $this->email,
+        ];
+    }
+
     /** @return BelongsTo<self, $this> */
     public function clinicOwner(): BelongsTo
     {

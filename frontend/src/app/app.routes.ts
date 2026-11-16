@@ -76,6 +76,14 @@ export const routes: Routes = [
       // clinic types into, this is the document the law describes — and loaded
       // only when one is printed.
       { path: 'prescriptions/:id', loadComponent: () => import('./pages/prescription-page').then(m => m.PrescriptionPage), title: 'VetPal' },
+      // The other two sheets, each a document and not a form (§4 in
+      // `skills/ui.md`) and lazy for the same reason: what an owner signs —
+      // the GDPR information and consent, and the consents to treatment, to
+      // anaesthesia and to euthanasia, which sheet being in the address — and
+      // an animal's clinical history as it is handed to an owner or to the
+      // colleague it is referred to. Neither stores anything.
+      { path: 'statements/:id', loadComponent: () => import('./pages/statements-page').then(m => m.StatementsPage), title: 'VetPal' },
+      { path: 'history/:id', loadComponent: () => import('./pages/history-page').then(m => m.HistoryPage), title: 'VetPal' },
       // Loaded only when opened: the DICOM parser and decoders stay out of the main bundle.
       { path: 'viewer', loadComponent: () => import('./pages/dicom-viewer-page').then(m => m.DicomViewerPage), title: 'VetPal' },
       { path: 'records/:table', component: ListPage, title: 'VetPal' },

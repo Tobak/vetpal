@@ -257,6 +257,14 @@
       @if (printable(); as prescription) {
         <a class="btn btn-outline-secondary" [routerLink]="['/prescriptions', prescription]">{{ i18n.t('Print the prescription') }}</a>
       }
+      <!-- A saved owner: what they sign — the data statement and the consents. -->
+      @if (statementsFor(); as owner) {
+        <a class="btn btn-outline-secondary" [routerLink]="['/statements', owner]">{{ i18n.t('Print the statements') }}</a>
+      }
+      <!-- A saved patient: its clinical history, laid out for paper. -->
+      @if (historyFor(); as patient) {
+        <a class="btn btn-outline-secondary" [routerLink]="['/history', patient]">{{ i18n.t('Print the clinical history') }}</a>
+      }
       <!-- A saved medication: the next prescription for it, with this medicine
            on it already. The other end of «Add to the medications». -->
       @if (savedMedication(); as medication) {

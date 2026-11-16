@@ -208,6 +208,17 @@ export class EditPage implements MayLeave {
    */
   protected printable = computed(() => (this.isPrescription() && !this.isNew() ? this.id() : null));
   /**
+   * The two other sheets a card prints, by the same rule as the prescription's:
+   * a saved **owner** has the statements they sign (/statements/O001 — the GDPR
+   * information and consent, and the consents to treatment, to anaesthesia and
+   * to euthanasia), and a saved **patient** has its clinical history
+   * (/history/P001), which is what an owner asks for and what goes with an
+   * animal referred on. Each is a page of its own and nothing is stored by
+   * either: the signed paper is the record (App\Services\DocumentService).
+   */
+  protected statementsFor = computed(() => (this.table() === 'owners' && !this.isNew() ? this.id() : null));
+  protected historyFor = computed(() => (this.table() === 'patients' && !this.isNew() ? this.id() : null));
+  /**
    * A new prescription renewing a medication: `?from_medication=T003`, which
    * the medication's own card puts there. Only on a new one — a saved
    * prescription has its medicines already — and read here rather than in the

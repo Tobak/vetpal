@@ -294,15 +294,9 @@ class PrescriptionService
             // browser has the table definitions and says every option in the
             // reader's language, as it does for every other piece of metadata.
             'items' => $items,
-            'practice' => [
-                'name' => (string) $clinic->name,
-                'address' => $clinic->address,
-                'town' => $clinic->town,
-                'postal_code' => $clinic->postal_code,
-                'phone' => $clinic->phone,
-                'vat_number' => $clinic->vat_number,
-                'email' => (string) $clinic->email,
-            ],
+            // The one letterhead every sheet the app prints heads itself with
+            // (App\Models\User::letterhead, shared with App\Services\DocumentService).
+            'practice' => $clinic->letterhead(),
         ];
     }
 

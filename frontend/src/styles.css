@@ -1570,30 +1570,61 @@ a.portal-who.active { background: var(--accent-soft); color: var(--accent); }
    clinic that never treats one, and there the moment it does. */
 .rx-food > summary { color: var(--muted); cursor: pointer; font-size: .85rem; }
 
-/* ------ the sheet itself (pages/prescription-page.ts): one page of A4 ------ */
+/* ------------------- the sheet itself: one page of A4 ---------------------
+   The furniture is **one piece** for every document the app prints — the
+   prescription (pages/prescription-page.ts), the statements an owner signs
+   (pages/statements-page.ts) and an animal's clinical history
+   (pages/history-page.ts): a sheet is a sheet, and a second set of the same
+   rules under another prefix is the thing that would drift. What belongs to
+   one of them is still its own (`.rx-medicines` below). */
 
-.rx-sheet { max-width: 21cm; margin: 0 auto; padding: 1.5cm; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); color: var(--fg); }
-.rx-sheet p { margin: 0 0 .15rem; }
-.rx-sheet h2 { margin: 0 0 .35rem; color: var(--muted); font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
-.rx-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding-bottom: .75rem; border-bottom: 2px solid var(--fg); }
-.rx-practice-name { font-size: 1.15rem; font-weight: 700; }
-.rx-number { text-align: right; }
-.rx-title { font-weight: 700; letter-spacing: .08em; }
-.rx-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem 2rem; padding: .9rem 0; border-bottom: 1px solid var(--line); }
-.rx-name { font-size: 1.05rem; font-weight: 600; }
+.sheet { max-width: 21cm; margin: 0 auto; padding: 1.5cm; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); color: var(--fg); }
+.sheet p { margin: 0 0 .15rem; }
+.sheet h2 { margin: 0 0 .35rem; color: var(--muted); font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.sheet-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding-bottom: .75rem; border-bottom: 2px solid var(--fg); }
+.sheet-practice-name { font-size: 1.15rem; font-weight: 700; }
+.sheet-ref { text-align: right; }
+.sheet-title { font-weight: 700; letter-spacing: .08em; }
+.sheet-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem 2rem; padding: .9rem 0; border-bottom: 1px solid var(--line); }
+.sheet-name { font-size: 1.05rem; font-weight: 600; }
+.sheet-muted { color: var(--muted); }
+/* One part of a sheet: a section of a statement, a part of a history, a
+   prescription's terms. The first one follows the block of names, which draws
+   its own line underneath, so it adds none of its own. */
+.sheet-part { padding: .8rem 0; border-top: 1px solid var(--line); }
+.sheet-who + .sheet-part { border-top: 0; }
+.sheet-list { margin: .15rem 0 0; padding-left: 1.2rem; }
+.sheet-list > li { margin-bottom: .2rem; }
+/* An entry of a history and a medicine of a prescription are never split
+   across two sheets: half a dosage is worse than a short page, and these are
+   documents a reader must not misread. */
+.sheet-entry { break-inside: avoid; margin-bottom: .8rem; padding-left: .25rem; }
+.sheet-pairs { display: grid; grid-template-columns: auto 1fr; gap: .1rem .75rem; margin: .15rem 0 0; }
+.sheet-pairs > div { display: contents; }
+.sheet-pairs dt { color: var(--muted); font-weight: 400; }
+/* pre-line: what was typed into a textarea keeps its own lines on paper. */
+.sheet-pairs dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+/* A table on paper is plain: the striping, the dotted grid and the centring of
+   `.data-table` are the app's own furniture, and a document is read as one. */
+.sheet-table { width: 100%; border-collapse: collapse; margin-top: .25rem; }
+.sheet-table th, .sheet-table td { padding: .25rem .4rem; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.sheet-table th { color: var(--muted); font-weight: 600; }
+/* A box to tick and a line to be filled in by hand: the two things a consent
+   form has that no record of ours can answer for — what is being done today,
+   and the day it is signed. */
+.sheet-tick { display: inline-block; width: .85em; height: .85em; margin-right: .3rem; border: 1px solid var(--fg); vertical-align: -.05em; }
+.sheet p.sheet-choice { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .9rem; margin: 0 0 .45rem; }
+.sheet-option { flex: 0 0 auto; }
+.sheet-option-what { flex: 1 1 14rem; }
+.sheet-fill { display: inline-block; min-width: 8rem; border-bottom: 1px dotted var(--fg); }
+.sheet-fill.wide { min-width: 14rem; }
+.sheet-sign { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1.5rem; margin-top: 1.5rem; }
+.sheet-signature { min-width: 8cm; padding-top: .35rem; border-top: 1px solid var(--fg); color: var(--muted); font-size: .85rem; text-align: center; }
+/* The statements page's own two dropdowns: as wide as their words, which in
+   Greek are a whole headline long. */
+.statement-pick { width: auto; max-width: 22rem; }
+
 .rx-medicines { padding: .9rem 0; }
-/* A medicine is never split across two sheets: half a dosage is worse than a
-   short page, and this is the one document a reader must not misread. */
-.rx-medicine { break-inside: avoid; margin-bottom: .8rem; padding-left: .25rem; }
-.rx-medicine-name { font-size: 1.05rem; font-weight: 600; }
-.rx-medicine dl { display: grid; grid-template-columns: auto 1fr; gap: .1rem .75rem; margin: .15rem 0 0; }
-.rx-medicine dl > div { display: contents; }
-.rx-medicine dt { color: var(--muted); font-weight: 400; }
-.rx-medicine dd { margin: 0; overflow-wrap: anywhere; }
-.rx-missing { color: var(--muted); }
-.rx-terms { padding: .75rem 0; border-top: 1px solid var(--line); }
-.rx-sign { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1.5rem; margin-top: 1.5rem; }
-.rx-signature { min-width: 8cm; padding-top: .35rem; border-top: 1px solid var(--fg); color: var(--muted); font-size: .85rem; text-align: center; }
 
 @media print {
   /* Ink on paper: no card, no border, no shadow, and the printer's own margin
@@ -1601,10 +1632,15 @@ a.portal-who.active { background: var(--accent-soft); color: var(--accent); }
      screenshot of one. No @page here on purpose: it would be the whole app's,
      and the register and the reports print as they always have.
      The sheet's own toolbar carries `no-print`, which the rule above hides. */
-  .rx-sheet { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #fff; color: #000; }
-  .rx-sheet h2, .rx-medicine dt, .rx-signature { color: #333; }
-  .rx-head { border-bottom-color: #000; }
-  .rx-signature { border-top-color: #000; }
+  .sheet { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #fff; color: #000; }
+  .sheet h2, .sheet-pairs dt, .sheet-signature, .sheet-muted, .sheet-table th { color: #333; }
+  .sheet-head { border-bottom-color: #000; }
+  .sheet-signature { border-top-color: #000; }
+  .sheet-who, .sheet-part { border-color: #999; }
+  .sheet-table th, .sheet-table td { border-color: #666; }
+  .sheet-tick, .sheet-fill { border-color: #000; }
+  /* A line of ticks is one question: it is not broken over two sheets. */
+  .sheet p.sheet-choice { break-inside: avoid; }
 }
 
 /* The prescriptions on an animal's portal page: a block each, read rather than

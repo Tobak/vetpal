@@ -64,6 +64,31 @@ class UserTest extends TestCase
         $this->assertFalse($user->isOwner());
     }
 
+    /**
+     * The letterhead every sheet the app prints heads itself with — the
+     * prescription, the statements an owner signs, an animal's history — read
+     * in one place so no two of them can disagree (App\Services\PrescriptionService,
+     * App\Services\DocumentService). A line the practice has not filled in is
+     * null and is simply absent from the paper, never printed blank.
+     */
+    public function test_the_letterhead_is_the_practices_five_columns_with_its_name_and_address(): void
+    {
+        $clinic = (new User)->forceFill(['name' => 'Κτηνιατρείο Αθηνών', 'email' => 'vet@example.com',
+            'address' => 'Λ. Αλεξάνδρας 12', 'town' => 'Αθήνα', 'postal_code' => '11473',
+            'phone' => '2106543210', 'vat_number' => '094014249']);
+
+        $this->assertSame([
+            'name' => 'Κτηνιατρείο Αθηνών', 'address' => 'Λ. Αλεξάνδρας 12', 'town' => 'Αθήνα',
+            'postal_code' => '11473', 'phone' => '2106543210', 'vat_number' => '094014249',
+            'email' => 'vet@example.com',
+        ], $clinic->letterhead());
+
+        $bare = (new User)->forceFill(['name' => 'Κτηνιατρείο', 'email' => 'vet@example.com']);
+        $this->assertSame(['name', 'address', 'town', 'postal_code', 'phone', 'vat_number', 'email'],
+            array_keys($bare->letterhead()));
+        $this->assertNull($bare->letterhead()['address']);
+    }
+
     /** It decides what an account can see, so it is never taken from a request. */
     public function test_the_clinic_is_not_mass_assignable(): void
     {
