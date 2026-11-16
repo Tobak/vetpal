@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import type { IconName } from '../shared/icons';
 
 export interface ConfirmOptions {
   /** The question, e.g. «Διαγραφή της εγγραφής O034;». */
@@ -11,6 +12,14 @@ export interface ConfirmOptions {
   detailsTitle?: string;
   /** The confirming button's label. */
   confirm: string;
+  /** The other answer's label, where «Cancel» is not what it is (default: «Cancel»). */
+  cancel?: string;
+  /**
+   * The round mark's icon (default: the bin, which is what a confirmation here
+   * has always been about). A question that is **not** about undoing something
+   * says so with its own: the portal's «shall we tell you» wears the bell.
+   */
+  icon?: IconName;
   /** A destructive action: red button and icon. */
   danger?: boolean;
   /** Boxes to tick along with the answer (telling the owner an appointment is off). */

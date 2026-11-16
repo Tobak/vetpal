@@ -1,6 +1,11 @@
 import { Component, input } from '@angular/core';
 
 /** Line icons drawn in the current text colour. */
+/** Every mark the app draws, named. A question may ask for one (core/dialog.ts). */
+export type IconName = 'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'download-folder' | 'close'
+  | 'chart' | 'user' | 'copy' | 'check' | 'search' | 'alert' | 'sms' | 'email' | 'share' | 'shared'
+  | 'sun' | 'moon' | 'calendar' | 'bell';
+
 @Component({
   selector: 'app-icon',
   template: `
@@ -44,6 +49,9 @@ import { Component, input } from '@angular/core';
         }
         @case ('moon') { <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/> }
         @case ('close') { <path d="M6 6l12 12M18 6L6 18"/> }
+        <!-- Being told: the one question the app asks that is about nothing
+             already on the page, so it wears neither the bin nor the «!». -->
+        @case ('bell') { <path d="M6 9a6 6 0 0 1 12 0c0 3.5 1 5 1.8 5.8H4.2C5 14 6 12.5 6 9z"/><path d="M10 19a2 2 0 0 0 4 0"/> }
         @case ('eye') {
           <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
         }
@@ -68,7 +76,7 @@ import { Component, input } from '@angular/core';
   `,
 })
 export class Icon {
-  readonly name = input.required<'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'download-folder' | 'close' | 'chart' | 'user' | 'copy' | 'check' | 'search' | 'alert' | 'sms' | 'email' | 'share' | 'shared' | 'sun' | 'moon' | 'calendar'>();
+  readonly name = input.required<IconName>();
 }
 
 /** Loading indicator: two circular arrows, spinning (animation in styles.css: .spin-arrows). */

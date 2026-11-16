@@ -171,7 +171,44 @@ export class PortalShell {
     // Best effort, as the language below is.
     this.push.sync()
       .then(() => this.push.askOnFirstVisit())
+      .then(ours => (ours ? this.askToBeTold() : undefined))
       .catch(() => undefined);
+  }
+
+  /**
+   * The ask itself, the minute the app opens for the first time [224], where
+   * the browser will not make it: on an iPhone — which is where this feature is
+   * read, push arriving only in an installed app — Safari shows no prompt
+   * without a tap, and the bar at the top of the page is a line a reader opening
+   * an app for the first time looks straight past. So the question is the app's
+   * own dialog, over the page and answerable in one tap, and that tap is the
+   * gesture Safari wants: «Yes» goes straight on into `enable()`, still inside
+   * the activation the click gave us, and a granted permission subscribes the
+   * device in the same call. Firefox is the other browser that wants a gesture
+   * and gets the same question; Chrome has already shown its own prompt by the
+   * time we are here and is asked nothing twice (`Push.askOnFirstVisit`).
+   *
+   * Either answer **spends** this device's ask [217]: «Not now» plainly, and a
+   * dismissal with it, which is the one judgement in this — a question drawn
+   * over the page and read has been answered however it was closed, and the
+   * switch on the settings page is the way back for a reader who closed it by
+   * accident. The bar stays as it was for everything else, and as the fallback
+   * here: it is already drawn when this runs, so a dialog that never opens
+   * leaves the reader exactly what [217] gave them.
+   */
+  private async askToBeTold(): Promise<void> {
+    const yes = await this.dialog.confirm({
+      icon: 'bell',
+      title: this.i18n.t('Shall we let you know here when your clinic books, moves or cancels an appointment?'),
+      message: this.i18n.t('Your clinic can let you know here when an appointment is booked, moved or called off, when a reminder is set, when a document is shared with you and when a prescription is written. Nothing more than that is ever sent, and nothing medical.'),
+      confirm: this.i18n.t('Yes, tell me'),
+      cancel: this.i18n.t('Not now'),
+    });
+    if (yes) {
+      await this.turnOnNotifications();
+    } else {
+      this.push.dismissOffer();
+    }
   }
 
   /** The switcher has already changed what is read; the account keeps it too (best effort). */

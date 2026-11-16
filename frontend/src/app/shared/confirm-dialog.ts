@@ -18,7 +18,7 @@ import { Icon } from './icons';
         <div #box class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialog-title"
              [attr.aria-describedby]="d.message || d.details?.length ? 'dialog-body' : null"
              (click)="$event.stopPropagation()" (keydown.tab)="trap($event)" (keydown.shift.tab)="trap($event)">
-          <div class="dialog-icon" [class.danger]="d.danger" aria-hidden="true"><app-icon name="delete" /></div>
+          <div class="dialog-icon" [class.danger]="d.danger" aria-hidden="true"><app-icon [name]="d.icon ?? 'delete'" /></div>
           <div class="dialog-text">
             <h2 class="h5" id="dialog-title">{{ d.title }}</h2>
             <div id="dialog-body">
@@ -53,7 +53,7 @@ import { Icon } from './icons';
             </div>
           </div>
           <div class="dialog-actions">
-            <button #cancel type="button" class="btn btn-outline-secondary" (click)="dialog.close(false)">{{ i18n.t('Cancel') }}</button>
+            <button #cancel type="button" class="btn btn-outline-secondary" (click)="dialog.close(false)">{{ d.cancel ?? i18n.t('Cancel') }}</button>
             <button type="button" class="btn" [class.btn-danger]="d.danger" [class.btn-primary]="!d.danger"
                     (click)="dialog.close(true)">{{ d.confirm }}</button>
           </div>

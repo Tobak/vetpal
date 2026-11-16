@@ -123,6 +123,10 @@ export class Push {
    * being told is what happens by default rather than something to go and
    * find in the settings [204].
    *
+   * Answers whether the asking is **ours** to do: true where the browser would
+   * not ask and so has told the reader nothing, which is the one case the
+   * portal puts the question itself (`portal/portal-shell.ts`, [224]).
+   *
    * Asked **once per browser, for every answer given**, and that is the whole
    * of what makes this safe to do on a page load. A prompt is the kind of
    * thing a reader dismisses by reflex, and in Chrome a dismissal sticks —
@@ -157,29 +161,34 @@ export class Push {
    * on a question nobody was put, leaving the bar never to return — the same
    * failure [217] fixed for Safari.
    */
-  async askOnFirstVisit(): Promise<void> {
+  async askOnFirstVisit(): Promise<boolean> {
     if (this.asked() || this.state() !== 'off') {
-      return;
+      return false;
     }
     if (needsGesture()) {
-      // Nothing asked and nothing spent: the bar's own button is the gesture.
+      // Nothing asked and nothing spent: a button of ours is the gesture.
       this.offer.set(true);
 
-      return;
+      return true;
     }
     try {
       // Granted, and the device is subscribed by the same call: on by default.
       if (await this.enable() === 'off' && !this.refused()) {
         // The prompt was shown and waved away. `settle` has written that
         // answer down, so the bar is this visit's second chance and not a
-        // standing one.
+        // standing one — and not a question of ours on top of the browser's,
+        // which would be asking twice.
         this.offer.set(true);
       }
     } catch {
       // It refused to prompt at all and threw: the reader has not been asked,
       // and `settle` was never reached, so this browser's ask is still unspent.
       this.offer.set(true);
+
+      return true;
     }
+
+    return false;
   }
 
   /** «Not now»: an answer, so the ask goes and does not come back by itself. */
