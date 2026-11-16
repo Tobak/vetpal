@@ -1194,7 +1194,7 @@ th.sorted > a { color: var(--fg); }
    page: enough that a list's «Σχετικά» links sit on one line instead of spilling
    onto a second by a few pixels, while the page is still a reading width and not
    the whole of a wide screen. */
-@media (min-width: 1500px) { .app-main.container-xxl { max-width: 1440px; } }
+@media (min-width: 1500px) { .app-main.container-xxl, .portal-page.container-xxl { max-width: 1440px; } }
 /* The page itself never scrolls sideways [210]. Everything in VetPal that is
    wider than a phone is meant to scroll **inside its own box** — a list's
    table in `.table-responsive`, the calendar in its own pane — so a sideways
@@ -1230,7 +1230,24 @@ body { overflow-x: clip; }
    height moved while it was being scrolled and the content trembled with it.
    `svh` is the small viewport — the bars shown, the smallest it ever is — and
    it is **constant**: never taller than the screen, and never moving. */
-.app-main { position: relative; min-height: calc(100svh - 57px); }
+/* The gutter is the stylesheet's and no longer `py-3 px-3`'s [223]. A Bootstrap
+   utility is `!important`, so every rule written here about this padding —
+   [205]'s and [207]'s safe-area insets among them — lost to it silently and had
+   been doing nothing at all; and the portal's top could not be let out of it.
+   The same 1rem, said once, where it can be answered. */
+.app-main { position: relative; min-height: calc(100svh - 57px); padding: 1rem; }
+/* On a portal route this box gives up its own width and gutter [223]: the top
+   below is the app's navbar for an owner and is the **window's** width, as the
+   clinic's is, and it could never be while it was drawn inside a box capped at
+   1440px and centred — it was that box's width, with a strip of page down each
+   side of it on any screen wider than the cap. The cap and the gutter are not
+   lost, they move inside, onto `.portal-page`. The portal's two public pages
+   have no shell and so are untouched. */
+/* `.container-xxl` is on the selector because the cap this undoes is written
+   with it (two classes), and `:has()` is only ever as specific as what is
+   inside it — a type selector here, which lost. */
+.app-main.container-xxl:has(> app-portal-shell) { max-width: none; padding-left: 0; padding-right: 0; }
+.portal-page { padding-left: 1rem; padding-right: 1rem; }
 /* Transparent: the page stays visible; only the indicator shows on top (clicks on the content are blocked). */
 .loading-screen { position: absolute; inset: 0; z-index: 1010; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .5rem; padding-top: min(25vh, 12rem); background: transparent; color: var(--muted); font-size: .85rem; }
 .loading-screen .spin-arrows { box-sizing: content-box; padding: .6rem; border-radius: 50%; background: var(--card); box-shadow: var(--shadow-1); }
@@ -1308,15 +1325,16 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
    the padding was ever for. */
 @media (display-mode: standalone) {
   .app-top, .portal-top { padding-top: env(safe-area-inset-top); }
-  /* The portal's top is the one bar **inside** `.app-main`, reaching the edges
-     by pulling itself out of that padding — so when the padding grows by an
-     inset, its pull has to grow with it [222]. Landscape on a notched phone is
-     where that shows: 44px each side, and the bar stopped short of both, with
-     a strip of page background beside a bar that is meant to be the edge of
-     the screen. In a browser tab the insets are not applied to `.app-main` at
-     all (see above), so the plain -1rem below is right there and this rule is
-     where the pair belongs: the two are the same number in the same place. */
-  .portal-top { margin-left: calc(-1rem - env(safe-area-inset-left)); margin-right: calc(-1rem - env(safe-area-inset-right)); }
+  /* [222] wrote this as a negative margin on `.portal-top`, to match a padding
+     on `.app-main` that — it turned out — `px-3`'s `!important` had been
+     winning against all along, so the padding never grew and the pull would
+     have hung the bar over both edges. The padding is the stylesheet's now and
+     does grow, and the bar is not pulling out of it any more [223]: what wants
+     the insets is the **page**, which is the thing with content in it, and the
+     bar's own contents, since the bar is the width of the screen and the notch
+     is over its ends. */
+  .portal-page { padding-left: calc(1rem + env(safe-area-inset-left)); padding-right: calc(1rem + env(safe-area-inset-right)); }
+  .portal-bar { padding-left: calc(1rem + env(safe-area-inset-left)); padding-right: calc(1rem + env(safe-area-inset-right)); }
   .app-main {
     padding-left: calc(1rem + env(safe-area-inset-left));
     padding-right: calc(1rem + env(safe-area-inset-right));
@@ -1606,7 +1624,10 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
    it would be a door painted on a wall for a reader who is a client. The pages
    are drawn bare (app.ts's bare()), so this stands in for .app-top — sticky in
    the same way, and holding the same flash bar. */
-.portal-top { position: sticky; top: 0; z-index: 1030; margin: -1rem -1rem 1rem; background: var(--bg); }
+/* Sideways it pulls out of nothing at all now [223] — `.app-main` has no side
+   padding under it — and the -1rem above it is still that box's own top padding,
+   which is what keeps the bar flush with the top of the screen. */
+.portal-top { position: sticky; top: 0; z-index: 1030; margin: -1rem 0 1rem; background: var(--bg); }
 /* «Request an appointment» [205]: the one action this page is for, so it is a
    button on a row of its own above what is coming — not a child of
    `.section-head`, whose rule would strip it to bare text. Full width on a

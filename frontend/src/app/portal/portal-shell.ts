@@ -94,7 +94,14 @@ import { Icon } from '../shared/icons';
         </div>
       }
     </div>
-    <router-outlet />
+    <!-- The pages, in the box .app-main gives up on a portal route [223]: the
+         top above is the window's width as the clinic's navbar is, so the cap
+         and the gutter it used to take from .app-main are taken here instead,
+         off the same container-xxl, so the two cannot drift. (No backticks in
+         this comment: the template is a template literal and they end it.) -->
+    <div class="portal-page container-xxl">
+      <router-outlet />
+    </div>
   `,
 })
 export class PortalShell {
