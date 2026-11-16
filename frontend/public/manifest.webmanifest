@@ -7,6 +7,11 @@
   "orientation": "any",
   "background_color": "#ffffff",
   "theme_color": "#e8862a",
+  "related_applications": [
+    { "platform": "webapp", "url": "manifest.webmanifest" },
+    { "platform": "webapp", "url": "https://portal.vetpal.net/manifest.webmanifest" },
+    { "platform": "webapp", "url": "https://vetpal.net/manifest.webmanifest" }
+  ],
   "icons": [
     {
       "src": "favicon.svg",

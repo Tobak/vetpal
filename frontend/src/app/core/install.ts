@@ -59,8 +59,24 @@ export class Install {
    */
   readonly canPrompt = signal(false);
 
-  /** Installed from this very tab, which is the one case a tab can know of. */
+  /** Installed from this very tab, which is the one case a tab always knows of. */
   private readonly done = signal(false);
+
+  /**
+   * The app is **already on this device**, read in a browser tab [209].
+   *
+   * `navigator.getInstalledRelatedApps()` is the only way to ask that, and it
+   * only answers about apps the manifest claims as its own — hence the
+   * `related_applications` entries in `public/manifest.webmanifest`, which
+   * point the manifest at itself. Without them Chrome reports nothing and
+   * every tab goes on offering an app the phone already has.
+   *
+   * **Chrome and Android only.** Safari has no such API and no substitute, so
+   * on an iPhone a browser tab cannot be told the app is on the home screen;
+   * the button goes on being offered there, which is the one case this does
+   * not cover and cannot.
+   */
+  private readonly alreadyThere = signal(false);
 
   constructor() {
     if (typeof window === 'undefined') {
@@ -80,6 +96,29 @@ export class Install {
       this.canPrompt.set(false);
       this.done.set(true);
     });
+    void this.askWhetherItIsAlreadyThere();
+  }
+
+  /**
+   * Ask the browser, once, whether this app is already on the device — so a
+   * tab opened on a phone that has it does not offer it again.
+   *
+   * Quiet in every way it can fail: the API is Chrome's alone, it rejects
+   * outright on an insecure origin, and an empty answer is the ordinary case.
+   */
+  private async askWhetherItIsAlreadyThere(): Promise<void> {
+    const ask = (navigator as NavigatorWithRelatedApps).getInstalledRelatedApps;
+    if (typeof ask !== 'function') {
+      return;
+    }
+    try {
+      const apps = await ask.call(navigator);
+      if (apps.some(app => app.platform === 'webapp')) {
+        this.alreadyThere.set(true);
+      }
+    } catch {
+      // Asked and not answered: the button stays, which is the safe way round.
+    }
   }
 
   /** Running from the home screen, where the button has nothing to offer. */
@@ -126,7 +165,7 @@ export class Install {
    * (see the note at the top). Pressing it always does something.
    */
   offered(): boolean {
-    return this.mobile() && !this.installed() && !this.done();
+    return this.mobile() && !this.installed() && !this.done() && !this.alreadyThere();
   }
 
   /**
@@ -167,4 +206,9 @@ export class Install {
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
   readonly userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+/** Likewise `getInstalledRelatedApps`, which is Chrome's and in no standard either. */
+interface NavigatorWithRelatedApps extends Navigator {
+  getInstalledRelatedApps?: () => Promise<{ platform?: string; id?: string; url?: string }[]>;
 }

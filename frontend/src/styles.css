@@ -1044,6 +1044,19 @@ th.sorted > a { color: var(--fg); }
    onto a second by a few pixels, while the page is still a reading width and not
    the whole of a wide screen. */
 @media (min-width: 1500px) { .app-main.container-xxl { max-width: 1440px; } }
+/* The page itself never scrolls sideways [210]. Everything in VetPal that is
+   wider than a phone is meant to scroll **inside its own box** — a list's
+   table in `.table-responsive`, the calendar in its own pane — so a sideways
+   scrollbar on the page is always a mistake, and on a phone it is a nasty
+   one: the whole app slides under the thumb and the right-hand edge of every
+   screen is off in space.
+   `clip` and **not** `hidden`, which is the usual advice and is wrong here:
+   `hidden` makes the element a scroll container, and a scroll container
+   between a `position: sticky` element and the viewport is what the element
+   then sticks to — it would have unstuck the two tops. `clip` cuts the
+   overflow off without any of that. */
+body { overflow-x: clip; }
+
 /* `svh`, and neither `vh` nor `dvh` [205][207]. `100vh` is the **large**
    viewport — the height the page would have with the browser's bars hidden —
    so the page was always that much taller than the screen and ended in a strip
