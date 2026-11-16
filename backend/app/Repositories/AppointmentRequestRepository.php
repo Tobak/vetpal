@@ -127,58 +127,6 @@ class AppointmentRequestRepository
         return Tenant::table('appointment_requests as r')->where('r.status', 'pending')->count();
     }
 
-    /**
-     * One animal's unanswered asks, soonest day first — what an appointment's
-     * own card may connect itself to.
-     *
-     * A request whose pet has been deleted is not among them and cannot be:
-     * it keeps the **name** of the animal and not the link, which is enough
-     * to read the ask by and not enough to say whose appointment would answer
-     * it (the Registry's 'keeps_name'). A null `patient_id` would otherwise
-     * match every other row that has lost its pet, so the empty code is
-     * refused before the query rather than bound into it.
-     *
-     * @return array<int, object>
-     */
-    public function pendingForPatient(string $patientId, int $limit): array
-    {
-        if ($patientId === '') {
-            return [];
-        }
-
-        return Tenant::table('appointment_requests as r')
-            ->leftJoin('patients as p', fn ($j) => Tenant::on($j, 'p.patient_id', 'r.patient_id'))
-            ->where('r.status', 'pending')
-            ->where('r.patient_id', $patientId)
-            ->orderBy('r.preferred_date')->orderBy('r.request_id')
-            ->limit($limit)
-            // The pet by name, as `find` and `pending` read it: one shape of row
-            // comes out of this class however it was asked for.
-            ->select([...self::COLUMNS, DB::raw('coalesce(p.name, r.patient_name) as patient')])
-            ->get()->all();
-    }
-
-    /**
-     * The ask this appointment was booked as, if it answered one.
-     *
-     * The link is kept on the **request** and nowhere else, which is why this
-     * reads backwards from the appointment instead of the appointment
-     * carrying a column of its own: one row says what became of one ask, and
-     * a second copy of that on the other side could disagree with it.
-     */
-    public function bookedAs(string $appointmentId): ?object
-    {
-        if ($appointmentId === '') {
-            return null;
-        }
-
-        return Tenant::table('appointment_requests as r')
-            ->leftJoin('patients as p', fn ($j) => Tenant::on($j, 'p.patient_id', 'r.patient_id'))
-            ->where('r.appointment_id', $appointmentId)
-            ->select([...self::COLUMNS, DB::raw('coalesce(p.name, r.patient_name) as patient')])
-            ->first();
-    }
-
     /** One of the clinic's own by its code, or null. */
     public function find(string $id): ?object
     {

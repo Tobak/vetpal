@@ -20,7 +20,6 @@ import { Attachments } from '../shared/attachments';
 import { Icon } from '../shared/icons';
 import { PatientPhoto } from '../shared/patient-photo';
 import { NotifyCard } from '../shared/notify-card';
-import { RequestCard } from '../shared/request-card';
 import { BillPayments, Entry } from '../shared/bill-payments';
 import { Charges } from '../shared/charges';
 import { RecordTable } from '../shared/record-table';
@@ -55,7 +54,7 @@ interface Saved {
  */
 @Component({
   selector: 'app-edit-page',
-  imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, RequestCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
+  imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
     PetGovSummary, WeightChart, Charges, BillPayments, PrescriptionItems],
   templateUrl: './edit-page.html',
 })
@@ -309,12 +308,54 @@ export class EditPage implements MayLeave {
   protected tellOwner = computed(() => (!this.isNew() && this.m().notify ? this.id() : null));
 
   /**
-   * The owners' asks part, on a saved **appointment** alone [203]: it is the
-   * one record that can answer one. The part itself decides whether there is
-   * anything to draw — an appointment that answered no ask and whose animal
-   * has none waiting has no such part (`shared/request-card.ts`).
+   * A saved **appointment request** the clinic may still book [205]: the same
+   * button the dashboard's queue carries, on the record's own card, because a
+   * request opened from a list or from the search box is where a clinic is
+   * looking when it decides to give it an hour — and from there the only way
+   * on was back to the dashboard to find the row again.
+   *
+   * Null once it has been answered (there is nothing left to book) and null
+   * for one whose animal has been deleted: a request keeps the pet's **name**
+   * and not the link, so there is no animal left to book for, which is why
+   * the dashboard disables its own button in that case too.
    */
-  protected requestFor = computed(() => (!this.isNew() && this.table() === 'appointments' ? this.id() : null));
+  protected bookableRequest = computed(() => {
+    const row = this.stored();
+    if (this.isNew() || this.table() !== 'appointment_requests' || !row || row['status'] !== 'pending') {
+      return null;
+    }
+    const patient = String(row['patient_id'] ?? '');
+
+    return patient === '' ? null : {
+      id: this.id()!,
+      patient,
+      day: String(row['preferred_date'] ?? '').slice(0, 10),
+      reason: String(row['reason'] ?? ''),
+    };
+  });
+
+  /**
+   * Booking one. There is still **no second booking path** — it opens the
+   * calendar on the day the owner asked for, exactly as the dashboard's
+   * button does (`pages/dashboard-page.ts`), and the quick dialog opened on
+   * the slot the clinic clicks is what saves the appointment and stamps the
+   * request. The hour is chosen where a clinic chooses hours.
+   */
+  protected bookRequest(): void {
+    const ask = this.bookableRequest();
+    if (!ask) {
+      return;
+    }
+    void this.router.navigate(['/calendar'], {
+      queryParams: {
+        week: ask.day,
+        view: 'day',
+        request: ask.id,
+        patient_id: ask.patient,
+        reason: ask.reason || null,
+      },
+    });
+  }
 
   /**
    * How an address on this card stands with its owner (an owner's email): it

@@ -67,14 +67,6 @@ class AppointmentRequestServiceTest extends TestCase
     }
 
     /** @param  array<string, mixed>  $input */
-    /** A scheduled appointment for the pet the asks are about. */
-    private function anAppointment(): object
-    {
-        return Tenant::act($this->user->id, fn () => $this->create('appointments', [
-            'patient_id' => $this->pet->patient_id, 'room_id' => $this->roomId(),
-            'start_time' => '2026-11-24 10:00:00', 'status' => 'scheduled']));
-    }
-
     private function ask(array $input = []): array
     {
         return $this->service->make($this->who(), $this->user->id, $this->pet->patient_id, $input + [
@@ -288,40 +280,6 @@ class AppointmentRequestServiceTest extends TestCase
         Tenant::act($this->user->id, fn () => $this->service->answer('X001', 'booked', $theirs->appointment_id));
     }
 
-    /* ------------------- an appointment's own side of the link [203] */
-
-    public function test_an_appointments_card_is_offered_its_animals_waiting_asks(): void
-    {
-        $this->ask();
-        $appointment = $this->anAppointment();
-
-        $state = Tenant::act($this->user->id, fn () => $this->service->stateFor($appointment->appointment_id));
-
-        $this->assertNotNull($state);
-        $this->assertNull($state['answered']);
-        $this->assertCount(1, $state['open']);
-        $this->assertSame('X001', $state['open'][0]['id']);
-        $this->assertSame('Λούνα', $state['open'][0]['patient']);
-    }
-
-    /**
-     * Connecting is the same one answer the dashboard gives, so it closes the
-     * ask the same way: off the queue, «booked», with this appointment on it.
-     */
-    public function test_connecting_closes_the_ask_and_the_card_then_shows_it_as_answered(): void
-    {
-        $this->ask();
-        $appointment = $this->anAppointment();
-
-        Tenant::act($this->user->id, fn () => $this->service->answer('X001', 'booked', $appointment->appointment_id));
-        $state = Tenant::act($this->user->id, fn () => $this->service->stateFor($appointment->appointment_id));
-
-        $this->assertSame('X001', $state['answered']['id']);
-        $this->assertSame('booked', $state['answered']['status']);
-        $this->assertSame([], $state['open']);
-        $this->assertSame(0, Tenant::act($this->user->id, fn () => $this->service->waiting()));
-    }
-
     /**
      * An ask is about one animal. An appointment for another cannot answer it
      * — the owner would be told their request was booked and find an hour
@@ -339,22 +297,8 @@ class AppointmentRequestServiceTest extends TestCase
                 'start_time' => '2026-11-24 10:00:00', 'status' => 'scheduled']);
         });
 
-        // Not offered on that appointment's card, and refused if asked for anyway.
-        $this->assertNull(Tenant::act($this->user->id, fn () => $this->service->stateFor($elsewhere->appointment_id)));
         $this->expectException(RecordException::class);
         Tenant::act($this->user->id, fn () => $this->service->answer('X001', 'booked', $elsewhere->appointment_id));
-    }
-
-    public function test_an_appointment_with_nothing_to_say_has_no_part_at_all(): void
-    {
-        // No ask waiting and none answered: the card draws nothing.
-        $this->assertNull(Tenant::act($this->user->id,
-            fn () => $this->service->stateFor($this->anAppointment()->appointment_id)));
-    }
-
-    public function test_an_appointment_this_clinic_has_not_got_says_nothing(): void
-    {
-        $this->assertNull(Tenant::act($this->user->id, fn () => $this->service->stateFor('A999')));
     }
 
     public function test_a_request_is_answered_exactly_once(): void

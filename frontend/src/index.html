@@ -4,7 +4,18 @@
   <meta charset="utf-8">
   <title>VetPal</title>
   <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- `viewport-fit=cover` so an installed app fills the screen edge to edge
+       instead of being letterboxed inside the safe area [205]; the stylesheet
+       then keeps the bars and the page clear of the notch and the home
+       indicator with env(safe-area-inset-*). The status bar style is left at
+       its default on purpose: `black-translucent` draws white letters, and
+       this app's default theme is **light**. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Standalone from the home screen. The manifest's `display` is what modern
+       browsers read; these two are what older iOS and Android read. -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="VetPal">
   <!-- Versioned links: bump ?v= when the icons change (these files are copied as they are).
        The app's own CSS/JS get ?v=N automatically: npm run build → scripts/version-assets.mjs.
        The paw mark: favicon.svg (modern browsers), favicon.ico (16/32/48 px), home-screen icon. -->

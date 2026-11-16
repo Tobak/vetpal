@@ -254,12 +254,6 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     // Just the number: the navbar's badge, asked by every open page on a slow
     // timer, so it is one indexed COUNT and never the queue above.
     Route::get('/appointment-requests/waiting', [AppointmentRequestController::class, 'waiting']);
-    // How one appointment stands with them — the ask it answered, and the ones
-    // for its animal still waiting that it could answer. Read by an
-    // appointment's own card, which is the other way to connect the two: the
-    // dashboard's «book this» is a request looking for an hour, and this is an
-    // hour that turns out to answer a request.
-    Route::get('/appointment-requests/for/{appointment}', [AppointmentRequestController::class, 'state']);
     Route::post('/appointment-requests/{id}/booked', [AppointmentRequestController::class, 'booked']);
     Route::post('/appointment-requests/{id}/declined', [AppointmentRequestController::class, 'declined']);
 

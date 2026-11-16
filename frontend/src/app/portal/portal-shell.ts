@@ -1,7 +1,9 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Dialog } from '../core/dialog';
 import { Flash } from '../core/flash';
 import { I18n, Lang } from '../core/i18n';
+import { Install } from '../core/install';
 import { PortalAuth, goToPortalLogin } from '../core/portal-auth';
 import { Push } from '../core/push';
 import { LangSwitch } from '../shared/lang-switch';
@@ -51,6 +53,15 @@ import { Icon } from '../shared/icons';
           <app-icon name="user" />
           <span>{{ auth.user()?.name }}</span>
         </a>
+        <!-- Adding VetPal to the home screen [207]. Not drawn in the installed
+             app, where it would offer a thing already done, and not drawn where
+             it could do nothing — core/install.ts decides both. It sits before
+             «Sign out» because it is an offer and that is a way out. -->
+        @if (install.offered()) {
+          <button type="button" class="btn btn-primary btn-sm" [disabled]="installing()" (click)="addToHomeScreen()">
+            {{ i18n.t('Install the app') }}
+          </button>
+        }
         <button type="button" class="btn btn-outline-secondary btn-sm" (click)="signOut()">{{ i18n.t('Sign out') }}</button>
         <!-- The language, the one piece the clinic's navbar and the portal's own
              public pages draw as well (shared/lang-switch.ts), with the theme
@@ -63,6 +74,17 @@ import { Icon } from '../shared/icons';
         </div>
         <span class="portal-break" aria-hidden="true"></span>
       </div>
+      <!-- The first-visit ask, on the browsers that will not prompt from a page
+           load (Safari, and so every browser on an iPhone; Firefox). The button
+           is the user gesture those two want — core/push.ts says why. It is
+           shown once per browser and never after an answer. -->
+      @if (push.offer()) {
+        <div class="flash flash-ask" role="status">
+          <span>{{ i18n.t('Shall we let you know here when your clinic books, moves or cancels an appointment?') }}</span>
+          <button type="button" class="btn btn-sm btn-primary ms-2" (click)="turnOnNotifications()">{{ i18n.t('Yes, tell me') }}</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary ms-1" (click)="push.dismissOffer()">{{ i18n.t('Not now') }}</button>
+        </div>
+      }
       @if (flash.message(); as f) {
         <div class="flash flash-{{ f.kind }}" [class.flash-leaving]="flash.leaving()" role="status" aria-live="polite">
           <span>{{ i18n.t(f.text) }}</span>
@@ -77,16 +99,67 @@ export class PortalShell {
   protected i18n = inject(I18n);
   protected auth = inject(PortalAuth);
   protected flash = inject(Flash);
-  private push = inject(Push);
+  protected push = inject(Push);
+  protected install = inject(Install);
+  private dialog = inject(Dialog);
+
+  protected installing = signal(false);
+
+  /**
+   * «Install the app». Where the browser has an offer of its own we spend it;
+   * where it has none — every browser on an iPhone, and Chrome once its own
+   * offer has been answered — the only thing left is to say **how**. That is
+   * worth saying either way: neither the share menu nor the ⋮ menu is
+   * somewhere anybody looks for this, which is the whole reason the button
+   * exists. So pressing it always does something [208].
+   *
+   * The dialog is the app's own, never the browser's (SKILLS §4).
+   */
+  protected async addToHomeScreen(): Promise<void> {
+    this.installing.set(true);
+    try {
+      // 'installed': the browser did it, and `appinstalled` takes the button
+      // away. 'dismissed': it asked and they said no — they have just answered,
+      // so asking again in our own words would be asking twice.
+      if (await this.install.install() !== 'unavailable') {
+        return;
+      }
+      await this.dialog.confirm({
+        title: this.i18n.t('Install the app'),
+        message: this.install.iosLike()
+          ? this.i18n.t('Open the share menu at the bottom of the screen, choose «Add to Home Screen», and open VetPal from there. Notifications only work once it has been added.')
+          : this.i18n.t('Open your browser\'s menu and choose «Install app», then open VetPal from the home screen. Notifications only work once it has been added.'),
+        confirm: this.i18n.t('Close'),
+      });
+    } finally {
+      this.installing.set(false);
+    }
+  }
+
+  /**
+   * «Yes, tell me» — the gesture Safari and Firefox insist on before they
+   * will show their own prompt. What comes of that prompt is the reader's;
+   * the bar goes either way (core/push.ts `settle`).
+   */
+  protected async turnOnNotifications(): Promise<void> {
+    const state = await this.push.enable();
+    if (state === 'on') {
+      this.flash.next(this.i18n.t('You will be told on this device.'));
+    }
+  }
 
   constructor() {
-    // Where this device stands, and — only if it is already listed and
-    // already permitted — the subscription sent again so the server's row
-    // matches it (core/push.ts `sync`). It asks the browser for nothing it
-    // has not already granted and shows no prompt: the prompt belongs to the
-    // switch on the settings page and to nothing else. Best effort, as the
-    // language below is.
-    this.push.sync().catch(() => undefined);
+    // Where this device stands, and — if it is already listed and permitted —
+    // the subscription sent again so the server's row matches it. Then, the
+    // **first time** this browser opens the portal, the ask itself [204]:
+    // being told is what happens by default, rather than something to go and
+    // find in the settings. Once per browser whatever comes of it, and where
+    // the browser will not prompt from a page load (Safari, Firefox) it is
+    // the bar below instead, whose button is the gesture they want.
+    // Best effort, as the language below is.
+    this.push.sync()
+      .then(() => this.push.askOnFirstVisit())
+      .catch(() => undefined);
   }
 
   /** The switcher has already changed what is read; the account keeps it too (best effort). */

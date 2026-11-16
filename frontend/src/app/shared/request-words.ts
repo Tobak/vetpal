@@ -7,8 +7,7 @@
  * them cannot drift apart: the owner's own form in the portal
  * (`portal/portal-request.ts`), the list of what they asked for
  * (`portal/portal-requests.ts`), the clinic's dashboard queue
- * (`pages/dashboard-page.ts`) and an appointment's own card
- * (`shared/request-card.ts`).
+ * and the clinic's dashboard queue (`pages/dashboard-page.ts`).
  *
  * They were a copy each until [203], which is exactly when a fourth was about
  * to be written — the comment over three of them already said they had to

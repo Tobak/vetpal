@@ -1063,6 +1063,13 @@ export const LANG_IT: Record<string, string> = {
   // Being told on this device (core/push.ts, portal-settings-page.ts). What a
   // notification itself says is the server's own words (backend/lang/it.json).
   "Notifications on this device": "Notifiche su questo dispositivo",
+  "Install the app": "Installa l'app",
+  "Open your browser's menu and choose «Install app», then open VetPal from the home screen. Notifications only work once it has been added.": "Apra il menu del browser, scelga «Installa app» e apra VetPal dalla schermata Home. Le notifiche funzionano solo dopo averla aggiunta.",
+  "Open the share menu at the bottom of the screen, choose «Add to Home Screen», and open VetPal from there. Notifications only work once it has been added.": "Apra il menu di condivisione in fondo allo schermo, scelga «Aggiungi a Home» e apra VetPal da lì. Le notifiche funzionano solo dopo averla aggiunta.",
+  "The calendar opens on the day that was asked for, with the animal and the reason filled in. Saving the appointment closes this request.": "Il calendario si apre nel giorno richiesto, con l'animale e il motivo già inseriti. Salvando l'appuntamento questa richiesta si chiude.",
+  "Shall we let you know here when your clinic books, moves or cancels an appointment?": "Vuole che la avvisiamo qui quando la clinica fissa, sposta o annulla un appuntamento?",
+  "Yes, tell me": "Sì, avvisami",
+  "Not now": "Non ora",
   "Tell me on this device": "Avvisami su questo dispositivo",
   "Your clinic can let you know here when an appointment is booked, moved or called off, when a reminder is set, when a document is shared with you and when a prescription is written. Nothing more than that is ever sent, and nothing medical.": "La sua clinica può avvisarla qui quando un appuntamento viene fissato, spostato o annullato, quando viene impostato un promemoria, quando le viene condiviso un documento e quando viene scritta una ricetta. Non viene inviato nient'altro, e nulla di medico.",
   "You will be told on this device.": "Riceverà avvisi su questo dispositivo.",
@@ -1191,11 +1198,6 @@ export const LANG_IT: Record<string, string> = {
   "Book an appointment": "Fissa un appuntamento",
   "Decline": "Rifiuta",
   "Decline this request?": "Rifiutare questa richiesta?",
-  // An appointment's own card: the owner's ask it answers (shared/request-card.ts).
-  "This appointment answers an appointment request.": "Questo appuntamento risponde a una richiesta di appuntamento.",
-  "This animal has an appointment request waiting. Connect it to this appointment?": "Questo animale ha una richiesta di appuntamento in attesa. Collegarla a questo appuntamento?",
-  "This animal has %d appointment requests waiting. Connect one to this appointment?": "Questo animale ha %d richieste di appuntamento in attesa. Collegarne una a questo appuntamento?",
-  "Connect and close the request": "Collega e chiudi la richiesta",
   "The owner is not told: answer them in your own way.": "Il proprietario non viene avvisato: rispondetegli come preferite.",
   "No requests are waiting.": "Non ci sono richieste in attesa.",
   // The badge on the menu item, for a screen reader: sighted readers have the

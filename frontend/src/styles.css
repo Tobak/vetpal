@@ -897,6 +897,11 @@ th.sorted > a { color: var(--fg); }
 .attach-type { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--r-xs); background: var(--danger-soft); color: var(--danger); font-size: .65rem; font-weight: 700; }
 .icon-btn:hover, .icon-btn:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none; }
 .icon-btn.danger:hover, .icon-btn.danger:focus-visible { background: var(--danger-soft); color: var(--danger); }
+/* The one row action that is the **point** of the row rather than housekeeping:
+   giving an owner's waiting ask an hour [206]. It carries the accent at rest,
+   where the pencil and the bin beside it are muted until they are reached for,
+   because the clinic is reading that list in order to do this one thing. */
+.icon-btn.book-row { color: var(--accent); }
 .tag { padding: .1rem .5rem; border-radius: var(--r-pill); font-size: .8rem; background: var(--tint-neutral); } /* shows on white and striped rows */
 /* The books' Έσοδο / Έξοδο ride on the same two tints as the states, in the
    same plain black letters: which way the money went is read off the colour of
@@ -1039,7 +1044,15 @@ th.sorted > a { color: var(--fg); }
    onto a second by a few pixels, while the page is still a reading width and not
    the whole of a wide screen. */
 @media (min-width: 1500px) { .app-main.container-xxl { max-width: 1440px; } }
-.app-main { position: relative; min-height: calc(100vh - 57px); }
+/* `svh`, and neither `vh` nor `dvh` [205][207]. `100vh` is the **large**
+   viewport — the height the page would have with the browser's bars hidden —
+   so the page was always that much taller than the screen and ended in a strip
+   of empty space. But `dvh`, which [205] reached for, is the **dynamic** one:
+   it changes as those bars collapse and reappear, so a page's own minimum
+   height moved while it was being scrolled and the content trembled with it.
+   `svh` is the small viewport — the bars shown, the smallest it ever is — and
+   it is **constant**: never taller than the screen, and never moving. */
+.app-main { position: relative; min-height: calc(100svh - 57px); }
 /* Transparent: the page stays visible; only the indicator shows on top (clicks on the content are blocked). */
 .loading-screen { position: absolute; inset: 0; z-index: 1010; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .5rem; padding-top: min(25vh, 12rem); background: transparent; color: var(--muted); font-size: .85rem; }
 .loading-screen .spin-arrows { box-sizing: content-box; padding: .6rem; border-radius: 50%; background: var(--card); box-shadow: var(--shadow-1); }
@@ -1094,6 +1107,35 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
    navbar, its bottom edge a darker shade of its own background: green when
    something was saved and red when it was refused. */
 .app-top { position: sticky; top: 0; z-index: 1030; background: var(--bg); }
+
+/* Installed on a phone's home screen, the app runs **edge to edge**
+   (`viewport-fit=cover`, src/index.html) [205]: the notch, the rounded corners
+   and the home indicator are then over the page rather than beside it, and
+   without these the top of the bar sat under the clock and the last row of a
+   list under the home bar.
+   The top inset goes on the two sticky tops, so their own background fills the
+   status-bar strip and their contents start below it; the other three go on the
+   page, which is the thing with content in it. Every inset is **0** in an
+   ordinary browser tab and on a desktop, so this costs nothing where it is not
+   wanted, and `.app-main`'s rules are the `px-3 py-3` utilities' own 1rem plus
+   the inset — our stylesheet is loaded after Bootstrap's, so they win without
+   an `!important`.
+
+   **Only in the installed app** [207]. In a mobile browser *tab* these insets
+   are not constants: Safari changes them as the URL bar collapses and comes
+   back, so a **sticky** bar with `padding-top: env(safe-area-inset-top)` grew
+   and shrank while the page was scrolled — a tremble at the top of every
+   page, and the reason this is scoped. Installed there is no browser chrome
+   to collapse, the insets are fixed for the device, and it is the one place
+   the padding was ever for. */
+@media (display-mode: standalone) {
+  .app-top, .portal-top { padding-top: env(safe-area-inset-top); }
+  .app-main {
+    padding-left: calc(1rem + env(safe-area-inset-left));
+    padding-right: calc(1rem + env(safe-area-inset-right));
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+}
 .flash { display: flex; align-items: center; gap: .75rem; margin: 0; padding: .5rem 1rem; border: 0; border-bottom: 1px solid; border-radius: 0; font-weight: 600; }
 .flash > span { flex: 1 1 auto; }
 .flash-leaving { opacity: 0; transition: opacity .4s ease-in; }
@@ -1102,6 +1144,12 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .flash-success { background: var(--flash-ok-bg); border-color: var(--flash-ok-line); color: var(--flash-ok-fg); }
 .flash-danger { background: var(--flash-bad-bg); border-color: var(--flash-bad-line); color: var(--flash-bad-fg); }
 .flash-warning { background: var(--flash-warn-bg); border-color: var(--flash-warn-line); color: var(--flash-warn-fg); }
+/* The portal's first-visit notifications ask [204]: the flash bar's shape in
+   the page's own colours. It wears none of the three states' colours on
+   purpose — colour means state here (SKILLS §4), and a question is not a
+   state: nothing has gone right, gone wrong or needs attention. The tokens
+   are the plain surfaces, so dark mode takes it along with everything else. */
+.flash-ask { background: var(--sunken); border-color: var(--line); color: var(--fg); font-weight: 400; }
 
 /* Login page */
 .login-box { max-width: 380px; margin: 3rem auto; }
@@ -1349,6 +1397,13 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
    are drawn bare (app.ts's bare()), so this stands in for .app-top — sticky in
    the same way, and holding the same flash bar. */
 .portal-top { position: sticky; top: 0; z-index: 1030; margin: -1rem -1rem 1rem; background: var(--bg); }
+/* «Request an appointment» [205]: the one action this page is for, so it is a
+   button on a row of its own above what is coming — not a child of
+   `.section-head`, whose rule would strip it to bare text. Full width on a
+   phone, where a thumb wants the whole row and there is nothing beside it. */
+.portal-ask { margin: 1.5rem 0 0; }
+.portal-ask .btn { width: 100%; }
+@media (min-width: 576px) { .portal-ask .btn { width: auto; } }
 .portal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .6rem 1rem; background: var(--card); border-bottom: 1px solid var(--line); }
 .portal-brand { display: inline-flex; align-items: center; gap: .4rem; font-size: 1.1rem; font-weight: 700; color: var(--fg); }
 .portal-nav { display: flex; flex-wrap: wrap; gap: .25rem; margin-right: auto; }

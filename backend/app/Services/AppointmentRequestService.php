@@ -218,49 +218,6 @@ class AppointmentRequestService
     }
 
     /**
-     * How one appointment stands with the owners' asks — what an appointment's
-     * own card draws (`shared/request-card.ts`).
-     *
-     * Two halves, and a card is worth drawing when either is there:
-     *   `answered` — the ask this appointment was booked as, where it was.
-     *     Read **backwards** from the appointment, because the link lives on
-     *     the request and nowhere else; an appointment carries no column of
-     *     its own, so there is no second copy to disagree with it.
-     *   `open` — this animal's asks still waiting, which the clinic may
-     *     connect this appointment to. Its own pet's alone: an ask is about
-     *     one animal, and an appointment for another could not answer it.
-     *
-     * Null where there is nothing to say at all — an appointment of another
-     * clinic's, or one whose pet is gone and which answered nothing. That is
-     * the card's cue to draw no part, as the «Tell the owner» one does.
-     *
-     * @return array{answered: array<string, mixed>|null, open: list<array<string, mixed>>}|null
-     */
-    public function stateFor(string $appointmentId): ?array
-    {
-        $appointment = $this->records->find('appointments', $appointmentId);
-        if ($appointment === null) {
-            return null;
-        }
-        $answered = $this->requests->bookedAs($appointmentId);
-        // A cancelled or finished appointment is not something to answer a new
-        // ask with — the clinic would be telling an owner their request was
-        // booked as an hour that is off — so nothing is offered for one. What
-        // it already answered is still shown: that is history, and true.
-        $open = ($appointment['status'] ?? '') === 'scheduled'
-            ? $this->requests->pendingForPatient((string) ($appointment['patient_id'] ?? ''), self::QUEUE)
-            : [];
-        if ($answered === null && $open === []) {
-            return null;
-        }
-
-        return [
-            'answered' => $answered === null ? null : $this->row($answered),
-            'open' => array_map(fn (object $row) => $this->row($row), $open),
-        ];
-    }
-
-    /**
      * The clinic answering one: 'booked' with the appointment it became, or
      * 'declined'. Conditional on it still being pending, so two people
      * pressing at once answer it once.
@@ -286,9 +243,9 @@ class AppointmentRequestService
             // for another cannot be the answer to it — the owner would be told
             // their request was booked and find an hour for somebody else's
             // animal. Both sides have to still have a pet for the question to
-            // mean anything: a request that kept only a deleted pet's name is
-            // not matchable, and is not offered to be connected either
-            // (App\Repositories\AppointmentRequestRepository::pendingForPatient).
+            // mean anything: a request that kept only a deleted pet's name has
+            // no animal left to book for, which is also why neither the
+            // dashboard's queue nor the list offers a button on one.
             if (($row->patient_id ?? null) === null
                 || (string) $appointment['patient_id'] !== (string) $row->patient_id) {
                 throw new RecordException([__('That appointment is for another animal, so it cannot answer this request.')]);

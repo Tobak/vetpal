@@ -85,6 +85,15 @@
             </td>
           }
           <td class="row-actions">
+            <!-- Giving an owner's ask an hour, from the list where the clinic reads
+                 the ones it has not answered (record-table.ts's BOOKS_AN_APPOINTMENT).
+                 First of the row's actions because it is what the row is **for**:
+                 editing and deleting an ask are housekeeping beside answering it. -->
+            @if (bookable(row)) {
+              <button type="button" class="icon-btn book-row" [title]="i18n.t('Book an appointment')"
+                      [attr.aria-label]="i18n.t('Book an appointment') + ' — ' + describe(row)"
+                      (click)="book(row)"><app-icon name="calendar" /></button>
+            }
             <a class="icon-btn" [routerLink]="['/records', table(), id(row)]" [queryParams]="{ return: returnUrl }"
                [title]="i18n.t('Edit')" [attr.aria-label]="i18n.t('Edit') + ' ' + describe(row)"><app-icon name="edit" /></a>
             @if (meta.canDelete(table(), row)) {

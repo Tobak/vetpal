@@ -1063,6 +1063,13 @@ export const LANG_EL: Record<string, string> = {
   // Being told on this device (core/push.ts, portal-settings-page.ts). What a
   // notification itself says is the server's own words (backend/lang/el.json).
   "Notifications on this device": "Ειδοποιήσεις σε αυτή τη συσκευή",
+  "Install the app": "Εγκατάσταση εφαρμογής",
+  "Open your browser's menu and choose «Install app», then open VetPal from the home screen. Notifications only work once it has been added.": "Ανοίξτε το μενού του προγράμματος περιήγησης, επιλέξτε «Εγκατάσταση εφαρμογής» και ανοίξτε το VetPal από την αρχική οθόνη. Οι ειδοποιήσεις λειτουργούν μόνο αφού προστεθεί.",
+  "Open the share menu at the bottom of the screen, choose «Add to Home Screen», and open VetPal from there. Notifications only work once it has been added.": "Ανοίξτε το μενού κοινοποίησης στο κάτω μέρος της οθόνης, επιλέξτε «Προσθήκη στην αρχική οθόνη» και ανοίξτε το VetPal από εκεί. Οι ειδοποιήσεις λειτουργούν μόνο αφού προστεθεί.",
+  "The calendar opens on the day that was asked for, with the animal and the reason filled in. Saving the appointment closes this request.": "Η ατζέντα ανοίγει στην ημέρα που ζητήθηκε, με το ζώο και την αιτία συμπληρωμένα. Αποθηκεύοντας το ραντεβού κλείνει αυτό το αίτημα.",
+  "Shall we let you know here when your clinic books, moves or cancels an appointment?": "Να σας ειδοποιούμε εδώ όταν το κτηνιατρείο κλείνει, μετακινεί ή ακυρώνει ένα ραντεβού;",
+  "Yes, tell me": "Ναι, να ειδοποιούμαι",
+  "Not now": "Όχι τώρα",
   "Tell me on this device": "Να ειδοποιούμαι σε αυτή τη συσκευή",
   "Your clinic can let you know here when an appointment is booked, moved or called off, when a reminder is set, when a document is shared with you and when a prescription is written. Nothing more than that is ever sent, and nothing medical.": "Το κτηνιατρείο σας μπορεί να σας ενημερώνει εδώ όταν κλείνεται, μετακινείται ή ακυρώνεται ένα ραντεβού, όταν ορίζεται υπενθύμιση, όταν σας κοινοποιείται ένα έγγραφο και όταν γράφεται μια συνταγή. Τίποτα περισσότερο δεν στέλνεται, και τίποτα ιατρικό.",
   "You will be told on this device.": "Θα ειδοποιείστε σε αυτή τη συσκευή.",
@@ -1191,11 +1198,6 @@ export const LANG_EL: Record<string, string> = {
   "Book an appointment": "Κλείσιμο ραντεβού",
   "Decline": "Απόρριψη",
   "Decline this request?": "Να απορριφθεί το αίτημα;",
-  // An appointment's own card: the owner's ask it answers (shared/request-card.ts).
-  "This appointment answers an appointment request.": "Αυτό το ραντεβού απαντά σε αίτημα ραντεβού.",
-  "This animal has an appointment request waiting. Connect it to this appointment?": "Αυτό το ζώο έχει ένα αίτημα ραντεβού σε αναμονή. Να συνδεθεί με αυτό το ραντεβού;",
-  "This animal has %d appointment requests waiting. Connect one to this appointment?": "Αυτό το ζώο έχει %d αιτήματα ραντεβού σε αναμονή. Να συνδεθεί ένα με αυτό το ραντεβού;",
-  "Connect and close the request": "Σύνδεση και κλείσιμο του αιτήματος",
   "The owner is not told: answer them in your own way.": "Ο ιδιοκτήτης δεν ειδοποιείται· απαντήστε του όπως συνηθίζετε.",
   "No requests are waiting.": "Δεν εκκρεμεί κανένα αίτημα.",
   // The badge on the menu item, for a screen reader: sighted readers have the

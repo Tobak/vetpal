@@ -37,6 +37,13 @@ export type PushState = 'off' | 'on' | 'denied' | 'unsupported' | 'install' | 'u
 /** Where the worker is: beside index.html, so its scope covers every page of the app. */
 const WORKER = 'portal-sw.js';
 
+/**
+ * That this browser has been asked once (`askOnFirstVisit`). Beside
+ * `vetpal.theme`, and kept for the same reason: it is about the browser and
+ * not about the account.
+ */
+const ASKED = 'vetpal.push.asked';
+
 @Injectable({ providedIn: 'root' })
 export class Push {
   private api = inject(Api);
@@ -57,6 +64,14 @@ export class Push {
    * error» for a service worker that would not start.
    */
   readonly problem = signal('');
+
+  /**
+   * Whether to draw the one-line ask in the portal's own page
+   * (`portal/portal-shell.ts`) — see `askOnFirstVisit`. It is only ever true
+   * where the **browser** refused to prompt without a gesture, never as a
+   * second ask after one the reader has already answered.
+   */
+  readonly offer = signal(false);
 
   /** Whether this browser could ever do it, server and all. */
   supported(): boolean {
@@ -83,8 +98,49 @@ export class Push {
   }
 
   /**
+   * Ask the **first time** an owner opens the portal in this browser, so that
+   * being told is what happens by default rather than something to go and
+   * find in the settings [204].
+   *
+   * Asked **once per browser, whatever comes of it**, and that is the whole
+   * of what makes this safe to do on a page load. A prompt is the kind of
+   * thing a reader dismisses by reflex, and in Chrome a dismissal sticks —
+   * «denied» outlives the tab and only they can undo it in the browser's own
+   * settings. Asking again on the next page load would spend that one answer
+   * for nothing. The switch on the settings page stays the way back in.
+   *
+   * Two browsers will not prompt from a page load at all: Safari (and so
+   * every browser on an iPhone) and Firefox both require a **user gesture**,
+   * and answer by throwing or by doing nothing. That is not a case to give up
+   * on — it is most of the owners — so the ask is drawn in the page instead
+   * (`offer`), and its button is the gesture. Chrome needs no such thing and
+   * gets the browser's own prompt directly.
+   */
+  async askOnFirstVisit(): Promise<void> {
+    if (this.asked() || this.state() !== 'off') {
+      return;
+    }
+    this.remember();
+    try {
+      // Granted, and the device is subscribed by the same call: on by default.
+      if (await this.enable() === 'off' && !this.refused()) {
+        // Nothing was asked — the browser wanted a gesture, so we ask for one.
+        this.offer.set(true);
+      }
+    } catch {
+      this.offer.set(true);
+    }
+  }
+
+  /** «Not now»: the ask goes, and does not come back by itself. */
+  dismissOffer(): void {
+    this.offer.set(false);
+  }
+
+  /**
    * Yes: register the worker, ask the reader, subscribe, and tell the server.
-   * **Only ever from a click.** Answers what the card should now say.
+   * From a click, or from `askOnFirstVisit` on a browser that allows a prompt
+   * without one. Answers what the card should now say.
    */
   async enable(): Promise<PushState> {
     this.problem.set('');
@@ -174,9 +230,38 @@ export class Push {
 
   private async settle(state: PushState): Promise<PushState> {
     this.state.set(state);
+    // Whatever came of it, the ask in the page has had its answer.
+    this.offer.set(false);
     await this.count();
 
     return state;
+  }
+
+  /**
+   * Whether this browser has been asked before. Kept here and not on the
+   * account, like the theme: a permission belongs to the browser it was given
+   * in, and the same owner on their phone and on the surgery's computer is
+   * two devices with two answers.
+   *
+   * A browser that will not keep it (private mode, site data blocked) answers
+   * «not asked» every time, and the ask is then once per visit rather than
+   * once ever — which is the right way for this to fail, since the reader can
+   * still dismiss it and nothing is stored about them anywhere.
+   */
+  private asked(): boolean {
+    try {
+      return localStorage.getItem(ASKED) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  private remember(): void {
+    try {
+      localStorage.setItem(ASKED, '1');
+    } catch {
+      // Nothing to do: see asked().
+    }
   }
 
   /** How many devices in all; a failure here is no reason to say anything. */

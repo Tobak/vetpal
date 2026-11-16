@@ -13,7 +13,6 @@ use Illuminate\Http\Request;
  *
  *   GET  /appointment-requests/pending        what it has not answered yet
  *   GET  /appointment-requests/waiting        how many, for the navbar's badge
- *   GET  /appointment-requests/for/{id}       how one appointment stands with them
  *   POST /appointment-requests/{id}/booked    the appointment it became
  *   POST /appointment-requests/{id}/declined  no
  *
@@ -42,19 +41,6 @@ class AppointmentRequestController extends Controller
     public function waiting(AppointmentRequestService $requests): JsonResponse
     {
         return response()->json(['count' => $requests->waiting()]);
-    }
-
-    /**
-     * How one appointment stands with the owners' asks: the one it answered,
-     * and the ones for its animal still waiting that it could answer.
-     *
-     * Read in the background by an appointment's own card. `data` is null
-     * where there is nothing to say, which is most appointments — the card
-     * then draws no such part at all, exactly as «Tell the owner» does.
-     */
-    public function state(AppointmentRequestService $requests, string $appointment): JsonResponse
-    {
-        return response()->json(['data' => $requests->stateFor($appointment)]);
     }
 
     /** Booked, as this appointment. */

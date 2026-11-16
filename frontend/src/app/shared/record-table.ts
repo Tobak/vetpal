@@ -45,6 +45,27 @@ const READ_AT: Record<string, { link: string; param: string }> = {
   'veterinarians.appointments': { link: '/calendar', param: 'vet' },
 };
 
+/**
+ * Rows that can be turned into an appointment, and what the calendar needs to
+ * open prefilled from one [206] — keyed by table, as READ_AT above is.
+ *
+ * Today that is an owner's appointment request and nothing else. The list is
+ * where a clinic reads the ones it has not answered, so it is where giving one
+ * an hour belongs; before this the only «book» was the dashboard's queue, and
+ * a request opened from a list or the search box sent the clinic back there to
+ * find the row again.
+ *
+ * `while` is what makes a row still bookable — an ask already answered has
+ * nothing to book — and `patient` has to be filled, since a request keeps the
+ * pet's **name** and not the link once the animal is deleted, and there is
+ * then no animal left to book for.
+ */
+const BOOKS_AN_APPOINTMENT: Record<string, { day: string; patient: string; reason: string; while: [string, string] }> = {
+  appointment_requests: {
+    day: 'preferred_date', patient: 'patient_id', reason: 'reason', while: ['status', 'pending'],
+  },
+};
+
 /** How many rows with a link still out one list watches at a time. */
 const WATCH_MOST = 5;
 
@@ -376,6 +397,42 @@ export class RecordTable {
    */
   protected kept(row: Row, col: string): string {
     return row[col] == null ? (row[col.replace(/_id$/, '_name')] ?? '') : '';
+  }
+
+  /**
+   * Whether this row can still be given an hour, and nothing more: the button
+   * is drawn on the answer being true (BOOKS_AN_APPOINTMENT above).
+   */
+  protected bookable(row: Row): boolean {
+    const how = BOOKS_AN_APPOINTMENT[this.table()];
+    const [column, value] = how?.while ?? [];
+
+    return !!how && row[column!] === value && !!row[how.patient];
+  }
+
+  /**
+   * Give it an hour. There is **no second booking path**: it opens the
+   * calendar on the day the row names, in the day view, with the pet and the
+   * reason carried and the row's own code with them — and
+   * `shared/quick-appointment.ts`, opened on the slot the clinic clicks, is
+   * what saves the appointment and stamps the request. So the hour is chosen
+   * where a clinic chooses hours, against the week it can actually see, and
+   * this button is a way **in** to that and not a second way of doing it.
+   */
+  protected book(row: Row): void {
+    const how = BOOKS_AN_APPOINTMENT[this.table()];
+    if (!how || !this.bookable(row)) {
+      return;
+    }
+    void this.router.navigate(['/calendar'], {
+      queryParams: {
+        week: (row[how.day] ?? '').slice(0, 10),
+        view: 'day',
+        request: this.id(row),
+        patient_id: row[how.patient],
+        reason: row[how.reason] || null,
+      },
+    });
   }
 
   protected cell(row: Row, col: string, f: FieldMeta): string {

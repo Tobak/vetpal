@@ -30,6 +30,11 @@ import { Component, input } from '@angular/core';
           <path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/>
         }
         @case ('user') { <circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/> }
+        <!-- Giving an owner's ask an hour: the month's grid with the two rings
+             a wall calendar hangs by (shared/record-table.ts's book button). -->
+        @case ('calendar') {
+          <rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4M16 3v4"/>
+        }
         <!-- The two themes (core/theme.ts): the switch in the bar shows the
              one being drawn. There was a half-filled disc here too, for
              «Match my device», and it went with that answer [195]. -->
@@ -63,7 +68,7 @@ import { Component, input } from '@angular/core';
   `,
 })
 export class Icon {
-  readonly name = input.required<'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'download-folder' | 'close' | 'chart' | 'user' | 'copy' | 'check' | 'search' | 'alert' | 'sms' | 'email' | 'share' | 'shared' | 'sun' | 'moon'>();
+  readonly name = input.required<'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'download-folder' | 'close' | 'chart' | 'user' | 'copy' | 'check' | 'search' | 'alert' | 'sms' | 'email' | 'share' | 'shared' | 'sun' | 'moon' | 'calendar'>();
 }
 
 /** Loading indicator: two circular arrows, spinning (animation in styles.css: .spin-arrows). */

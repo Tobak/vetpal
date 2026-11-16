@@ -127,50 +127,6 @@ class AppointmentRequestRepositoryTest extends TestCase
         $this->assertContains(self::TENANT, $this->bindingsOf($queries));
     }
 
-    /* ----------------------- an appointment's own side of the link [203] */
-
-    public function test_one_animals_waiting_asks_are_its_own_tenants_and_its_own_pets(): void
-    {
-        $queries = $this->captureQueries(fn () => $this->requests->pendingForPatient('P001', 10));
-
-        $sql = $this->sqlOf($queries);
-        $this->assertStringContainsString('`r`.`user_id` = ?', $sql);
-        $this->assertStringContainsString('`r`.`status` = ?', $sql);
-        $this->assertStringContainsString('`r`.`patient_id` = ?', $sql);
-        $this->assertContains('P001', $this->bindingsOf($queries));
-        $this->assertContains(self::TENANT, $this->bindingsOf($queries));
-    }
-
-    /**
-     * A request whose pet was deleted keeps the **name** and not the link, so
-     * a null `patient_id` would match every other row that has lost its pet.
-     * The empty code is refused before the query rather than bound into it.
-     */
-    public function test_no_pet_asks_nothing_at_all(): void
-    {
-        $this->assertSame([], $this->captureQueries(fn () => $this->requests->pendingForPatient('', 10)));
-        $this->assertSame([], $this->requests->pendingForPatient('', 10));
-    }
-
-    public function test_what_an_appointment_was_booked_as_is_read_backwards_from_it(): void
-    {
-        $queries = $this->captureQueries(fn () => $this->requests->bookedAs('A014'));
-
-        $sql = $this->sqlOf($queries);
-        // The link lives on the request and nowhere else, so this is the only
-        // way round there is: an appointment carries no column of its own.
-        $this->assertStringContainsString('from `appointment_requests`', $sql);
-        $this->assertStringContainsString('`r`.`appointment_id` = ?', $sql);
-        $this->assertStringContainsString('`r`.`user_id` = ?', $sql);
-        $this->assertContains('A014', $this->bindingsOf($queries));
-    }
-
-    public function test_an_appointment_with_no_code_is_not_asked_about_at_all(): void
-    {
-        $this->assertSame([], $this->captureQueries(fn () => $this->requests->bookedAs('')));
-        $this->assertNull($this->requests->bookedAs(''));
-    }
-
     /**
      * Answering carries the user copy of the appointment link
      * (App\Support\Tenant::links), which is what lets the database clear it if

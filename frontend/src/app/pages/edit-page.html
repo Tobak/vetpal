@@ -256,12 +256,21 @@
     </div>
   </form>
 
-  <!-- The owner's ask this appointment answers, or one of their waiting asks it
-       could answer. Above «Tell the owner» on purpose: whether this hour closes
-       a request is part of what the appointment *is*, and comes before writing
-       to them about it. -->
-  @if (requestFor(); as record) {
-    <app-request-card [recordId]="record" [returnTo]="cardUrl()" />
+  <!-- The other end of the same link: an ask the clinic is looking at, and the
+       hour it has not been given yet. The same button the dashboard's queue
+       carries, so a request opened from a list or from the search box can be
+       booked where it is read instead of sending the clinic back to find the
+       row again. -->
+  @if (bookableRequest(); as ask) {
+    <div class="card card-body mb-3">
+      <h2 class="h6">{{ i18n.t('Book an appointment') }}</h2>
+      <p class="muted small mb-2">
+        {{ i18n.t('The calendar opens on the day that was asked for, with the animal and the reason filled in. Saving the appointment closes this request.') }}
+      </p>
+      <button type="button" class="btn btn-primary align-self-start" (click)="bookRequest()">
+        {{ i18n.t('Book an appointment') }}
+      </button>
+    </div>
   }
 
   <!-- Telling the animal's owner about it, by SMS or by email: the same two buttons

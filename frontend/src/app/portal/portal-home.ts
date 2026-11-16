@@ -59,16 +59,26 @@ import { watchPortalPage } from './portal-watch';
         }
       </div>
 
-      <h2 class="h5 section-head">
-        <span class="section-plain">{{ i18n.t('Next appointments') }}</span>
-        <!-- The one thing on this page an owner writes. Drawn only where there
-             is an animal to ask about: a button that could do nothing isn't
-             drawn (SKILLS §4), as the notify icons aren't. -->
-        @if (d.pets.length) {
-          <button type="button" class="btn btn-sm btn-primary ms-auto" (click)="asking.set(true)">
+      <!-- The one thing on this page an owner writes, and the one action the
+           page is for: its own row **above** what is coming, and not tucked
+           into that heading [205]. Inside .section-head it was also being
+           stripped to bare text — that rule is written for a folding
+           section's own heading-button (background: none; border: 0) and
+           matched this one by being a child of the same element, so the
+           owner was offered a link where a button was meant.
+           Drawn only where there is an animal to ask about: a button that
+           could do nothing isn't drawn (SKILLS §4), as the notify icons
+           aren't. -->
+      @if (d.pets.length) {
+        <p class="portal-ask">
+          <button type="button" class="btn btn-primary" (click)="asking.set(true)">
             {{ i18n.t('Request an appointment') }}
           </button>
-        }
+        </p>
+      }
+
+      <h2 class="h5 section-head">
+        <span class="section-plain">{{ i18n.t('Next appointments') }}</span>
       </h2>
       @if (d.appointments.length) {
         <div class="data-table table-responsive">
