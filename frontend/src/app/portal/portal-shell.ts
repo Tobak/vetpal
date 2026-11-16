@@ -83,8 +83,8 @@ import { Icon } from '../shared/icons';
       @if (push.offer()) {
         <div class="flash flash-ask" role="status">
           <span>{{ i18n.t('Shall we let you know here when your clinic books, moves or cancels an appointment?') }}</span>
-          <button type="button" class="btn btn-sm btn-primary ms-2" (click)="turnOnNotifications()">{{ i18n.t('Yes, tell me') }}</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary ms-1" (click)="push.dismissOffer()">{{ i18n.t('Not now') }}</button>
+          <button type="button" class="btn btn-sm btn-primary" (click)="turnOnNotifications()">{{ i18n.t('Yes, tell me') }}</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="push.dismissOffer()">{{ i18n.t('Not now') }}</button>
         </div>
       }
       @if (flash.message(); as f) {

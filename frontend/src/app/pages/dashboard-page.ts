@@ -207,12 +207,46 @@ type Channel = 'sms' | 'email';
           </a>
         </div>
       </div>
-      <!-- What the owners' portal has asked for. It stands here, straight after
-           the day's four figures, for exactly the reason those figures do: it is
-           something a clinic **acts** on, and a client waiting for an answer is
-           the most time-sensitive thing on the page. It is drawn only while there
-           is something in it, so it displaces the counter cards on no morning
-           when there is nothing to answer.
+      <!-- Then the records themselves [197]: the same counter cards as ever, an
+           index as much as a count, and second — under the day's four figures
+           and over everything there is to do about the day. They were last of
+           all, below the materials, on the reasoning that a clinic opens the
+           dashboard to read its morning and not to be told how many breeds are
+           on file; what that cost is that the shortest way into every list was
+           also the furthest down the page, a scroll past two lists of a length
+           nobody can predict. Second is both: the morning is still what the
+           page opens on, and the cards are a row away from it.
+
+           **Always** second [219], and that is the point of saying it here:
+           the blocks under them come and go with the morning — asks waiting,
+           animals in the ward — and each one that appeared pushed the cards
+           further down a page whose shape then changed from day to day. The
+           way into every list is not something to go looking for, so it is
+           in the same place every morning: the day, then these, then
+           whatever there is to do about the day. -->
+      <div class="toolbar section">
+        <h2 class="h5">{{ i18n.t('Records') }}</h2>
+      </div>
+      <div class="row g-3 mb-4">
+        @for (t of tables; track t) {
+          <div class="col-6 col-md-4 col-lg-3 col-xl">
+            <!-- Each card opens its own list; the appointments one wears a calendar,
+                 so it opens the calendar on the week shown, and the last two open
+                 their reports — the register and the books (cardLink/cardParams). -->
+            <a class="card card-body stat h-100" [routerLink]="cardLink(t)" [queryParams]="cardParams(t)">
+              <app-table-emblem [table]="t" />
+              <strong>{{ d.counts[t] ?? 0 }}</strong>
+              <span>{{ cardLabel(t) }}</span>
+            </a>
+          </div>
+        }
+      </div>
+      <!-- What the owners' portal has asked for: the first of the things to
+           **do**, under the day's four figures and the cards into the records
+           [219] and above everything else, because a client waiting for an
+           answer is the most time-sensitive thing on the page. It is drawn
+           only while there is something in it, and on a quiet morning the
+           page simply goes on to the next block.
 
            There is no hour in any of it, because the owner chose none: VetPal has
            one set of clinic hours for every practice and no schedules to work a
@@ -276,9 +310,10 @@ type Channel = 'sms' | 'email';
           </table>
         </div>
       }
-      <!-- Who is in the clinic right now. After the owners' asks and before the
-           records: a ward is read at 08:30 and acted on all day, which is what
-           the first screen is for [193].
+      <!-- Who is in the clinic right now. After the owners' asks, and under
+           the records like every other thing to do [219]: a ward is read at
+           08:30 and acted on all day, which is what the first screen is for
+           [193].
 
            It is **not** narrowed by the day picker or by the vet dropdown above
            — a stay is open or it is not, whatever day is being read, and an
@@ -332,32 +367,7 @@ type Channel = 'sms' | 'email';
             </tbody>
           </table>
         </div>
-      }      <!-- Then the records themselves [197]: the same counter cards as ever, an
-           index as much as a count, and second — under the day's four figures
-           and over everything there is to do about the day. They were last of
-           all, below the materials, on the reasoning that a clinic opens the
-           dashboard to read its morning and not to be told how many breeds are
-           on file; what that cost is that the shortest way into every list was
-           also the furthest down the page, a scroll past two lists of a length
-           nobody can predict. Second is both: the morning is still what the
-           page opens on, and the cards are a row away from it. -->
-      <div class="toolbar section">
-        <h2 class="h5">{{ i18n.t('Records') }}</h2>
-      </div>
-      <div class="row g-3 mb-4">
-        @for (t of tables; track t) {
-          <div class="col-6 col-md-4 col-lg-3 col-xl">
-            <!-- Each card opens its own list; the appointments one wears a calendar,
-                 so it opens the calendar on the week shown, and the last two open
-                 their reports — the register and the books (cardLink/cardParams). -->
-            <a class="card card-body stat h-100" [routerLink]="cardLink(t)" [queryParams]="cardParams(t)">
-              <app-table-emblem [table]="t" />
-              <strong>{{ d.counts[t] ?? 0 }}</strong>
-              <span>{{ cardLabel(t) }}</span>
-            </a>
-          </div>
-        }
-      </div>
+      }
       <!-- Telling everyone at once, about both lists below: the appointments of
            the day and the next, and the reminders of the days ahead. The buttons say how many messages
            that is before they are pressed, and the box adds the owners that

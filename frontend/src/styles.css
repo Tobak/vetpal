@@ -1225,7 +1225,13 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
   }
 }
 .flash { display: flex; align-items: center; gap: .75rem; margin: 0; padding: .5rem 1rem; border: 0; border-bottom: 1px solid; border-radius: 0; font-weight: 600; }
-.flash > span { flex: 1 1 auto; }
+/* The message itself gives way to the screen and never the other way round
+   [218]: `min-width: 0` so the flex item may be narrower than the longest word
+   in it, and `overflow-wrap: anywhere` so that word breaks rather than pushing
+   the close button off the side of a phone. Without the pair, one unbroken
+   word — a lot number, an address, a German-long Greek compound — made the
+   whole page scroll sideways. */
+.flash > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .flash-leaving { opacity: 0; transition: opacity .4s ease-in; }
 @media (prefers-reduced-motion: reduce) { .flash-leaving { transition: none; } }
 .flash .btn-close { flex: none; padding: .35rem; }
@@ -1238,6 +1244,19 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
    state: nothing has gone right, gone wrong or needs attention. The tokens
    are the plain surfaces, so dark mode takes it along with everything else. */
 .flash-ask { background: var(--sunken); border-color: var(--line); color: var(--fg); font-weight: 400; }
+/* It is the one flash with buttons in it, and on a phone a question and two
+   answers do not fit on a line [218]. So it wraps: the 16rem basis is what
+   decides it — above that the question keeps its own line and the answers go
+   under it, below it the whole bar is one line as before — and the buttons
+   neither shrink nor break, a button whose words are split over three lines
+   being worse than one sitting on a row of its own. */
+.flash-ask { flex-wrap: wrap; }
+.flash-ask > span { flex: 1 1 16rem; }
+.flash-ask .btn { flex: none; white-space: nowrap; }
+/* The boxed messages the portal's own pages draw (a refused request, a clinic
+   that has closed): block, so they wrap by themselves — but a single long
+   word would still put a scrollbar under the page. */
+.alert { overflow-wrap: anywhere; }
 
 /* Login page */
 .login-box { max-width: 380px; margin: 3rem auto; }
