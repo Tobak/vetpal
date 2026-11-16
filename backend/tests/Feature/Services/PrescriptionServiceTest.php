@@ -138,7 +138,7 @@ class PrescriptionServiceTest extends TestCase
         $saved = $this->save(null, [
             ['medicine' => 'Αμοξικιλλίνη', 'strength' => '250 mg', 'dose' => '1 δισκίο', 'frequency' => 'ανά 12 ώρες',
                 'route' => 'oral', 'days' => '7', 'warnings' => 'Με τροφή', 'add_to_medications' => 'yes'],
-            ['medicine' => 'Μελοξικάμη'], // not ticked: nothing of it at home
+            ['medicine' => 'Μελοξικάμη', 'add_to_medications' => 'no'], // unticked: nothing of it at home
         ]);
 
         $medications = DB::table('medications')->get();
@@ -173,9 +173,22 @@ class PrescriptionServiceTest extends TestCase
         $this->assertNull($medication->end_date);
     }
 
+    public function test_a_medicine_that_says_nothing_goes_home_all_the_same(): void
+    {
+        // The tick starts ticked (Registry, and the column's own default for a row
+        // written without it): a prescription is written when the medicine is
+        // supplied rather than given here, so the animal takes it at home.
+        $this->save(null, [['medicine' => 'Μελοξικάμη', 'dose' => '0,4 ml']]);
+
+        $medication = DB::table('medications')->first();
+        $this->assertNotNull($medication, 'the line said nothing and nothing went home');
+        $this->assertSame('Μελοξικάμη', $medication->drug);
+        $this->assertSame('0,4 ml', $medication->dose);
+    }
+
     public function test_ticking_it_later_makes_the_medication_then(): void
     {
-        $saved = $this->save(null, [['medicine' => 'Αμοξικιλλίνη']]);
+        $saved = $this->save(null, [['medicine' => 'Αμοξικιλλίνη', 'add_to_medications' => 'no']]);
         $this->assertSame(0, DB::table('medications')->count());
 
         $item = DB::table('prescription_items')->where('prescription_id', $saved['id'])->value('item_id');

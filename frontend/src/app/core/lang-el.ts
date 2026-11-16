@@ -1128,6 +1128,10 @@ export const LANG_EL: Record<string, string> = {
   "Add medicine": "Προσθήκη φαρμάκου",
   "Saved with the prescription, which is then valid from the day it was issued.": "Αποθηκεύονται μαζί με τη συνταγή, η οποία ισχύει από την ημέρα έκδοσής της.",
   "Already among what the animal takes at home.": "Υπάρχει ήδη στη φαρμακευτική αγωγή του ζώου.",
+  // The two ends of «Add to the medications»: a medication says which
+  // prescription wrote it, and its card writes the next one.
+  "From the prescription of %s": "Από τη συνταγή της %s",
+  "Prescribe it again": "Συνταγογράφηση ξανά",
   // The sheet that is printed and signed.
   "Print the prescription": "Εκτύπωση συνταγής",
   "The printed prescription will be missing:": "Από την εκτυπωμένη συνταγή θα λείπουν:",

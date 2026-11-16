@@ -914,7 +914,14 @@ final class Registry
                     'hint' => 'Anything the owner must be told: keep away from cats, do not give with food…'],
                 // The one tick that writes somewhere else: saving the prescription
                 // also puts this medicine among what the animal takes at home.
-                'add_to_medications' => ['type' => 'enum', 'options' => ['no' => 'No', 'yes' => 'Yes'], 'default' => 'no',
+                // **Ticked to begin with**, because that is what a prescription is
+                // for: the medicine is supplied rather than given here, so the
+                // animal takes it at home by definition, and the line that is the
+                // exception is a click away. The renewal of a medication is the
+                // one line that opens with it off (shared/prescription-items.ts) —
+                // what it renews is already on the list, and a second row of the
+                // same drug is not what anybody asked for.
+                'add_to_medications' => ['type' => 'enum', 'options' => ['no' => 'No', 'yes' => 'Yes'], 'default' => 'yes',
                     'label' => 'Add to the medications', 'list' => false,
                     'hint' => 'Yes: saving the prescription also records it as something the animal takes at home.'],
                 // The medication the tick above made, once it has been made: what

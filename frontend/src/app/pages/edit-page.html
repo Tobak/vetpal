@@ -23,6 +23,12 @@
           }
         </p>
       }
+      <!-- A medication a prescription wrote says so here, where the subtitle
+           goes: provenance is part of what the record is, and it is the first
+           thing asked of a line nobody remembers typing. -->
+      @if (savedMedication(); as medication) {
+        <app-medication-origin [medicationId]="medication" />
+      }
     </div>
   </header>
 
@@ -227,7 +233,7 @@
       <!-- The medicines, saved with the prescription. Open, not folded: they are
            what the document *is*, and a prescription cannot be saved without one. -->
       <app-section [heading]="meta.tableLabel('prescription_items')" [count]="items().length" [open]="true">
-        <app-prescription-items [prescriptionId]="id()" [(rows)]="items" (loaded)="itemsLoaded($event)" />
+        <app-prescription-items [prescriptionId]="id()" [fromMedication]="renewFrom()" [(rows)]="items" (loaded)="itemsLoaded($event)" />
       </app-section>
     }
     <div class="d-flex gap-2 mt-3">
@@ -244,6 +250,12 @@
       <!-- A saved prescription: the sheet, laid out for paper and signed there. -->
       @if (printable(); as prescription) {
         <a class="btn btn-outline-secondary" [routerLink]="['/prescriptions', prescription]">{{ i18n.t('Print the prescription') }}</a>
+      }
+      <!-- A saved medication: the next prescription for it, with this medicine
+           on it already. The other end of «Add to the medications». -->
+      @if (savedMedication(); as medication) {
+        <a class="btn btn-outline-secondary" [routerLink]="['/records', 'prescriptions', 'new']"
+           [queryParams]="renewParams(medication)">{{ i18n.t('Prescribe it again') }}</a>
       }
       @if (stored(); as s) {
         <!-- Deletes cascade: the dialog lists what goes with it. Some records can't go (a past appointment). -->

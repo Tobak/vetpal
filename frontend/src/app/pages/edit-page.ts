@@ -25,6 +25,7 @@ import { Charges } from '../shared/charges';
 import { RecordTable } from '../shared/record-table';
 import { Section } from '../shared/section';
 import { MaterialRow, VisitMaterials } from '../shared/visit-materials';
+import { MedicationOrigin } from '../shared/medication-origin';
 import { MedicineRow, PrescriptionItems } from '../shared/prescription-items';
 import { money } from '../shared/money';
 
@@ -55,7 +56,7 @@ interface Saved {
 @Component({
   selector: 'app-edit-page',
   imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
-    PetGovSummary, WeightChart, Charges, BillPayments, PrescriptionItems],
+    PetGovSummary, WeightChart, Charges, BillPayments, PrescriptionItems, MedicationOrigin],
   templateUrl: './edit-page.html',
 })
 export class EditPage implements MayLeave {
@@ -204,6 +205,23 @@ export class EditPage implements MayLeave {
    * for paper, because that is what is handed over and signed.
    */
   protected printable = computed(() => (this.isPrescription() && !this.isNew() ? this.id() : null));
+  /**
+   * A new prescription renewing a medication: `?from_medication=T003`, which
+   * the medication's own card puts there. Only on a new one — a saved
+   * prescription has its medicines already — and read here rather than in the
+   * medicines themselves, which are a part of this form like any other.
+   */
+  protected renewFrom = computed(() => (this.isPrescription() && this.isNew() ? this.query().get('from_medication') : null));
+  /**
+   * A saved medication, which its card says two things about that no other
+   * card does: the prescription that wrote it, under the heading
+   * (shared/medication-origin.ts), and the button that writes the next one.
+   * A medication is renewed far more often than it is first written — the
+   * course runs out, the owner rings, the same medicine is prescribed again —
+   * and the vet was retyping the drug, the dose and the frequency they were
+   * reading on the card in front of them.
+   */
+  protected savedMedication = computed(() => (this.table() === 'medications' && !this.isNew() ? this.id() : null));
   /** Reference records (species, breeds) that can be merged into this one's duplicate… or this one into another. */
   protected mergeOptions = signal<Option[]>([]);
   protected mergeInto = signal('');
@@ -255,6 +273,11 @@ export class EditPage implements MayLeave {
     ledger_entries: ['payments'], // taken and listed in the payments card above
     services: ['charges'],
     prescriptions: ['prescription_items'], // the medicines are written in the form itself
+    // The one line that points at a medication is said under its heading
+    // instead (shared/medication-origin.ts): there is only ever one, and a
+    // list of them would offer to add a prescribed medicine from here, which
+    // is not a thing anybody can do.
+    medications: ['prescription_items'],
     // As a service would otherwise list every charge ever made from it: a
     // material would list every prescription that has ever named it.
     products: ['prescription_items'],
@@ -1138,6 +1161,17 @@ export class EditPage implements MayLeave {
     const patient = this.stored()?.['patient_id'];
     const withPatient = fk !== 'patient_id' && patient && this.meta.table(table)?.fields['patient_id'];
     return { [fk]: this.id()!, ...(withPatient ? { patient_id: patient } : {}), return: this.router.url };
+  }
+
+  /**
+   * A new prescription renewing this medication: the animal it is for, the
+   * medication to write the first medicine out of, and this card to come back
+   * to. The pet is passed as the pre-fill any new record takes from the URL;
+   * the medicine itself is the medicines' own doing (shared/prescription-items.ts).
+   */
+  protected renewParams(medication: string): Record<string, string> {
+    const patient = this.stored()?.['patient_id'];
+    return { ...(patient ? { patient_id: patient } : {}), from_medication: medication, return: this.router.url };
   }
 
   protected viewAllParams(fk: string): Record<string, string> {

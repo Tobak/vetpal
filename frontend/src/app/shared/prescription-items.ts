@@ -27,12 +27,16 @@ export interface MedicineRow {
   medication_id?: string | null;
 }
 
-/** An empty medicine, as the form offers one. */
-function blank(): MedicineRow {
+/**
+ * An empty medicine, as the form offers one. The tick that sends it home is
+ * the table's own answer (Registry: 'yes') and not this file's, so the card,
+ * the API and an import all start from the same one.
+ */
+function blank(addToMedications: string): MedicineRow {
   return {
     product_id: null, medicine: null, form: null, strength: null, quantity: null, dose: null,
     frequency: null, route: null, days: null, antimicrobial: 'no', withdrawal_period: null,
-    warnings: null, add_to_medications: 'no', medication_id: null,
+    warnings: null, add_to_medications: addToMedications, medication_id: null,
   };
 }
 
@@ -50,6 +54,12 @@ function blank(): MedicineRow {
  * a charge takes its price off the price list (shared/charges.ts) — and both
  * stay editable, because what is prescribed is the vet's words and not the
  * shelf's. A medicine the clinic does not stock needs no material at all.
+ *
+ * `fromMedication` is the other pre-fill, and the renewal of something the
+ * animal is already on: the medication's own words (what it is, how much, how
+ * often, how) come up as the first medicine, with **«Add to the medications»
+ * off** — what is being renewed is on that list already, and a second row of
+ * the same drug is not what anybody asked for.
  */
 @Component({
   selector: 'app-prescription-items',
@@ -168,6 +178,11 @@ export class PrescriptionItems {
 
   /** The saved prescription whose medicines to load; null for a new one. */
   readonly prescriptionId = input<string | null>(null);
+  /**
+   * A new prescription renewing a medication (?from_medication=T003 on the
+   * card's address): its first medicine is written out of that medication.
+   */
+  readonly fromMedication = input<string | null>(null);
   readonly rows = model<MedicineRow[]>([]);
   /**
    * The rows as they were **stored**, said once they are here — so the card
@@ -182,7 +197,8 @@ export class PrescriptionItems {
     this.meta.optionsFor('products').then(o => this.products.set(o));
     effect(() => {
       const id = this.prescriptionId();
-      untracked(() => this.load(id));
+      const renew = this.fromMedication();
+      untracked(() => this.load(id, renew));
     });
   }
 
@@ -205,9 +221,11 @@ export class PrescriptionItems {
     return f ? this.meta.enumLabel(f, code) : code;
   }
 
-  private async load(id: string | null): Promise<void> {
+  private async load(id: string | null, renew: string | null = null): Promise<void> {
     if (!id) {
-      const fresh = [blank()]; // a new prescription opens with one medicine to write
+      // A new prescription opens with one medicine to write — the medication it
+      // renews, where it is renewing one.
+      const fresh = [renew ? await this.renewal(renew) : blank(this.tick())];
       this.rows.set(fresh);
       this.loaded.emit(fresh);
       return;
@@ -228,7 +246,36 @@ export class PrescriptionItems {
   }
 
   protected add(): void {
-    this.rows.update(r => [...r, blank()]);
+    this.rows.update(r => [...r, blank(this.tick())]);
+  }
+
+  /** What «Add to the medications» says on a line nobody has touched yet. */
+  private tick(): string {
+    return String(this.meta.table('prescription_items')?.fields['add_to_medications']?.default ?? 'yes');
+  }
+
+  /**
+   * A medication as the medicine that renews it. Its `drug` is the name with
+   * the strength in it («Αμοξικιλλίνη 250 mg» — that is how a prescription
+   * wrote it there), and it goes into the medicine box whole rather than being
+   * guessed apart; the vet is reading the line anyway. A medication that has
+   * gone in the meantime leaves an empty medicine and no error worth a word.
+   */
+  private async renewal(medicationId: string): Promise<MedicineRow> {
+    const line = blank('no'); // it is already among what the animal takes
+    try {
+      const r = await this.api.get<{ data: Record<string, string | null> }>(
+        `records/medications/${encodeURIComponent(medicationId)}`, {}, true);
+      return {
+        ...line,
+        medicine: r.data['drug'] ?? null,
+        dose: r.data['dose'] ?? null,
+        frequency: r.data['frequency'] ?? null,
+        route: r.data['route'] ?? null,
+      };
+    } catch {
+      return line;
+    }
   }
 
   protected remove(i: number): void {

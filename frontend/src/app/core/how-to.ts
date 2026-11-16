@@ -178,6 +178,10 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         { name: 'patient-files', caption: 'Current medications at the top of the card, then the files.' },
         { name: 'medication-new', caption: 'A new medication.' },
       ],
+      tips: [
+        'A medication a prescription wrote says so under its heading, with a link to that prescription: you can tell what was dispensed from what you wrote down yourself.',
+        'When a course runs out and you prescribe the same medicine again, open the medication and click Prescribe it again. The new prescription opens with that medicine, its dose and its frequency on it, and nothing is added to the medications a second time — what you are renewing is already there.',
+      ],
     },
     {
       id: 'prescriptions', title: 'Prescriptions',
@@ -187,7 +191,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Choose the animal, the vet prescribing it and, if it follows one, the visit. The date is the day it is issued.',
         'Write each medicine: pick it from your materials if you stock it — that fills in the name and whether it is an antimicrobial — or type a medicine you do not stock. Then the form, the strength, how much is dispensed, the dose, how often, how, and for how many days.',
         'Tick Antimicrobial where it is one. The prescription is then valid five days instead of three weeks, and the date is worked out for you: you never type it.',
-        'Tick Add to the medications on a line you also want among what the animal takes at home. It is added once, however often you save.',
+        'Add to the medications comes ticked: a prescription is written when the medicine is supplied rather than given here, so the animal takes it at home. Untick it where that is not so, or where the line would repeat something already on that list — a renewal unticks itself for exactly that reason. It is added once, however often you save.',
         'Save, then Print the prescription: one sheet with your letterhead, the animal, the owner, the medicines, the validity and a line to sign.',
       ],
       tips: [
@@ -579,6 +583,10 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         { name: 'patient-files', caption: 'Η τρέχουσα αγωγή στην αρχή της καρτέλας, και μετά τα αρχεία.' },
         { name: 'medication-new', caption: 'Νέο φάρμακο αγωγής.' },
       ],
+      tips: [
+        'Όταν ένα φάρμακο της αγωγής γράφτηκε από συνταγή, η καρτέλα του το λέει κάτω από τον τίτλο, με σύνδεσμο σε εκείνη τη συνταγή: ξεχωρίζετε τι χορηγήθηκε από τι σημειώσατε μόνοι σας.',
+        'Όταν τελειώνει η αγωγή και συνταγογραφείτε ξανά το ίδιο φάρμακο, ανοίξτε το φάρμακο της αγωγής και πατήστε Συνταγογράφηση ξανά. Η νέα συνταγή ανοίγει με το φάρμακο, τη δόση και τη συχνότητά του συμπληρωμένα, και δεν προστίθεται δεύτερη φορά στην αγωγή — αυτό που ανανεώνετε υπάρχει ήδη εκεί.',
+      ],
     },
     {
       id: 'prescriptions', title: 'Συνταγές',
@@ -588,7 +596,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Επιλέξτε το ζώο, τον κτηνίατρο που συνταγογραφεί και, αν ακολουθεί κάποια, την επίσκεψη. Η ημερομηνία είναι η ημέρα έκδοσης.',
         'Γράψτε κάθε φάρμακο: επιλέξτε το από τα υλικά σας αν το έχετε στο απόθεμα — συμπληρώνεται το όνομα και αν είναι αντιμικροβιακό — ή γράψτε φάρμακο που δεν έχετε. Μετά μορφή, περιεκτικότητα, πόσο χορηγείται, δόση, συχνότητα, οδό και για πόσες ημέρες.',
         'Σημειώστε το Αντιμικροβιακό όπου είναι: η συνταγή ισχύει τότε πέντε ημέρες αντί για τρεις εβδομάδες, και η ημερομηνία υπολογίζεται μόνη της — δεν τη γράφετε ποτέ.',
-        'Σημειώστε την Προσθήκη στη φαρμακευτική αγωγή σε όποια γραμμή θέλετε να μπει και σε όσα παίρνει το ζώο στο σπίτι. Προστίθεται μία φορά, όσες αποθηκεύσεις και να γίνουν.',
+        'Η Προσθήκη στη φαρμακευτική αγωγή είναι ήδη σημειωμένη: η συνταγή γράφεται όταν το φάρμακο χορηγείται και δεν το δίνετε εσείς επί τόπου, άρα το ζώο το παίρνει στο σπίτι. Αφαιρέστε τη σημείωση όπου δεν ισχύει αυτό, ή όπου η γραμμή θα επαναλάμβανε κάτι που υπάρχει ήδη στην αγωγή — μια ανανέωση την αφαιρεί μόνη της γι’ αυτόν ακριβώς τον λόγο. Προστίθεται μία φορά, όσες αποθηκεύσεις και να γίνουν.',
         'Αποθηκεύστε και πατήστε Εκτύπωση συνταγής: ένα φύλλο με τα στοιχεία του ιατρείου, το ζώο, τον ιδιοκτήτη, τα φάρμακα, την ισχύ και γραμμή για υπογραφή.',
       ],
       tips: [
@@ -980,6 +988,10 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         { name: 'patient-files', caption: 'La medicación actual al principio de la ficha, y luego los archivos.' },
         { name: 'medication-new', caption: 'Una medicación nueva.' },
       ],
+      tips: [
+        'Si una medicación la escribió una receta, su ficha lo dice bajo el título, con un enlace a esa receta: así distingue lo dispensado de lo que apuntó usted.',
+        'Cuando el tratamiento se acaba y vuelve a prescribir el mismo medicamento, abra la medicación y pulse Volver a prescribirlo. La nueva receta se abre con ese medicamento, su dosis y su frecuencia puestos, y no se añade una segunda vez a la medicación: lo que renueva ya está allí.',
+      ],
     },
     {
       id: 'prescriptions', title: 'Recetas',
@@ -989,7 +1001,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Elija el animal, el veterinario que la prescribe y, si sigue a una, la visita. La fecha es el día de emisión.',
         'Escriba cada medicamento: elíjalo de sus materiales si lo tiene en existencias —así se rellenan el nombre y si es un antimicrobiano— o escriba uno que no tenga. Después la forma, la concentración, lo que se dispensa, la dosis, la frecuencia, la vía y durante cuántos días.',
         'Marque Antimicrobiano cuando lo sea: la receta vale entonces cinco días en lugar de tres semanas, y la fecha se calcula sola — usted nunca la escribe.',
-        'Marque Añadir a la medicación en la línea que quiera tener también entre lo que el animal toma en casa. Se añade una sola vez, por muchas veces que guarde.',
+        'Añadir a la medicación viene marcado: una receta se escribe cuando el medicamento se dispensa y no lo administra usted en el momento, así que el animal lo toma en casa. Desmárquelo cuando no sea así, o cuando la línea repetiría algo que ya está en la medicación — una renovación se desmarca sola justo por eso. Se añade una sola vez, por muchas veces que guarde.',
         'Guarde y pulse Imprimir la receta: una hoja con los datos de su clínica, el animal, el propietario, los medicamentos, la validez y una línea para firmar.',
       ],
       tips: [
@@ -1381,6 +1393,10 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         { name: 'patient-files', caption: 'Le terapie in corso all\'inizio della scheda, poi i file.' },
         { name: 'medication-new', caption: 'Una nuova terapia.' },
       ],
+      tips: [
+        'Se una terapia è stata scritta da una ricetta, la sua scheda lo dice sotto il titolo, con un collegamento a quella ricetta: così distingue ciò che è stato fornito da ciò che ha annotato lei.',
+        'Quando il ciclo finisce e prescrive di nuovo lo stesso medicinale, apra la terapia e prema Prescrivilo di nuovo. La nuova ricetta si apre con quel medicinale, la sua dose e la sua frequenza già inseriti, e non viene aggiunta una seconda volta alla terapia: ciò che sta rinnovando è già lì.',
+      ],
     },
     {
       id: 'prescriptions', title: 'Ricette',
@@ -1390,7 +1406,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Scelga l\'animale, il veterinario che la prescrive e, se segue una visita, la visita. La data è il giorno di emissione.',
         'Scriva ogni medicinale: lo scelga dai suoi materiali se è in magazzino — così vengono compilati il nome e se è un antimicrobico — oppure scriva un medicinale che non tiene. Poi la forma, la concentrazione, quanto viene fornito, la dose, la frequenza, la via e per quanti giorni.',
         'Spunti Antimicrobico quando lo è: la ricetta vale allora cinque giorni invece di tre settimane, e la data viene calcolata da sé — non la scrive mai.',
-        'Spunti Aggiungi alla terapia sulla riga che vuole avere anche fra ciò che l\'animale prende a casa. Viene aggiunta una volta sola, per quante volte salvi.',
+        'Aggiungi alla terapia è già spuntato: una ricetta si scrive quando il medicinale viene fornito e non lo somministra lei sul posto, quindi l\'animale lo prende a casa. Lo tolga dove non è così, o dove la riga ripeterebbe qualcosa che è già nella terapia — un rinnovo si toglie da sé proprio per questo. Viene aggiunta una volta sola, per quante volte salvi.',
         'Salvi e prema Stampa la ricetta: un foglio con i dati del suo ambulatorio, l\'animale, il proprietario, i medicinali, la validità e una riga per la firma.',
       ],
       tips: [

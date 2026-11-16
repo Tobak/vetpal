@@ -1128,6 +1128,10 @@ export const LANG_ES: Record<string, string> = {
   "Add medicine": "Añadir medicamento",
   "Saved with the prescription, which is then valid from the day it was issued.": "Se guardan con la receta, que vale desde el día de su emisión.",
   "Already among what the animal takes at home.": "Ya está en la medicación del animal.",
+  // The two ends of «Add to the medications»: a medication says which
+  // prescription wrote it, and its card writes the next one.
+  "From the prescription of %s": "De la receta del %s",
+  "Prescribe it again": "Volver a prescribirlo",
   // The sheet that is printed and signed.
   "Print the prescription": "Imprimir la receta",
   "The printed prescription will be missing:": "A la receta impresa le faltará:",
