@@ -84,9 +84,13 @@ export class Push {
 
   /**
    * Whether to draw the one-line ask in the portal's own page
-   * (`portal/portal-shell.ts`) — see `askOnFirstVisit`. It is only ever true
-   * where the **browser** refused to prompt without a gesture, never as a
-   * second ask after one the reader has already answered.
+   * (`portal/portal-shell.ts`) — see `askOnFirstVisit`. Two cases, and the
+   * difference between them is what is **spent** [221]: where the browser
+   * would not prompt without a gesture (Safari, Firefox) the reader has been
+   * asked nothing, so nothing is spent and the bar is drawn again on the next
+   * start; where a prompt was shown and waved away (Chrome) that answer is
+   * spent the moment it is given (`settle`), and the bar is the one gentler
+   * second chance, in that visit and in no later one.
    */
   readonly offer = signal(false);
 
@@ -135,23 +139,40 @@ export class Push {
    *
    * What is spent is an **answer** and not a page load [217]. A browser that
    * prompted has had its one go, dismissal included, and `settle` is where
-   * that is written down. A browser that **threw** asked the reader nothing —
-   * Safari, and so the installed app on an iPhone, which is where this
-   * feature is read — so nothing is spent and the bar is drawn again on the
-   * next start, until it is answered by either of its two buttons. That is
-   * the difference between a reader who said no and an app that was opened,
-   * had a line at the top of it, and was closed again.
+   * that is written down. A browser that asked the reader nothing spends
+   * nothing, and the bar is drawn again on the next start until one of its two
+   * buttons answers it — that is the difference between a reader who said no
+   * and an app that was opened, had a line at the top of it, and was closed
+   * again.
+   *
+   * There are two ways of asking nothing, and only one of them can be seen
+   * afterwards [221]. Safari **throws**, so the `catch` below is the whole of
+   * it, and that is the installed app on an iPhone, which is where this
+   * feature is read. Firefox does the same thing in silence: it wants the
+   * gesture just as much, and answers a page-load ask by resolving 'default'
+   * with no prompt shown — which is the very answer Chrome gives for a prompt
+   * the reader dismissed, and so is indistinguishable from it once given. It
+   * has to be known **before** the ask, which is what `needsGesture` is for;
+   * asking anyway would have reached `settle` and spent this browser's one go
+   * on a question nobody was put, leaving the bar never to return — the same
+   * failure [217] fixed for Safari.
    */
   async askOnFirstVisit(): Promise<void> {
     if (this.asked() || this.state() !== 'off') {
       return;
     }
+    if (needsGesture()) {
+      // Nothing asked and nothing spent: the bar's own button is the gesture.
+      this.offer.set(true);
+
+      return;
+    }
     try {
       // Granted, and the device is subscribed by the same call: on by default.
       if (await this.enable() === 'off' && !this.refused()) {
-        // The prompt was shown and waved away (Chrome), or the browser would
-        // not show it without a gesture and said nothing (Firefox). Either
-        // way the bar is the ask now.
+        // The prompt was shown and waved away. `settle` has written that
+        // answer down, so the bar is this visit's second chance and not a
+        // standing one.
         this.offer.set(true);
       }
     } catch {
@@ -365,6 +386,21 @@ function keyBytes(key: string): Uint8Array<ArrayBuffer> {
   }
 
   return bytes;
+}
+
+/**
+ * Firefox, where a permission prompt needs a user gesture and asking without
+ * one is answered by **silence** rather than by an error [221]: the promise
+ * resolves 'default' and the reader is shown nothing at all. Safari's refusal
+ * throws and so needs no detecting; this one cannot be told from a dismissal
+ * after the fact, so it is told from the browser beforehand.
+ *
+ * `Firefox/` and not `FxiOS`, which is the Firefox-badged Safari on an iPhone:
+ * that one throws like the rest of the platform, and `iosSafari` is what the
+ * card already reads it by.
+ */
+function needsGesture(): boolean {
+  return /Firefox\//.test(navigator.userAgent);
 }
 
 /**

@@ -112,16 +112,19 @@ type Channel = 'sms' | 'email';
  *
  * Read in the order a clinic reads it: the **day's own four figures** — how
  * many are coming, how many have been seen, what came in and what is still
- * owed — which is what the morning is; the one row that tells every owner at
- * once; then the two lists the day turns on, **together** — what is due this
- * week and who is coming in are the same question asked twice, and the
- * materials used to stand between them; then the materials themselves, what to
- * order and what to throw away being a week's chore rather than the morning's;
- * and last the counter cards, an index as much as a count, which is what they
- * are worth. They opened the page until the day's figures were written: a row
- * of nine identical cards saying how many species and breeds are on file is a
- * row of numbers no decision follows from, in the one place every reader
- * starts.
+ * owed — which is what the morning is; then the **counter cards**, an index as
+ * much as a count, and always second [219], because the shortest way into
+ * every list is not a thing to go looking for and so may not move with the
+ * morning (they were last of all until [197], and they opened the page before
+ * the figures were written: a row of nine identical cards saying how many
+ * species and breeds are on file is a row of numbers no decision follows from,
+ * in the one place every reader starts); and then everything there is to **do**
+ * about the day, the most time-sensitive first — the owners' asks still waiting
+ * for an answer, the animals in the ward, the one row that tells every owner at
+ * once, and the two lists the day turns on, **together**, since what is due
+ * this week and who is coming in are the same question asked twice and the
+ * materials used to stand between them; last the materials themselves, what to
+ * order and what to throw away being a week's chore rather than the morning's.
  */
 @Component({
   selector: 'app-dashboard-page',

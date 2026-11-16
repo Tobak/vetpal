@@ -450,7 +450,14 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
    about. The backdrop and the panel's own shadow are the dialog's, which is
    what every other thing drawn over a page here looks like. */
 .search-open { display: inline-flex; align-items: center; padding: .2rem .45rem; }
-.search-backdrop { align-items: flex-start; padding-top: 4.5rem; }
+/* Two classes and not one [221]: it shares its element with `.dialog-backdrop`,
+   which is declared further down with the same specificity, so a single class
+   lost its `align-items` to that rule's `center` and its `padding-top` to the
+   four-value `padding` the safe-area insets brought [220] — the palette was
+   being centred on the screen, which is the one thing the paragraph above says
+   it must not be. The offset carries the inset with it for the same reason the
+   dialog's padding does. */
+.dialog-backdrop.search-backdrop { align-items: flex-start; padding-top: calc(4.5rem + env(safe-area-inset-top)); }
 .search-palette { width: min(34rem, 100%); padding: .75rem; border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow-3); }
 /* `svh` and not `vh` [221]: how much of the screen the answers may take is a
    screenful measure, and `vh` is the screen the phone's bars are hidden on. */
@@ -533,6 +540,22 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
    card, without the round mark a confirmation carries — this one asks for
    something rather than about something, so the boxes start at the left edge. */
 .quick-book { grid-template-columns: minmax(0, 1fr); width: min(28rem, 100%); }
+/* And the one dialog that must **not** be a scroll container [221]: its patient
+   box is a combobox, and `.combo-list` is `position: absolute`, which any
+   ancestor that scrolls clips. [220]'s `overflow-y: auto` on `.dialog` therefore
+   cut the suggestions off at the card's edge — 46px of a 260px list gone, and
+   the card given a scrollbar of its own for the 30px it could not show —
+   instead of letting the list lie over the backdrop as it does in every form.
+   So this card overflows again, and what [220] asked for, both ends of a card
+   taller than the phone reachable, is given here by the **backdrop** scrolling
+   instead. `margin: auto` is what centres it then: an auto cross-axis margin
+   beats `align-items: center` and, unlike it, leaves the top reachable when
+   there is not room. `:has` keeps all of it to this one card, so every other
+   dialog is still the one [220] wrote — and the long-word wrapping is not lost
+   with the `clip`, since `overflow-wrap: anywhere` is inherited from `.dialog`
+   and breaks the word before there is anything to scroll to. */
+.dialog-backdrop:has(> .quick-book) { overflow-y: auto; overscroll-behavior: contain; }
+.quick-book { max-height: none; overflow: visible; margin: auto; }
 .quick-fields { display: flex; flex-direction: column; gap: .6rem; }
 .quick-book .dialog-text h2 { margin-top: 0; }
 /* Links are bold and never underlined, and a link-looking button is no
@@ -1184,6 +1207,20 @@ th.sorted > a { color: var(--fg); }
    then sticks to — it would have unstuck the two tops. `clip` cuts the
    overflow off without any of that. */
 body { overflow-x: clip; }
+/* And again on the one box every page is drawn in, because on an iPhone the
+   rule above does nothing at all [222]. `body`'s overflow is the one value a
+   browser is meant to hand to the **viewport**, and WebKit has never done it:
+   `overflow-x: hidden` there has been reported unheeded since 2016 and `clip`
+   behaves the same (WebKit 153852, 185710, 222777). So Chrome held every page
+   while Safari let it be dragged sideways — and the portal felt it where the
+   clinic's app did not, its top being the one bar drawn **inside** this box
+   rather than above it, with 2rem of negative margin to reach the edges.
+   On an ordinary element the clip is honoured, which is what this is; `clip`
+   and not `hidden` for [210]'s reason above, so no scroll container comes
+   between the sticky tops and the viewport, and the x axis alone, so nothing
+   here gains a vertical scroller of its own. The clip is at the **padding**
+   box, so a full-bleed bar reaching exactly that far is not cut by it. */
+.app-main { overflow-x: clip; }
 
 /* `svh`, and neither `vh` nor `dvh` [205][207]. `100vh` is the **large**
    viewport — the height the page would have with the browser's bars hidden —
@@ -1271,6 +1308,15 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
    the padding was ever for. */
 @media (display-mode: standalone) {
   .app-top, .portal-top { padding-top: env(safe-area-inset-top); }
+  /* The portal's top is the one bar **inside** `.app-main`, reaching the edges
+     by pulling itself out of that padding — so when the padding grows by an
+     inset, its pull has to grow with it [222]. Landscape on a notched phone is
+     where that shows: 44px each side, and the bar stopped short of both, with
+     a strip of page background beside a bar that is meant to be the edge of
+     the screen. In a browser tab the insets are not applied to `.app-main` at
+     all (see above), so the plain -1rem below is right there and this rule is
+     where the pair belongs: the two are the same number in the same place. */
+  .portal-top { margin-left: calc(-1rem - env(safe-area-inset-left)); margin-right: calc(-1rem - env(safe-area-inset-right)); }
   .app-main {
     padding-left: calc(1rem + env(safe-area-inset-left));
     padding-right: calc(1rem + env(safe-area-inset-right));
@@ -1619,7 +1665,15 @@ a.portal-who.active { background: var(--accent-soft); color: var(--accent); }
   .portal-brand { order: -2; }
   .portal-bar > .portal-switches, .portal-break { order: -1; }
   .portal-bar > .portal-switches { margin-left: auto; }
-  .portal-break { display: block; flex: 0 0 100%; height: 0; }
+  /* It may **shrink** [222]: `flex: 0 0 100%` could not, so a line this item
+     was put on with anything else — a gap included — overflowed by exactly
+     that much, and being a zero-height item with no background of its own,
+     what that showed as was a strip of empty page to the right of everything,
+     draggable and holding nothing. It is the one full-width thing in the
+     portal and it is drawn on a phone alone, which is where this was seen. A
+     basis of 100% still puts it on a line of its own and `flex-grow` fills it
+     there; shrinking only ever happens in the case that was the fault. */
+  .portal-break { display: block; flex: 1 1 100%; height: 0; }
 }
 
 /* The animals: one card each, with the clinic that keeps its records on it —
