@@ -9,6 +9,7 @@ use App\Repositories\RecordRepository;
 use App\Services\AccountingService;
 use App\Services\AppointmentRequestService;
 use App\Services\DashboardService;
+use App\Services\HospitalizationService;
 use App\Services\NotificationService;
 use App\Services\NotifyService;
 use App\Services\StockService;
@@ -78,8 +79,14 @@ class DashboardServiceTest extends TestCase
         $requests = Mockery::mock(AppointmentRequestService::class);
         $requests->shouldReceive('queue')->once()->andReturn(['count' => 0, 'rows' => []]);
 
+        // And the ward, asked for as plainly and for the same kind of reason: a
+        // stay is open or it is not, whatever day is being read, and an animal in
+        // a cage is the practice's charge whichever doctor admitted it.
+        $ward = Mockery::mock(HospitalizationService::class);
+        $ward->shouldReceive('board')->once()->withNoArgs()->andReturn(['count' => 2, 'rows' => [['id' => 'Y001']]]);
+
         return new DashboardService($records, $repo, $notifications, $stock, Mockery::mock(StorageService::class),
-            $notify, $accounting, $requests);
+            $notify, $accounting, $requests, $ward);
     }
 
     public function test_counts_every_table_and_lists_the_next_ten_from_today_by_default(): void
@@ -92,6 +99,7 @@ class DashboardServiceTest extends TestCase
         $summary = $this->serviceListingFrom(now()->format('Y-m-d'), [$a])->summary();
         $this->assertSame(now()->format('Y-m-d'), $summary['date']);
         $this->assertSame([...array_flip(array_keys(Registry::TABLES)), 'controlled' => self::CONTROLLED], $summary['counts']);
+        $this->assertSame(['count' => 2, 'rows' => [['id' => 'Y001']]], $summary['hospital']);
         // With what the owner has been told about it (by email, not by SMS) and
         // whether anything more can be: not with that time behind us and no owner
         // to reach (App\Support\Notifiable).

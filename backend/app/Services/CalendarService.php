@@ -5,14 +5,24 @@ namespace App\Services;
 use App\Exceptions\RecordException;
 use App\Models\Appointment;
 use App\Repositories\AppointmentRepository;
+use App\Repositories\HospitalizationRepository;
 use App\Support\Notifiable;
 use App\Support\Registry;
+use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 
-/** The weekly appointment calendar, and moving appointments on it. */
+/**
+ * The calendar's week, in both of the shapes the page can show it: the
+ * appointments in their hours, and the **ward** — who was in the clinic on
+ * each of its days — with moving an appointment on the first of the two.
+ */
 class CalendarService
 {
-    public function __construct(private AppointmentRepository $appointments, private RecordService $records) {}
+    /** Most stays one week of the ward draws: a cage list, not a diary. */
+    private const WARD_LIMIT = 100;
+
+    public function __construct(private AppointmentRepository $appointments, private RecordService $records,
+        private HospitalizationRepository $ward) {}
 
     /**
      * Appointments of the week (Monday–Sunday) containing $date (Y-m-d); the
@@ -23,11 +33,7 @@ class CalendarService
      */
     public function week(string $date, ?string $vetId, ?string $roomId = null): array
     {
-        $d = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
-        if (! $d || $d->format('Y-m-d') !== $date) {
-            $d = new DateTimeImmutable('today');
-        }
-        $monday = $d->modify('-'.((int) $d->format('N') - 1).' days');
+        [$d, $monday] = $this->weekOf($date);
 
         $appointments = $this->appointments->between($monday, $monday->modify('+7 days'), $vetId ?: null, $roomId ?: null)
             ->map(fn (Appointment $a) => [
@@ -58,6 +64,73 @@ class CalendarService
             ])->all();
 
         return ['monday' => $monday->format('Y-m-d'), 'date' => $d->format('Y-m-d'), 'appointments' => $appointments];
+    }
+
+    /**
+     * The other week the same page draws: the **ward** of the week containing
+     * $date — every stay that was in the building at any moment of it, the
+     * longest one first.
+     *
+     * It is here and not in App\Services\HospitalizationService because of the
+     * one line above it: which Monday a date belongs to is the calendar's own
+     * rule, and the two tabs of one page must not be able to disagree about
+     * what week they are showing.
+     *
+     * **Neither the vet nor the room narrows it**, and the tab hides both
+     * dropdowns while it is open: a room is where an appointment is held and
+     * has nothing to do with a cage, and an animal in a cage is the practice's
+     * charge all day whoever admitted it — the same rule the dashboard's board
+     * follows (App\Services\HospitalizationService::board).
+     *
+     * @return array{monday: string, date: string, stays: array<int, array<string, string|null>>}
+     */
+    public function ward(string $date): array
+    {
+        [$d, $monday] = $this->weekOf($date);
+        $to = $monday->modify('+7 days');
+        $stays = array_map(fn (object $s) => [
+            'id' => (string) $s->stay_id,
+            // By code **and** by name, as every other card on this page: a pet
+            // that has been deleted leaves the name the stay kept of it and no
+            // card to open (the Registry's 'keeps_name').
+            'patient_id' => self::text($s->patient_id),
+            'patient' => self::text($s->patient),
+            'owner' => self::text($s->owner),
+            'cage' => self::text($s->cage),
+            'vet' => self::text($s->vet),
+            'reason' => self::text($s->reason),
+            'status' => (string) $s->status,
+            // To the minute, as the hour of an appointment is said: the bar is
+            // drawn from the day, and the hour is what its tooltip says.
+            'admitted_at' => mb_substr((string) $s->admitted_at, 0, 16),
+            'discharged_at' => $s->discharged_at === null ? null : mb_substr((string) $s->discharged_at, 0, 16),
+            'expected_discharge' => self::text($s->expected_discharge),
+        ], $this->ward->overlapping($monday->format('Y-m-d H:i:s'), $to->format('Y-m-d H:i:s'), self::WARD_LIMIT));
+
+        return ['monday' => $monday->format('Y-m-d'), 'date' => $d->format('Y-m-d'), 'stays' => $stays];
+    }
+
+    /**
+     * The date asked for and the Monday of its week — today's when the date is
+     * missing or not a date. The one place either tab works that out.
+     *
+     * @return array{DateTimeImmutable, DateTimeImmutable}
+     */
+    private function weekOf(string $date): array
+    {
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        if (! $d || $d->format('Y-m-d') !== $date) {
+            // Carbon's today and not the clock's: «this week» is then the week a
+            // test travelled to, as every other dated answer in the app is.
+            $d = CarbonImmutable::today()->toDateTimeImmutable();
+        }
+
+        return [$d, $d->modify('-'.((int) $d->format('N') - 1).' days')];
+    }
+
+    private static function text(mixed $value): ?string
+    {
+        return $value === null ? null : (string) $value;
     }
 
     /**

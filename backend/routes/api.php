@@ -245,6 +245,8 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     Route::get('/search', SearchController::class);
     Route::get('/dashboard', DashboardController::class);
     Route::get('/calendar', CalendarController::class);
+    // The calendar's other tab: the same week read as the ward (who was in).
+    Route::get('/calendar/ward', [CalendarController::class, 'ward']);
     Route::patch('/calendar/appointments/{id}', [CalendarController::class, 'move']);
 
     // What the owners' portal has asked for, and the clinic's two answers.

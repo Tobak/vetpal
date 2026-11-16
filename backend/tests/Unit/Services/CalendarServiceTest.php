@@ -8,6 +8,7 @@ use App\Models\Patient;
 use App\Models\Room;
 use App\Models\Veterinarian;
 use App\Repositories\AppointmentRepository;
+use App\Repositories\HospitalizationRepository;
 use App\Services\CalendarService;
 use App\Services\RecordService;
 use DateTimeInterface;
@@ -30,7 +31,8 @@ class CalendarServiceTest extends TestCase
             $records->shouldNotReceive('update');
         }
 
-        return new CalendarService(Mockery::mock(AppointmentRepository::class), $records);
+        return new CalendarService(Mockery::mock(AppointmentRepository::class), $records,
+            Mockery::mock(HospitalizationRepository::class));
     }
 
     public function test_move_keeps_the_length_and_saves_through_record_service(): void
@@ -92,7 +94,8 @@ class CalendarServiceTest extends TestCase
                 && $v === $vet && $r === $room)
             ->andReturn(new Collection($appointments));
 
-        return new CalendarService($repo, Mockery::mock(RecordService::class));
+        return new CalendarService($repo, Mockery::mock(RecordService::class),
+            Mockery::mock(HospitalizationRepository::class));
     }
 
     public function test_any_date_maps_to_its_monday_to_sunday_week(): void

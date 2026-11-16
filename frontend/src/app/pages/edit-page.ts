@@ -25,6 +25,8 @@ import { Charges } from '../shared/charges';
 import { RecordTable } from '../shared/record-table';
 import { Section } from '../shared/section';
 import { MaterialRow, VisitMaterials } from '../shared/visit-materials';
+import { HospitalSheet } from '../shared/hospital-sheet';
+import { InHospital } from '../shared/in-hospital';
 import { MedicationOrigin } from '../shared/medication-origin';
 import { MedicineRow, PrescriptionItems } from '../shared/prescription-items';
 import { money } from '../shared/money';
@@ -56,7 +58,7 @@ interface Saved {
 @Component({
   selector: 'app-edit-page',
   imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
-    PetGovSummary, WeightChart, Charges, BillPayments, PrescriptionItems, MedicationOrigin],
+    PetGovSummary, WeightChart, Charges, BillPayments, PrescriptionItems, MedicationOrigin, HospitalSheet, InHospital],
   templateUrl: './edit-page.html',
 })
 export class EditPage implements MayLeave {
@@ -213,6 +215,18 @@ export class EditPage implements MayLeave {
    */
   protected renewFrom = computed(() => (this.isPrescription() && this.isNew() ? this.query().get('from_medication') : null));
   /**
+   * A saved stay: the monitoring sheet of it, written and read on its own
+   * card (shared/hospital-sheet.ts) — the only part of a stay that is not a
+   * field of it.
+   */
+  protected savedStay = computed(() => (this.table() === 'hospitalizations' && !this.isNew() ? this.id() : null));
+  /**
+   * A saved patient: whether it is in the clinic right now, said under the
+   * heading (shared/in-hospital.ts). The card's own folding parts can only say
+   * how many stays there have been, and a shut one says nothing at all.
+   */
+  protected savedPatient = computed(() => (this.table() === 'patients' && !this.isNew() ? this.id() : null));
+  /**
    * A saved medication, which its card says two things about that no other
    * card does: the prescription that wrote it, under the heading
    * (shared/medication-origin.ts), and the button that writes the next one.
@@ -278,6 +292,10 @@ export class EditPage implements MayLeave {
     // list of them would offer to add a prescribed medicine from here, which
     // is not a thing anybody can do.
     medications: ['prescription_items'],
+    // The sheet is written and read in the block above, where it can be added
+    // to without leaving the card; a second list of the same lines underneath
+    // would say it all twice.
+    hospitalizations: ['hospital_entries'],
     // As a service would otherwise list every charge ever made from it: a
     // material would list every prescription that has ever named it.
     products: ['prescription_items'],
@@ -929,8 +947,15 @@ export class EditPage implements MayLeave {
     if (f?.type !== 'fk') return this.shown(col);
     const v = (this.stored() ?? {})[col];
     const option = v == null ? undefined : this.options()[col]?.find(o => o.id === v);
+    // Only where that `info` is a record of the field's **own** table, which
+    // is what an owner's is. A patient's is the record shown under the box
+    // instead — its owner ('show_parent') — so reading the name off it
+    // called a stay's «Λέων» «Δήμητρα Λοιμπράκη», the first thing a ward's
+    // card said about an animal being whose it is.
+    const info = option?.info;
+    const plain = info && info.table === f.ref ? info.label : undefined;
 
-    return option?.info?.label ?? option?.label ?? '';
+    return plain ?? option?.label ?? '';
   }
 
   /**

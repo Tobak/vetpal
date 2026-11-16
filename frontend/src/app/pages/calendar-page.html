@@ -1,3 +1,16 @@
+<!-- The page's two weeks: the diary and the ward. Each tab wears the colour of
+     what it draws — the clinic's own teal for the appointments, the amber a
+     cage warning and «in hospital» already use — so which one is open is read
+     before the words are. The address carries it (?tab=ward), so a ward week
+     is a link somebody can be sent, and ‹ › and «Today» keep it. -->
+<nav class="cal-tabs" [attr.aria-label]="i18n.t('Calendar')">
+  <a class="cal-tab tab-diary" [class.active]="tab() === 'appointments'"
+     [attr.aria-current]="tab() === 'appointments' ? 'page' : null"
+     [routerLink]="[]" [queryParams]="{ tab: null }" queryParamsHandling="merge">{{ meta.tableLabel('appointments') }}</a>
+  <a class="cal-tab tab-ward" [class.active]="tab() === 'ward'"
+     [attr.aria-current]="tab() === 'ward' ? 'page' : null"
+     [routerLink]="[]" [queryParams]="{ tab: 'ward' }" queryParamsHandling="merge">{{ meta.tableLabel('hospitalizations') }}</a>
+</nav>
 <div class="toolbar">
   <h1 class="h3">{{ i18n.t('Calendar') }} <small>{{ title() }}</small></h1>
   <nav class="btn-group" [attr.aria-label]="i18n.t('Week')">
@@ -20,12 +33,17 @@
          what the calendar is narrowed to — the days on screen, the vet, the
          room — and leaves the calendar for the list's own page, so the dates
          can then be widened to a month or a year. -->
-    <a class="btn btn-outline-secondary btn-sm" routerLink="/records/appointments" [queryParams]="listParams()">{{ i18n.t('List') }}</a>
+    <a class="btn btn-outline-secondary btn-sm" [routerLink]="listLink()" [queryParams]="listParams()">{{ i18n.t('List') }}</a>
   </nav>
   <div class="cal-filter d-flex flex-wrap gap-2">
     <!-- Any date: the backend shows the week (Monday–Sunday) that contains it. -->
     <app-date-picker [small]="true" [required]="true" [value]="pickerValue()" [ariaLabel]="i18n.t('Go to date')"
                      (valueChange)="go({ week: $event })" />
+    <!-- Neither dropdown narrows the ward, so neither is drawn while it is
+         open: a room is where an appointment is held and has nothing to do
+         with a cage, and an animal in a cage is the practice's charge all
+         day whoever admitted it (the dashboard's board says the same). -->
+    @if (tab() === 'appointments') {
     <select class="form-select form-select-sm" [attr.aria-label]="i18n.t('Vet')" (change)="go({ vet: $any($event.target).value || null })">
       <option value="">{{ i18n.t('All vets') }}</option>
       @for (v of vets(); track v.id) {
@@ -42,20 +60,26 @@
         }
       </select>
     }
+    }
   </div>
-  <a class="btn btn-primary btn-sm" routerLink="/records/appointments/new" [queryParams]="newButtonParams()">+ {{ i18n.t('New appointment') }}</a>
+  <a class="btn btn-primary btn-sm" [routerLink]="newLink()" [queryParams]="newButtonParams()">
+    + {{ tab() === 'ward' ? i18n.t('New Hospitalization') : i18n.t('New appointment') }}</a>
 </div>
+@if (tab() === 'ward') {
+  <p class="muted small">{{ i18n.t('Each bar is one stay: from the day the animal came in to the day it left, or to today while it is still in.') }}</p>
+} @else {
 <p class="muted small">{{ i18n.t('Click an empty slot to add an appointment.') }} {{ i18n.t('Drag a scheduled appointment to move it, or its bottom edge to change its length.') }}
   {{ view() === 'day'
       ? i18n.t('Hold it at the left or right edge to move it to another day.')
       : i18n.t('Hold it at the left or right edge to move it to another week.') }}</p>
+}
 
 <!-- No grid (day headings, lines) until this week's appointments have arrived —
      except under a card being carried, where the week stepped into is drawn
      at once and its appointments appear in it as they arrive: the drag is
      holding on to this grid, and a loading screen in the middle of it would
      take away the very thing being dropped on. -->
-@if (ready() || drag()) {
+@if (tab() === 'appointments' && (ready() || drag())) {
 <!-- `zoomed`: pulled back around the point a card is being carried between
      weeks at, so the weeks can be seen coming and going. -->
 <div class="cal-scroll" appTopScroll [class.zoomed]="zoomed()" [style.transform-origin]="zoomFrom()">
@@ -140,4 +164,50 @@
 }
 @if (noAppointments()) {
   <p class="muted mt-2">{{ view() === 'day' ? i18n.t('No appointments on this day.') : i18n.t('No appointments this week.') }}</p>
+}
+
+<!-- The ward: one row per stay, and a bar across the days it was in. The grid
+     is drawn before the stays arrive, exactly as the diary's is, so the days
+     and the headings never jump. -->
+@if (tab() === 'ward') {
+  <div class="cal-scroll" appTopScroll>
+    <div class="ward" [class.one-day]="view() === 'day'">
+      <div class="cal-corner ward-corner"></div>
+      @for (d of grid(); track d.date) {
+        <div class="cal-dayname" [class.today]="d.date === today">
+          <span>{{ d.name }}</span> <strong>{{ d.dayMonth }}</strong>
+        </div>
+      }
+      @for (r of wardRows(); track r.id; let i = $index) {
+        <!-- Whose stay it is. A name with no record behind it is muted and never
+             a link: the pet was deleted and the stay kept its name. -->
+        <div class="ward-who" [style.grid-row]="i + 2">
+          @if (r.patient_id) {
+            <a [routerLink]="['/records/patients', r.patient_id]" [queryParams]="returnParams()">{{ r.patient }}</a>
+          } @else if (r.patient) {
+            <span class="gone" [title]="i18n.t('No longer in the records.')">{{ r.patient }}</span>
+          }
+          @if (r.cage) { <small class="muted d-block">{{ r.cage }}</small> }
+        </div>
+        <!-- The days themselves, so the week keeps its columns on an empty row. -->
+        @for (d of grid(); track d.date; let c = $index) {
+          <div class="ward-cell" [class.today]="d.date === today" [style.grid-row]="i + 2" [style.grid-column]="c + 2"></div>
+        }
+        <a class="ward-bar status-{{ r.status }}" [class.before]="r.before" [class.after]="r.after"
+           [style.grid-row]="i + 2" [style.grid-column]="(r.start + 2) + ' / span ' + r.span"
+           [attr.href]="r.href" [title]="r.tooltip" [routerLink]="['/records/hospitalizations', r.id]"
+           [queryParams]="returnParams()">
+          <!-- «…» at an end the stay runs past: it came in before this week, or
+               it is still in. -->
+          @if (r.before) { <span class="ward-more" aria-hidden="true">…</span> }
+          <strong>{{ r.patient }}</strong>
+          <span>{{ r.reason }}</span>
+          @if (r.after) { <span class="ward-more ms-auto" aria-hidden="true">…</span> }
+        </a>
+      }
+    </div>
+  </div>
+  @if (noStays()) {
+    <p class="muted mt-2">{{ view() === 'day' ? i18n.t('No animals in hospital on this day.') : i18n.t('No animals in hospital this week.') }}</p>
+  }
 }

@@ -69,6 +69,38 @@ interface Placed extends Appointment {
   smsIcon: boolean;
 }
 
+/** One stay as the ward tab receives it (GET /calendar/ward). */
+interface Stay {
+  id: string;
+  patient_id: string | null;
+  patient: string | null;
+  owner: string | null;
+  cage: string | null;
+  vet: string | null;
+  reason: string | null;
+  status: string;
+  admitted_at: string;
+  discharged_at: string | null;
+  expected_discharge: string | null;
+}
+
+interface WardWeek {
+  monday: string;
+  date: string;
+  stays: Stay[];
+}
+
+/** A stay as a bar across the days drawn: which column it starts in and how many it covers. */
+interface WardRow extends Stay {
+  /** 0-based index of the first day drawn that it covers. */
+  start: number;
+  span: number;
+  /** It was already in before the first day drawn, or is still in after the last. */
+  before: boolean;
+  after: boolean;
+  href: string;
+  tooltip: string;
+}
 /** A drag in progress: the appointment and where it would land. */
 interface Drag {
   id: string;
@@ -113,7 +145,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 })
 export class CalendarPage {
   protected i18n = inject(I18n);
-  private meta = inject(Meta);
+  protected meta = inject(Meta);
   private api = inject(Api);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -210,7 +242,66 @@ export class CalendarPage {
 
     return this.all().filter(a => a.start_time.slice(0, 10) === day);
   });
-  protected noAppointments = computed(() => this.ready() && !this.appointments().length);
+  protected noAppointments = computed(() => this.tab() === 'appointments' && this.ready() && !this.appointments().length);
+
+  /**
+   * Which of the page's two weeks is drawn: the appointments in their hours,
+   * or the **ward** — who was in the clinic on each day. The address is the
+   * state, as it is for the week, the day, the vet and the room, so a ward
+   * week is a link somebody can be sent; nothing in it means the diary, which
+   * is what this page has always opened on.
+   */
+  protected tab = computed<'appointments' | 'ward'>(() => (this.query().get('tab') === 'ward' ? 'ward' : 'appointments'));
+  /** The ward weeks already fetched, and the one being shown, exactly as the appointments' are. */
+  private wardCache = new Map<string, Promise<WardWeek>>();
+  private wardLoaded = signal<{ monday: string; week: WardWeek } | null>(null);
+  protected wardReady = computed(() => this.wardLoaded()?.monday === this.monday());
+  private stays = computed(() => (this.wardReady() ? this.wardLoaded()!.week.stays : []));
+
+  /**
+   * The stays as bars across the days drawn.
+   *
+   * A stay is a **span** and not an hour, so what is worked out here is which
+   * of the drawn days it covers. Two rules keep the bar honest. It is drawn to
+   * the day the animal **left**, and where it has not left, to **today** and no
+   * further — a week still to come knows nothing about who will be in it, and
+   * a bar run out to Sunday would be saying it does. And a stay with nothing
+   * left to draw in these days — open, in a week that has not happened yet —
+   * is left out altogether rather than drawn as a sliver.
+   *
+   * `before` and `after` are what the bar says about the rest of it: an animal
+   * that came in last week, and one that is still in.
+   */
+  protected wardRows = computed(() => {
+    const first = this.from();
+    const days = this.days();
+    const last = ymd(addDays(parseYmd(first), days - 1));
+    const rows: WardRow[] = [];
+    for (const s of this.stays()) {
+      const came = s.admitted_at.slice(0, 10);
+      const left = s.discharged_at?.slice(0, 10) ?? null;
+      // Still in: up to today, and up to the last day drawn where today is past it.
+      const until = left ?? (this.today < last ? this.today : last);
+      if (until < first || came > last) continue;
+      const start = Math.max(0, daysApart(first, came));
+      const end = Math.min(days - 1, daysApart(first, until));
+      if (end < start) continue;
+      rows.push({
+        ...s,
+        start,
+        span: end - start + 1,
+        before: came < first,
+        after: left === null || left > last,
+        href: this.router.serializeUrl(this.router.createUrlTree(['/records/hospitalizations', s.id],
+          { queryParams: this.returnParams() })).slice(1),
+        tooltip: [s.patient, s.reason, s.cage, s.vet].filter(Boolean).join(' · ')
+          + ` (${s.admitted_at}${s.discharged_at ? ' – ' + s.discharged_at : ' …'})`,
+      });
+    }
+
+    return rows;
+  });
+  protected noStays = computed(() => this.tab() === 'ward' && this.wardReady() && !this.wardRows().length);
   private loading = inject(Loading);
 
   /** Visible hours: 08–20, widened to fit every appointment of the week. */
@@ -321,7 +412,12 @@ export class CalendarPage {
     // already holds it, so stepping never writes a view nobody asked for.
     const shift = (steps: number) => ymd(addDays(parseYmd(this.from()), steps * this.days()));
     const view = this.urlView();
-    return { prev: { week: shift(-1), vet, room, view }, today: { week: null, vet, room, view }, next: { week: shift(1), vet, room, view } };
+    // The tab travels with ‹ › and «Today», which write the whole query
+    // rather than merging into it: stepping a week must not land on the
+    // other tab.
+    const tab = this.tab() === 'ward' ? 'ward' : null;
+    return { prev: { week: shift(-1), vet, room, view, tab }, today: { week: null, vet, room, view, tab },
+      next: { week: shift(1), vet, room, view, tab } };
   });
   /** Where an appointment form returns to: this week, this vet, this room. */
   protected returnParams = computed(() => ({ return: this.calendarUrl(this.monday(), this.vet(), this.room()) }));
@@ -336,16 +432,25 @@ export class CalendarPage {
    */
   protected listParams = computed(() => {
     const from = this.from();
+    const to = ymd(addDays(parseYmd(from), this.days() - 1));
+    // The ward's list is narrowed the same way and sorted by its own date;
+    // neither the vet nor the room goes with it, for the reason the tab
+    // hides both (App\Services\CalendarService::ward).
+    if (this.tab() === 'ward') return { from, to, sort: 'admitted_at', dir: 'desc' };
 
     return {
       from,
-      to: ymd(addDays(parseYmd(from), this.days() - 1)),
+      to,
       veterinarian_id: this.vet() || null,
       room_id: this.room() || null,
       sort: 'start_time',
       dir: 'desc',
     };
   });
+  /** Which list the «List» button opens: the one the tab is showing. */
+  protected listLink = computed(() => (this.tab() === 'ward' ? '/records/hospitalizations' : '/records/appointments'));
+  /** And which card «+ New» writes, with this week to come back to. */
+  protected newLink = computed(() => (this.tab() === 'ward' ? '/records/hospitalizations/new' : '/records/appointments/new'));
 
   /** The date shown in the picker: the picked date if it is in this week, else Monday. */
   protected pickerValue = computed(() => {
@@ -358,9 +463,17 @@ export class CalendarPage {
   constructor() {
     this.meta.optionsFor('veterinarians').then(v => this.vets.set(v));
     this.meta.optionsFor('rooms').then(r => this.rooms.set(r));
+    // Each week is fetched only while its own tab is open, and both are kept:
+    // going back and forth between the two costs nothing, and the ward is
+    // never made to wait behind a diary nobody is looking at — which is what
+    // the loading screen over an already-drawn ward was.
     effect(() => {
-      const [monday, vet, room, key] = [this.monday(), this.vet(), this.room(), this.key()];
-      untracked(() => this.load(monday, vet, room, key));
+      const [tab, monday, vet, room, key] = [this.tab(), this.monday(), this.vet(), this.room(), this.key()];
+      untracked(() => (tab === 'appointments' ? this.load(monday, vet, room, key) : undefined));
+    });
+    effect(() => {
+      const [tab, monday] = [this.tab(), this.monday()];
+      untracked(() => (tab === 'ward' ? this.loadWard(monday) : undefined));
     });
     pollWhileVisible(() => this.recheckEmail(), SLOW_POLL_MS);
     // A drag holds listeners on the window and may hold a timer: leaving the
@@ -425,6 +538,26 @@ export class CalendarPage {
     }
   }
 
+  /**
+   * The ward week. The grid is drawn before it arrives, as the diary's is,
+   * so the days and the headings do not jump; the bars appear in them.
+   */
+  private async loadWard(monday: string): Promise<void> {
+    let p = this.wardCache.get(monday);
+    if (!p) {
+      p = this.api.get<WardWeek>('calendar/ward', { week: monday }, true);
+      p.catch(() => this.wardCache.delete(monday)); // let a failed week be retried
+      this.wardCache.set(monday, p);
+    }
+    try {
+      const week = await p;
+      if (monday !== this.monday()) return; // navigated on meanwhile
+      this.wardLoaded.set({ monday, week });
+    } catch {
+      // keep the empty grid; the next navigation retries
+    }
+  }
+
   /** Make ‹ and › instant: fetch the neighbouring weeks in the background. */
   private prefetchAround(monday: string, vet: string, room: string): void {
     for (const days of [-7, 7]) {
@@ -445,7 +578,7 @@ export class CalendarPage {
     return p;
   }
 
-  protected go(params: { week?: string | null; vet?: string | null; room?: string | null; view?: string | null }, replace = false): void {
+  protected go(params: { week?: string | null; vet?: string | null; room?: string | null; view?: string | null; tab?: string | null }, replace = false): void {
     if (params.week === '') return; // half-typed date
     this.router.navigate([], { relativeTo: this.route, queryParams: params, queryParamsHandling: 'merge', replaceUrl: replace });
   }
@@ -1108,4 +1241,15 @@ function addDays(d: Date, n: number): Date {
   const out = new Date(d);
   out.setDate(out.getDate() + n);
   return out;
+}
+
+/**
+ * Whole days from one Y-m-d to another, counted at midday so that a clock
+ * going forward or back an hour inside the two cannot round it to the day
+ * before (the bars are drawn in whole days).
+ */
+function daysApart(from: string, to: string): number {
+  const noon = (d: string) => new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), 12).getTime();
+
+  return Math.round((noon(to) - noon(from)) / 86_400_000);
 }

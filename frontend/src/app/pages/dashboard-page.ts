@@ -81,6 +81,16 @@ interface Dashboard {
       requested_at: string | null; answered_at: string | null;
       owner: string | null; owner_phone: string | null }[];
   };
+  /**
+   * The ward: how many animals are in and the longest stay first, with no
+   * day and no vet in it (App\Services\HospitalizationService::board).
+   */
+  hospital: {
+    count: number;
+    rows: { id: string; patient_id: string | null; patient: string | null; owner: string | null;
+      cage_id: string | null; cage: string | null; vet: string | null; reason: string | null;
+      admitted_at: string; expected_discharge: string | null; last_checked_at: string | null }[];
+  };
   /** How full the clinic's file space is; `warn` from 80% on, `full` when nothing more can be uploaded. */
   storage?: { used: number; limit: number; percent: number; warn: boolean; full: boolean };
   /** Materials at or below their minimum, and batches with stock left expiring within 60 days (days_left < 0: expired). */
@@ -266,7 +276,63 @@ type Channel = 'sms' | 'email';
           </table>
         </div>
       }
-      <!-- Then the records themselves [197]: the same counter cards as ever, an
+      <!-- Who is in the clinic right now. After the owners' asks and before the
+           records: a ward is read at 08:30 and acted on all day, which is what
+           the first screen is for [193].
+
+           It is **not** narrowed by the day picker or by the vet dropdown above
+           — a stay is open or it is not, whatever day is being read, and an
+           animal in a cage is the practice's charge whoever admitted it. A row
+           is read and opened and never answered from here, so the block carries
+           no buttons: the animal, where it is, since when, when it is expected
+           out and when it was last looked at. -->
+      @if (d.hospital.count) {
+        <div class="toolbar section">
+          <h2 class="h5">{{ i18n.t('In the ward') }} <small class="muted">({{ d.hospital.count }})</small></h2>
+          <a routerLink="/records/hospitalizations">{{ meta.tableLabel('hospitalizations') }} →</a>
+        </div>
+        <div class="data-table table-responsive mb-4 ward-table">
+          <table class="table table-sm table-hover align-middle">
+            <thead>
+              <tr>
+                <!-- The hour it came in reads down the left edge, as every other
+                     date on this page does, with how long it has been in after it. -->
+                <th class="text-start">{{ i18n.t('In since') }}</th>
+                <th class="text-end">{{ i18n.t('Patient') }}</th>
+                <th class="d-none d-sm-table-cell">{{ meta.fieldLabel('hospitalizations', 'cage_id') }}</th>
+                <th class="d-none d-lg-table-cell">{{ i18n.t('Owner') }}</th>
+                <th class="d-none d-lg-table-cell">{{ i18n.t('Reason') }}</th>
+                <th class="d-none d-md-table-cell">{{ meta.fieldLabel('hospitalizations', 'expected_discharge') }}</th>
+                <th class="d-none d-md-table-cell">{{ i18n.t('Last check') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of d.hospital.rows; track s.id) {
+                <tr>
+                  <td class="text-start nowrap">
+                    <a [routerLink]="['/records/hospitalizations', s.id]" [queryParams]="returnParams()">{{ s.admitted_at }}</a>
+                    <small class="muted d-block">{{ nights(s.admitted_at) }}</small>
+                  </td>
+                  <!-- A name with no record behind it is muted and never a link:
+                       the pet was deleted and the stay kept its name. -->
+                  <td class="text-end">
+                    @if (s.patient_id) {
+                      <a [routerLink]="['/records/patients', s.patient_id]" [queryParams]="returnParams()">{{ s.patient }}</a>
+                    } @else if (s.patient) {
+                      <span class="gone" [title]="i18n.t('No longer in the records.')">{{ s.patient }}</span>
+                    }
+                  </td>
+                  <td class="d-none d-sm-table-cell">{{ s.cage }}</td>
+                  <td class="d-none d-lg-table-cell">{{ s.owner }}</td>
+                  <td class="d-none d-lg-table-cell">{{ s.reason }}</td>
+                  <td class="d-none d-md-table-cell nowrap">{{ s.expected_discharge }}</td>
+                  <td class="d-none d-md-table-cell nowrap">{{ s.last_checked_at }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }      <!-- Then the records themselves [197]: the same counter cards as ever, an
            index as much as a count, and second — under the day's four figures
            and over everything there is to do about the day. They were last of
            all, below the materials, on the reasoning that a clinic opens the
@@ -660,6 +726,24 @@ export class DashboardPage {
   private vet = computed(() => this.query().get('vet') ?? '');
   /** The vet by name, for the sentence over the two buttons; empty when all are shown. */
   protected vetName = computed(() => this.vets().find(v => v.id === this.data()?.vet)?.label ?? '');
+  /**
+   * How long an animal has been in, under the hour it came in. Worked out
+   * **here** and not on the server, the way an animal's age is worked out
+   * from its date of birth (shared/age-text.ts): it is a count of nights in
+   * the reader's own clock, and the server would have to be asked again at
+   * midnight to keep it true.
+   *
+   * One night and many are separate strings, as every other counted thing
+   * in the app is: no language puts a number and its unit together the same
+   * way, and «1 νύχτες» is not Greek.
+   */
+  protected nights(admittedAt: string): string {
+    const came = new Date(admittedAt.replace(' ', 'T'));
+    const days = Math.floor((midnight(new Date()) - midnight(came)) / 86_400_000);
+    if (days < 1) return this.i18n.t('Came in today');
+    return days === 1 ? this.i18n.t('1 night') : this.i18n.t('%d nights', days);
+  }
+
   /** Editing an appointment or reminder returns to this dashboard: its date and its vet. */
   protected returnParams = computed(() => {
     const q = new URLSearchParams();
@@ -938,4 +1022,9 @@ export class DashboardPage {
 
 function ymd(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** The start of a day in the reader's own clock, for counting whole days between two. */
+function midnight(d: Date): number {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }

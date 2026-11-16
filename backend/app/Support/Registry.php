@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Services\AppointmentService;
 use App\Services\ChargeService;
+use App\Services\HospitalizationService;
 use App\Services\LedgerService;
 use App\Services\MedicationService;
 use App\Services\NotificationService;
@@ -364,6 +365,32 @@ final class Registry
                 'notes' => ['type' => 'textarea', 'show' => 'xl'],
             ],
         ],
+        // Where a hospitalized animal is kept: the clinic's cages, boxes,
+        // incubators, oxygen cage and isolation (menu group 'clinic', beside the
+        // vets and the consultation rooms). A reference list of its own, so
+        // renaming «Κλουβί 3» is an ordinary edit — and unlike the rooms there
+        // is no first one to keep: a stay's cage is optional, so a practice that
+        // never names its cages loses nothing by having none, and none is seeded.
+        'cages' => [
+            'label' => 'Cages', 'singular' => 'Cage', 'group' => 'clinic',
+            'pk' => 'cage_id', 'prefix' => 'D', 'display' => 'name', 'lookup' => true,
+            'order' => ['name', 'asc'],
+            // «Is it free?» is what a cage list is read with, and a count of every
+            // stay it has ever held answers another question (section 4). What is
+            // in it **now** is the dashboard's board and the stay's own warning.
+            'related' => false,
+            'fields' => [
+                'cage_id' => ['type' => 'text', 'required' => true],
+                'name' => ['type' => 'text', 'required' => true],
+                // «Θερμοκοιτίδα» on one line: one word, read down the column.
+                'kind' => ['type' => 'enum', 'required' => true, 'default' => 'cage', 'show' => 'md', 'nowrap' => true,
+                    'options' => ['cage' => 'Cage', 'box' => 'Box', 'incubator' => 'Incubator',
+                        'oxygen' => 'Oxygen cage', 'isolation' => 'Isolation']],
+                // The one free-text column a list keeps, as the rooms' is: without
+                // it the cages are a list of names.
+                'notes' => ['type' => 'textarea', 'show' => 'xl'],
+            ],
+        ],
         // The columns sms_sent_at and email_sent_at are not fields: they say when
         // the owner was last told about the appointment, are set by sending
         // (App\Services\NotifyService) and are never typed into a form.
@@ -530,6 +557,123 @@ final class Registry
                 // list they make every row as tall as the longest of them, and the
                 // complaint with the diagnosis already says what the visit was.
                 'treatment' => ['type' => 'textarea', 'list' => false],
+                'notes' => ['type' => 'textarea', 'list' => false],
+            ],
+        ],
+        /*
+         * An animal kept in the clinic, and the sheet written while it is in.
+         *
+         * Everything else VetPal keeps happens at a **moment** — a booking, a
+         * visit, a prescription, a medication — and none of it could say that an
+         * animal is in the building **now**, which is the question a ward is read
+         * with every hour of the day: who is in, where, since when, when it goes
+         * home.
+         *
+         * It carries no money and no stock of its own. A stay names the **visit**
+         * it belongs to (`record_id`) and the charges, the materials used and the
+         * bill are read there, exactly as they always were: one episode, one bill,
+         * rather than a second parent for every line of the books and a ward dose
+         * the controlled-drugs register could not see.
+         *
+         * In the **menu**, unlike a visit, a medication or a prescription: those
+         * are read one animal at a time on its card, and a ward is read whole.
+         */
+        'hospitalizations' => [
+            'label' => 'Hospitalizations', 'singular' => 'Hospitalization',
+            'pk' => 'stay_id', 'prefix' => 'Y', 'display' => 'admitted_at',
+            // Newest first — and, being a date, what the list's «από … έως …»
+            // narrows by (Registry::periodColumn): a ward is also read by month.
+            'order' => ['admitted_at', 'desc'],
+            // Dropdowns: the pet and its owner follow the hour, as a visit's date
+            // and an appointment's hour carry theirs.
+            'option_names' => 'patient_id',
+            // An event: the sheet is a folding part of its own card, which the
+            // row's own name opens (section 4).
+            'related' => false,
+            // Under the card's heading: which animal, where it is, how it stands.
+            'subtitle' => ['patient_id', 'cage_id', 'status'],
+            // An animal is in hospital once, and a stay that has ended needs the
+            // hour it ended (the validator). A cage already holding another animal
+            // is worth a word and never a refusal — two kittens in one cage is a
+            // real thing, exactly as a room booked twice over is (the warner).
+            'validator' => HospitalizationService::class,
+            'warner' => HospitalizationService::class,
+            'fields' => [
+                'stay_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
+                // As on a visit: a deleted pet leaves the stay standing under the
+                // name it kept. What the clinic did to an animal is the last thing
+                // it may lose.
+                'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'label_with_parent' => true,
+                    'show_parent' => 'owner_id', 'on_delete' => 'set null', 'keeps_name' => true],
+                // No 'hours': an animal comes in at three in the morning, so the
+                // form offers the whole day rather than the clinic's own hours.
+                'admitted_at' => ['type' => 'datetime', 'required' => true, 'label' => 'Admitted', 'step' => 15],
+                'reason' => ['type' => 'text', 'required' => true, 'show' => 'md',
+                    'hint' => 'Why it is in: gastroenteritis, after surgery, observation…'],
+                'cage_id' => ['type' => 'fk', 'ref' => 'cages', 'label' => 'Cage', 'show' => 'md',
+                    'on_delete' => 'set null', 'keeps_name' => true,
+                    'hint' => 'Where it is kept. Empty: the clinic does not name its cages.'],
+                'veterinarian_id' => ['type' => 'fk', 'ref' => 'veterinarians', 'label' => 'Vet', 'show' => 'lg',
+                    'on_delete' => 'set null', 'keeps_name' => true, 'hint' => 'Who is looking after it.'],
+                'expected_discharge' => ['type' => 'date', 'label' => 'Expected out', 'show' => 'lg',
+                    'hint' => 'What the owner is told to expect. The discharge itself is below.'],
+                'status' => ['type' => 'enum', 'required' => true, 'default' => 'in', 'nowrap' => true,
+                    'options' => ['in' => 'In hospital', 'discharged' => 'Discharged', 'died' => 'Died',
+                        'referred' => 'Referred on']],
+                // The visit the stay belongs to — only this pet's, as a visit's own
+                // appointment is. This table holds no charges and no materials of
+                // its own: they are that visit's, and so is the bill.
+                'record_id' => ['type' => 'fk', 'ref' => 'clinical_history', 'label' => 'Visit', 'list' => false,
+                    'depends' => 'patient_id', 'on_delete' => 'set null', 'keeps_name' => true,
+                    'hint' => 'The visit this stay belongs to: its charges, the materials used and its bill are read on it.'],
+                'instructions' => ['type' => 'textarea', 'label' => 'Care instructions', 'list' => false,
+                    'hint' => 'The standing orders for the ward: what to give, how often, fasting.'],
+                // Asked for only once the status says the animal has left, and
+                // emptied again if it is put back in (the Registry's 'only_if'),
+                // so the board can never hold an animal that has gone home.
+                'discharged_at' => ['type' => 'datetime', 'label' => 'Discharged', 'show' => 'md', 'step' => 15,
+                    'after' => 'admitted_at', 'section' => 'Discharge',
+                    'only_if' => ['status' => ['discharged', 'died', 'referred']]],
+                'discharge_notes' => ['type' => 'textarea', 'label' => 'Discharge summary', 'list' => false,
+                    'section' => 'Discharge', 'only_if' => ['status' => ['discharged', 'died', 'referred']],
+                    'hint' => 'What the owner is told at the door: how it went, what to watch for, what to give.'],
+                'notes' => ['type' => 'textarea', 'list' => false],
+            ],
+        ],
+        // The monitoring sheet of one stay: a line per check, several a day,
+        // written on the stay's own card (shared/hospital-sheet.ts) and in no
+        // menu — like a visit's materials it is part of the thing above it, and
+        // it goes with it (its link cascades, where a stay's own four are only
+        // cleared).
+        'hospital_entries' => [
+            'label' => 'Hospitalization sheet', 'singular' => 'Sheet entry',
+            'menu' => false,
+            'pk' => 'sheet_id', 'prefix' => 'Z', 'display' => 'checked_at',
+            'order' => ['checked_at', 'desc'],
+            'fields' => [
+                'sheet_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
+                'stay_id' => ['type' => 'fk', 'ref' => 'hospitalizations', 'required' => true,
+                    'label' => 'Hospitalization', 'show_parent' => 'patient_id'],
+                'checked_at' => ['type' => 'datetime', 'required' => true, 'label' => 'Time', 'step' => 15],
+                // One decimal is how a temperature is written and read: 38,5 °C.
+                'temperature_c' => ['type' => 'decimal', 'decimals' => 1, 'min' => 20, 'max' => 45,
+                    'label' => 'Temp (°C)', 'show' => 'md'],
+                'pulse_bpm' => ['type' => 'integer', 'min' => 0, 'max' => 400, 'label' => 'Pulse (bpm)', 'show' => 'lg'],
+                'respiration_bpm' => ['type' => 'integer', 'min' => 0, 'max' => 300, 'label' => 'Respiration (/min)',
+                    'show' => 'xl'],
+                'weight_kg' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => 9999.99,
+                    'label' => 'Weight (kg)', 'show' => 'xl'],
+                'food' => ['type' => 'enum', 'label' => 'Food eaten', 'show' => 'lg', 'nowrap' => true,
+                    'options' => ['none' => 'Nothing', 'little' => 'A little', 'half' => 'Half', 'all' => 'All of it']],
+                'urine' => ['type' => 'enum', 'list' => false,
+                    'options' => ['none' => 'None', 'normal' => 'Normal', 'abnormal' => 'Abnormal']],
+                'faeces' => ['type' => 'enum', 'list' => false,
+                    'options' => ['none' => 'None', 'normal' => 'Normal', 'soft' => 'Soft',
+                        'diarrhoea' => 'Diarrhoea', 'blood' => 'With blood']],
+                'given' => ['type' => 'text', 'label' => 'What was given', 'show' => 'md',
+                    'hint' => 'The dose as the ward wrote it. It moves no stock: the materials are recorded on the stay\'s visit.'],
+                'veterinarian_id' => ['type' => 'fk', 'ref' => 'veterinarians', 'label' => 'By', 'show' => 'lg',
+                    'on_delete' => 'set null', 'keeps_name' => true],
                 'notes' => ['type' => 'textarea', 'list' => false],
             ],
         ],

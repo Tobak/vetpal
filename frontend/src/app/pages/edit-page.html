@@ -23,6 +23,12 @@
           }
         </p>
       }
+      <!-- An animal that is in the clinic right now says so here: the stays
+           themselves are a folding part further down, and a shut part can only
+           say how many there have been. -->
+      @if (savedPatient(); as patient) {
+        <app-in-hospital [patientId]="patient" />
+      }
       <!-- A medication a prescription wrote says so here, where the subtitle
            goes: provenance is part of what the record is, and it is the first
            thing asked of a line nobody remembers typing. -->
@@ -289,6 +295,15 @@
        the calendar's cards and the dashboard's lists carry. -->
   @if (tellOwner(); as record) {
     <app-notify-card [table]="table()" [recordId]="record" />
+  }
+
+  <!-- The monitoring sheet of a stay: below the card and not inside its
+       form, exactly as a visit's charges are. It saves its own lines,
+       several times a day and by whoever is in the ward, so it waits for
+       nothing the card above is doing — and a box of its own inside that
+       form would submit the card every time somebody pressed Enter. -->
+  @if (savedStay(); as stay) {
+    <app-hospital-sheet [stayId]="stay" [returnTo]="cardUrl()" />
   }
 
   <!-- What this visit or appointment was charged, and the bill the charges make. -->

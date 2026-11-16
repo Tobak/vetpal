@@ -55,11 +55,17 @@ class RegistryTest extends TestCase
         // An appointment request is among them: what the owner asked for is read
         // on the animal's own card, beside what they were given.
         $this->assertSame(['appointments' => 'patient_id', 'appointment_requests' => 'patient_id',
-            'clinical_history' => 'patient_id', 'reminders' => 'patient_id',
+            'clinical_history' => 'patient_id', 'hospitalizations' => 'patient_id', 'reminders' => 'patient_id',
             'medications' => 'patient_id', 'prescriptions' => 'patient_id'], Registry::children('patients'));
         $this->assertSame(['breeds' => 'species_id', 'patients' => 'species_id'], Registry::children('species'));
-        $this->assertSame(['medications' => 'record_id', 'stock_usage' => 'record_id',
+        // A stay belongs to a visit as well: that is where its money and its
+        // materials are, this table having none of its own.
+        $this->assertSame(['hospitalizations' => 'record_id', 'medications' => 'record_id', 'stock_usage' => 'record_id',
             'charges' => 'record_id', 'ledger_entries' => 'record_id', 'prescriptions' => 'record_id'], Registry::children('clinical_history'));
+        // The ward: the cages hold stays, and a stay holds its own sheet.
+        $this->assertSame(['hospitalizations' => 'cage_id'], Registry::children('cages'));
+        $this->assertSame(['hospital_entries' => 'stay_id'], Registry::children('hospitalizations'));
+        $this->assertSame([], Registry::children('hospital_entries'));
         $this->assertSame(['stock_batches' => 'product_id', 'stock_usage' => 'product_id',
             'prescription_items' => 'product_id'], Registry::children('products'));
         // A prescribed medicine may have been written into what the animal takes
@@ -102,8 +108,8 @@ class RegistryTest extends TestCase
         $this->assertSame(['stock_usage' => 'batch_id'], Registry::relatedChildren('stock_batches'));
 
         $none = array_keys(array_filter(Registry::TABLES, fn (array $m) => ($m['related'] ?? true) === false));
-        $this->assertSame(['patients', 'appointments', 'appointment_requests', 'clinical_history', 'medications',
-            'services', 'ledger_entries', 'prescriptions'], $none);
+        $this->assertSame(['patients', 'cages', 'appointments', 'appointment_requests', 'clinical_history',
+            'hospitalizations', 'medications', 'services', 'ledger_entries', 'prescriptions'], $none);
     }
 
     /**
@@ -134,9 +140,10 @@ class RegistryTest extends TestCase
                 $this->assertTrue(method_exists($m['describer'], 'descriptions'), "$table: {$m['describer']}");
             }
         }
-        // The two: a room booked twice over is said, never refused — and so is
-        // how long a prescription is good for, which the clinic never typed.
-        $this->assertSame(['appointments', 'prescriptions'],
+        // The three: a room booked twice over is said and never refused, and so
+        // is a cage that already holds an animal — and so is how long a
+        // prescription is good for, which the clinic never typed.
+        $this->assertSame(['appointments', 'hospitalizations', 'prescriptions'],
             array_keys(array_filter(Registry::TABLES, fn (array $m) => isset($m['warner']))));
         $this->assertSame(['ledger_entries'], array_keys(array_filter(Registry::TABLES, fn (array $m) => isset($m['describer']))));
     }

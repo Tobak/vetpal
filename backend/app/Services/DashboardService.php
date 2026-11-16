@@ -20,7 +20,8 @@ use DateTimeInterface;
  * low or expiring.
  *
  * It also carries what the dashboard's two «tell everyone» buttons would send
- * from that day (`notify`), counted by the very rules that would send it.
+ * from that day (`notify`), counted by the very rules that would send it, and
+ * the **ward** (`hospital`): the animals that are in the clinic now.
  *
  * Filtered to one vet (the dashboard's «All vets» dropdown), the two lists —
  * and the two buttons with them — hold only that doctor's: their scheduled
@@ -35,13 +36,13 @@ class DashboardService
     public function __construct(private RecordRepository $records, private AppointmentRepository $appointments,
         private NotificationService $notifications, private StockService $stock, private StorageService $storage,
         private NotifyService $notify, private AccountingService $accounting,
-        private AppointmentRequestService $requests) {}
+        private AppointmentRequestService $requests, private HospitalizationService $ward) {}
 
     /**
      * @param  string  $date  Y-m-d: list scheduled appointments from that day on; today from the current hour on if empty or invalid
      * @param  ?User  $user  the signed-in account, for how full its space is; left out when there is none
      * @param  ?string  $vetId  only this vet's appointments and reminders; all of them when empty
-     * @return array{date: string, day: array<string, float|int>, counts: array<string, int>, upcoming: array, notifications: array, stock: array, notify: array, requests: array{count: int, rows: array}, vet: string|null, storage?: array}
+     * @return array{date: string, day: array<string, float|int>, counts: array<string, int>, upcoming: array, notifications: array, stock: array, notify: array, requests: array{count: int, rows: array}, hospital: array{count: int, rows: array}, vet: string|null, storage?: array}
      */
     public function summary(string $date = '', ?User $user = null, ?string $vetId = null): array
     {
@@ -98,6 +99,14 @@ class DashboardService
             // read: a request names no doctor and no hour, and one left waiting
             // is waiting whichever day the dashboard is looking at.
             'requests' => $this->requests->queue(),
+            // Who is in the ward. Undated and **not** filtered by the vet
+            // dropdown, as the requests queue above is not, and for a reason of
+            // its own: an animal in a cage is the practice's charge all day,
+            // whoever admitted it, so hiding it from the doctor on duty because
+            // a colleague wrote the stay is the one mistake this block must not
+            // make. A stay is also open or it is not — the day being read says
+            // nothing about it.
+            'hospital' => $this->ward->board(),
             ...($user === null ? [] : ['storage' => $this->storage->summary($user)]),
         ];
     }

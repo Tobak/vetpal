@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Controllers\Api;
 
+use App\Services\RecordService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesClinicRecords;
 use Tests\TestCase;
@@ -117,5 +118,38 @@ class CalendarControllerTest extends TestCase
     public function test_moving_needs_a_login(): void
     {
         $this->patchJson('/api/calendar/appointments/A001', ['start_time' => '2030-01-01 10:00'])->assertUnauthorized();
+    }
+
+    /**
+     * The same page's other tab: GET /calendar/ward. It takes no vet and no
+     * room — the dropdowns are not drawn while it is open — and answers with
+     * the stays that were in the building during the week.
+     */
+    public function test_the_ward_week_answers_with_the_stays_that_were_in(): void
+    {
+        $records = app(RecordService::class);
+        $patient = $this->makePatient();
+        $cage = $records->create('cages', ['name' => 'Κλουβί 1', 'kind' => 'cage'])['id'];
+        $records->create('hospitalizations', ['patient_id' => $patient->patient_id, 'cage_id' => $cage,
+            'admitted_at' => '2026-10-17 20:00', 'reason' => 'Γαστρεντερίτιδα', 'status' => 'in']);
+        // Over and done with before that week began.
+        $records->create('hospitalizations', ['patient_id' => $patient->patient_id,
+            'admitted_at' => '2026-10-01 09:00', 'reason' => 'Παρακολούθηση',
+            'status' => 'discharged', 'discharged_at' => '2026-10-03 11:00']);
+
+        $r = $this->api()->getJson('/api/calendar/ward?week=2026-10-22');
+
+        $r->assertOk();
+        $r->assertJsonPath('monday', '2026-10-19');
+        $r->assertJsonCount(1, 'stays');
+        $r->assertJsonPath('stays.0.patient', 'Λούνα');
+        $r->assertJsonPath('stays.0.cage', 'Κλουβί 1');
+        $r->assertJsonPath('stays.0.admitted_at', '2026-10-17 20:00');
+        $r->assertJsonPath('stays.0.discharged_at', null);
+    }
+
+    public function test_the_ward_week_needs_a_login(): void
+    {
+        $this->getJson('/api/calendar/ward?week=2026-10-22')->assertUnauthorized();
     }
 }

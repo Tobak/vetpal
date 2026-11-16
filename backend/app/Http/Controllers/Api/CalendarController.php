@@ -11,6 +11,9 @@ use Illuminate\Http\Request;
 /**
  * GET /calendar?week=YYYY-MM-DD&vet=V001&room=W001 — appointments of the week
  * (Monday–Sunday) containing the date, optionally one vet's or one room's.
+ * GET /calendar/ward?week=YYYY-MM-DD — the same week of the same page's other
+ * tab: who was in the clinic on each of its days. Neither the vet nor the
+ * room narrows that one (App\Services\CalendarService::ward).
  * Layout is done by the Angular calendar.
  * PATCH /calendar/appointments/{id} {start_time, end_time?} — move or resize one
  * (drag and drop); the answer carries 'warnings' when it has landed in a room
@@ -26,6 +29,13 @@ class CalendarController extends Controller
 
         return response()->json($calendar->week(is_string($week) ? $week : '', is_string($vet) ? $vet : null,
             is_string($room) ? $room : null));
+    }
+
+    public function ward(Request $request, CalendarService $calendar): JsonResponse
+    {
+        $week = $request->query('week');
+
+        return response()->json($calendar->ward(is_string($week) ? $week : ''));
     }
 
     public function move(Request $request, CalendarService $calendar, RecordService $records, string $id): JsonResponse

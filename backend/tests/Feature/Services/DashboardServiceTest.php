@@ -23,11 +23,12 @@ class DashboardServiceTest extends TestCase
         $service = app(DashboardService::class);
 
         $summary = $service->summary();
-        $this->assertSame(['owners' => 1, 'species' => 8, 'breeds' => 46, 'patients' => 1, 'veterinarians' => 0, 'rooms' => 1, 'appointments' => 12,
+        $this->assertSame(['owners' => 1, 'species' => 8, 'breeds' => 46, 'patients' => 1, 'veterinarians' => 0, 'rooms' => 1, 'cages' => 0, 'appointments' => 12,
             // The owners' asks are a Registry table like any other, so they are
             // counted among the record counts as well as having their own queue.
             'appointment_requests' => 0,
-            'clinical_history' => 0, 'reminders' => 0, 'medications' => 0,
+            'clinical_history' => 0, 'hospitalizations' => 0, 'hospital_entries' => 0,
+            'reminders' => 0, 'medications' => 0,
             'products' => 0, 'stock_batches' => 0, 'stock_usage' => 0,
             'services' => 0, 'charges' => 0, 'ledger_entries' => 0, 'payments' => 0,
             'prescriptions' => 0, 'prescription_items' => 0,
@@ -54,6 +55,50 @@ class DashboardServiceTest extends TestCase
      * was taken that day and what is still owed — the last of those of no day
      * at all.
      */
+    /**
+     * The ward block: how many animals are in, and the longest stay first. It
+     * is **not** narrowed by the day being read or by the vet dropdown — an
+     * animal in a cage is the practice's charge all day, whoever admitted it,
+     * and a stay is open or it is not whatever day the dashboard is looking at.
+     */
+    public function test_the_ward_is_read_whole_whatever_the_day_and_the_vet(): void
+    {
+        $this->seedClinic();
+        $records = app(RecordService::class);
+        $patient = $this->makePatient();
+        $other = $this->create('patients', ['owner_id' => $patient->owner_id, 'name' => 'Μίλο',
+            'species_id' => $this->speciesId('Cat')]);
+        $mine = $records->create('veterinarians', ['name' => 'Ελένη', 'status' => 'active'])['id'];
+        $theirs = $records->create('veterinarians', ['name' => 'Νίκος', 'status' => 'active'])['id'];
+        $cage = $records->create('cages', ['name' => 'Κλουβί 1', 'kind' => 'cage'])['id'];
+        $in = $records->create('hospitalizations', ['patient_id' => $patient->patient_id, 'cage_id' => $cage,
+            'veterinarian_id' => $theirs, 'status' => 'in', 'admitted_at' => now()->subDays(2)->format('Y-m-d 20:00'),
+            'reason' => 'Γαστρεντερίτιδα'])['id'];
+        $records->create('hospital_entries', ['stay_id' => $in, 'checked_at' => now()->format('Y-m-d 08:15'),
+            'temperature_c' => '38,5']);
+        // One that has gone home: counted nowhere.
+        $gone = $records->create('hospitalizations', ['patient_id' => $other->patient_id, 'status' => 'in',
+            'admitted_at' => now()->subDays(3)->format('Y-m-d 09:00'), 'reason' => 'Μετά από χειρουργείο'])['id'];
+        $records->update('hospitalizations', $gone, ['patient_id' => $other->patient_id, 'status' => 'discharged',
+            'admitted_at' => now()->subDays(3)->format('Y-m-d 09:00'), 'reason' => 'Μετά από χειρουργείο',
+            'discharged_at' => now()->subDay()->format('Y-m-d 11:00')]);
+
+        $service = app(DashboardService::class);
+        foreach ([['', ''], [now()->subWeek()->format('Y-m-d'), ''], ['', $mine]] as [$day, $vet]) {
+            $ward = $service->summary($day, null, $vet ?: null)['hospital'];
+            $this->assertSame(1, $ward['count'], "day «{$day}», vet «{$vet}»");
+            $this->assertSame($in, $ward['rows'][0]['id']);
+            $this->assertSame('Λούνα', $ward['rows'][0]['patient']);
+            $this->assertSame('Κλουβί 1', $ward['rows'][0]['cage']);
+            $this->assertSame('Νίκος', $ward['rows'][0]['vet']);
+            $this->assertSame(now()->format('Y-m-d 08:15'), $ward['rows'][0]['last_checked_at']);
+        }
+        // And the three tables are counted among the records like any other.
+        $counts = $service->summary()['counts'];
+        $this->assertSame(['cages' => 1, 'hospitalizations' => 2, 'hospital_entries' => 1],
+            array_intersect_key($counts, array_flip(['cages', 'hospitalizations', 'hospital_entries'])));
+    }
+
     public function test_the_day_counts_its_appointments_its_visits_and_its_money(): void
     {
         $this->travelTo(now()->startOfDay()->addHours(8));

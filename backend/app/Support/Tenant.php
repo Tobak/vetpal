@@ -46,6 +46,14 @@ final class Tenant
         // it was, whatever became of the booking.
         'appointment_requests' => ['patient_id' => 'patients', 'appointment_id' => 'appointments'],
         'clinical_history' => ['patient_id' => 'patients', 'appointment_id' => 'appointments'],
+        // A stay is a record of what the clinic did and outlives all four of
+        // the things it was about — the animal, the vet who looked after it,
+        // the cage it was in and the visit it belonged to. The sheet written
+        // during it is **part of the stay** and goes with it, so its own link
+        // is not here: only the hand that wrote a line is ever cleared.
+        'hospitalizations' => ['patient_id' => 'patients', 'veterinarian_id' => 'veterinarians',
+            'cage_id' => 'cages', 'record_id' => 'clinical_history'],
+        'hospital_entries' => ['veterinarian_id' => 'veterinarians'],
         'reminders' => ['veterinarian_id' => 'veterinarians'],
         'medications' => ['record_id' => 'clinical_history'],
         'stock_usage' => ['record_id' => 'clinical_history', 'product_id' => 'products', 'batch_id' => 'stock_batches'],
