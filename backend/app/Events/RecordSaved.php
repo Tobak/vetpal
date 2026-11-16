@@ -16,6 +16,13 @@ use Illuminate\Foundation\Events\Dispatchable;
  * outside world row by row does: a file of five hundred owners would send
  * five hundred confirmation messages inside one request
  * (App\Listeners\SendEmailConfirmation).
+ *
+ * $created says the record is **new**, which an empty $before cannot: that is
+ * also what a table nobody compares against looks like. A listener that acts
+ * on a record appearing and not on every later save of it needs the
+ * difference — a reminder's occurrences are thrown away and remade on every
+ * save, so telling its owner about it a second time would be telling them
+ * about nothing (App\Listeners\PushToOwner).
  */
 class RecordSaved
 {
@@ -26,5 +33,6 @@ class RecordSaved
         public readonly string $id,
         public readonly array $before = [],
         public readonly bool $bulk = false,
+        public readonly bool $created = false,
     ) {}
 }

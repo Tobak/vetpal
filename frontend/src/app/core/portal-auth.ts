@@ -11,6 +11,14 @@ export interface PortalUser {
   email: string;
   /** The language they read the portal in; null: not chosen yet, so this browser's. */
   locale: Lang | null;
+  /**
+   * The public half of the key a browser needs before it may subscribe to
+   * push notifications (core/push.ts), or null where the server has none
+   * configured — in which case the settings page draws no card at all rather
+   * than a switch that could do nothing. It is public by its nature: every
+   * subscriber is handed the same one.
+   */
+  push_key: string | null;
 }
 
 /**

@@ -18,9 +18,16 @@ use Illuminate\Filesystem\FilesystemAdapter;
  * beside another's as though it were the same file.
  *
  * It reads and nothing else. There is no method here that writes into a
- * clinic's records, and the portal has no route that could: an owner asking
- * for an appointment, or correcting their phone number, is the clinic's work
- * and would have to be the clinic's decision to accept.
+ * clinic's records, and the portal has no route that could: correcting a
+ * phone number is the clinic's work and would have to be the clinic's
+ * decision to accept.
+ *
+ * An owner asking for an **appointment** is that same decision, and is the
+ * one thing out here they may now start: App\Services\AppointmentRequestService
+ * writes a *request*, which is their ask and not a record of anything the
+ * clinic did — no hour, no calendar, nothing until the clinic answers. The
+ * requests are read back here, among a pet's own rows, because what an owner
+ * asked for belongs beside what they were given.
  *
  * What is **not** shown is as deliberate as what is:
  *   a cancelled appointment       — they were told it is off
@@ -59,6 +66,7 @@ class PortalService
         private PortalRepository $portal,
         private PortalAccountService $accounts,
         private AttachmentService $attachments,
+        private AppointmentRequestService $requests,
     ) {}
 
     /**
@@ -78,6 +86,9 @@ class PortalService
                 $this->portal->dueReminders($who, null, limit: self::AHEAD)),
             'files' => array_map(fn (object $row) => $this->file($row),
                 $this->portal->sharedFiles($who, null, limit: self::FILES)),
+            // What they have asked for and not yet been given: the other half of
+            // «what is coming», and the only thing on this page they wrote.
+            'requests' => $this->requests->theirs($who),
             'kinds' => AttachmentService::KINDS,
         ];
     }
@@ -112,6 +123,8 @@ class PortalService
             'prescriptions' => $this->prescriptions($at, $patientId),
             'files' => array_map(fn (object $row) => $this->file($row),
                 $this->portal->sharedFiles($at, $patientId, limit: self::FILES)),
+            // What has been asked for this animal and not yet answered.
+            'requests' => $this->requests->theirs($at, $patientId),
             // The names of the kinds, in English as every other piece of metadata
             // leaves the server: the browser's dictionaries translate them.
             'kinds' => AttachmentService::KINDS,

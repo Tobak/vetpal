@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\RecordException;
 use App\Repositories\AttachmentRepository;
 use App\Support\DicomHeader;
+use App\Support\PortalNews;
 use App\Support\Registry;
 use DateTime;
 use GdImage;
@@ -43,7 +44,8 @@ class AttachmentService
     /** Photos are stored at most this wide/tall, as JPEG (which also drops camera metadata such as GPS). */
     private const PHOTO_SIZE = 800;
 
-    public function __construct(private AttachmentRepository $attachments, private StorageService $storage) {}
+    public function __construct(private AttachmentRepository $attachments, private StorageService $storage,
+        private PortalPushService $push) {}
 
     /** A patient's files (or one visit's), newest first, without photos. */
     public function list(string $patientId, ?string $recordId = null): array
@@ -256,7 +258,18 @@ class AttachmentService
             }
         }
 
-        return $this->attachments->setShared($wanted, $shared ? now()->format('Y-m-d H:i:s') : null, $shared ? $userId : null);
+        $changed = $this->attachments->setShared($wanted, $shared ? now()->format('Y-m-d H:i:s') : null, $shared ? $userId : null);
+
+        // Sharing is the one thing here the owner would want to hear about, so
+        // it is the one thing that tells them (App\Services\PortalPushService):
+        // once per tick of the box and not once per file, a DICOM study being
+        // one document and a hundred and sixty-one rows. Un-sharing says
+        // nothing — a document quietly taken back is not news to send anybody.
+        if ($shared && $changed > 0) {
+            $this->push->aboutPet($patientId, PortalNews::FILE, '', 'attachments:'.$patientId);
+        }
+
+        return $changed;
     }
 
     /** Remove stored files whose rows are already gone (deleted with their patient). */

@@ -7,6 +7,7 @@ use App\Models\Patient;
 use App\Repositories\AppointmentRepository;
 use App\Repositories\RecordRepository;
 use App\Services\AccountingService;
+use App\Services\AppointmentRequestService;
 use App\Services\DashboardService;
 use App\Services\NotificationService;
 use App\Services\NotifyService;
@@ -72,7 +73,13 @@ class DashboardServiceTest extends TestCase
             'owed_entries' => self::DAY['owed_entries'],
         ]);
 
-        return new DashboardService($records, $repo, $notifications, $stock, Mockery::mock(StorageService::class), $notify, $accounting);
+        // What the owners' portal has asked for and nobody has answered: never
+        // narrowed by the vet dropdown or the day, so it is asked for plainly.
+        $requests = Mockery::mock(AppointmentRequestService::class);
+        $requests->shouldReceive('queue')->once()->andReturn(['count' => 0, 'rows' => []]);
+
+        return new DashboardService($records, $repo, $notifications, $stock, Mockery::mock(StorageService::class),
+            $notify, $accounting, $requests);
     }
 
     public function test_counts_every_table_and_lists_the_next_ten_from_today_by_default(): void

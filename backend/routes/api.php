@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AccountingController;
 use App\Http\Controllers\Api\AdminAccountController;
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AdminMessageController;
+use App\Http\Controllers\Api\AppointmentRequestController;
 use App\Http\Controllers\Api\AttachmentController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CalendarController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\Api\OwnerEmailController;
 use App\Http\Controllers\Api\OwnerMessageController;
 use App\Http\Controllers\Api\PortalAuthController;
 use App\Http\Controllers\Api\PortalController;
+use App\Http\Controllers\Api\PortalPushController;
 use App\Http\Controllers\Api\PrescriptionController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\RecordController;
@@ -102,6 +104,22 @@ Route::prefix('portal')->group(function () {
         Route::get('/pets/{clinic}/{id}', [PortalController::class, 'pet'])->whereNumber('clinic');
         Route::get('/pets/{clinic}/{id}/photo', [PortalController::class, 'photo'])->whereNumber('clinic');
         Route::get('/files/{id}', [PortalController::class, 'file'])->whereNumber('id');
+
+        // The portal's only writes, and throttled on their own account: an ask
+        // creates a row in a clinic's database, which nothing else out here
+        // does. It is still not a record of anything the clinic did — see
+        // App\Services\AppointmentRequestService. The devices beside them are
+        // the owner's own and in no clinic at all
+        // (App\Services\PortalPushService), and are listed and unlisted as
+        // often as a browser is opened, which is why they share the throttle
+        // rather than needing one of their own.
+        Route::middleware('throttle:20,1')->group(function () {
+            Route::post('/pets/{clinic}/{id}/request', [PortalController::class, 'requestAppointment'])->whereNumber('clinic');
+            Route::delete('/requests/{clinic}/{id}', [PortalController::class, 'withdrawRequest'])->whereNumber('clinic');
+            Route::get('/push', [PortalPushController::class, 'index']);
+            Route::post('/push', [PortalPushController::class, 'store']);
+            Route::post('/push/off', [PortalPushController::class, 'off']);
+        });
     });
 });
 
@@ -228,6 +246,22 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     Route::get('/dashboard', DashboardController::class);
     Route::get('/calendar', CalendarController::class);
     Route::patch('/calendar/appointments/{id}', [CalendarController::class, 'move']);
+
+    // What the owners' portal has asked for, and the clinic's two answers.
+    // Reading and editing a request as a record is the generic API's work; only
+    // the answers are here, each exactly-once (App\Services\AppointmentRequestService).
+    Route::get('/appointment-requests/pending', [AppointmentRequestController::class, 'pending']);
+    // Just the number: the navbar's badge, asked by every open page on a slow
+    // timer, so it is one indexed COUNT and never the queue above.
+    Route::get('/appointment-requests/waiting', [AppointmentRequestController::class, 'waiting']);
+    // How one appointment stands with them — the ask it answered, and the ones
+    // for its animal still waiting that it could answer. Read by an
+    // appointment's own card, which is the other way to connect the two: the
+    // dashboard's «book this» is a request looking for an hour, and this is an
+    // hour that turns out to answer a request.
+    Route::get('/appointment-requests/for/{appointment}', [AppointmentRequestController::class, 'state']);
+    Route::post('/appointment-requests/{id}/booked', [AppointmentRequestController::class, 'booked']);
+    Route::post('/appointment-requests/{id}/declined', [AppointmentRequestController::class, 'declined']);
 
     // Import from other software: read a CSV / Excel file, then import it with a column matching.
     Route::post('/import/analyze', [ImportController::class, 'analyze']);

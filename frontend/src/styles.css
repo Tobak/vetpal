@@ -417,6 +417,28 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 .navbar.navbar-expand app-lang-switch { margin-right: 0 !important; }
 .navbar.navbar-expand .nav-actions { margin-right: .5rem; }
 .navbar:not(.navbar-expand) .nav-actions { padding-top: .5rem; padding-bottom: .5rem; }
+/* How many appointment requests are waiting, on that one menu item
+   (core/requests-waiting.ts). The app's own red, which is what a thing to do
+   is drawn in everywhere else — the dashboard's «what is owed», a material at
+   zero, «σήμερα» — so the colour says the same here as it does there, and
+   nothing else in the bar is coloured at all.
+
+   `em`, not `rem`: the folded bar and the squeezed one draw their links at
+   different sizes, and a badge keyed to the root would be the same lump in
+   both. A fixed `min-width` with centred text keeps «3» and «12» the same
+   round shape instead of the one-digit pill being an oval. `tabular-nums`
+   keeps the width from moving between two numbers of the same length, which
+   would re-measure the bar for nothing. */
+.nav-count {
+  display: inline-block; min-width: 1.5em; margin-left: .4em; padding: 0 .35em;
+  border-radius: 999px; background: var(--danger); color: #fff;
+  font-size: .72em; font-weight: 700; line-height: 1.5em; text-align: center;
+  font-variant-numeric: tabular-nums; vertical-align: .08em;
+}
+/* On the page it belongs to the number has been read: the list is right there.
+   Kept drawn rather than hidden, so the row's width does not change under a
+   bar that was measured with it (shared/directives.ts). */
+.navbar .nav-link.active .nav-count { background: var(--fg); }
 /* The menu's own dividers: nothing to divide while it is a folded list. */
 .nav-sep { display: none; width: 1px; background: var(--line); margin: .35rem .4rem; }
 .navbar.navbar-expand .nav-sep { display: block; }
@@ -654,16 +676,16 @@ th.sorted > a { color: var(--fg); }
    they would otherwise end hard against the pencil and read as part of it.
    Written as td.related to outweigh Bootstrap's own cell padding. */
 .data-table td.related { padding-right: 1.5rem; }
-/* One step down the scale, and for a measured reason: these four are a way
-   **out** of the row rather than anything about the record, and at the body
-   size the Greek «Ραντεβού · Ιατρικό ιστορικό · Υπενθυμίσεις · Φαρμακευτική
-   αγωγή» wants 611px where the column has 591 — the last of them wrapped to
-   a second line and made every row of the list two lines tall. Inter is what
-   moved it: the same four needed 573px in the face this app used to borrow
-   ([153] found the last 25px by widening the page, which is spent). At
-   --t-sm they need 540 and the line holds even with a three-figure count in
-   every badge, which was measured rather than hoped for. */
-.related a { display: inline-block; margin-right: .6rem; font-size: var(--t-sm); text-decoration: none; overflow-wrap: normal; }
+/* The body size, like every other cell: a column that is read down the row
+   with the rest of it should not be set in a second size, and the step down
+   made these look like small print beside the values they sit next to.
+   It was --t-sm until [202] for a measured reason — at the body size the
+   Greek «Ραντεβού · Ιατρικό ιστορικό · Υπενθυμίσεις · Φαρμακευτική αγωγή»
+   wanted 611px where the column had 591, so the last of them wrapped and
+   made every row two lines tall — and that is the thing to re-measure if
+   this is ever changed again, in **Greek** and on the patients list, which
+   is the longest set of four the app has. */
+.related a { display: inline-block; margin-right: .6rem; text-decoration: none; overflow-wrap: normal; }
 .count { display: inline-block; min-width: 1.4em; padding: 0 .35em; border-radius: var(--r-pill); background: var(--list-count-bg); color: var(--list-link); font-size: .8rem; text-align: center; }
 .data-table .row-actions { white-space: nowrap; overflow-wrap: normal; width: 1%; text-align: right; }
 .row-actions form { display: inline; margin-left: .1rem; }
@@ -1333,7 +1355,33 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
 .portal-nav a { padding: .3rem .6rem; border-radius: var(--r-sm); color: var(--fg); }
 .portal-nav a:hover, .portal-nav a:focus-visible { background: var(--bg); }
 .portal-nav a.active { background: var(--accent-soft); color: var(--accent); }
-.portal-who { display: inline-flex; align-items: center; gap: .3rem; max-width: 14rem; overflow: hidden; color: var(--muted); font-size: .9rem; white-space: nowrap; text-overflow: ellipsis; }
+.portal-who { display: inline-flex; align-items: center; gap: .3rem; max-width: 14rem; padding: .3rem .5rem; border-radius: var(--r-sm); overflow: hidden; color: var(--muted); font-size: .9rem; white-space: nowrap; }
+/* The name is a link to the owner's own page, so it answers to the touch like
+   one; the ellipsis belongs on the text and not on the flex box around it. */
+.portal-who > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+a.portal-who:hover, a.portal-who:focus-visible { background: var(--bg); color: var(--fg); }
+a.portal-who.active { background: var(--accent-soft); color: var(--accent); }
+
+/* The theme and the language: one pair, in the top right corner, wherever the
+   portal draws them — this top and the two public pages' own card, which have
+   no top to carry them. One class, so the corner and the order cannot differ
+   between the page an owner signs in on and the one they read afterwards.
+
+   In the bar: above the width it fits on one line they are simply its last
+   items (.portal-nav's margin-right pushes the tail over). Below it the bar
+   wraps, and wrapping would leave them wherever the line happened to end — so
+   they are ordered onto the **first** line beside the logo and .portal-break
+   (a zero-height item a whole line wide) sends the menu, the name and the way
+   out to the second. That ordering is the **bar's** alone: on the login card
+   the pair is the second of two children and already in its corner. */
+.portal-switches { display: inline-flex; align-items: center; gap: .5rem; }
+.portal-break { display: none; }
+@media (max-width: 1100px) {
+  .portal-brand { order: -2; }
+  .portal-bar > .portal-switches, .portal-break { order: -1; }
+  .portal-bar > .portal-switches { margin-left: auto; }
+  .portal-break { display: block; flex: 0 0 100%; height: 0; }
+}
 
 /* The animals: one card each, with the clinic that keeps its records on it —
    which is the answer to "who do I ring about this?". */

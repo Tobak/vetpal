@@ -48,6 +48,29 @@ export function portalPage(page: string): string {
   return portalHost ? page : `${PORTAL}/${page}`;
 }
 
+/**
+ * The clinics' own site, for the one link the portal makes out of itself: an
+ * owner who is also a vet signs in to their practice there and never here.
+ *
+ * At the portal's own name it is that name without its first label —
+ * portal.vetpal.net → vetpal.net, the pair the one vhost serves
+ * (vetpal.net.conf), the port carried along for a checkout served on one.
+ * Anywhere else the portal is a path below the clinics' site and the main
+ * page is simply the app's own base href: /vetpal/ in the local checkout, /
+ * live. A real address and not a routerLink either way — at the portal's name
+ * it is another host, and below /portal it is the half of the bundle this
+ * reader has none of (app.routes.ts's guarded shell, the table definitions).
+ */
+export function mainSite(): string {
+  const [, ...rest] = location.host.split('.');
+
+  // A bare `portal` with nothing after it is nobody's clinic: fall back to the
+  // base href, which is what every other name answers with anyway.
+  return portalHost && rest.length > 0
+    ? `${location.protocol}//${rest.join('.')}/`
+    : new URL(document.baseURI).pathname;
+}
+
 /** The same address as the portal's own name shows it: without the segment. */
 function portalAddress(url: string): string {
   const [path, rest] = ends(url);

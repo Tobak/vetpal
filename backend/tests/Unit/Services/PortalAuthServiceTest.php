@@ -7,8 +7,10 @@ use App\Mail\PortalPasswordLink;
 use App\Mail\PortalSignIn;
 use App\Models\PortalUser;
 use App\Repositories\PortalLinkRepository;
+use App\Repositories\PushSubscriptionRepository;
 use App\Services\PortalAccountService;
 use App\Services\PortalAuthService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Mockery;
 use Mockery\MockInterface;
@@ -29,6 +31,8 @@ class PortalAuthServiceTest extends TestCase
 
     private MockInterface&PortalAccountService $portalAccounts;
 
+    private MockInterface&PushSubscriptionRepository $devices;
+
     private PortalAuthService $service;
 
     protected function setUp(): void
@@ -38,7 +42,11 @@ class PortalAuthServiceTest extends TestCase
         config(['mail.to.address' => null, 'mail.locale' => null, 'app.url' => 'https://vetpal.net/backend/public']);
         $this->accounts = Mockery::mock(PortalLinkRepository::class);
         $this->portalAccounts = Mockery::mock(PortalAccountService::class);
-        $this->service = new PortalAuthService($this->accounts, $this->portalAccounts);
+        $this->devices = Mockery::mock(PushSubscriptionRepository::class);
+        // A password set or reset drops every device of the account; a test that
+        // is not about that simply lets it happen.
+        $this->devices->shouldReceive('forgetAll')->byDefault();
+        $this->service = new PortalAuthService($this->accounts, $this->portalAccounts, $this->devices);
     }
 
     private function link(string $email = 'maria@example.com', ?string $at = null): object
@@ -238,6 +246,24 @@ class PortalAuthServiceTest extends TestCase
         $this->service->look(str_repeat('a', 64));
     }
 
+    /**
+     * A password set or reset signs the other devices out
+     * (App\Http\Middleware\EnsurePortalSession). It drops the devices being
+     * **told** as well, for the same reason: a password changed because
+     * somebody else had the phone must not leave that phone being told when
+     * the owner's animals are seen. One still in their own hands re-registers
+     * by itself on their next visit, with no prompt (core/push.ts `sync`).
+     */
+    public function test_a_new_password_stops_every_device_being_told(): void
+    {
+        $user = new PortalUser(['name' => 'Μαρία', 'email' => 'maria@example.com']);
+        $user->id = 4;
+        $this->accounts->shouldReceive('update')->once();
+        $this->devices->shouldReceive('forgetAll')->once()->with(4);
+
+        $this->service->changePassword(new Request, $user, 'Zymologist7-Owner');
+    }
+
     /* ------------------------------------------------------- what it hands out */
 
     public function test_what_the_portal_may_know_about_its_reader(): void
@@ -246,7 +272,14 @@ class PortalAuthServiceTest extends TestCase
             'password' => 'Zymologist7-Owner']);
         $user->id = 4;
 
-        $this->assertSame(['id' => 4, 'name' => 'Μαρία', 'email' => 'maria@example.com', 'locale' => 'el'],
-            $this->service->publicUser($user));
+        // Never the password hash, and nothing of any clinic's. The push key is
+        // the VAPID public half — public by its nature, every subscriber is
+        // handed the same one — and null while there is none configured, which
+        // is how the settings page knows to draw no notifications card.
+        $this->assertSame(['id' => 4, 'name' => 'Μαρία', 'email' => 'maria@example.com', 'locale' => 'el',
+            'push_key' => null], $this->service->publicUser($user));
+
+        config(['webpush.public_key' => 'a-public-key', 'webpush.private_key' => 'a-private-key']);
+        $this->assertSame('a-public-key', $this->service->publicUser($user)['push_key']);
     }
 }

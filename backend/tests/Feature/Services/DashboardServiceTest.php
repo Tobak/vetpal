@@ -23,7 +23,11 @@ class DashboardServiceTest extends TestCase
         $service = app(DashboardService::class);
 
         $summary = $service->summary();
-        $this->assertSame(['owners' => 1, 'species' => 8, 'breeds' => 46, 'patients' => 1, 'veterinarians' => 0, 'rooms' => 1, 'appointments' => 12, 'clinical_history' => 0, 'reminders' => 0, 'medications' => 0,
+        $this->assertSame(['owners' => 1, 'species' => 8, 'breeds' => 46, 'patients' => 1, 'veterinarians' => 0, 'rooms' => 1, 'appointments' => 12,
+            // The owners' asks are a Registry table like any other, so they are
+            // counted among the record counts as well as having their own queue.
+            'appointment_requests' => 0,
+            'clinical_history' => 0, 'reminders' => 0, 'medications' => 0,
             'products' => 0, 'stock_batches' => 0, 'stock_usage' => 0,
             'services' => 0, 'charges' => 0, 'ledger_entries' => 0, 'payments' => 0,
             'prescriptions' => 0, 'prescription_items' => 0,

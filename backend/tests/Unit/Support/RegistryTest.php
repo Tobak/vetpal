@@ -52,7 +52,10 @@ class RegistryTest extends TestCase
 
     public function test_children_lists_the_tables_pointing_here(): void
     {
-        $this->assertSame(['appointments' => 'patient_id', 'clinical_history' => 'patient_id', 'reminders' => 'patient_id',
+        // An appointment request is among them: what the owner asked for is read
+        // on the animal's own card, beside what they were given.
+        $this->assertSame(['appointments' => 'patient_id', 'appointment_requests' => 'patient_id',
+            'clinical_history' => 'patient_id', 'reminders' => 'patient_id',
             'medications' => 'patient_id', 'prescriptions' => 'patient_id'], Registry::children('patients'));
         $this->assertSame(['breeds' => 'species_id', 'patients' => 'species_id'], Registry::children('species'));
         $this->assertSame(['medications' => 'record_id', 'stock_usage' => 'record_id',
@@ -99,7 +102,7 @@ class RegistryTest extends TestCase
         $this->assertSame(['stock_usage' => 'batch_id'], Registry::relatedChildren('stock_batches'));
 
         $none = array_keys(array_filter(Registry::TABLES, fn (array $m) => ($m['related'] ?? true) === false));
-        $this->assertSame(['patients', 'appointments', 'clinical_history', 'medications',
+        $this->assertSame(['patients', 'appointments', 'appointment_requests', 'clinical_history', 'medications',
             'services', 'ledger_entries', 'prescriptions'], $none);
     }
 

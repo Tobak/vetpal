@@ -3,8 +3,10 @@
 namespace App\Providers;
 
 use App\Services\RecordService;
+use App\Support\PushTransport;
 use App\Support\Registry;
 use App\Support\Tenant;
+use App\Support\WebPushTransport;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Http\Client\Factory as Http;
 use Illuminate\Support\ServiceProvider;
@@ -30,6 +32,16 @@ class AppServiceProvider extends ServiceProvider
         // or we are offline; a few seconds is plenty, and a check that doesn't
         // answer lets the password through rather than locking anyone out.
         $this->app->bind(UncompromisedVerifier::class, fn ($app) => new NotPwnedVerifier($app->make(Http::class), self::PWNED_TIMEOUT));
+        // What puts a push on the wire (App\Services\PortalPushService). Bound
+        // through its interface for the same reason as the verifier above: a
+        // test swaps in one that records instead of one that calls out, and no
+        // test ever touches the network (SKILLS §6).
+        $this->app->bind(PushTransport::class, fn () => new WebPushTransport(
+            (string) config('webpush.public_key'),
+            (string) config('webpush.private_key'),
+            (string) config('webpush.subject'),
+            (int) config('webpush.ttl'),
+        ));
     }
 
     /**

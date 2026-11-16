@@ -103,6 +103,40 @@ export interface PortalMedicine {
   withdrawal_period: string | null;
 }
 
+/**
+ * An appointment the owner has **asked** their clinic for — the one thing in
+ * the portal they wrote themselves.
+ *
+ * It carries a day and a part of the day and **no hour**, and that is not a
+ * simplification: VetPal has one set of clinic hours for every practice, no
+ * opening days, no holidays, no vet schedules and no stored appointment
+ * length, so a grid of free hours would be a guess shown as a fact — and the
+ * only honest version of one would show a client when the practice is empty.
+ * The clinic reads the ask and books the time; the owner then learns the hour
+ * the way they always have, from the appointment itself.
+ *
+ * `appointment_id` is what it became, once the clinic has answered. The
+ * clinic's own note on a request is not here, and never comes down the wire.
+ */
+export interface PortalRequest {
+  clinic_id: number;
+  id: string;
+  patient_id: string | null;
+  patient: string;
+  preferred_date: string;
+  second_date: string | null;
+  /** morning | midday | evening | any — the Registry's own options. */
+  part_of_day: string;
+  /** asap | this_week | whenever. */
+  urgency: string;
+  reason: string | null;
+  /** pending | booked | declined | withdrawn. */
+  status: string;
+  appointment_id: string | null;
+  requested_at: string | null;
+  answered_at: string | null;
+}
+
 export interface PortalFile {
   clinic_id: number;
   id: number;
@@ -129,6 +163,8 @@ export interface PortalHomePayload {
   appointments: PortalAppointment[];
   reminders: PortalReminder[];
   files: PortalFile[];
+  /** What they have asked for and not yet been given, at every practice. */
+  requests: PortalRequest[];
   /** The names of the kinds of file, in English; the browser's dictionaries translate them. */
   kinds: Record<string, string>;
 }
@@ -142,6 +178,8 @@ export interface PortalPetPayload {
   visits: PortalVisit[];
   prescriptions: PortalPrescription[];
   files: PortalFile[];
+  /** What has been asked for this animal, answered or not. */
+  requests: PortalRequest[];
   kinds: Record<string, string>;
 }
 

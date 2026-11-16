@@ -493,7 +493,7 @@ class ImportService
         }
         // One row of a file: stock still moves and occurrences are still made, but
         // nothing writes to an owner row by row (see App\Events\RecordSaved).
-        RecordSaved::dispatch($table, $id, [], true);
+        RecordSaved::dispatch($table, $id, [], true, $outcome === 'inserted');
 
         return $outcome;
     }

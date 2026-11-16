@@ -7,6 +7,8 @@ import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Meta, Option } from '../core/meta';
 import { SLOW_POLL_MS, pollWhileVisible } from '../core/poll';
+import { RequestsWaiting } from '../core/requests-waiting';
+import { PART_WORDS, URGENCY_WORDS, urgencyCss, wordFor } from '../shared/request-words';
 import { DatePicker } from '../shared/date-picker';
 import { Icon } from '../shared/icons';
 import { money } from '../shared/money';
@@ -62,6 +64,23 @@ interface Dashboard {
     /** An address the owner has not confirmed: why the email button is greyed out. */
     email_unconfirmed: boolean;
   }[];
+  /**
+   * What the owners' portal has asked for and nobody has answered: a day and
+   * a part of the day, never an hour — the clinic books the time.
+   *
+   * Not narrowed by the vet dropdown and not dated by the day being read: a
+   * request names no doctor, and one left waiting is waiting whichever day
+   * the dashboard is looking at. `rows` is capped (the backend's
+   * AppointmentRequestService::QUEUE); `count` is the whole of it.
+   */
+  requests: {
+    count: number;
+    rows: { clinic_id: number; id: string; patient_id: string | null; patient: string;
+      preferred_date: string; second_date: string | null; part_of_day: string; urgency: string;
+      reason: string | null; status: string; appointment_id: string | null;
+      requested_at: string | null; answered_at: string | null;
+      owner: string | null; owner_phone: string | null }[];
+  };
   /** How full the clinic's file space is; `warn` from 80% on, `full` when nothing more can be uploaded. */
   storage?: { used: number; limit: number; percent: number; warn: boolean; full: boolean };
   /** Materials at or below their minimum, and batches with stock left expiring within 60 days (days_left < 0: expired). */
@@ -178,6 +197,75 @@ type Channel = 'sms' | 'email';
           </a>
         </div>
       </div>
+      <!-- What the owners' portal has asked for. It stands here, straight after
+           the day's four figures, for exactly the reason those figures do: it is
+           something a clinic **acts** on, and a client waiting for an answer is
+           the most time-sensitive thing on the page. It is drawn only while there
+           is something in it, so it displaces the counter cards on no morning
+           when there is nothing to answer.
+
+           There is no hour in any of it, because the owner chose none: VetPal has
+           one set of clinic hours for every practice and no schedules to work a
+           free slot out of, so an owner says which day and which part of it would
+           suit and the clinic books the time. «Κλείσε ραντεβού» opens the calendar
+           on that day, where the booking is made as any other is. -->
+      @if (d.requests.count) {
+        <div class="toolbar section">
+          <h2 class="h5">{{ i18n.t('Appointment Requests') }} <small class="muted">({{ d.requests.count }})</small></h2>
+          <a routerLink="/records/appointment_requests">{{ i18n.t('Appointment Requests') }} →</a>
+        </div>
+        <div class="data-table table-responsive mb-4">
+          <table class="table table-sm table-hover align-middle">
+            <thead>
+              <tr>
+                <!-- The day reads down the left edge, as every other date on this
+                     page does, its urgency badge after it. -->
+                <th class="text-start">{{ i18n.t('Preferred day') }}</th>
+                <th class="text-end">{{ i18n.t('Patient') }}</th>
+                <th class="d-none d-sm-table-cell">{{ i18n.t('Part of the day') }}</th>
+                <th class="d-none d-md-table-cell">{{ i18n.t('Owner') }}</th>
+                <th class="d-none d-lg-table-cell">{{ i18n.t('Reason') }}</th>
+                <th class="text-nowrap"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of d.requests.rows; track r.id) {
+                <tr>
+                  <td class="text-start">
+                    {{ r.preferred_date }}
+                    <!-- The badges' own scale (SKILLS §4): red for what will not wait. -->
+                    <span class="badge" [class]="urgencyCss(r.urgency)">{{ i18n.t(wordFor(URGENCY_WORDS, r.urgency)) }}</span>
+                    @if (r.second_date) {
+                      <small class="muted d-block">{{ i18n.t('Second choice') }}: {{ r.second_date }}</small>
+                    }
+                  </td>
+                  <td class="text-end">
+                    <!-- A name with no record behind it is muted and never a link:
+                         the pet was deleted and the request kept its name. -->
+                    @if (r.patient_id) {
+                      <a [routerLink]="['/records/patients', r.patient_id]" [queryParams]="returnParams()">{{ r.patient }}</a>
+                    } @else {
+                      <span class="gone" [title]="i18n.t('No longer in the records.')">{{ r.patient }}</span>
+                    }
+                  </td>
+                  <td class="d-none d-sm-table-cell">{{ i18n.t(wordFor(PART_WORDS, r.part_of_day)) }}</td>
+                  <td class="d-none d-md-table-cell">{{ r.owner }}@if (r.owner_phone) { <small class="muted d-block">{{ r.owner_phone }}</small> }</td>
+                  <td class="d-none d-lg-table-cell">{{ r.reason }}</td>
+                  <td class="text-nowrap row-actions">
+                    <button type="button" class="btn btn-sm btn-primary" [disabled]="!r.patient_id" (click)="book(r)">
+                      {{ i18n.t('Book an appointment') }}
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary ms-1"
+                            [disabled]="answering() === r.id" (click)="decline(r)">
+                      {{ i18n.t('Decline') }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
       <!-- Then the records themselves [197]: the same counter cards as ever, an
            index as much as a count, and second — under the day's four figures
            and over everything there is to do about the day. They were last of
@@ -479,6 +567,8 @@ export class DashboardPage {
   private flash = inject(Flash);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  /** The navbar's badge, given this page's own count rather than asking again. */
+  private waiting = inject(RequestsWaiting);
   private query = toSignal(this.route.queryParamMap, { requireSync: true });
 
   protected data = signal<Dashboard | null>(null);
@@ -496,6 +586,19 @@ export class DashboardPage {
   protected fallback = signal(false);
   /** The channel being sent, while it is: both buttons wait for it. */
   protected busy = signal<Channel | null>(null);
+  /** The request being answered, while it is, so a second press does nothing. */
+  protected answering = signal('');
+
+  /**
+   * How an owner's ask is named: `shared/request-words.ts`, which is the one
+   * place these are written, so the dashboard, an appointment's card and the
+   * portal all say a part of the day identically [203].
+   */
+  protected readonly PART_WORDS = PART_WORDS;
+
+  protected readonly URGENCY_WORDS = URGENCY_WORDS;
+
+  protected readonly wordFor = wordFor;
   /** The card counting one category of materials, which has no table of its own. */
   private static readonly CONTROLLED = 'controlled';
   /**
@@ -650,6 +753,71 @@ export class DashboardPage {
     }
   }
 
+  /** How soon the owner asked for it, on the badges' own scale (SKILLS §4). */
+  protected readonly urgencyCss = urgencyCss;
+
+  /**
+   * Booking an ask. There is no second booking path: it opens the **calendar**
+   * on the day the owner asked for, in the day view, with the pet and the
+   * reason carried over and the request's own code with them — and
+   * `shared/quick-appointment.ts`, opened on the slot the clinic clicks, is
+   * what saves it and stamps the request. So the hour is chosen where a clinic
+   * chooses hours, against the week it can actually see.
+   *
+   * A request whose pet has been deleted cannot be booked at all (the button
+   * is disabled), there being no animal left to book for.
+   */
+  protected book(request: Dashboard['requests']['rows'][number]): void {
+    if (!request.patient_id) {
+      return;
+    }
+    void this.router.navigate(['/calendar'], {
+      queryParams: {
+        week: request.preferred_date,
+        view: 'day',
+        request: request.id,
+        patient_id: request.patient_id,
+        reason: request.reason || null,
+      },
+    });
+  }
+
+  /**
+   * Declining one. Asked first, because it is an answer to a person — and
+   * said plainly in the question that nothing is sent: VetPal has no way to
+   * write «no» for a clinic, and a dialog that implied it did would be the
+   * wording not matching the behaviour.
+   */
+  protected async decline(request: Dashboard['requests']['rows'][number]): Promise<void> {
+    if (this.answering()) {
+      return;
+    }
+    const ok = await this.dialog.confirm({
+      // The record by name and the day it is about, never its code (SKILLS §4).
+      title: this.i18n.t('Decline this request?'),
+      message: `${request.patient} — ${request.preferred_date}. `
+        + this.i18n.t('The owner is not told: answer them in your own way.'),
+      confirm: this.i18n.t('Decline'),
+      danger: true,
+    });
+    if (!ok) {
+      return;
+    }
+    this.answering.set(request.id);
+    try {
+      const answer = await this.api.post<{ message: string }>(`appointment-requests/${request.id}/declined`);
+      this.flash.next(answer.message);
+      await this.recount();
+    } catch (e) {
+      this.flash.next(apiErrors(e)[0], 'danger');
+      // Somebody else may have answered it meanwhile: read again, so the row
+      // says what it really is rather than staying as it was.
+      await this.recount();
+    } finally {
+      this.answering.set('');
+    }
+  }
+
   /**
    * What a channel's button would send: its own messages as the server
    * counted them, and the other channel's on top when the box is ticked —
@@ -667,6 +835,20 @@ export class DashboardPage {
 
   private async load(date: string, vet: string): Promise<void> {
     this.data.set(await this.api.get<Dashboard>('dashboard', { date, vet }));
+    this.tellTheBadge();
+  }
+
+  /**
+   * The navbar's badge counts the same thing this page has just been handed,
+   * so it is given the number rather than asking for it again
+   * (core/requests-waiting.ts): a clinic sitting on the dashboard never pays
+   * for that count twice, and the badge can't disagree with the list under it.
+   */
+  private tellTheBadge(): void {
+    const count = this.data()?.requests.count;
+    if (count !== undefined) {
+      this.waiting.set(count);
+    }
   }
 
   /**
@@ -678,6 +860,9 @@ export class DashboardPage {
    */
   protected async recount(): Promise<void> {
     this.data.set(await this.api.get<Dashboard>('dashboard', { date: this.date(), vet: this.vet() }, true));
+    // A request answered on this page changes the badge too, and this answer
+    // already carries the new number.
+    this.tellTheBadge();
   }
 
   /**

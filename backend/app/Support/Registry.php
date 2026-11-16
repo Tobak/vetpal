@@ -428,6 +428,70 @@ final class Registry
                     'on_delete' => 'set null', 'keeps_name' => true, 'show' => 'xl'],
             ],
         ],
+        /*
+         * An owner asking for an appointment, from the owners' portal — the one
+         * row the portal may create (App\Services\AppointmentRequestService).
+         *
+         * It carries a **day and a part of the day** and no hour, because an
+         * hour is not something VetPal could honestly offer an owner: the hours
+         * above are one constant for every practice, and there are no opening
+         * days, no holidays, no vet schedules and no stored length to work a
+         * free slot out of. So the owner says when would suit and the clinic
+         * books the hour — which is also what the thing *is*, a request being
+         * the clinic's to accept.
+         *
+         * `requested_at` and `answered_at` are not fields: they say when the
+         * owner asked and when the clinic answered, are written by the service,
+         * and are never typed into a form — the stamps' own shape, as
+         * appointments.email_sent_at is.
+         */
+        'appointment_requests' => [
+            'label' => 'Appointment Requests', 'singular' => 'Appointment Request',
+            // 'X' because 'Q', the obvious letter for a request, is the
+            // prescriptions'. A code is drawn in no list and said in no message
+            // [161], so the letter is only ever met in the search box.
+            'pk' => 'request_id', 'prefix' => 'X', 'display' => 'preferred_date',
+            // Soonest first: a work queue is read from the top, unlike the lists
+            // of what has happened. Being ordered by a date is also what gives
+            // the list its «από … έως …» pickers (Registry::periodColumn).
+            'order' => ['preferred_date', 'asc'],
+            // The pet and its owner follow the date, a bare day naming a request
+            // no better than an hour names an appointment.
+            'option_names' => 'patient_id',
+            // A request is one thing that was asked: the appointment it became is
+            // a link on its own card, not a column of children.
+            'related' => false,
+            'fields' => [
+                'request_id' => ['type' => 'text', 'required' => true, 'show' => 'md'],
+                // As on an appointment: deleting the pet only clears the link and
+                // the row keeps the name, so what was asked for still says what
+                // it was about.
+                'patient_id' => ['type' => 'fk', 'ref' => 'patients', 'required' => true, 'show_parent' => 'owner_id',
+                    'on_delete' => 'set null', 'keeps_name' => true],
+                'preferred_date' => ['type' => 'date', 'required' => true, 'label' => 'Preferred day'],
+                'second_date' => ['type' => 'date', 'label' => 'Second choice', 'list' => false,
+                    'hint' => 'Another day that would suit, if the first one cannot be managed.'],
+                'part_of_day' => ['type' => 'enum', 'required' => true, 'default' => 'any', 'label' => 'Part of the day',
+                    'options' => ['morning' => 'Morning (08:00–12:00)', 'midday' => 'Midday (12:00–16:00)',
+                        'evening' => 'Evening (16:00–20:00)', 'any' => 'Any time'], 'show' => 'md'],
+                'urgency' => ['type' => 'enum', 'required' => true, 'default' => 'whenever', 'label' => 'How soon',
+                    'options' => ['asap' => 'As soon as possible', 'this_week' => 'This week', 'whenever' => 'No hurry'],
+                    'show' => 'md'],
+                'reason' => ['type' => 'text', 'show' => 'lg'],
+                'status' => ['type' => 'enum', 'required' => true, 'default' => 'pending',
+                    'options' => ['pending' => 'Pending', 'booked' => 'Booked', 'declined' => 'Declined',
+                        'withdrawn' => 'Withdrawn'], 'show' => 'md'],
+                // The booking it became. Written by the accept flow and by nothing
+                // else, so the card reads it where the box would be; deleting that
+                // appointment only clears it.
+                'appointment_id' => ['type' => 'fk', 'ref' => 'appointments', 'label' => 'Booked as', 'list' => false,
+                    'readonly' => true, 'on_delete' => 'set null',
+                    'hint' => 'The appointment made of this request. Booking one from the dashboard writes it.'],
+                // The clinic writing to itself: never shown to the owner.
+                'note' => ['type' => 'textarea', 'list' => false, 'label' => 'Note',
+                    'hint' => 'For the clinic. The owner never reads it.'],
+            ],
+        ],
         'clinical_history' => [
             'label' => 'Clinical History', 'singular' => 'Clinical History',
             'menu' => false, // reached from its patient (and the dashboard), not the main menu

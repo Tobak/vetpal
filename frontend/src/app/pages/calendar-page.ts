@@ -9,6 +9,7 @@ import { Loading } from '../core/loading';
 import { Meta, Option } from '../core/meta';
 import { NotifyOff } from '../core/notify-off';
 import { SLOW_POLL_MS, pollWhileVisible } from '../core/poll';
+import { RequestsWaiting } from '../core/requests-waiting';
 import { DatePicker } from '../shared/date-picker';
 import { TopScroll } from '../shared/directives';
 import { Icon } from '../shared/icons';
@@ -118,6 +119,8 @@ export class CalendarPage {
   private router = inject(Router);
   private flash = inject(Flash);
   private dialog = inject(Dialog);
+  /** The navbar's badge, which an ask booked here has just made one shorter. */
+  private waiting = inject(RequestsWaiting);
   private off = inject(NotifyOff);
   private query = toSignal(this.route.queryParamMap, { requireSync: true });
 
@@ -125,6 +128,19 @@ export class CalendarPage {
   /** The room the week is narrowed to; empty: every room's. */
   protected room = computed(() => this.query().get('room') ?? '');
   protected picked = computed(() => this.query().get('week') ?? '');
+  /**
+   * An owner's appointment request the clinic came here to book
+   * (pages/dashboard-page.ts: ?request=X001 with the animal and the reason).
+   * The address carries it, as everything else here is carried, so the page
+   * can be reloaded on it and the booking still stamps the right ask.
+   *
+   * The request said a day and a part of the day and no hour — VetPal has one
+   * set of clinic hours for every practice and no schedules to work a free
+   * slot out of — so what is left to do is exactly what this page is for.
+   */
+  protected askedRequest = computed(() => this.query().get('request') ?? '');
+  protected askedPatient = computed(() => this.query().get('patient_id') ?? '');
+  protected askedReason = computed(() => this.query().get('reason') ?? '');
   /** What the address itself says about week or day — null when it says nothing. */
   private urlView = computed(() => {
     const v = this.query().get('view');
@@ -956,7 +972,13 @@ export class CalendarPage {
   /** Saved: the week is read again (in the background) so the card appears in it. */
   protected async bookedOne(booked: Booked): Promise<void> {
     this.booking.set(null);
-    this.flash.next([booked.message, ...booked.warnings].join(' '), booked.warnings.length ? 'warning' : 'success');
+    // An owner's ask the clinic came here to answer: it is stamped with the
+    // appointment just made, which is what takes it off the dashboard's queue
+    // and tells the owner in the portal that it was booked. Said in the same
+    // flash as the booking, so there is one message and not two.
+    const answered = await this.stampRequest(booked.id);
+    this.flash.next([booked.message, ...answered, ...booked.warnings].join(' '),
+      booked.warnings.length ? 'warning' : 'success');
     const [monday, vet, room, key] = [this.monday(), this.vet(), this.room(), this.key()];
     // Every cached week may now be out of date for this one's appointment —
     // another vet's and another room's included, as a move already does.
@@ -967,6 +989,38 @@ export class CalendarPage {
       if (key === this.key()) this.loaded.set({ key, week });
     } catch {
       // the week on screen is one appointment behind; the next navigation reads it again
+    }
+  }
+
+  /**
+   * Saying which appointment an owner's request became, where the clinic came
+   * here from one. Returns what is worth adding to the flash — nothing at all
+   * where no request sent us here, which is every ordinary booking.
+   *
+   * The appointment is already saved by this point, so a request that cannot
+   * be stamped (somebody answered it a moment ago) is **said** and never
+   * undoes the booking: the clinic has made the appointment it meant to make,
+   * and the ask it was about is simply already closed. The `?request=` is
+   * dropped either way, so a second booking on the same page stamps nothing
+   * twice.
+   */
+  private async stampRequest(appointmentId: string): Promise<string[]> {
+    const request = this.askedRequest();
+    if (!request) {
+      return [];
+    }
+    this.router.navigate([], { relativeTo: this.route, replaceUrl: true,
+      queryParams: { request: null, patient_id: null, reason: null }, queryParamsHandling: 'merge' });
+    try {
+      const answer = await this.api.post<{ message: string }>(`appointment-requests/${request}/booked`,
+        { appointment_id: appointmentId });
+      // One fewer waiting: the badge in the bar is above this page and would
+      // otherwise carry the old number until its own slow poll came round.
+      void this.waiting.refresh();
+
+      return [answer.message];
+    } catch (e) {
+      return [apiErrors(e)[0] ?? ''];
     }
   }
 

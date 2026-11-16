@@ -404,7 +404,7 @@ class RecordService
         } catch (QueryException $e) {
             throw new RecordException([DbErrors::message($e)]);
         }
-        RecordSaved::dispatch($table, $id);
+        RecordSaved::dispatch($table, $id, created: true);
 
         return ['id' => $id, 'data' => $this->records->find($table, $id)];
     }
@@ -503,10 +503,13 @@ class RecordService
         // The deleted row itself for the listeners that need it: stock to give
         // back, the books to work out again, the prescription a deleted medicine
         // leaves behind (its validity may now be three weeks and not five days),
-        // and the address a portal account hangs off — a deleted owner takes
-        // their way in with them.
+        // the address a portal account hangs off — a deleted owner takes their
+        // way in with them — and a record the owner is told about ('notify'),
+        // since once an appointment is gone there is no owner left to find it
+        // by (App\Listeners\PushToOwner, and App\Services\NotifyService::before
+        // reads it early for the same reason).
         $wanted = ! empty($m['moves_stock']) || ! empty($m['ledger']) || ! empty($m['validity'])
-            || Registry::confirmField($table) !== null;
+            || ! empty($m['notify']) || Registry::confirmField($table) !== null;
         RecordDeleted::dispatch($table, $id, $files, $wanted ? $row : []);
     }
 

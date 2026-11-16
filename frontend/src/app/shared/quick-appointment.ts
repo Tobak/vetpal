@@ -8,6 +8,8 @@ import { Combobox } from './combobox';
 export interface Booked {
   message: string;
   warnings: string[];
+  /** The appointment's own code, for a caller that has to say what became of what. */
+  id: string;
 }
 
 /**
@@ -108,6 +110,14 @@ export class QuickAppointment {
   readonly rooms = input<Option[]>([]);
   readonly forVet = input('');
   readonly forRoom = input('');
+  /**
+   * What the dialog opens already knowing, where something else sent the
+   * clinic here: an owner's appointment request carries the animal and what
+   * it is about (pages/dashboard-page.ts → the calendar). Empty otherwise,
+   * which is every booking made from the grid itself.
+   */
+  readonly forPatient = input('');
+  readonly forReason = input('');
 
   readonly booked = output<Booked>();
   readonly closed = output<void>();
@@ -136,6 +146,11 @@ export class QuickAppointment {
       // What the calendar is narrowed to is what is being booked into.
       this.vet.set(this.forVet());
       this.room.set(this.forRoom() || this.rooms().map(r => r.id).sort()[0] || '');
+    });
+    effect(() => {
+      // And what an owner's request already answered, where one sent us here.
+      if (this.forPatient()) this.patient.set(this.forPatient());
+      if (this.forReason()) this.reason.set(this.forReason());
     });
     effect(() => {
       const cancel = this.cancel();
@@ -174,10 +189,11 @@ export class QuickAppointment {
     this.saving.set(true);
     this.errors.set([]);
     try {
-      const r = await this.api.post<{ message: string; warnings?: string[] }>('records/appointments', this.values());
+      const r = await this.api.post<{ message: string; warnings?: string[]; data: { appointment_id: string } }>(
+        'records/appointments', this.values());
       this.meta.invalidate('appointments');
       this.returnFocus = null;
-      this.booked.emit({ message: r.message, warnings: r.warnings ?? [] });
+      this.booked.emit({ message: r.message, warnings: r.warnings ?? [], id: r.data.appointment_id });
     } catch (e) {
       this.errors.set(apiErrors(e));
     } finally {

@@ -28,6 +28,9 @@ class RegistryTest extends TestCase
      */
     private const APP_COLUMNS = [
         'appointments' => ['sms_sent_at', 'email_sent_at'],
+        // When the owner asked and when the clinic answered: stamps the app
+        // writes, as the two above are, and nothing types into them.
+        'appointment_requests' => ['requested_at', 'answered_at'],
         'owners' => ['email_confirmed_as', 'email_confirmed_at', 'email_token', 'email_token_for', 'email_token_at'],
     ];
 

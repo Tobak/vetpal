@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\AppointmentRequestService;
 use App\Services\PortalAuthService;
 use App\Services\PortalService;
 use App\Support\SendsFiles;
@@ -18,13 +19,18 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *   GET /portal/pets/{clinic}/{id}/photo    the animal's picture
  *   GET /portal/files/{id}[?download=1]     a file the vet shared with them
  *
+ *   POST   /portal/pets/{clinic}/{id}/request  ask that clinic for an appointment
+ *   DELETE /portal/requests/{clinic}/{id}      take the ask back, unanswered
+ *
  * Every action starts by asking who the reader is in the clinics' own terms
  * (App\Support\PortalOwner) and hands that to the service, which can read
  * nothing else: the clinic in the address is checked against that answer, not
  * trusted, so a code that is not theirs is a 404 like any other unknown one.
  *
- * There is nothing here that writes into a clinic's records, and no route
- * that could.
+ * Nothing here writes into a clinic's **records**. The one row an owner may
+ * create is a **request**, which is their ask and not a record of anything
+ * the clinic did: it is never an appointment, is on no calendar, and the
+ * clinic is free to decline it.
  */
 class PortalController extends Controller
 {
@@ -57,5 +63,40 @@ class PortalController extends Controller
         $file = $portal->sharedFile($portal->who($auth->current()), $id);
 
         return $this->sendFile($file, $request->boolean('download'), immutable: true);
+    }
+
+    /**
+     * Asking the clinic for an appointment — the one thing out here that
+     * creates a row, and the reason the rule above is worded as it is: this
+     * writes no record of anything the clinic *did*. The clinic and the pet
+     * are checked against who the reader was worked out to be, never taken on
+     * the request's word.
+     */
+    public function requestAppointment(Request $request, PortalAuthService $auth, PortalService $portal,
+        AppointmentRequestService $requests, int $clinic, string $id): JsonResponse
+    {
+        $made = $requests->make($portal->who($auth->current()), $clinic, $id, [
+            'preferred_date' => $request->input('preferred_date'),
+            'second_date' => $request->input('second_date'),
+            'part_of_day' => $request->input('part_of_day'),
+            'urgency' => $request->input('urgency'),
+            'reason' => $request->input('reason'),
+        ]);
+
+        return response()->json([
+            // Nothing here says «booked»: the clinic has not answered yet, and
+            // the wording has to match what happened (SKILLS §4).
+            'message' => __('Your request has been sent. The clinic will confirm the time.'),
+            'data' => $made,
+        ], 201);
+    }
+
+    /** Taking an ask back, while the clinic has not answered it. */
+    public function withdrawRequest(PortalAuthService $auth, PortalService $portal,
+        AppointmentRequestService $requests, int $clinic, string $id): JsonResponse
+    {
+        $requests->withdraw($portal->who($auth->current()), $clinic, $id);
+
+        return response()->json(['message' => __('Your request has been withdrawn.')]);
     }
 }

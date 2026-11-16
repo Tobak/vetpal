@@ -41,6 +41,10 @@ final class Tenant
         // vet, the room, the material and the lot they were about, each row
         // keeping the name of what it pointed at (the Registry's 'keeps_name').
         'appointments' => ['patient_id' => 'patients', 'veterinarian_id' => 'veterinarians', 'room_id' => 'rooms'],
+        // An owner's ask outlives the pet it was about, and the appointment it
+        // became is only ever cleared: a request that was booked goes on saying
+        // it was, whatever became of the booking.
+        'appointment_requests' => ['patient_id' => 'patients', 'appointment_id' => 'appointments'],
         'clinical_history' => ['patient_id' => 'patients', 'appointment_id' => 'appointments'],
         'reminders' => ['veterinarian_id' => 'veterinarians'],
         'medications' => ['record_id' => 'clinical_history'],

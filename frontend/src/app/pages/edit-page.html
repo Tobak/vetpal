@@ -256,6 +256,14 @@
     </div>
   </form>
 
+  <!-- The owner's ask this appointment answers, or one of their waiting asks it
+       could answer. Above «Tell the owner» on purpose: whether this hour closes
+       a request is part of what the appointment *is*, and comes before writing
+       to them about it. -->
+  @if (requestFor(); as record) {
+    <app-request-card [recordId]="record" [returnTo]="cardUrl()" />
+  }
+
   <!-- Telling the animal's owner about it, by SMS or by email: the same two buttons
        the calendar's cards and the dashboard's lists carry. -->
   @if (tellOwner(); as record) {

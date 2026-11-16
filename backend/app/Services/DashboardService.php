@@ -34,13 +34,14 @@ class DashboardService
 
     public function __construct(private RecordRepository $records, private AppointmentRepository $appointments,
         private NotificationService $notifications, private StockService $stock, private StorageService $storage,
-        private NotifyService $notify, private AccountingService $accounting) {}
+        private NotifyService $notify, private AccountingService $accounting,
+        private AppointmentRequestService $requests) {}
 
     /**
      * @param  string  $date  Y-m-d: list scheduled appointments from that day on; today from the current hour on if empty or invalid
      * @param  ?User  $user  the signed-in account, for how full its space is; left out when there is none
      * @param  ?string  $vetId  only this vet's appointments and reminders; all of them when empty
-     * @return array{date: string, day: array<string, float|int>, counts: array<string, int>, upcoming: array, notifications: array, stock: array, notify: array, vet: string|null, storage?: array}
+     * @return array{date: string, day: array<string, float|int>, counts: array<string, int>, upcoming: array, notifications: array, stock: array, notify: array, requests: array{count: int, rows: array}, vet: string|null, storage?: array}
      */
     public function summary(string $date = '', ?User $user = null, ?string $vetId = null): array
     {
@@ -92,6 +93,11 @@ class DashboardService
             // says so before it is pressed (App\Services\NotifyService::pending).
             'notify' => $this->notify->pending($from->format('Y-m-d'), $vet),
             'stock' => $this->stock->alerts(CarbonImmutable::instance($from)),
+            // What the owners' portal has asked for and nobody has answered.
+            // Not filtered by the vet dropdown and not dated by the day being
+            // read: a request names no doctor and no hour, and one left waiting
+            // is waiting whichever day the dashboard is looking at.
+            'requests' => $this->requests->queue(),
             ...($user === null ? [] : ['storage' => $this->storage->summary($user)]),
         ];
     }

@@ -20,6 +20,7 @@ import { Attachments } from '../shared/attachments';
 import { Icon } from '../shared/icons';
 import { PatientPhoto } from '../shared/patient-photo';
 import { NotifyCard } from '../shared/notify-card';
+import { RequestCard } from '../shared/request-card';
 import { BillPayments, Entry } from '../shared/bill-payments';
 import { Charges } from '../shared/charges';
 import { RecordTable } from '../shared/record-table';
@@ -54,7 +55,7 @@ interface Saved {
  */
 @Component({
   selector: 'app-edit-page',
-  imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
+  imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, RequestCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
     PetGovSummary, WeightChart, Charges, BillPayments, PrescriptionItems],
   templateUrl: './edit-page.html',
 })
@@ -306,6 +307,14 @@ export class EditPage implements MayLeave {
    * nothing to send about yet, and no id to send it by.
    */
   protected tellOwner = computed(() => (!this.isNew() && this.m().notify ? this.id() : null));
+
+  /**
+   * The owners' asks part, on a saved **appointment** alone [203]: it is the
+   * one record that can answer one. The part itself decides whether there is
+   * anything to draw — an appointment that answered no ask and whose animal
+   * has none waiting has no such part (`shared/request-card.ts`).
+   */
+  protected requestFor = computed(() => (!this.isNew() && this.table() === 'appointments' ? this.id() : null));
 
   /**
    * How an address on this card stands with its owner (an owner's email): it

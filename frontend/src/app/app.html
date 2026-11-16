@@ -59,7 +59,20 @@
           <li class="nav-sep"></li>
           @for (t of mainTables(); track t) {
             @if (meta.table(t)?.menu !== false) {
-              <li class="nav-item"><a class="nav-link" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
+              <li class="nav-item"><a class="nav-link" [routerLink]="['/records', t]" routerLinkActive="active">
+                {{ meta.tableLabel(t) }}<!--
+                  The one menu item with a number on it: an appointment request
+                  is the only record somebody **outside** the clinic creates, so
+                  it is the only list that can grow while nobody here is looking.
+                  Drawn only while something is waiting, so the bar is its usual
+                  self on a morning with nothing to answer — and its width is in
+                  `navKey`, so the bar is measured again when it appears ([169]).
+                  The screen reader is told what the number means; sighted
+                  readers have the item's own label beside it.
+                --><!--
+               -->@if (t === WAITING_TABLE && badge()) {<span class="nav-count"
+                    [attr.aria-label]="i18n.t('%s waiting', badge())">{{ badge() }}</span>}
+              </a></li>
             }
           }
           <li class="nav-sep"></li>

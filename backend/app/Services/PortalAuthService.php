@@ -8,6 +8,7 @@ use App\Mail\PortalPasswordLink;
 use App\Mail\PortalSignIn;
 use App\Models\PortalUser;
 use App\Repositories\PortalLinkRepository;
+use App\Repositories\PushSubscriptionRepository;
 use App\Support\AppUrl;
 use App\Support\OutgoingMail;
 use Carbon\CarbonImmutable;
@@ -68,6 +69,7 @@ class PortalAuthService
     public function __construct(
         private PortalLinkRepository $accounts,
         private PortalAccountService $portalAccounts,
+        private PushSubscriptionRepository $devices,
     ) {}
 
     /**
@@ -183,6 +185,9 @@ class PortalAuthService
             // The name is theirs to correct while they are here; an empty one keeps what it was.
             $this->accounts->update($user, ['password' => $password, 'password_set_at' => $at->format('Y-m-d H:i:s')]
                 + ($name === '' ? [] : ['name' => $name]));
+            // A reset is a password set by whoever holds the address, which may
+            // not be whoever held the devices: they go, exactly as the sessions do.
+            $this->forgetDevices($user);
         }
         $this->signIn($request, $user);
 
@@ -253,6 +258,23 @@ class PortalAuthService
         // A new id for this session, and the moment it began moved past the
         // password: every session still carrying the old moment is now stale.
         $this->startSession($request);
+        $this->forgetDevices($user);
+    }
+
+    /**
+     * Every device this account is told on, dropped — what a password set or
+     * reset does beside signing the other sessions out, and for the same
+     * reason: a password changed because somebody else had the phone must not
+     * leave that phone being told when the owner's animals are seen.
+     *
+     * A device still in their own hands comes back by itself the next time
+     * they open the portal, with no prompt and nothing to press
+     * (frontend/src/app/core/push.ts `sync`), so the cost of being thorough
+     * here is nothing.
+     */
+    private function forgetDevices(PortalUser $user): void
+    {
+        $this->devices->forgetAll((int) $user->id);
     }
 
     /**
@@ -286,12 +308,19 @@ class PortalAuthService
      * nothing of any clinic's — which practices list them comes with their
      * pets, not with their account.
      *
-     * @return array{id: int, name: string, email: string, locale: ?string}
+     * `push_key` is the public half of the VAPID pair a browser needs before
+     * it can subscribe to notifications, and null when push is not configured
+     * at all — which is how the settings page knows to draw no card rather
+     * than a switch that could do nothing (App\Services\PortalPushService).
+     * It is public by its nature: every subscriber is handed the same one.
+     *
+     * @return array{id: int, name: string, email: string, locale: ?string, push_key: ?string}
      */
     public function publicUser(PortalUser $user): array
     {
         return ['id' => (int) $user->id, 'name' => (string) $user->name, 'email' => (string) $user->email,
-            'locale' => $user->locale === null ? null : (string) $user->locale];
+            'locale' => $user->locale === null ? null : (string) $user->locale,
+            'push_key' => PortalPushService::publicKey() ?: null];
     }
 
     /** A fresh session id (session fixation), stamped with the moment it began. */

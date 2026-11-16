@@ -5,6 +5,7 @@ namespace Tests\Unit\Services;
 use App\Exceptions\RecordException;
 use App\Repositories\AttachmentRepository;
 use App\Services\AttachmentService;
+use App\Services\PortalPushService;
 use App\Services\StorageService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -35,7 +36,9 @@ class AttachmentServiceTest extends TestCase
         $this->repo->shouldReceive('patientExists')->andReturnUsing(fn ($id) => $id === 'P001')->byDefault();
         $this->storage = Mockery::mock(StorageService::class);
         $this->storage->shouldReceive('checkRoomFor')->byDefault();
-        $this->service = new AttachmentService($this->repo, $this->storage);
+        // Push is off in every test unless one switches it on (Tests\Concerns\RecordsPushes),
+        // so the real service here reaches the recording transport and sends nothing.
+        $this->service = new AttachmentService($this->repo, $this->storage, app(PortalPushService::class));
     }
 
     protected function tearDown(): void

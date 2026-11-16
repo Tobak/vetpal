@@ -2,10 +2,13 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Api, apiErrors } from '../core/api';
+import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Section } from '../shared/section';
 import { PortalMedicine, PortalPetPayload, dayAndTime, daysFromToday, longDate, petPhotoUrl } from './portal-data';
 import { PortalFiles } from './portal-files';
+import { PortalRequestDialog } from './portal-request';
+import { PortalRequests } from './portal-requests';
 import { PortalWhen } from './portal-when';
 import { watchPortalPage } from './portal-watch';
 
@@ -39,7 +42,7 @@ const ROUTE: Record<string, string> = {
  */
 @Component({
   selector: 'app-portal-pet-page',
-  imports: [PortalFiles, PortalWhen, RouterLink, Section],
+  imports: [PortalFiles, PortalRequestDialog, PortalRequests, PortalWhen, RouterLink, Section],
   // Printing one prescription prints that prescription: while the class is on
   // the page, the stylesheet holds back every other part of it and every other
   // prescription (printOne() below, `.portal-printing` in styles.css).
@@ -107,7 +110,23 @@ const ROUTE: Record<string, string> = {
         } @else {
           <p class="muted mb-0">{{ i18n.t('No appointment is booked at the moment.') }}</p>
         }
+        <!-- Asking for one. It is in this section and not a heading of its own
+             because an ask and a booking answer the same question: when am I
+             seeing the vet? — and because the reader who finds nothing booked
+             above is exactly the reader who wants the button. -->
+        @if (!d.pet.died_on) {
+          <button type="button" class="btn btn-sm btn-primary mt-3" (click)="asking.set(true)">
+            {{ i18n.t('Request an appointment') }}
+          </button>
+        }
       </app-section>
+
+      <!-- What has been asked for this animal and not yet been given. -->
+      @if (d.requests.length) {
+        <app-section [heading]="i18n.t('Your requests')" [count]="d.requests.length" [open]="true">
+          <app-portal-requests [requests]="d.requests" (withdrawn)="reload()" />
+        </app-section>
+      }
 
       <!-- One animal's page, so the plural of the first page («What your animals
            are due») would be wrong here: the clinic's own word for them. -->
@@ -245,12 +264,17 @@ const ROUTE: Record<string, string> = {
       </app-section>
 
       <p class="mt-3"><a routerLink="/portal">{{ i18n.t('My animals') }}</a></p>
+
+      @if (asking()) {
+        <app-portal-request [pets]="[d.pet]" [clinics]="{ }" (asked)="asked($event)" (closed)="asking.set(false)" />
+      }
     }
   `,
 })
 export class PortalPetPage {
   protected i18n = inject(I18n);
   private api = inject(Api);
+  private flash = inject(Flash);
   private route = inject(ActivatedRoute);
 
   private params = toSignal(this.route.paramMap, { requireSync: true });
@@ -261,6 +285,9 @@ export class PortalPetPage {
   protected errors = signal<string[]>([]);
   protected readonly longDate = longDate;
   protected readonly dayAndTime = dayAndTime;
+
+  /** Whether the «Request an appointment» dialog is open. */
+  protected asking = signal(false);
 
   constructor() {
     // The pet in the address is the whole of what this page is about, so it is
@@ -287,6 +314,22 @@ export class PortalPetPage {
 
   protected sexOf(code: string): string {
     return SEX[code] ?? code;
+  }
+
+  /**
+   * The ask went: the dialog closes, the bar says so in the **server's** own
+   * words — which promise a confirmation and never a booking — and the page
+   * reads itself again, so the new row is in «Your requests».
+   */
+  protected asked(sent: { message: string }): void {
+    this.asking.set(false);
+    this.flash.next(sent.message);
+    void this.reread();
+  }
+
+  /** After a withdraw: read again, so the row says what it now is. */
+  protected reload(): void {
+    void this.reread();
   }
 
   /* -------------------------------------------------------- prescriptions */

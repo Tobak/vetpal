@@ -4,6 +4,7 @@ namespace Tests\Unit\Services;
 
 use App\Exceptions\RecordException;
 use App\Repositories\PortalRepository;
+use App\Services\AppointmentRequestService;
 use App\Services\AttachmentService;
 use App\Services\PortalAccountService;
 use App\Services\PortalService;
@@ -27,6 +28,9 @@ class PortalServiceTest extends TestCase
 
     private MockInterface&AttachmentService $attachments;
 
+    /** What the owner asked for themselves — the one thing on these pages they wrote. */
+    private MockInterface&AppointmentRequestService $requests;
+
     private PortalService $service;
 
     protected function setUp(): void
@@ -36,7 +40,8 @@ class PortalServiceTest extends TestCase
         $this->portal = Mockery::mock(PortalRepository::class);
         $this->accounts = Mockery::mock(PortalAccountService::class);
         $this->attachments = Mockery::mock(AttachmentService::class);
-        $this->service = new PortalService($this->portal, $this->accounts, $this->attachments);
+        $this->requests = Mockery::mock(AppointmentRequestService::class);
+        $this->service = new PortalService($this->portal, $this->accounts, $this->attachments, $this->requests);
     }
 
     private function who(): PortalOwner
@@ -62,6 +67,9 @@ class PortalServiceTest extends TestCase
         $this->portal->shouldReceive('appointments')->once()->with($who, null, true, PortalService::AHEAD)->andReturn([]);
         $this->portal->shouldReceive('dueReminders')->once()->with($who, null, PortalService::AHEAD)->andReturn([]);
         $this->portal->shouldReceive('sharedFiles')->once()->with($who, null, PortalService::FILES)->andReturn([]);
+        // What they have asked for, across every practice: the first page's
+        // other half of «what is coming».
+        $this->requests->shouldReceive('theirs')->once()->with($who)->andReturn([]);
 
         $home = $this->service->home($who);
 
@@ -86,6 +94,8 @@ class PortalServiceTest extends TestCase
         // No prescriptions, so no medicines to ask for either.
         $this->portal->shouldReceive('prescriptionItems')->once()->with([], PortalService::ROWS * PortalService::MEDICINES)->andReturn([]);
         $this->portal->shouldReceive('sharedFiles')->once()->with($atB, 'P003', PortalService::FILES)->andReturn([]);
+        // The requests are narrowed to the one clinic and the one pet as well.
+        $this->requests->shouldReceive('theirs')->once()->with($atB, 'P003')->andReturn([]);
 
         $page = $this->service->petPage($who, 7, 'P003');
 

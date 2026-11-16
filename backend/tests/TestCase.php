@@ -6,14 +6,18 @@ use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use RuntimeException;
+use Tests\Concerns\RecordsPushes;
 
 abstract class TestCase extends BaseTestCase
 {
+    use RecordsPushes;
+
     protected function setUp(): void
     {
         $this->migratingAlone(fn () => parent::setUp());
         $this->guardTestDatabases();
         $this->dontAskAboutBreaches();
+        $this->recordPushes();
     }
 
     /**

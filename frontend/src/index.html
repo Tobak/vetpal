@@ -11,6 +11,11 @@
   <link rel="icon" href="favicon.ico?v=2" sizes="48x48">
   <link rel="icon" type="image/svg+xml" href="favicon.svg?v=2">
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+  <!-- So the owners' portal can be added to an iPhone's home screen, which is the
+       only way iOS (16.4+) delivers a push notification at all — see core/push.ts.
+       Relative start_url and scope, so the one file serves both layouts. -->
+  <link rel="manifest" href="manifest.webmanifest?v=1">
+  <meta name="theme-color" content="#e8862a">
 </head>
 <body>
   <!-- Start-up screen while the app downloads; Angular replaces it when it starts. -->

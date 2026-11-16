@@ -128,8 +128,14 @@
 }
 <!-- Booking the slot that was clicked, over the week rather than instead of it. -->
 @if (booking(); as slot) {
+  <!-- `forPatient`/`forReason` are what an owner's appointment request already
+       answered, where one sent the clinic here (?request=X001 from the
+       dashboard): the animal and what it is about are filled in, and only the
+       hour is left to choose — which is the one thing the request could not
+       say and the calendar can. -->
   <app-quick-appointment [date]="slot.date" [time]="slot.time" [vets]="vets()" [rooms]="rooms()"
                          [forVet]="vet()" [forRoom]="room()"
+                         [forPatient]="askedPatient()" [forReason]="askedReason()"
                          (booked)="bookedOne($event)" (details)="bookInFull($event)" (closed)="booking.set(null)" />
 }
 @if (noAppointments()) {

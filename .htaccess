@@ -31,13 +31,24 @@ DirectoryIndex disabled
     RewriteRule ^ frontend/dist/vetpal/browser/index.html [END]
 </IfModule>
 
+# Apache does not know this one, and a manifest served as nothing is a manifest
+# the browser may ignore — which on an iPhone is the difference between the
+# portal being installable (and so able to receive a push at all) and not.
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+</IfModule>
+
 <IfModule mod_headers.c>
     # Caching (versioned links). The build names files after their content
     # (styles-7WXT6X36.css): any change gives a new name, so those files can be
     # cached for a year. index.html — the page every app address serves, which
     # links to those names — is always rechecked, so a new build shows at once;
     # so is version.json, which open tabs poll to notice a new build.
-    <FilesMatch "^(index\.html|version\.json)$">
+    # portal-sw.js and the manifest are copied by the build without a content
+    # hash, so they are rechecked like index.html: a cached service worker
+    # would otherwise go on running after the build that replaced it (the
+    # registration asks for updateViaCache: 'none' as well — core/push.ts).
+    <FilesMatch "^(index\.html|version\.json|portal-sw\.js|manifest\.webmanifest)$">
         Header always set Cache-Control "no-cache"
     </FilesMatch>
     <FilesMatch "-[A-Z0-9]{8}\.(js|css|woff2?|ttf|svg|png|jpg|webp)$">

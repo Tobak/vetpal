@@ -3,8 +3,11 @@ import { RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
 import { I18n } from '../core/i18n';
 import { PortalAuth } from '../core/portal-auth';
+import { Flash } from '../core/flash';
 import { PortalHomePayload, PortalPet, dayAndTime, longDate, petPhotoUrl } from './portal-data';
 import { PortalFiles } from './portal-files';
+import { PortalRequestDialog } from './portal-request';
+import { PortalRequests } from './portal-requests';
 import { PortalWhen } from './portal-when';
 import { watchPortalPage } from './portal-watch';
 
@@ -21,7 +24,7 @@ import { watchPortalPage } from './portal-watch';
  */
 @Component({
   selector: 'app-portal-home',
-  imports: [PortalFiles, PortalWhen, RouterLink],
+  imports: [PortalFiles, PortalRequestDialog, PortalRequests, PortalWhen, RouterLink],
   template: `
     <h1 class="h3 mb-3">{{ i18n.t('My animals') }}</h1>
 
@@ -56,7 +59,17 @@ import { watchPortalPage } from './portal-watch';
         }
       </div>
 
-      <h2 class="h5 section-head"><span class="section-plain">{{ i18n.t('Next appointments') }}</span></h2>
+      <h2 class="h5 section-head">
+        <span class="section-plain">{{ i18n.t('Next appointments') }}</span>
+        <!-- The one thing on this page an owner writes. Drawn only where there
+             is an animal to ask about: a button that could do nothing isn't
+             drawn (SKILLS §4), as the notify icons aren't. -->
+        @if (d.pets.length) {
+          <button type="button" class="btn btn-sm btn-primary ms-auto" (click)="asking.set(true)">
+            {{ i18n.t('Request an appointment') }}
+          </button>
+        }
+      </h2>
       @if (d.appointments.length) {
         <div class="data-table table-responsive">
           <table class="table table-sm align-middle">
@@ -86,6 +99,14 @@ import { watchPortalPage } from './portal-watch';
         </div>
       } @else {
         <p class="muted">{{ i18n.t('No appointment is booked at the moment.') }}</p>
+      }
+
+      <!-- What they have asked for and not yet been given: the other half of
+           «what is coming», and only drawn when there is something in it, so
+           the page gains nothing on an owner who has never asked. -->
+      @if (d.requests.length) {
+        <h2 class="h5 section-head"><span class="section-plain">{{ i18n.t('Your requests') }}</span></h2>
+        <app-portal-requests [requests]="d.requests" [withPatient]="true" (withdrawn)="reload()" />
       }
 
       <h2 class="h5 section-head"><span class="section-plain">{{ i18n.t('What your animals are due') }}</span></h2>
@@ -136,6 +157,11 @@ import { watchPortalPage } from './portal-watch';
           {{ i18n.t('Everything here is kept by your clinic. Ask them to change anything that is wrong.') }}
         </p>
       }
+
+      @if (asking()) {
+        <app-portal-request [pets]="d.pets" [clinics]="clinicNames()"
+                            (asked)="asked($event)" (closed)="asking.set(false)" />
+      }
     }
   `,
 })
@@ -143,6 +169,7 @@ export class PortalHome {
   protected i18n = inject(I18n);
   private api = inject(Api);
   private auth = inject(PortalAuth);
+  private flash = inject(Flash);
 
   protected data = signal<PortalHomePayload | null>(null);
   protected errors = signal<string[]>([]);
@@ -156,6 +183,12 @@ export class PortalHome {
    * has not the width to spare. The animals' cards name it whatever happens.
    */
   protected manyClinics = computed(() => this.clinics().size > 1);
+
+  /** The same names as a plain map, which is what the dialog's boxes want. */
+  protected clinicNames = computed(() => Object.fromEntries(this.clinics()));
+
+  /** Whether the «Request an appointment» dialog is open. */
+  protected asking = signal(false);
 
   constructor() {
     void this.load();
@@ -173,6 +206,23 @@ export class PortalHome {
 
   protected photo(pet: PortalPet): string {
     return petPhotoUrl(pet);
+  }
+
+  /**
+   * The ask went: the dialog closes, the bar says so — in the words the
+   * **server** chose, which say the clinic will confirm the time and never
+   * that anything is booked — and the page reads itself again so the new row
+   * is in «Your requests» where the reader will look for it.
+   */
+  protected asked(sent: { message: string }): void {
+    this.asking.set(false);
+    this.flash.next(sent.message);
+    void this.reread();
+  }
+
+  /** After a withdraw: the list is read again, so the row says what it now is. */
+  protected reload(): void {
+    void this.reread();
   }
 
 

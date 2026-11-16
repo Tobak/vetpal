@@ -1,4 +1,4 @@
-import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { NavigationCancel, NavigationEnd, NavigationError, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { Auth, goToLogin } from './core/auth';
@@ -7,6 +7,8 @@ import { I18n, Lang } from './core/i18n';
 import { Loading } from './core/loading';
 import { Meta } from './core/meta';
 import { PET_GOV_URL } from './core/pet-gov';
+import { SLOW_POLL_MS, pollWhileVisible } from './core/poll';
+import { RequestsWaiting } from './core/requests-waiting';
 import { ScrollMemory } from './core/scroll-memory';
 import { Updates } from './core/updates';
 import { stopped } from './core/stopped';
@@ -34,6 +36,8 @@ export class App {
   protected flash = inject(Flash);
   protected loading = inject(Loading);
   protected updates = inject(Updates);
+  /** How many appointment requests are waiting: the badge on the menu item. */
+  protected waiting = inject(RequestsWaiting);
   private scroll = inject(ScrollMemory);
   private router = inject(Router);
   protected readonly petGovUrl = PET_GOV_URL;
@@ -115,6 +119,24 @@ export class App {
   /** Until the first page is ready (sign-in check, table definitions), the start-up screen stays up. */
   protected booting = signal(true);
   /**
+   * The one menu item that carries a number. A request is the only record in
+   * VetPal that somebody **outside** the clinic creates, so it is the only
+   * one that can turn up while nobody here is looking — which is what a badge
+   * on a menu is for. Every other list is as long as the clinic last made it.
+   */
+  protected readonly WAITING_TABLE = 'appointment_requests';
+  /**
+   * What the badge says, '' when it says nothing. Capped, because the number
+   * sits in a row whose width is measured: «99+» is three characters and a
+   * clinic that has let two hundred pile up has long since stopped reading
+   * the exact figure.
+   */
+  protected badge = computed(() => {
+    const waiting = this.waiting.mine() ? this.waiting.count() : 0;
+
+    return waiting === 0 ? '' : waiting > 99 ? '99+' : String(waiting);
+  });
+  /**
    * What the navbar holds, so that it is measured again whenever that changes
    * and not only when the window does (shared/directives.ts): the language
    * every label is written in, the name beside the profile icon, and which
@@ -126,6 +148,13 @@ export class App {
     this.auth.user()?.is_admin ?? false,
     ...this.calendarTables(),
     ...this.mainTables(),
+    // The badge on «Αιτήματα ραντεβού» is part of the row's width, so the bar
+    // has to be measured again when it appears, goes, or grows a digit —
+    // otherwise a clinic whose first request arrives while the page is open
+    // keeps the row it was measured without it, and in the one language where
+    // that row was already at the edge it runs off the page. Measured and not
+    // guessed is the whole rule here ([169]).
+    this.badge(),
   ].join('|'));
 
   constructor() {
@@ -141,6 +170,19 @@ export class App {
     this.router.events
       .pipe(filter(e => e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError))
       .subscribe(() => this.booting.set(false));
+
+    // The badge's number. Asked the moment there is somebody with a queue to
+    // count — and again when that changes, so signing out clears it and
+    // signing in as somebody else does not inherit it.
+    effect(() => {
+      this.waiting.mine();
+      void this.waiting.refresh();
+    });
+    // And then seldom, while the tab is looked at: a request arrives from
+    // outside the clinic, so nothing in here would otherwise notice it. It is
+    // the cheapest question the app asks — one indexed COUNT, no joins — which
+    // is what makes a timer worth it at all (core/poll.ts).
+    pollWhileVisible(() => this.waiting.refresh(), SLOW_POLL_MS);
   }
 
   /**

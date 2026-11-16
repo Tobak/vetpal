@@ -188,6 +188,104 @@ class PortalControllerTest extends TestCase
         $this->portal()->get("/api/portal/files/$id")->assertNotFound();
     }
 
+    /* -------------------------------------------------- asking for an appointment */
+
+    /**
+     * The portal's only write. It carries a day and a part of the day and no
+     * hour — VetPal has no opening days, no vet schedules and no stored
+     * length to work a free slot out of, so the clinic books the time — and
+     * what comes back never says «booked».
+     */
+    public function test_an_owner_asks_their_clinic_for_an_appointment(): void
+    {
+        $this->travelTo(now()->startOfDay()->addHours(8));
+
+        $asked = $this->portal()->postJson("/api/portal/pets/{$this->user->id}/{$this->pet->patient_id}/request", [
+            'preferred_date' => now()->addDays(8)->format('Y-m-d'),
+            'second_date' => now()->addDays(10)->format('Y-m-d'),
+            'part_of_day' => 'morning', 'urgency' => 'asap', 'reason' => 'Εμβόλιο',
+        ]);
+
+        $asked->assertCreated()
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.patient', 'Λούνα')
+            ->assertJsonPath('data.part_of_day', 'morning')
+            ->assertJsonPath('data.clinic_id', $this->user->id)
+            ->assertJsonPath('message', 'Your request has been sent. The clinic will confirm the time.');
+        // Nothing is booked by it, and nothing of it carries an hour.
+        $this->assertSame(0, Tenant::table('appointments')->count());
+        $this->assertArrayNotHasKey('start_time', $asked->json('data'));
+    }
+
+    public function test_the_ask_is_read_back_on_the_first_page_and_the_pets_own(): void
+    {
+        $this->travelTo(now()->startOfDay()->addHours(8));
+        $this->portal()->postJson("/api/portal/pets/{$this->user->id}/{$this->pet->patient_id}/request",
+            ['preferred_date' => now()->addDays(8)->format('Y-m-d'), 'part_of_day' => 'evening'])->assertCreated();
+
+        $this->portal()->getJson('/api/portal/pets')
+            ->assertOk()->assertJsonPath('requests.0.part_of_day', 'evening');
+        $this->portal()->getJson("/api/portal/pets/{$this->user->id}/{$this->pet->patient_id}")
+            ->assertOk()->assertJsonCount(1, 'requests');
+    }
+
+    /** The clinic's own note on a request is never handed to the owner. */
+    public function test_the_clinics_note_is_never_read_in_the_portal(): void
+    {
+        $this->create('appointment_requests', ['patient_id' => $this->pet->patient_id,
+            'preferred_date' => now()->addDays(8)->format('Y-m-d'), 'part_of_day' => 'any', 'urgency' => 'whenever',
+            'status' => 'pending', 'note' => 'ΜΟΝΟ ΓΙΑ ΤΟ ΙΑΤΡΕΙΟ', 'requested_at' => now()->format('Y-m-d H:i:s')]);
+
+        $read = $this->portal()->getJson('/api/portal/pets')->assertOk();
+
+        $this->assertArrayNotHasKey('note', $read->json('requests.0'));
+        $this->assertStringNotContainsString('ΜΟΝΟ ΓΙΑ ΤΟ ΙΑΤΡΕΙΟ', $read->content());
+    }
+
+    public function test_another_clients_pet_cannot_be_asked_about(): void
+    {
+        $neighbour = $this->create('owners', ['name' => 'Κώστας', 'email' => 'kostas@example.com']);
+        $theirs = $this->create('patients', ['owner_id' => $neighbour->owner_id, 'name' => 'Ρεξ',
+            'species_id' => $this->speciesId('Dog')]);
+
+        $this->portal()->postJson("/api/portal/pets/{$this->user->id}/{$theirs->patient_id}/request",
+            ['preferred_date' => now()->addDays(8)->format('Y-m-d')])->assertNotFound();
+        $this->assertSame(0, Tenant::table('appointment_requests')->count());
+    }
+
+    public function test_a_practice_they_are_no_client_of_cannot_be_asked(): void
+    {
+        $other = $this->otherClinic();
+
+        $this->portal()->postJson("/api/portal/pets/{$other->id}/{$this->pet->patient_id}/request",
+            ['preferred_date' => now()->addDays(8)->format('Y-m-d')])->assertNotFound();
+    }
+
+    public function test_an_owner_withdraws_their_own_ask_once(): void
+    {
+        $this->travelTo(now()->startOfDay()->addHours(8));
+        $id = $this->portal()->postJson("/api/portal/pets/{$this->user->id}/{$this->pet->patient_id}/request",
+            ['preferred_date' => now()->addDays(8)->format('Y-m-d')])->json('data.id');
+
+        $this->portal()->deleteJson("/api/portal/requests/{$this->user->id}/$id")->assertOk();
+        $this->portal()->deleteJson("/api/portal/requests/{$this->user->id}/$id")->assertStatus(409);
+
+        $this->assertSame('withdrawn', Tenant::table('appointment_requests')->value('status'));
+    }
+
+    public function test_an_ask_that_is_not_theirs_cannot_be_withdrawn(): void
+    {
+        $neighbour = $this->create('owners', ['name' => 'Κώστας', 'email' => 'kostas@example.com']);
+        $theirs = $this->create('patients', ['owner_id' => $neighbour->owner_id, 'name' => 'Ρεξ',
+            'species_id' => $this->speciesId('Dog')]);
+        $made = $this->create('appointment_requests', ['patient_id' => $theirs->patient_id,
+            'preferred_date' => now()->addDays(8)->format('Y-m-d'), 'part_of_day' => 'any', 'urgency' => 'whenever',
+            'status' => 'pending', 'requested_at' => now()->format('Y-m-d H:i:s')]);
+
+        $this->portal()->deleteJson("/api/portal/requests/{$this->user->id}/{$made->request_id}")->assertNotFound();
+        $this->assertSame('pending', Tenant::table('appointment_requests')->value('status'));
+    }
+
     /* ------------------------------------------------------------- the two doors */
 
     public function test_a_portal_session_reaches_no_clinic_route(): void
@@ -201,6 +299,9 @@ class PortalControllerTest extends TestCase
     {
         $this->api()->getJson('/api/portal/pets')->assertUnauthorized();
         $this->api()->getJson("/api/portal/pets/{$this->user->id}/{$this->pet->patient_id}")->assertUnauthorized();
+        // The portal's only write is behind the same door as everything else.
+        $this->api()->postJson("/api/portal/pets/{$this->user->id}/{$this->pet->patient_id}/request",
+            ['preferred_date' => now()->addDays(8)->format('Y-m-d')])->assertUnauthorized();
     }
 
     public function test_signed_in_to_nothing_reaches_nothing(): void

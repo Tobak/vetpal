@@ -5,6 +5,7 @@ import { safeReturn } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Maintenance } from '../core/maintenance';
 import { PortalAuth } from '../core/portal-auth';
+import { mainSite } from '../core/portal-host';
 import { LangSwitch } from '../shared/lang-switch';
 import { ThemeSwitch } from '../shared/theme-switch';
 import { Icon } from '../shared/icons';
@@ -42,8 +43,13 @@ const FAILED: Record<string, string> = {
            here was written in their clinic's language, which need not be theirs. -->
       <div class="d-flex justify-content-between align-items-start gap-2">
         <h1 class="h4 mb-1"><img class="logo" src="favicon.svg?v=2" alt="" width="32" height="32">VetPal</h1>
-        <app-theme-switch />
-        <app-lang-switch />
+        <!-- The pair, in the portal's own corner and its own order: the theme
+             beside the language on its left, as the top an owner reads on
+             afterwards draws them (portal/portal-shell.ts). -->
+        <div class="portal-switches">
+          <app-theme-switch />
+          <app-lang-switch />
+        </div>
       </div>
       <p class="muted mb-3">{{ i18n.t('Your animals, their appointments and what your vet has shared with you.') }}</p>
 
@@ -107,8 +113,12 @@ const FAILED: Record<string, string> = {
           <div class="alert alert-danger mt-2 mb-0">{{ i18n.t(linkError()!) }}</div>
         }
       }
+      <!-- The one link the portal makes out of itself (core/portal-host.ts):
+           a vet who has read their own client's message is at the wrong door,
+           and the right one is a name away at the portal's own host. -->
       <p class="muted small mt-3 mb-0">
-        {{ i18n.t('Are you a vet? Sign in to your clinic on the main page.') }}
+        {{ i18n.t('Are you a vet?') }}
+        <a [href]="mainSite()">{{ i18n.t('Sign in to your clinic on the main page.') }}</a>
       </p>
     </div>
   `,
@@ -116,6 +126,7 @@ const FAILED: Record<string, string> = {
 export class PortalLoginPage {
   protected i18n = inject(I18n);
   protected maintenance = inject(Maintenance);
+  protected readonly mainSite = mainSite;
   private auth = inject(PortalAuth);
   private api = inject(Api);
   private route = inject(ActivatedRoute);
