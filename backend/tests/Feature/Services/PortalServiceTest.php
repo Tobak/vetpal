@@ -255,4 +255,56 @@ class PortalServiceTest extends TestCase
         $this->expectException(RecordException::class);
         $this->portal->petPage($this->who(), (int) $other->id, $theirs->patient_id);
     }
+
+    /**
+     * What the animal is taking **at home right now**, on its own page: the
+     * same question the clinic's card asks — started by today, and either no
+     * end or an end still to come — so the two never disagree about what is
+     * being given this evening.
+     *
+     * What the clinic wrote to itself about it is not in the payload, as a
+     * visit's notes are not, and neither is the visit the medication came off.
+     */
+    public function test_the_page_carries_what_the_animal_is_taking_today_and_nothing_else(): void
+    {
+        $this->travelTo('2026-11-16 09:00:00');
+        $med = fn (array $over) => $this->create('medications', $over + [
+            'patient_id' => $this->pet->patient_id, 'drug' => 'Αμοξικιλλίνη 250 mg',
+            'dose' => '1 δισκίο', 'frequency' => 'ανά 12 ώρες', 'route' => 'oral',
+            'start_date' => '2026-11-10', 'notes' => 'Ο ιδιοκτήτης ξεχνά τις δόσεις',
+        ]);
+        $running = $med(['end_date' => '2026-11-20']);
+        $open = $med(['drug' => 'Μελοξικάμη', 'start_date' => '2026-11-16', 'end_date' => null]);
+        // Over yesterday, and not begun yet: neither is being given tonight.
+        $med(['drug' => 'Ομεπραζόλη', 'end_date' => '2026-11-15']);
+        $med(['drug' => 'Γκαβαπεντίνη', 'start_date' => '2026-11-17', 'end_date' => null]);
+
+        $page = $this->portal->petPage($this->who(), (int) $this->user->id, $this->pet->patient_id);
+
+        // Newest first, as the clinic's own card lists them.
+        $this->assertSame([$open->medication_id, $running->medication_id], array_column($page['medications'], 'id'));
+        $this->assertSame(['clinic_id', 'id', 'patient_id', 'drug', 'dose', 'frequency', 'route',
+            'start_date', 'end_date'], array_keys($page['medications'][0]));
+        $this->assertSame('Αμοξικιλλίνη 250 mg', $page['medications'][1]['drug']);
+        $this->assertSame('ανά 12 ώρες', $page['medications'][1]['frequency']);
+        $this->assertSame('2026-11-20', $page['medications'][1]['end_date']);
+        $this->assertNull($page['medications'][0]['end_date']);
+        $this->assertStringNotContainsString('ξεχνά', json_encode($page, JSON_UNESCAPED_UNICODE));
+    }
+
+    /** And never another client's, which is the rule every portal read follows. */
+    public function test_another_clients_medication_is_not_on_their_pets_page(): void
+    {
+        $this->travelTo('2026-11-16 09:00:00');
+        $this->create('medications', ['patient_id' => $this->pet->patient_id, 'drug' => 'Δική τους',
+            'start_date' => '2026-11-10']);
+        $other = $this->create('patients', ['owner_id' => $this->create('owners', ['name' => 'Άλλος',
+            'email' => 'other@example.com'])->owner_id, 'name' => 'Ρεξ', 'species_id' => $this->speciesId('Dog')]);
+        $this->create('medications', ['patient_id' => $other->patient_id, 'drug' => 'Ξένη αγωγή',
+            'start_date' => '2026-11-10']);
+
+        $page = $this->portal->petPage($this->who(), (int) $this->user->id, $this->pet->patient_id);
+
+        $this->assertSame(['Δική τους'], array_column($page['medications'], 'drug'));
+    }
 }

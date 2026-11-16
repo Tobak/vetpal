@@ -1281,4 +1281,6 @@ export const LANG_IT: Record<string, string> = {
   "No animals in hospital this week.": "Nessun animale ricoverato questa settimana.",
   "No animals in hospital on this day.": "Nessun animale ricoverato in questo giorno.",
   "Each bar is one stay: from the day the animal came in to the day it left, or to today while it is still in.": "Ogni barra è un ricovero: dal giorno di ingresso al giorno di dimissione, o fino a oggi finché l'animale è ancora dentro.",
+  // On a pet's portal page: the column over its dose, how often and how.
+  "How it is given": "Come si somministra",
 };

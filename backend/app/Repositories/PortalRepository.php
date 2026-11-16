@@ -170,6 +170,37 @@ class PortalRepository
     }
 
     /**
+     * What their pets are taking **now**: a medication that had started by
+     * $today and either has no end or ends today or later — the very question
+     * the clinic's own card asks of the same rows
+     * (frontend/src/app/shared/current-medications.ts), asked here in SQL
+     * because the portal is handed what it may read and never a list to sift.
+     *
+     * Today is **bound** and not `CURDATE()`: the app's day is Europe/Athens
+     * and the database's is its own, and a test that travels to a date must
+     * move this answer with it.
+     *
+     * medications.notes is not among the columns and is not to be added, for
+     * the same reason a visit's and a prescription's are not: that is where a
+     * clinic writes to itself. The record_id — which visit started it — is
+     * left out too: it is the clinic's own bookkeeping and names a record the
+     * owner reads elsewhere by its date.
+     *
+     * @return array<int, object>
+     */
+    public function currentMedications(PortalOwner $who, ?string $patientId, string $today, int $limit): array
+    {
+        return $this->ofTheirPets(DB::table('medications as m'), 'm', $who, $patientId)
+            ->where('m.start_date', '<=', $today)
+            ->where(fn (Builder $w) => $w->whereNull('m.end_date')->orWhere('m.end_date', '>=', $today))
+            ->orderByDesc('m.start_date')->orderByDesc('m.medication_id')
+            ->limit($limit)
+            ->select('m.user_id', 'm.medication_id', 'm.patient_id', 'p.name as patient',
+                'm.drug', 'm.dose', 'm.frequency', 'm.route', 'm.start_date', 'm.end_date')
+            ->get()->all();
+    }
+
+    /**
      * Their pets' prescriptions, newest first — the documents their vet wrote
      * for them, which they are the ones entitled to hold.
      *

@@ -9,6 +9,7 @@ use App\Services\AttachmentService;
 use App\Services\PortalAccountService;
 use App\Services\PortalService;
 use App\Support\PortalOwner;
+use Carbon\CarbonImmutable;
 use Mockery;
 use Mockery\MockInterface;
 use Tests\TestCase;
@@ -90,6 +91,9 @@ class PortalServiceTest extends TestCase
         $this->portal->shouldReceive('appointments')->once()->with($atB, 'P003', false, PortalService::ROWS)->andReturn([]);
         $this->portal->shouldReceive('dueReminders')->once()->with($atB, 'P003', PortalService::ROWS)->andReturn([]);
         $this->portal->shouldReceive('visits')->once()->with($atB, 'P003', PortalService::ROWS)->andReturn([]);
+        // What it is taking today, asked for with the app's own day.
+        $this->portal->shouldReceive('currentMedications')->once()
+            ->with($atB, 'P003', CarbonImmutable::today()->format('Y-m-d'), PortalService::ROWS)->andReturn([]);
         $this->portal->shouldReceive('prescriptions')->once()->with($atB, 'P003', PortalService::ROWS)->andReturn([]);
         // No prescriptions, so no medicines to ask for either.
         $this->portal->shouldReceive('prescriptionItems')->once()->with([], PortalService::ROWS * PortalService::MEDICINES)->andReturn([]);

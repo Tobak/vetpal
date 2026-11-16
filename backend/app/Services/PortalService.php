@@ -6,6 +6,7 @@ use App\Exceptions\RecordException;
 use App\Models\PortalUser;
 use App\Repositories\PortalRepository;
 use App\Support\PortalOwner;
+use Carbon\CarbonImmutable;
 use Illuminate\Filesystem\FilesystemAdapter;
 
 /**
@@ -115,6 +116,12 @@ class PortalService
                 $this->portal->appointments($at, $patientId, ahead: false, limit: self::ROWS)),
             'reminders' => array_map(fn (object $row) => $this->reminder($row),
                 $this->portal->dueReminders($at, $patientId, limit: self::ROWS)),
+            // What the animal is taking **at home right now**, which is the one
+            // thing on this page the owner is not reading about but doing: the
+            // same rule the clinic's own card draws (started by today, and no
+            // end or an end still to come).
+            'medications' => array_map(fn (object $row) => $this->medication($row),
+                $this->portal->currentMedications($at, $patientId, CarbonImmutable::today()->format('Y-m-d'), limit: self::ROWS)),
             'visits' => array_map(fn (object $row) => $this->visit($row),
                 $this->portal->visits($at, $patientId, limit: self::ROWS)),
             // The prescriptions their vet wrote for the animal, each with the
@@ -232,6 +239,29 @@ class PortalService
             'complaint' => $row->complaint === null ? null : (string) $row->complaint,
             'diagnosis' => $row->diagnosis === null ? null : (string) $row->diagnosis,
             'treatment' => $row->treatment === null ? null : (string) $row->treatment,
+        ];
+    }
+
+    /**
+     * One medication of theirs, as the portal says it: what it is, how much,
+     * how often, how, and until when. Not what the clinic wrote to itself
+     * about it, and not the visit it came off — the reader is being told
+     * what to give, not read the file.
+     *
+     * @return array<string, mixed>
+     */
+    private function medication(object $row): array
+    {
+        return [
+            'clinic_id' => (int) $row->user_id,
+            'id' => (string) $row->medication_id,
+            'patient_id' => (string) $row->patient_id,
+            'drug' => (string) $row->drug,
+            'dose' => $row->dose === null ? null : (string) $row->dose,
+            'frequency' => $row->frequency === null ? null : (string) $row->frequency,
+            'route' => $row->route === null ? null : (string) $row->route,
+            'start_date' => (string) $row->start_date,
+            'end_date' => $row->end_date === null ? null : (string) $row->end_date,
         ];
     }
 

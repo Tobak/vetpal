@@ -5,7 +5,7 @@ import { Api, apiErrors } from '../core/api';
 import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Section } from '../shared/section';
-import { PortalMedicine, PortalPetPayload, dayAndTime, daysFromToday, longDate, petPhotoUrl } from './portal-data';
+import { PortalMedication, PortalMedicine, PortalPetPayload, dayAndTime, daysFromToday, longDate, petPhotoUrl } from './portal-data';
 import { PortalFiles } from './portal-files';
 import { PortalRequestDialog } from './portal-request';
 import { PortalRequests } from './portal-requests';
@@ -153,6 +153,42 @@ const ROUTE: Record<string, string> = {
         }
       </app-section>
 
+
+      <!-- What the animal is taking at home today. Between what is **due** and
+           what has **happened**, because that is what it is: not a record of a
+           visit but the thing the reader has to do this evening. The clinic's
+           own card asks the same question of the same rows (shared/
+           current-medications.ts) — started by today, and no end or an end
+           still to come. -->
+      <app-section [heading]="i18n.t('Current medications')" [count]="d.medications.length" [open]="true">
+        @if (d.medications.length) {
+          <div class="data-table table-responsive">
+            <table class="table table-sm align-middle">
+              <thead><tr>
+                <th>{{ i18n.t('Medicine') }}</th>
+                <th>{{ i18n.t('How it is given') }}</th>
+                <th class="d-none d-md-table-cell">{{ i18n.t('Until') }}</th>
+              </tr></thead>
+              <tbody>
+                @for (m of d.medications; track m.id) {
+                  <tr>
+                    <td><strong>{{ m.drug }}</strong></td>
+                    <td>{{ given(m) }}</td>
+                    <!-- No end: it is simply going on, and the day it began is
+                         what there is to say about it. -->
+                    <td class="d-none d-md-table-cell">
+                      {{ m.end_date ? longDate(m.end_date, i18n.lang())
+                                    : i18n.t('ongoing, since %s', longDate(m.start_date, i18n.lang())) }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="muted mb-0">{{ i18n.t('No current medications.') }}</p>
+        }
+      </app-section>
       <app-section [heading]="i18n.t('Visits')" [count]="d.visits.length" [open]="true">
         @if (d.visits.length) {
           <div class="data-table table-responsive">
@@ -361,6 +397,16 @@ export class PortalPetPage {
     return [m.form, m.quantity].filter(Boolean).join(', ');
   }
 
+  /**
+   * How a medication is given: «1 δισκίο, ανά 12 ώρες, από το στόμα». The same
+   * sentence the prescribed medicine's `how()` builds, less the course — a
+   * medication's own end is a column of its own.
+   */
+  protected given(m: PortalMedication): string {
+    const route = m.route ? this.i18n.t(ROUTE[m.route] ?? m.route) : null;
+
+    return [m.dose, m.frequency, route].filter(Boolean).join(', ');
+  }
   /** And how to give it: «1 δισκίο, ανά 12 ώρες, από το στόμα, για 7 ημέρες». */
   protected how(m: PortalMedicine): string {
     const route = m.route ? this.i18n.t(ROUTE[m.route] ?? m.route) : null;

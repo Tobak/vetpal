@@ -1281,4 +1281,6 @@ export const LANG_EL: Record<string, string> = {
   "No animals in hospital this week.": "Κανένα ζώο σε νοσηλεία αυτή την εβδομάδα.",
   "No animals in hospital on this day.": "Κανένα ζώο σε νοσηλεία αυτή την ημέρα.",
   "Each bar is one stay: from the day the animal came in to the day it left, or to today while it is still in.": "Κάθε μπάρα είναι μία νοσηλεία: από την ημέρα εισαγωγής ως την ημέρα εξόδου, ή ως σήμερα όσο το ζώο είναι ακόμη μέσα.",
+  // On a pet's portal page: the column over its dose, how often and how.
+  "How it is given": "Πώς δίνεται",
 };

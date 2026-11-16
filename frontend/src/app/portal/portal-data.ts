@@ -104,6 +104,23 @@ export interface PortalMedicine {
 }
 
 /**
+ * What the animal is taking at home **right now** — the one thing on its
+ * page the owner is not reading about but doing. The clinic's own notes on
+ * it, and the visit it came off, are not in the payload.
+ */
+export interface PortalMedication {
+  clinic_id: number;
+  id: string;
+  patient_id: string;
+  drug: string;
+  dose: string | null;
+  frequency: string | null;
+  route: string | null;
+  start_date: string;
+  end_date: string | null;
+}
+
+/**
  * An appointment the owner has **asked** their clinic for — the one thing in
  * the portal they wrote themselves.
  *
@@ -175,6 +192,8 @@ export interface PortalPetPayload {
   appointments: PortalAppointment[];
   past_appointments: PortalAppointment[];
   reminders: PortalReminder[];
+  /** What it is taking at home today. */
+  medications: PortalMedication[];
   visits: PortalVisit[];
   prescriptions: PortalPrescription[];
   files: PortalFile[];

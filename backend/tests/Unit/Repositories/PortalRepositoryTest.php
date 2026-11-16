@@ -201,4 +201,34 @@ class PortalRepositoryTest extends TestCase
             'prescriptions' => fn () => $this->portal->prescriptions($who, null, 50),
         ];
     }
+
+    /**
+     * What a pet is taking now: both halves of the day's test are **bindings**
+     * — today is the app's day and not the database's — and the row is still
+     * narrowed to the (clinic, owner) pairs like every other portal read.
+     */
+    public function test_the_current_medications_are_asked_for_by_the_day_as_a_binding(): void
+    {
+        $queries = $this->captureQueries(fn () => $this->portal->currentMedications($this->who(), 'P001', '2026-11-16', 50));
+
+        $sql = $this->sqlOf($queries);
+        $this->assertStringContainsString('`m`.`start_date` <= ?', $sql);
+        $this->assertStringContainsString('(`m`.`end_date` is null or `m`.`end_date` >= ?)', $sql);
+        $this->assertStringNotContainsString('curdate', strtolower($sql));
+        // The pairs, the pet, and the day twice: nothing of it is written into the SQL.
+        $bindings = $this->bindingsOf($queries);
+        $this->assertSame(['2026-11-16', '2026-11-16'], array_slice($bindings, -2));
+        $this->assertContains('P001', $bindings);
+    }
+
+    /** A medication's notes are the clinic's own, and the visit behind it is its bookkeeping. */
+    public function test_a_medications_notes_and_its_visit_are_not_read(): void
+    {
+        $sql = $this->sqlOf($this->captureQueries(fn () => $this->portal->currentMedications($this->who(), null, '2026-11-16', 50)));
+
+        $this->assertStringContainsString('`m`.`drug`', $sql);
+        $this->assertStringContainsString('`m`.`frequency`', $sql);
+        $this->assertStringNotContainsString('`m`.`notes`', $sql);
+        $this->assertStringNotContainsString('`m`.`record_id`', $sql);
+    }
 }
