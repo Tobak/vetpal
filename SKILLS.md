@@ -1,7 +1,7 @@
 # VetPal — coding skills and conventions
 
 How this project is built and the rules it follows, gathered from the whole
-development history in this folder (219 requests: from a small PHP CRUD app to
+development history in this folder (220 requests: from a small PHP CRUD app to
 the current Laravel 12 + Angular 20 app). Use it as the checklist for any new
 change. Request numbers in brackets (e.g. [52]) refer to the history, which is
 `skills/history.md`.
@@ -20,7 +20,7 @@ your change touches, before you make it, exactly as this file is read.
 | `skills/backend.md` | **§2 Backend skills**: the Registry, repositories, services, prepared statements, and the rules of every feature on the server — notifications and telling an owner, the plans, periods, orders and billing, the owners' portal, a clinic's people, the books, prescriptions, hospitalization, imports, attachments and DICOM, stock, merging, the password policy | any change under `backend/` |
 | `skills/frontend.md` | **§3 Frontend skills**: Angular 20 standalone components and signals, the metadata-driven list/card pages, i18n and the three dictionaries, the loading rules, the flash bar, scroll memory, folding card sections, the portal's own area, the navbar's measuring, dark mode, CSP, fonts and the build | any change under `frontend/` |
 | `skills/ui.md` | **§4 UI/UX rules learned from feedback**: what a list column is for, the dialogs, the calendar's rules, the badges and pills, the sort arrows, the striping and the grid, and that wording must match behaviour | any change a clinic sees |
-| `skills/history.md` | **§9 Project history**: all 219 requests in order — what every `[NN]` in these files points at | a `[NN]` matters, or you need why something is the way it is |
+| `skills/history.md` | **§9 Project history**: all 220 requests in order — what every `[NN]` in these files points at | a `[NN]` matters, or you need why something is the way it is |
 
 The sections keep the numbers they have always had, so a cross-reference
 written anywhere — "(section 6)", "§2", "§CSP and static files" — still means

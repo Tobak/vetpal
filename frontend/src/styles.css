@@ -472,8 +472,27 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 .alert-dismissible { padding-right: 2.9rem; }
 .alert-dismissible .btn-close { position: absolute; top: .5rem; right: .5rem; padding: .55rem; }
 /* Confirmation dialog (shared/confirm-dialog.ts): a card over a dimmed page. */
-.dialog-backdrop { position: fixed; inset: 0; z-index: 1080; display: flex; align-items: center; justify-content: center; padding: 1rem; background: var(--veil); }
-.dialog { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .25rem 1rem; width: min(30rem, 100%); padding: 1.4rem 1.5rem 1.2rem; border-radius: var(--r-xl); background: var(--card); color: var(--fg); box-shadow: var(--shadow-3); }
+/* The backdrop's padding is what keeps a dialog off the edges of the screen,
+   so in the installed app it is also what keeps it out of the notch and off
+   the home indicator [220] — the insets are zero everywhere else, so the one
+   rule serves a browser tab too. */
+.dialog-backdrop { position: fixed; inset: 0; z-index: 1080; display: flex; align-items: center; justify-content: center; background: var(--veil);
+  padding: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left)); }
+/* `max-height: 100%` is read against the backdrop's content box — which is the
+   screen less that padding — so a dialog taller than the phone it is read on
+   scrolls **inside itself** instead of growing past both ends of a fixed,
+   centred backdrop that cannot be scrolled to reach them [220]. The portal's
+   «Ζητήστε ραντεβού», with two dates, seven radio buttons and a reason, is
+   taller than a phone the moment the keyboard is up. */
+.dialog { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .25rem 1rem; width: min(30rem, 100%); max-height: 100%; overflow-y: auto; padding: 1.4rem 1.5rem 1.2rem; border-radius: var(--r-xl); background: var(--card); color: var(--fg); box-shadow: var(--shadow-3); }
+/* A phone gives the card every pixel it can [220]: 1rem of padding instead of
+   1.5, and **one column** — the round mark goes above the title instead of
+   beside it, which hands the words the 2.6rem of mark and the 1rem of gap as
+   well. On a 320px screen that is a quarter of the text's width, and a
+   question set in a 195px column is read three words at a time. */
+@media (max-width: 575.98px) {
+  .dialog { grid-template-columns: minmax(0, 1fr); padding: 1.1rem 1rem 1rem; }
+}
 .dialog-icon { display: flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
 .dialog-icon.danger { background: var(--danger-soft); color: var(--danger); }
 .dialog-text h2 { margin: .45rem 0 .35rem; }
@@ -488,7 +507,10 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 .dialog-choices .form-check-input { flex: none; float: none; margin: 0; width: 1.3rem; height: 1.3rem; border: 2px solid var(--muted); cursor: pointer; }
 .dialog-choices .form-check-input:checked { border-color: var(--accent); background-color: var(--accent); }
 .dialog-choices .form-check-label { margin-left: .55rem; cursor: pointer; }
-.dialog-actions { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: .5rem; margin-top: .9rem; }
+/* It wraps, because three answers in Greek («Ακύρωση», «Να μην ειδοποιηθεί»,
+   «Διαγραφή») are wider than a phone [220], and a button whose words are
+   split over three lines reads worse than one on a row of its own. */
+.dialog-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem; margin-top: .9rem; }
 /* Booking from a calendar slot (shared/quick-appointment.ts): the dialog's own
    card, without the round mark a confirmation carries — this one asks for
    something rather than about something, so the boxes start at the left edge. */
@@ -1511,6 +1533,26 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
 .portal-ask { margin: 1.5rem 0 0; }
 .portal-ask .btn { width: 100%; }
 @media (min-width: 576px) { .portal-ask .btn { width: auto; } }
+/* The dialog that button opens (portal/portal-request.ts) — the owner's half
+   of `shared/quick-appointment.ts`, and the same card as it: one column, since
+   it asks for something rather than about something and there is no round mark
+   to leave room for [220]. It wore `.portal-ask` itself until then, which is
+   the **button's** class above: it took the two-column grid every confirmation
+   dialog has, drew the whole form in the first of the two and left the second
+   empty — a form in half a card on the screen where that costs most — and it
+   took the 1.5rem top margin meant for a paragraph with it. */
+.portal-ask-dialog { grid-template-columns: minmax(0, 1fr); width: min(28rem, 100%); margin: 0; }
+/* The fields themselves had no rule at all: `.quick-fields` is the clinic's,
+   and this one's class was never written down, so the boxes stood on Bootstrap's
+   own margins. The same rhythm as the clinic's dialog, which is what [198] asks
+   of the pair — an owner's dialog and a vet's are the same object. */
+.ask-fields { display: flex; flex-direction: column; gap: .6rem; }
+/* A group of radio buttons is a <fieldset> and its label a <legend>, which
+   Bootstrap draws at `calc(1.275rem + .3vw)` and floats — so «Ώρα της ημέρας»
+   and «Πόσο σύντομα» stood a third larger than «Ζώο» and «Αιτία» above them,
+   as though they were headings and not the same kind of thing [220]. The class
+   on them says what they are; this makes them look it. */
+.ask-fields legend.form-label { float: none; width: auto; margin-bottom: .25rem; font-size: inherit; }
 .portal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .6rem 1rem; background: var(--card); border-bottom: 1px solid var(--line); }
 .portal-brand { display: inline-flex; align-items: center; gap: .4rem; font-size: 1.1rem; font-weight: 700; color: var(--fg); }
 .portal-nav { display: flex; flex-wrap: wrap; gap: .25rem; margin-right: auto; }

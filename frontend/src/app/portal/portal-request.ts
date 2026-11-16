@@ -30,7 +30,7 @@ import { PortalPet, PortalRequest } from './portal-data';
   selector: 'app-portal-request',
   template: `
     <div class="dialog-backdrop" (click)="close()">
-      <div #box class="dialog portal-ask" role="dialog" aria-modal="true" aria-labelledby="ask-title"
+      <div #box class="dialog portal-ask-dialog" role="dialog" aria-modal="true" aria-labelledby="ask-title"
            (click)="$event.stopPropagation()" (keydown.tab)="trap($event)" (keydown.shift.tab)="trap($event)">
         <div class="dialog-text">
           <h2 class="h5" id="ask-title">{{ i18n.t('Request an appointment') }}</h2>
