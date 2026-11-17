@@ -61,6 +61,13 @@ use LogicException;
  * for it has to be the reader's own language and not the one the row happened to be
  * written in. The stored column stays what a search and a sort work on, and what a
  * record whose own links have since been tidied up is left saying),
+ * occupant (['by' => a class with occupants(array $ids): array, 'label' => the column's
+ * title]: what is in each of these records **now**, [id => the names of what is in it],
+ * asked on every read of the **list** and drawn in a column of its own beside the name.
+ * The cages' is the ward's own service: «is it free?» is the question that list is read
+ * with, and nothing stored on a cage can answer it — a cage is not changed by an animal
+ * being put in it. The class stays on the server, as a describer's does; the browser is
+ * handed the label alone),
  * order ([column, direction]: how a list is sorted when the URL asks for nothing.
  * A list draws no code column, so what it is ordered by has to be something the
  * reader can see — owners and materials by name, visits and money newest first.
@@ -342,7 +349,11 @@ final class Registry
                 'email' => ['type' => 'email', 'show' => 'lg'],
                 'phone' => ['type' => 'phone', 'show' => 'lg'],
                 'license_number' => ['type' => 'text', 'list' => false],
-                'status' => ['type' => 'enum', 'options' => ['active' => 'Active', 'inactive' => 'Inactive'], 'required' => true, 'show' => 'md'],
+                // A vet added to the list is one who works here [252]: the box opens on it
+                // rather than on nothing, which is also what a form with no «—» in a
+                // required list has to have.
+                'status' => ['type' => 'enum', 'options' => ['active' => 'Active', 'inactive' => 'Inactive'],
+                    'required' => true, 'default' => 'active', 'show' => 'md'],
             ],
         ],
         // The clinic's consultation rooms: every appointment is booked into one,
@@ -376,9 +387,13 @@ final class Registry
             'pk' => 'cage_id', 'prefix' => 'D', 'display' => 'name', 'lookup' => true,
             'order' => ['name', 'asc'],
             // «Is it free?» is what a cage list is read with, and a count of every
-            // stay it has ever held answers another question (section 4). What is
-            // in it **now** is the dashboard's board and the stay's own warning.
+            // stay it has ever held answers another question (section 4), so there
+            // are still no «Related» links here. What is in it **now** is the
+            // answer, and the list says it in a column of its own: the open stays
+            // naming the cage, by the animal's name, read for the page in one query
+            // and stored nowhere.
             'related' => false,
+            'occupant' => ['by' => HospitalizationService::class, 'label' => 'In it now'],
             'fields' => [
                 'cage_id' => ['type' => 'text', 'required' => true],
                 'name' => ['type' => 'text', 'required' => true],
@@ -405,8 +420,11 @@ final class Registry
             // and an appointment is never «the one of Λούνα» (a pet has many).
             'option_names' => 'patient_id',
             'order' => ['start_time', 'desc'],
-            // Past, completed, cancelled and no-show appointments are the clinic's record: kept.
-            'deletable' => ['status' => 'scheduled', 'future' => 'start_time', 'message' => 'Only scheduled appointments that haven\'t started yet can be deleted.'],
+            // Completed, cancelled and no-show appointments are the clinic's record:
+            // kept. A **scheduled** one goes whenever it was [249] — the hour having
+            // passed does not make a booking that never happened worth keeping, and
+            // a day's leftovers are tidied up the morning after, not before.
+            'deletable' => ['status' => 'scheduled', 'message' => 'Only scheduled appointments can be deleted.'],
             // The owner can be told about one — and told that it is off when it is
             // cancelled or deleted (App\Services\NotifyService). Moved to another time
             // or another patient, it is not the thing they were told about any more.
@@ -433,7 +451,11 @@ final class Registry
                 // appointment ends at is read on the calendar or on its card.
                 'end_time' => ['type' => 'datetime', 'list' => false, 'hours' => [8, 20], 'step' => 15, 'after' => 'start_time'],
                 // Before it starts an appointment can't be completed or a no-show.
-                'status' => ['type' => 'enum', 'options' => ['scheduled' => 'Scheduled', 'completed' => 'Completed', 'cancelled' => 'Cancelled', 'no_show' => 'No-show'], 'required' => true,
+                // An appointment being made is an appointment scheduled [252]: the
+                // one word a new one can start at, and now its own default, so the
+                // box opens on it and a save with no status at all means the same.
+                'status' => ['type' => 'enum', 'options' => ['scheduled' => 'Scheduled', 'completed' => 'Completed', 'cancelled' => 'Cancelled', 'no_show' => 'No-show'],
+                    'required' => true, 'default' => 'scheduled',
                     'future' => ['when' => 'start_time', 'options' => ['scheduled', 'cancelled']]],
                 'reason' => ['type' => 'text', 'show' => 'lg'],
                 // The vet seeing the animal. Optional, and a deleted vet only

@@ -195,4 +195,86 @@ class CalendarControllerTest extends TestCase
     {
         $this->getJson('/api/calendar/ward?week=2026-10-22')->assertUnauthorized();
     }
+
+    /**
+     * The ward's own drag [248][249]: PATCH /calendar/stays/{id} with one end
+     * of a stay that is still on. The hour the clinic typed rides along with
+     * the day, which is the whole of why the browser sends a stamp and not a
+     * date.
+     */
+    public function test_dragging_a_stay_sets_the_day_it_came_in(): void
+    {
+        $records = app(RecordService::class);
+        $patient = $this->makePatient();
+        $id = $records->create('hospitalizations', ['patient_id' => $patient->patient_id,
+            'admitted_at' => '2026-10-20 03:15', 'reason' => 'Παρακολούθηση', 'status' => 'in'])['id'];
+
+        $this->api()->patchJson("/api/calendar/stays/$id", ['admitted_at' => '2026-10-22 03:15'])->assertOk()
+            ->assertJsonPath('data.admitted_at', '2026-10-22 03:15:00')
+            ->assertJsonPath('data.status', 'in');
+        $this->api()->patchJson('/api/calendar/stays/Y999', ['admitted_at' => '2026-10-22 03:15'])->assertNotFound();
+        $this->api()->patchJson("/api/calendar/stays/$id", ['admitted_at' => 'the day before'])->assertStatus(422);
+    }
+
+    /**
+     * The other end writes the day the animal is **expected** out [249] — a
+     * plan, and a plain date with no hour — and only while the stay is on:
+     * once the animal has gone home both of its days are facts of record, and
+     * the grid will not touch them.
+     */
+    public function test_the_other_end_sets_the_day_it_is_expected_out(): void
+    {
+        $records = app(RecordService::class);
+        $patient = $this->makePatient();
+        $id = $records->create('hospitalizations', ['patient_id' => $patient->patient_id,
+            'admitted_at' => '2026-10-19 09:00', 'reason' => 'Παρακολούθηση', 'status' => 'in'])['id'];
+
+        $this->api()->patchJson("/api/calendar/stays/$id", ['expected_discharge' => '2026-10-23'])->assertOk()
+            ->assertJsonPath('data.expected_discharge', '2026-10-23')
+            ->assertJsonPath('data.discharged_at', null)
+            ->assertJsonPath('data.status', 'in');
+        // And it is what was **written**, not only what was answered: the whole
+        // stored row goes back with the save, so the status, the reason and the
+        // hour it came in are still the clinic's own words afterwards.
+        $after = $records->show('hospitalizations', $id)['data'];
+        $this->assertSame(['in', '2026-10-23', '2026-10-19 09:00:00', 'Παρακολούθηση'],
+            [$after['status'], $after['expected_discharge'], $after['admitted_at'], $after['reason']]);
+        // A day before the day it came in is the table's own refusal.
+        $this->api()->patchJson("/api/calendar/stays/$id", ['expected_discharge' => '2026-10-18'])->assertStatus(422);
+        $this->api()->patchJson("/api/calendar/stays/$id", ['expected_discharge' => 'friday'])->assertStatus(422);
+
+        // Sent home: neither end moves any more.
+        $records->update('hospitalizations', $id, ['status' => 'discharged', 'discharged_at' => '2026-10-21 11:00']
+            + $records->show('hospitalizations', $id)['data']);
+        $this->api()->patchJson("/api/calendar/stays/$id", ['expected_discharge' => '2026-10-24'])->assertStatus(409);
+        $this->api()->patchJson("/api/calendar/stays/$id", ['admitted_at' => '2026-10-20 09:00'])->assertStatus(409);
+    }
+
+    /**
+     * A stay dragged onto days where its cage already has somebody in it is
+     * **saved** and said, exactly as an appointment dropped into a taken room
+     * is: two kittens in one cage is a real thing.
+     */
+    public function test_a_stay_dragged_into_a_full_cage_is_saved_and_said(): void
+    {
+        $records = app(RecordService::class);
+        $cage = $records->create('cages', ['name' => 'Κλουβί 1', 'kind' => 'cage'])['id'];
+        $first = $this->makePatient();
+        $second = $this->create('patients', ['owner_id' => $first->owner_id, 'name' => 'Μίλο',
+            'species_id' => $this->speciesId('Dog')]);
+        $records->create('hospitalizations', ['patient_id' => $first->patient_id, 'cage_id' => $cage,
+            'admitted_at' => '2026-10-19 09:00', 'reason' => 'Παρακολούθηση', 'status' => 'in']);
+        $other = $records->create('hospitalizations', ['patient_id' => $second->patient_id, 'cage_id' => $cage,
+            'admitted_at' => '2026-10-20 09:00', 'reason' => 'Παρακολούθηση', 'status' => 'in'])['id'];
+
+        $r = $this->api()->patchJson("/api/calendar/stays/$other", ['admitted_at' => '2026-10-21 09:00']);
+
+        $r->assertOk()->assertJsonPath('data.admitted_at', '2026-10-21 09:00:00');
+        $this->assertStringContainsString('Κλουβί 1', (string) $r->json('warnings.0'));
+    }
+
+    public function test_dragging_a_stay_needs_a_login(): void
+    {
+        $this->patchJson('/api/calendar/stays/Y001', ['admitted_at' => '2026-10-22 09:00'])->assertUnauthorized();
+    }
 }

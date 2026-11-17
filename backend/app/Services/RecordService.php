@@ -131,13 +131,34 @@ class RecordService
             $this->sortOrder($table, $opt['sort'], $opt['dir']), $offset, min(100, max(1, $limit)), $opt['period'] ?? null);
 
         $rows = $this->describeRows($table, $page['rows']);
+        $ids = array_column($rows, Registry::get($table)['pk']);
 
         return [
             'data' => $rows,
             'total' => $page['total'],
             'labels' => $this->labelsFor($table, $rows),
-            'counts' => $this->childCounts($table, array_column($rows, Registry::get($table)['pk'])),
+            'counts' => $this->childCounts($table, $ids),
+            'occupants' => $this->occupants($table, $ids),
         ];
+    }
+
+    /**
+     * What is in each of these records **now** (the Registry's 'occupant'):
+     * [id => the names of what is in it] — the animals in a cage. Worked out
+     * on every read like a describer's word and stored nowhere, since nothing
+     * on the record itself can say it.
+     *
+     * A table without an 'occupant', which is every table but the cages, asks
+     * nothing: no class, no query, an empty answer.
+     *
+     * @param  string[]  $ids
+     * @return array<string, string[]>
+     */
+    public function occupants(string $table, array $ids): array
+    {
+        $by = Registry::get($table)['occupant']['by'] ?? null;
+
+        return $by && $ids ? app($by)->occupants($ids) : [];
     }
 
     /**
@@ -650,13 +671,17 @@ class RecordService
     }
 
     /**
-     * A 'deletable' rule: the row has the given status and its 'future' time
-     * (stored as local "Y-m-d H:i:s") is still ahead.
+     * A 'deletable' rule: the row has the given status — and, where the rule
+     * names a 'future' field, its time (stored as local "Y-m-d H:i:s") is
+     * still ahead. The time half is **optional** [249]: an appointment is
+     * deletable while it is merely scheduled, whenever it was, since an hour
+     * that has gone by does not turn a booking nobody kept into a record of
+     * anything. A rule that does want it only has to name the field.
      */
     public static function isDeletable(array $rule, array $row): bool
     {
         return ($row['status'] ?? null) === $rule['status']
-            && (string) ($row[$rule['future']] ?? '') > now()->format('Y-m-d H:i:s');
+            && (! isset($rule['future']) || (string) ($row[$rule['future']] ?? '') > now()->format('Y-m-d H:i:s'));
     }
 
     /** Normalised data, or RecordException 422 with every problem found. */

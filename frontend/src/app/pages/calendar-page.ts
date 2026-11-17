@@ -96,9 +96,19 @@ interface WardRow extends Stay {
   /** 0-based index of the first day drawn that it covers. */
   start: number;
   span: number;
-  /** It was already in before the first day drawn, or is still in after the last. */
+  /** It was already in before the first day drawn, or runs on past the last. */
   before: boolean;
   after: boolean;
+  /**
+   * How much of the bar is the stay so far, as a percentage of its width
+   * [249]: 100 for every bar that is all **past**, and less where an animal is
+   * still in and the days to the one it is expected out are drawn beyond
+   * today. What is after that mark is a plan and is drawn as one.
+   */
+  known: number;
+  /** Whether each end can be taken hold of: in hospital, and that end drawn in this week. */
+  canIn: boolean;
+  canOut: boolean;
   href: string;
   tooltip: string;
 }
@@ -263,45 +273,93 @@ export class CalendarPage {
    * The stays as bars across the days drawn.
    *
    * A stay is a **span** and not an hour, so what is worked out here is which
-   * of the drawn days it covers. Two rules keep the bar honest. It is drawn to
-   * the day the animal **left**, and where it has not left, to **today** and no
-   * further — a week still to come knows nothing about who will be in it, and
-   * a bar run out to Sunday would be saying it does. And a stay with nothing
-   * left to draw in these days — open, in a week that has not happened yet —
-   * is left out altogether rather than drawn as a sliver.
+   * of the drawn days it covers. The bar ends where the stay does: on the day
+   * the animal **left**, and while it is still in, on the day it is expected
+   * out [249] — never short of today, because everything up to today has
+   * happened, and never past the days drawn. A stay with nothing left to draw
+   * in these days is left out altogether rather than drawn as a sliver.
+   *
+   * The two halves of an open bar are not the same kind of thing and are not
+   * drawn alike: up to today is the stay **so far**, and the days after it are
+   * what the clinic expects, which is a plan and is drawn as one (`known`, the
+   * percentage where the one becomes the other). A bar with no expected day
+   * ends at today and says «…» as it always did.
    *
    * `before` and `after` are what the bar says about the rest of it: an animal
-   * that came in last week, and one that is still in.
+   * that came in before this week, and one whose stay runs on past it — which
+   * is also what says an end cannot be taken hold of, there being nothing of
+   * it on screen to take (`canIn`, `canOut`).
+   *
+   * The bar being **dragged** is drawn from the same arithmetic: the drag
+   * patches the stay's own date (`stayDrag`) and everything below works it out
+   * again, so what is under the hand can never read differently from what is
+   * saved a moment later.
    */
   protected wardRows = computed(() => {
     const first = this.from();
     const days = this.days();
     const last = ymd(addDays(parseYmd(first), days - 1));
+    const hidden = this.hiddenStatuses();
     const rows: WardRow[] = [];
-    for (const s of this.stays()) {
+    for (const s of this.staysDrawn()) {
+      if (hidden.has(s.status)) continue;
+      const open = s.discharged_at === null;
       const came = s.admitted_at.slice(0, 10);
       const left = s.discharged_at?.slice(0, 10) ?? null;
-      // Still in: up to today, and up to the last day drawn where today is past it.
-      const until = left ?? (this.today < last ? this.today : last);
+      // Where the bar means to end: the day it left, or — still in — the day it
+      // is expected out, and with neither it is open-ended.
+      const meant = left ?? (open ? s.expected_discharge : null);
+      // And where it is drawn to: never short of today while the animal is in,
+      // never past the days drawn.
+      const reaches = open && (meant === null || meant < this.today) ? this.today : meant ?? this.today;
+      const until = reaches < last ? reaches : last;
       if (until < first || came > last) continue;
       const start = Math.max(0, daysApart(first, came));
       const end = Math.min(days - 1, daysApart(first, until));
       if (end < start) continue;
+      const span = end - start + 1;
+      // The share of the bar that has happened: all of it unless an expected
+      // day is drawn beyond today.
+      const doneTo = Math.min(end, daysApart(first, this.today));
       rows.push({
         ...s,
         start,
-        span: end - start + 1,
+        span,
         before: came < first,
-        after: left === null || left > last,
+        after: meant === null || meant > last,
+        known: open && doneTo < end ? Math.max(0, ((doneTo - start + 1) / span) * 100) : 100,
+        canIn: open && came >= first,
+        canOut: open && (meant === null || meant <= last),
         href: this.router.serializeUrl(this.router.createUrlTree(['/records/hospitalizations', s.id],
           { queryParams: this.returnParams() })).slice(1),
         tooltip: [s.patient, s.reason, s.cage, s.vet].filter(Boolean).join(' · ')
-          + ` (${s.admitted_at}${s.discharged_at ? ' – ' + s.discharged_at : ' …'})`,
+          + ` (${s.admitted_at}${s.discharged_at ? ' – ' + s.discharged_at
+            : s.expected_discharge ? ' … ' + this.i18n.t('Expected out') + ' ' + s.expected_discharge : ' …'})`,
       });
     }
 
     return rows;
   });
+
+  /**
+   * The week's stays as they are being drawn **now**: the ones the server
+   * sent, with the end being dragged where the hand has it [249]. A stay
+   * dragged into a week it does not reach is not among them at all — it is
+   * added, from the row the drag is holding — which is what lets an expected
+   * day be pulled into next week and seen landing there.
+   */
+  private staysDrawn = computed<Stay[]>(() => {
+    const g = this.stayDrag();
+    const held = this.stayHeld();
+    const list = this.stays();
+    if (!g || !held || held.id !== g.id) return list;
+    const patched: Stay = g.end === 'in'
+      ? { ...held, admitted_at: `${g.day} ${held.admitted_at.slice(11)}` }
+      : { ...held, expected_discharge: g.day };
+
+    return list.some(s => s.id === g.id) ? list.map(s => (s.id === g.id ? patched : s)) : [...list, patched];
+  });
+
   protected noStays = computed(() => this.tab() === 'ward' && this.wardReady() && !this.wardRows().length);
   private loading = inject(Loading);
 
@@ -348,11 +406,13 @@ export class CalendarPage {
     const total = (last - first) * 60;
     const rooms = this.manyRooms();
     const byDay: Partial<Record<string, Placed[]>> = {};
+    const hidden = this.hiddenStatuses();
     for (const a of this.appointments()) {
+      if (hidden.has(a.status)) continue; // switched off in the legend [249]
       const [start, end] = span(a);
       const time = a.start_time.slice(11, 16);
       (byDay[a.start_time.slice(0, 10)] ??= []).push({
-        ...a, start, end, time, top: 0, height: 0, left: 0, width: 50, short: end - start < 20,
+        ...a, start, end, time, top: 0, height: 0, left: 0, width: 100, short: end - start < 20,
         deletable: this.meta.canDelete('appointments', { ...a }),
         movable: a.status === 'scheduled',
         smsIcon: a.reach_sms || !!a.sms_sent_at,
@@ -375,16 +435,13 @@ export class CalendarPage {
           lanes[lane] = ev.end;
           laneOf.set(ev, lane);
         }
-        // A day column is at least two lanes wide, so a card is drawn in the
-        // left half of it and never across the whole: the hour grid, the lines
-        // and the room's free half stay visible beside what is booked, and an
-        // empty slot is still there to be clicked. Two overlapping
-        // appointments already took half each, so nothing about a cluster
-        // changes — the lone card is simply the first lane of a pair. The one
-        // place it does not hold is a **week** asked for on a phone (`?view=week`
-        // on a screen that would have opened the day): fifty pixels is already
-        // too little for a name, and half of fifty is a letter a line.
-        const wide = Math.max(this.narrow && this.view() === 'week' ? 1 : 2, lanes.length);
+        // A card is as wide as its cluster needs: alone in its hours it takes
+        // the whole day column, and two that overlap take half each as they
+        // always did. A lone card drawn half-width was the grid saying
+        // something untrue about the hour — half of it booked, half of it free
+        // — to keep a slot clickable beside it that was already taken; the
+        // hours above and below it are the ones a clinic actually books into.
+        const wide = lanes.length;
         for (const ev of cluster) {
           ev.top = ((ev.start - first * 60) / total) * 100;
           ev.height = ((ev.end - ev.start) / total) * 100;
@@ -432,7 +489,23 @@ export class CalendarPage {
   });
   /** Where an appointment form returns to: this week, this vet, this room. */
   protected returnParams = computed(() => ({ return: this.calendarUrl(this.monday(), this.vet(), this.room()) }));
-  protected newButtonParams = computed(() => this.newParams(this.monday() >= this.today ? this.monday() : this.today, '09:00'));
+  /**
+   * «+ New», as the tab it is drawn on means it [250]. It wrote the **diary's**
+   * parameters on both tabs until then — `status=scheduled`, a start and an end
+   * time, a room — and a new stay opened with an appointment's status already in
+   * its box, which the save then refused in the clinic's own face: «Κατάσταση: η
+   * τιμή «scheduled» δεν είναι μία από…». A form is pre-filled from where the
+   * reader pressed the button, and on the ward that is a day and nothing else:
+   * a stay's status is «in» by its own default, and the hour an animal came in
+   * is the clinic's to type.
+   */
+  protected newButtonParams = computed(() => {
+    const day = this.monday() >= this.today ? this.monday() : this.today;
+
+    return this.tab() === 'ward'
+      ? { admitted_at: `${day}T09:00`, return: this.calendarUrl(this.monday(), this.vet(), this.room()) }
+      : this.newParams(day, '09:00');
+  });
   /**
    * The same appointments as a list: the days on screen as its period — the
    * week, or the one day — and the vet and the room it is narrowed to, under
@@ -488,8 +561,12 @@ export class CalendarPage {
     });
     pollWhileVisible(() => this.recheckEmail(), SLOW_POLL_MS);
     // A drag holds listeners on the window and may hold a timer: leaving the
-    // page mid-drag (the ‹ › links are still there) must take both away.
-    inject(DestroyRef).onDestroy(() => this.stopDrag());
+    // page mid-drag (the ‹ › links are still there) must take both away. Both
+    // drags, the diary's and the ward's.
+    inject(DestroyRef).onDestroy(() => {
+      this.stopDrag();
+      this.stopStayDrag();
+    });
   }
 
   private async load(monday: string, vet: string, room: string, key: string): Promise<void> {
@@ -670,11 +747,11 @@ export class CalendarPage {
    * the card is there the drag follows the pointer off the grid and the click
    * that ends it lands on the card.
    */
-  private listen(event: PointerEvent): void {
+  private listen(event: PointerEvent, handlers?: { move: (e: PointerEvent) => void; up: () => void; cancel: () => void }): void {
     this.unlisten?.();
-    const move = (e: PointerEvent) => this.dragMove(e);
-    const up = () => this.dragEnd();
-    const cancel = () => this.dragCancel();
+    const move = handlers ? handlers.move : (e: PointerEvent) => this.dragMove(e);
+    const up = handlers ? handlers.up : () => this.dragEnd();
+    const cancel = handlers ? handlers.cancel : () => this.dragCancel();
     addEventListener('pointermove', move, { passive: false });
     addEventListener('pointerup', up);
     addEventListener('pointercancel', cancel);
@@ -771,9 +848,18 @@ export class CalendarPage {
     return room > 1 ? Math.max(-1, Math.min(1, into)) * SCROLL_MAX : 0;
   }
 
-  /** Where a moved appointment may land: still ahead, and done before closing time. */
+  /**
+   * Where a moved appointment may land: anywhere in the clinic's hours, done
+   * before closing time — **the past included** [249]. A card could only be
+   * carried forwards until then, on the reasoning that a booking is a promise;
+   * but half of what is done to a week that has passed is putting it right («he
+   * came at nine, not at eleven»), and that correction had to be made on the
+   * card's own form over a calendar where the card was under the hand all
+   * along. Nothing is sent about an hour that has gone, so a card dropped
+   * behind today writes to nobody.
+   */
   private fits(date: string, start: number, duration: number): boolean {
-    return `${date} ${hhmm(start)}:00` > localNow() && start + duration <= this.clinic().close;
+    return start + duration <= this.clinic().close;
   }
 
   /**
@@ -856,8 +942,8 @@ export class CalendarPage {
    * overflow is hidden while that lasts, so nothing of the week arriving is
    * seen outside the calendar and no scrollbar answers it.
    */
-  private slide(dir: 1 | -1): void {
-    const cal = document.querySelector('.cal');
+  private slide(dir: 1 | -1, selector = '.cal'): void {
+    const cal = document.querySelector(selector);
     if (!cal || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     cal.animate([{ transform: `translateX(${dir * 9}%)`, opacity: 0.15 }, { transform: 'none', opacity: 1 }],
       { duration: SLIDE_MS, easing: 'cubic-bezier(.33,.9,.35,1)' });
@@ -1078,6 +1164,244 @@ export class CalendarPage {
     return answer.ok ? answer.picked : null;
   }
 
+  /* ------------------------------------- the ward's own drag: a stay's ends */
+
+  /**
+   * The end being pulled, as the **day** it now points at [249]. A date and
+   * not a column, because a drag can cross into another week (`stayEdge`) and
+   * a column means a different day there; the bar is drawn from this by
+   * patching the stay itself (`wardRows`), so what is seen under the hand is
+   * the same arithmetic as the saved thing and cannot read differently from it.
+   */
+  protected stayDrag = signal<{ id: string; end: 'in' | 'out'; day: string } | null>(null);
+  /**
+   * The stay taken hold of, kept whole and in a signal of its own: a drag that
+   * steps into a week this stay is not drawn in still has to draw it, and the
+   * row it is drawn from has to be something the week can be computed over.
+   */
+  private stayHeld = signal<Stay | null>(null);
+  private stayPointer: { s: Stay; end: 'in' | 'out'; x: number; started: boolean } | null = null;
+  /** The last place the pointer was seen across the grid, which the week-stepping reads the end from again. */
+  private atX: number | null = null;
+
+  /**
+   * A stay taken by the day it came in, or by the day it is expected out
+   * [248][249] — and only while the animal is **in**.
+   *
+   * A stay that has ended is two facts of record: the day it came in and the
+   * day it went home, both things that happened, and a grid where a hand can
+   * slip is no place to correct them (its card is). A stay still on is the
+   * other thing: the day it came in is a fact, and the day it is expected out
+   * is a **plan** — what the owner was told to expect, no part of what was
+   * done — and a plan is what is worth pulling about, because it changes on
+   * the ward round and not at a desk.
+   *
+   * So the left-hand handle writes the day it came in, keeping the hour the
+   * clinic typed; the right-hand one writes `expected_discharge`, which is a
+   * day and has no hour at all. Neither can send an animal home or bring one
+   * back: the discharge is an hour, a status and usually a summary, and stays
+   * on the card.
+   */
+  protected stayResizeStart(event: PointerEvent, r: WardRow, end: 'in' | 'out'): void {
+    if (event.button !== 0) return;
+    event.preventDefault(); // the bar is a link: no dragging of it, and no text selected
+    event.stopPropagation();
+    this.stayPointer = { s: r, end, x: event.clientX, started: false };
+    this.stayHeld.set(r);
+    this.listen(event, { move: e => this.stayMove(e), up: () => this.stayEnd(), cancel: () => this.stopStayDrag() });
+  }
+
+  private stayMove(event: PointerEvent): void {
+    const p = this.stayPointer;
+    if (!p) return;
+    if (!p.started) {
+      if (Math.abs(event.clientX - p.x) < 3) return; // a click on the handle, not a drag yet
+      p.started = true;
+    }
+    event.preventDefault();
+    this.atX = event.clientX;
+    this.placeStay();
+  }
+
+  /**
+   * Where the end would land, worked out from the last place the pointer was
+   * seen rather than from an event — because it is asked again, with the hand
+   * perfectly still, every time the week is stepped under it.
+   */
+  private placeStay(): void {
+    const p = this.stayPointer;
+    if (!p?.started || this.atX === null) return;
+    this.stayEdge(this.atX);
+    const col = this.columnAt(this.atX);
+    if (col === null) return;
+    const day = ymd(addDays(parseYmd(this.from()), col));
+    const came = p.s.admitted_at.slice(0, 10);
+    const expected = p.s.expected_discharge;
+    // The day in is a day that has **happened** — the animal is in the
+    // building — and it cannot pass the day it is expected out. The day
+    // expected out is the opposite: as far ahead as the clinic likes, and only
+    // ever on or after the day it came in.
+    const limited = p.end === 'in'
+      ? [day, this.today, expected ?? day].reduce((a, b) => (a < b ? a : b))
+      : (day > came ? day : came);
+    this.stayDrag.set({ id: p.s.id, end: p.end, day: limited });
+  }
+
+  /**
+   * An end held at the grid's far right steps the ward on by a week — at its
+   * far left, back one — exactly as a card held at the diary's edge does
+   * [180], with the same waits, the same pulling back of the grid and the same
+   * slide of the week into its place. It is what makes «out on Friday week» a
+   * drag rather than a form: a stay is longer than the seven days of it on
+   * screen.
+   *
+   * The day under the hand is **not** carried across: it is worked out again
+   * from the column the pointer is over in the week now drawn (`placeStay`),
+   * which, the pointer being held at the edge, is that week's first or last
+   * day. So a held end walks a week at a time and lets go on the day it is
+   * over, and a drag that crosses three weeks still writes one date.
+   */
+  private stayEdge(x: number): void {
+    const box = document.querySelector('.cal-scroll')?.getBoundingClientRect();
+    const days = document.querySelectorAll<HTMLElement>('.ward .cal-dayname');
+    const [first, last] = [days[0]?.getBoundingClientRect(), days[days.length - 1]?.getBoundingClientRect()];
+    if (!box || !first || !last) return; // between weeks, with no grid drawn: whatever is counting down keeps counting
+    const dir: 1 | -1 | 0 = x >= Math.min(last.right, box.right - EDGE_PX) ? 1 : x <= first.left ? -1 : 0;
+    if (!dir) {
+      this.leaveEdge();
+      return;
+    }
+    // Pulled back around the point the end is held at, taken while the grid is
+    // still at its own size and kept until it is let out again (`stopStayDrag`),
+    // or the zoom would walk as the pointer does [183].
+    if (!this.zoomed()) {
+      this.zoomFrom.set(`${x - box.left}px ${Math.round(box.height / 2)}px`);
+      this.zoomed.set(true);
+    }
+    if (this.edge?.dir === dir) return; // already counting down that way
+    if (this.edge) clearTimeout(this.edge.timer); // swung to the other edge: a new countdown, still pulled back
+    const step = (): void => {
+      // Not while the next week is still being fetched, as the diary's stepping
+      // waits: a second step over the same wait would cross a week unseen.
+      if (this.wardReady()) {
+        this.go({ week: ymd(addDays(parseYmd(this.from()), this.days() * dir)) }, true);
+        this.slide(dir, '.ward');
+        this.placeStay();
+      }
+      this.edge = { dir, timer: setTimeout(step, EDGE_STEP_MS) };
+    };
+    this.edge = { dir, timer: setTimeout(step, EDGE_WAIT_MS) };
+  }
+
+  /**
+   * Which day column a point is over. The **headings** are measured and not
+   * the cells: a bar covers the cells it spans, so a cell under the hand is
+   * exactly the one that cannot be asked. Past either side, the first or the
+   * last day drawn, so a hand held off the grid is on that week's edge day —
+   * which is also the day the stepping leaves it on.
+   */
+  private columnAt(x: number): number | null {
+    const heads = [...document.querySelectorAll<HTMLElement>('.ward .cal-dayname')].map(h => h.getBoundingClientRect());
+    if (!heads.length) return null;
+    if (x <= heads[0].left) return 0;
+    const i = heads.findIndex(h => x >= h.left && x <= h.right);
+
+    return i >= 0 ? i : heads.length - 1;
+  }
+
+  private stayEnd(): void {
+    const p = this.stayPointer;
+    const g = this.stayDrag();
+    this.stopStayDrag();
+    this.catchUpWard();
+    if (!p?.started) return;
+    this.dragged = true; // the click that ends the drag must not open the stay
+    setTimeout(() => (this.dragged = false));
+    // Nothing was ever aimed at, or what is drawn is not what was taken hold of.
+    if (!g || g.id !== p.s.id) return;
+    const stay = p.s;
+    if (g.end === 'in') {
+      if (g.day === stay.admitted_at.slice(0, 10)) return; // back where it started
+      void this.saveStay(stay, { admitted_at: `${g.day} ${stay.admitted_at.slice(11, 16)}` });
+    } else if (g.day !== stay.expected_discharge) {
+      void this.saveStay(stay, { expected_discharge: g.day });
+    }
+  }
+
+  private stopStayDrag(): void {
+    this.stayPointer = null;
+    this.atX = null;
+    this.stayDrag.set(null);
+    this.stayHeld.set(null);
+    this.leaveEdge();
+    this.zoomed.set(false); // the origin stays with it, or the grid would jump before it opened
+    this.unlisten?.();
+  }
+
+  /**
+   * An end let go of in a week that is still arriving: it was being fetched
+   * behind its own grid and the drag is over, so the week is simply asked for
+   * again — the request already in flight is the one that answers it — and the
+   * rest of the wait is a loading screen like any other navigation's.
+   */
+  private catchUpWard(): void {
+    if (!this.wardReady()) void this.loadWard(this.monday());
+  }
+
+  /**
+   * Open the stay, unless the click ends a drag. The bar is an `href` with
+   * this on it rather than a `routerLink` for exactly that reason — the
+   * diary's cards are the same — and a ctrl, middle or shift click is left to
+   * the browser, which opens it in a tab of its own.
+   */
+  protected openStay(event: MouseEvent, r: WardRow): void {
+    if (this.dragged) {
+      event.preventDefault();
+      return;
+    }
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    this.router.navigateByUrl('/' + r.href);
+  }
+
+  /**
+   * Save the new day. The bar is already there — the week on screen is changed
+   * by hand before the request, as the diary's card is — and goes back where
+   * it was if the server refuses, with what it said in red: the day out before
+   * the day in, or either against the day the owner was told to expect, are
+   * the stay's own rules and are answered by the same words the card would
+   * answer with.
+   *
+   * Every **other** ward week kept for this session may draw the same stay —
+   * it is one bar in each of the weeks it runs through — so they are dropped
+   * and read again when they are next opened, and the one on screen is kept as
+   * it now stands.
+   */
+  private async saveStay(stay: Stay, change: { admitted_at?: string; expected_discharge?: string }): Promise<void> {
+    const before = this.wardLoaded();
+    if (!before) return;
+    const patch = (s: Stay): Stay => (s.id === stay.id ? { ...s, ...change } : s);
+    this.wardLoaded.set({ monday: before.monday, week: { ...before.week, stays: before.week.stays.map(patch) } });
+    try {
+      const res = await this.api.patch<{ message: string; warnings?: string[] }>(
+        `calendar/stays/${encodeURIComponent(stay.id)}`, change);
+      // Moved, and still worth a word: the cage it is in may now hold two
+      // animals on these days, which is said in amber and never a reason to
+      // put the bar back (App\Services\HospitalizationService's warner).
+      const warned = res.warnings ?? [];
+      this.flash.next([res.message, ...warned].join(' '), warned.length ? 'warning' : 'success');
+      for (const monday of [...this.wardCache.keys()]) {
+        if (monday !== before.monday) this.wardCache.delete(monday);
+      }
+      const shown = this.wardLoaded();
+      if (shown?.monday === before.monday) this.wardCache.set(shown.monday, Promise.resolve(shown.week));
+      this.meta.invalidate('hospitalizations');
+    } catch (e) {
+      if (this.wardLoaded()?.monday === before.monday) this.wardLoaded.set(before);
+      this.flash.next(apiErrors(e)[0], 'danger');
+    }
+  }
+
   /**
    * Delete an appointment from its card, after confirming; the week updates in
    * place. The card already knows whether the owner has been told about it and
@@ -1219,9 +1543,76 @@ export class CalendarPage {
   private calendarUrl(week: string, vet: string, room: string): string {
     return this.router.serializeUrl(this.router.createUrlTree(['/calendar'],
       // `view` as the address holds it, so coming back from a form comes back
-      // to the day that was being read and not to its week.
-      { queryParams: { week: week || null, vet: vet || null, room: room || null, view: this.urlView() } }));
+      // to the day that was being read and not to its week — and `tab`, so a
+      // stay opened from the ward comes back to the **ward** [250] and not to
+      // the diary, which is not the page it was opened from.
+      { queryParams: { week: week || null, vet: vet || null, room: room || null, view: this.urlView(),
+        tab: this.tab() === 'ward' ? 'ward' : null } }));
   }
+
+  /* ------------------------------------------------ the legend, and its switches */
+
+  /**
+   * The statuses switched **off**, by code [249]. One set for both tabs: the
+   * two tables' codes are different words (`scheduled`, `in`) and each tab
+   * draws only its own legend, so nothing of the diary can switch anything of
+   * the ward off by accident.
+   *
+   * It is deliberately **not** in the address, where the week, the day, the
+   * vet and the room all are. Those say which records the page is about and
+   * are worth sending to somebody; this says what the reader is looking at
+   * right now, and it is undone by the same click that did it.
+   */
+  private hidden = signal<ReadonlySet<string>>(new Set());
+  protected hiddenStatuses = this.hidden.asReadonly();
+
+  /**
+   * The legend of the tab being read: every status the table has, in the
+   * Registry's own order, with the colour its cards are drawn in, how many of
+   * them this week holds and whether it is switched on.
+   *
+   * It is a legend **and** a filter, which is the whole of why it is worth
+   * drawing: a key that only names colours is read once and then ignored, and
+   * the question a week actually raises — «show me only what is still to
+   * happen», «where did Thursday's no-shows go» — is one click away from the
+   * same row of words. The count is what makes an empty colour honest: a
+   * status with nothing in it this week says 0 rather than quietly looking
+   * switched off.
+   */
+  protected legend = computed(() => {
+    const ward = this.tab() === 'ward';
+    const table = ward ? 'hospitalizations' : 'appointments';
+    const f = this.meta.table(table)?.fields['status'];
+    if (!f) return [];
+    const counted = new Map<string, number>();
+    for (const row of ward ? this.stays() : this.appointments()) counted.set(row.status, (counted.get(row.status) ?? 0) + 1);
+    const off = this.hidden();
+
+    return Object.keys(f.options ?? {}).map(code => ({
+      code,
+      label: this.meta.enumLabel(f, code),
+      count: counted.get(code) ?? 0,
+      on: !off.has(code),
+      // The class the cards themselves carry, so the swatch takes its colour
+      // from the one stylesheet rule that draws them and the two can never
+      // come apart (`.cal-event.status-…`, `.ward-bar.status-…`).
+      kind: ward ? 'ward-bar' : 'cal-event',
+    }));
+  });
+
+  /** One status switched off, or back on. */
+  protected toggleStatus(code: string): void {
+    const off = new Set(this.hidden());
+    if (!off.delete(code)) off.add(code);
+    this.hidden.set(off);
+  }
+
+  /** Everything back on: drawn only while something is off, so it is never a dead button. */
+  protected showAll(): void {
+    this.hidden.set(new Set());
+  }
+
+  protected anyHidden = computed(() => this.hidden().size > 0);
 
   private statusLabel(code: string): string {
     const f = this.meta.table('appointments')?.fields['status'];
@@ -1240,12 +1631,6 @@ function span(a: Appointment): [number, number] {
     ? Math.max(minutes(a.end_time), start + 15)
     : Math.min(start + DEFAULT_DURATION, 24 * 60);
   return [start, end];
-}
-
-/** Now as local "Y-m-d H:i:s", comparable with the appointments' times. */
-function localNow(): string {
-  const d = new Date();
-  return `${ymd(d)} ${hhmm(d.getHours() * 60 + d.getMinutes())}:${String(d.getSeconds()).padStart(2, '0')}`;
 }
 
 function minutes(dt: string): number {

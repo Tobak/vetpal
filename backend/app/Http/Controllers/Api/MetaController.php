@@ -20,9 +20,14 @@ class MetaController extends Controller
             // column is **said by the server in the reader's language** and so
             // has to be read again when the language changes — everything else
             // a list draws is translated in the browser and follows by itself.
-            $tables[$name] = array_diff_key($m, ['validator' => true, 'warner' => true, 'describer' => true])
+            //
+            // The 'occupant' is a class name **and** a label: the class stays
+            // here and the title of the column goes over, in English like every
+            // other string of the metadata, for the browser to translate.
+            $tables[$name] = array_diff_key($m, ['validator' => true, 'warner' => true, 'describer' => true, 'occupant' => true])
                 + ['children' => Registry::children($name)]
-                + (isset($m['describer']) ? ['described' => true] : []);
+                + (isset($m['describer']) ? ['described' => true] : [])
+                + (isset($m['occupant']) ? ['occupant' => ['label' => $m['occupant']['label']]] : []);
         }
 
         return response()->json(['tables' => $tables, 'pageSize' => RecordService::PAGE_SIZE]);

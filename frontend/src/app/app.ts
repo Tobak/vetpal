@@ -5,6 +5,7 @@ import { Auth, goToLogin } from './core/auth';
 import { Flash, safeReturn } from './core/flash';
 import { I18n, Lang } from './core/i18n';
 import { Installable } from './core/installable';
+import { ARROWS, owned, railRing, step, typing } from './core/key-nav';
 import { Loading } from './core/loading';
 import { Meta } from './core/meta';
 import { NavBack } from './core/nav-back';
@@ -38,7 +39,7 @@ interface NavGroup {
   /** The Registry tables under this heading, each a link to its list. */
   tables: () => string[];
   /** And the pages that are not a table's list: the register, the two reports, the guide. */
-  pages: { link: string; label: string; carryUrl?: boolean }[];
+  pages: { link: string; label: string; icon: IconName; carryUrl?: boolean }[];
   /** Whether what is open belongs to this group: the heading then reads as current. */
   here: () => boolean;
 }
@@ -188,13 +189,13 @@ export class App {
     { key: 'clinic', label: 'Clinic', icon: 'cross', pages: [],
       tables: () => this.meta.names('clinic'), here: this.onClinicPage },
     { key: 'stock', label: 'Materials', icon: 'box',
-      pages: [{ link: '/stock/register', label: 'Controlled drugs register' }],
+      pages: [{ link: '/stock/register', label: 'Controlled drugs register', icon: 'file' }],
       tables: () => this.meta.names('stock'), here: this.onStockPage },
     { key: 'books', label: 'Income and expenses', icon: 'card',
       // The entries open newest first, which each table now carries itself (Registry 'order').
       pages: [
-        { link: '/accounting/report', label: 'Income and expenses report' },
-        { link: '/accounting/debtors', label: 'Debtors' },
+        { link: '/accounting/report', label: 'Income and expenses report', icon: 'file' },
+        { link: '/accounting/debtors', label: 'Debtors', icon: 'users' },
       ],
       tables: () => this.meta.names('accounting'), here: this.onBooksPage },
     // The three that are about working the app rather than about the clinic's
@@ -204,9 +205,9 @@ export class App {
     // it was opened from, sent with the message.
     { key: 'more', label: 'More', icon: 'book', tables: () => [],
       pages: [
-        { link: '/import', label: 'Import' },
-        { link: '/how-to', label: 'How to' },
-        { link: '/support', label: 'Help & feedback', carryUrl: true },
+        { link: '/import', label: 'Import', icon: 'upload' },
+        { link: '/how-to', label: 'How to', icon: 'book' },
+        { link: '/support', label: 'Help & feedback', icon: 'email', carryUrl: true },
       ],
       here: this.onMorePage },
   ];
@@ -297,6 +298,89 @@ export class App {
   @HostListener('document:keydown.escape')
   protected closeDrawer(): void {
     this.menuOpen.set(false);
+  }
+
+  /**
+   * **Backspace goes back** [252], the way it did in every browser until they
+   * took it away — and the way a clinic's hand still expects, a card being
+   * something you back out of. It is the same way out as the bar's arrow, so
+   * it lands where the arrow lands: the page before, as it was read.
+   *
+   * It is a **key**, so everything a key must stand clear of is here. Not
+   * while anything is being typed into (`input`, `textarea`, a select or a
+   * box the page has made editable), where Backspace is a rubber and taking
+   * the page away under a half-written word would be the worst thing in the
+   * app. Not with a modifier held, which belongs to the browser. Not while a
+   * dialog, the lightbox or the search's own list is open: the top thing on
+   * the screen is what a key is about, and each of those answers Escape for
+   * itself. And not on a page that draws its own screen (`bare()`), which has
+   * no arrow either.
+   */
+  @HostListener('document:keydown', ['$event'])
+  protected onBackKey(event: KeyboardEvent): void {
+    if (event.key !== 'Backspace' || event.ctrlKey || event.metaKey || event.altKey || this.bare() || !this.auth.user()) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (document.querySelector('.dialog-backdrop, .lightbox, .search-hits')) return;
+    event.preventDefault();
+    this.goBack();
+  }
+
+  /**
+   * **Tab belongs to the rail, and the arrows to the page** [255] — one
+   * handler, because one place has to decide what a key means here
+   * (`core/key-nav.ts` is where the finding and the measuring live).
+   *
+   * While the focus is on the rail, Tab and Shift+Tab walk the menu and wrap
+   * at its ends rather than stepping off into the page behind it: the rail is
+   * a list of places to go and that is the one thing Tab does here. An **arrow
+   * is the way out of it**, which is also the way in to the other half of the
+   * rule — the arrows move about the page as a grid, ←/→ along a row and on
+   * into the row before or after at its ends, ↑/↓ between the rows.
+   *
+   * The bar over the page is in neither: it keeps the browser's own plain Tab.
+   * So does everything on the page that is not a box or a record — the
+   * toolbar, a row's pencil and bin, the filter chips — the arrows being about
+   * the work and not the furniture around it.
+   *
+   * Everything a key must stand clear of is here, as it is for Backspace
+   * above: nothing with a modifier held, nothing while a dialog, the
+   * lightbox, a dropdown, the date picker or the search's list is up (each
+   * answers the arrows for itself), nothing on a page that draws its own
+   * screen, and nothing a box being typed into needs (`typing`).
+   */
+  @HostListener('document:keydown', ['$event'])
+  protected onMoveKey(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+    if (this.bare() || !this.auth.user()) return;
+    const target = event.target as HTMLElement | null;
+    const inRail = !!target?.closest('aside.sidebar');
+
+    if (event.key === 'Tab') {
+      const ring = inRail ? railRing() : [];
+      const at = target ? ring.indexOf(target) : -1;
+      if (at < 0) return; // not the rail's Tab: the page's and the bar's are the browser's
+      event.preventDefault();
+      ring[(at + (event.shiftKey ? -1 : 1) + ring.length) % ring.length].focus();
+
+      return;
+    }
+
+    const dir = ARROWS[event.key];
+    // The bar keeps plain Tab and nothing else, as asked.
+    if (!dir || owned(dir) || target?.closest('.app-top')) return;
+    if (!inRail && target && typing(target, dir)) return;
+    // Out of the rail, the page is entered at its first stop whichever arrow
+    // was pressed: a rail is on the left of everything, so there is no «back»
+    // out of it to work out.
+    const to = step(inRail ? null : target, inRail ? 'right' : dir);
+    if (!to) return;
+    event.preventDefault();
+    to.focus();
+    // A folded part of a card is a stop of its own, and reaching it opens it:
+    // its fields are then stops of their own on the next press, which is how
+    // the arrows get inside a card that opens as a list of its parts.
+    if (to.matches('.section-head button[aria-expanded="false"]')) to.click();
   }
 
   /** The one that was clicked opens, and whichever was open closes with it; clicked again it closes itself. */

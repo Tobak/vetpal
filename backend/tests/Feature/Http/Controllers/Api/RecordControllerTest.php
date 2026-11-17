@@ -290,7 +290,8 @@ class RecordControllerTest extends TestCase
             ->assertJsonPath('tables.appointments.fields.room_id.default_first', true);
     }
 
-    public function test_appointments_can_be_deleted_only_while_scheduled_and_upcoming(): void
+    /** Scheduled, whenever it was [249]; what the clinic did with the hour is kept. */
+    public function test_appointments_can_be_deleted_only_while_scheduled(): void
     {
         $patient = $this->makePatient();
         $make = fn (string $start, string $status) => $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => $start, 'status' => $status])->appointment_id;
@@ -299,14 +300,18 @@ class RecordControllerTest extends TestCase
         $cancelled = $make(now()->addDay()->format('Y-m-d H:i:s'), 'cancelled');
         $completed = $make(now()->subDay()->format('Y-m-d H:i:s'), 'completed');
 
-        foreach ([$started, $cancelled, $completed] as $id) {
+        foreach ([$cancelled, $completed] as $id) {
             $this->api()->deleteJson("/api/records/appointments/$id")->assertStatus(409)
-                ->assertJsonPath('errors.0', "Only scheduled appointments that haven't started yet can be deleted.");
+                ->assertJsonPath('errors.0', 'Only scheduled appointments can be deleted.');
             $this->assertDatabaseHas('appointments', ['appointment_id' => $id]);
         }
-        $this->api()->deleteJson("/api/records/appointments/$upcoming")->assertOk();
-        $this->assertDatabaseMissing('appointments', ['appointment_id' => $upcoming]);
-        $this->api()->getJson('/api/meta')->assertJsonPath('tables.appointments.deletable.status', 'scheduled');
+        foreach ([$upcoming, $started] as $id) {
+            $this->api()->deleteJson("/api/records/appointments/$id")->assertOk();
+            $this->assertDatabaseMissing('appointments', ['appointment_id' => $id]);
+        }
+        // The rule the browser draws its own button from, and no time half to it.
+        $this->api()->getJson('/api/meta')->assertJsonPath('tables.appointments.deletable.status', 'scheduled')
+            ->assertJsonMissingPath('tables.appointments.deletable.future');
     }
 
     public function test_clinical_history_list_shows_and_finds_the_patients_owner(): void

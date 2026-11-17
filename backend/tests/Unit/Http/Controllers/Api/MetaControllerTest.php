@@ -31,6 +31,9 @@ class MetaControllerTest extends TestCase
             foreach (['validator', 'warner', 'describer'] as $ours) {
                 $this->assertArrayNotHasKey($ours, $m, "$table: $ours");
             }
+            // The occupant is a class **and** a label: the label goes over and
+            // the class stays here, so what arrives is the one key and no other.
+            $this->assertSame(isset($m['occupant']) ? ['label'] : [], array_keys($m['occupant'] ?? []), "$table: occupant");
         }
         // And the keys they sit under really are in the Registry, or this
         // passes by looking for nothing (the books' entry has all three).
@@ -54,5 +57,20 @@ class MetaControllerTest extends TestCase
         $this->assertTrue($data['tables']['ledger_entries']['described']);
         // And only where there is one to say it of.
         $this->assertArrayNotHasKey('described', $data['tables']['patients']);
+    }
+
+    /**
+     * The cages' «In it now» column: the browser is handed its title, in
+     * English like every other string of the metadata, and nothing of the
+     * class that answers it (the ward's own service).
+     */
+    public function test_the_occupant_column_hands_over_its_title_alone(): void
+    {
+        $data = (new MetaController)()->getData(true);
+
+        $this->assertSame(Registry::TABLES['cages']['occupant']['label'], $data['tables']['cages']['occupant']['label']);
+        $this->assertArrayNotHasKey('by', $data['tables']['cages']['occupant']);
+        // And only where there is one to say it of.
+        $this->assertArrayNotHasKey('occupant', $data['tables']['patients']);
     }
 }

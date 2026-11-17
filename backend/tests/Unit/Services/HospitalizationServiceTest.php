@@ -202,6 +202,39 @@ class HospitalizationServiceTest extends TestCase
         ]], $board['rows']);
     }
 
+    /* ------------------------------------------------- who is in each cage */
+
+    /**
+     * The cages' own column: the animals in each, longest in first, and two
+     * where two kittens share one. The cages nobody is in are simply absent —
+     * an empty cell is what «free» looks like.
+     */
+    public function test_what_is_in_each_cage_is_grouped_by_the_cage(): void
+    {
+        $this->stays->shouldReceive('openInCages')->once()->with(['D001', 'D002', 'D003'])->andReturn([
+            (object) ['cage_id' => 'D001', 'stay_id' => 'Y001', 'admitted_at' => '2026-11-15 18:30:00', 'patient' => 'Λούνα'],
+            (object) ['cage_id' => 'D003', 'stay_id' => 'Y002', 'admitted_at' => '2026-11-16 09:00:00', 'patient' => 'Μίτση'],
+            (object) ['cage_id' => 'D003', 'stay_id' => 'Y003', 'admitted_at' => '2026-11-16 11:00:00', 'patient' => 'Νίκος'],
+        ]);
+
+        $this->assertSame(['D001' => ['Λούνα'], 'D003' => ['Μίτση', 'Νίκος']],
+            $this->service->occupants(['D001', 'D002', 'D003']));
+    }
+
+    /**
+     * An animal whose record has gone without leaving even its name is still
+     * an animal in a cage: the cage must not read free. The empty name is the
+     * browser's to word, nothing here being translated.
+     */
+    public function test_a_stay_with_no_name_left_still_fills_its_cage(): void
+    {
+        $this->stays->shouldReceive('openInCages')->once()->andReturn([
+            (object) ['cage_id' => 'D001', 'stay_id' => 'Y001', 'admitted_at' => '2026-11-15 18:30:00', 'patient' => null],
+        ]);
+
+        $this->assertSame(['D001' => ['']], $this->service->occupants(['D001']));
+    }
+
     /** Nobody has looked at it yet, and its pet has gone: the row still draws. */
     public function test_a_stay_with_nothing_on_its_sheet_and_no_pet_left_still_draws(): void
     {

@@ -607,7 +607,13 @@ class RecordServiceTest extends TestCase
         }
     }
 
-    public function test_only_upcoming_scheduled_appointments_can_be_deleted(): void
+    /**
+     * The status alone decides it [249]: a scheduled appointment goes whenever
+     * it was, an hour that has passed not turning a booking nobody kept into a
+     * record of anything, while what the clinic **did** — completed, cancelled,
+     * no-show — is kept whatever its hour.
+     */
+    public function test_only_scheduled_appointments_can_be_deleted(): void
     {
         $this->travelTo('2026-10-22 12:00:00');
         $rows = [
@@ -619,16 +625,18 @@ class RecordServiceTest extends TestCase
         foreach ($rows as $id => $row) {
             $this->repo->shouldReceive('find')->with('appointments', $id)->andReturn($row);
         }
-        $this->repo->shouldReceive('delete')->once()->with('appointments', 'A1')->andReturn(1);
-        $this->service->delete('appointments', 'A1');
+        foreach (['A1', 'A2'] as $id) {
+            $this->repo->shouldReceive('delete')->once()->with('appointments', $id)->andReturn(1);
+            $this->service->delete('appointments', $id);
+        }
 
-        foreach (['A2', 'A3', 'A4'] as $id) {
+        foreach (['A3', 'A4'] as $id) {
             try {
                 $this->service->delete('appointments', $id);
                 $this->fail("$id should not be deletable");
             } catch (RecordException $e) {
                 $this->assertSame(409, $e->status);
-                $this->assertSame(["Only scheduled appointments that haven't started yet can be deleted."], $e->errors);
+                $this->assertSame(['Only scheduled appointments can be deleted.'], $e->errors);
             }
         }
         $this->repo->shouldReceive('find')->with('appointments', 'A404')->andReturn(null);

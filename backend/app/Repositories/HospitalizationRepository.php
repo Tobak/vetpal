@@ -150,6 +150,36 @@ class HospitalizationRepository
      *
      * @return array<int, object>
      */
+    /**
+     * Who is in each of these cages **now** — every open stay naming one of
+     * them, the animal that has been in longest first.
+     *
+     * This is what the cages' own list draws in its «In it now» column (the
+     * Registry's 'occupant' on `cages`, App\Services\HospitalizationService::
+     * occupants), and it is **one** read for the whole page of cages, as the
+     * related counts are: a list of twenty cages is one query, never twenty.
+     * A cage may hold two — the warner allows it — so the rows are grouped by
+     * `cage_id` on the way out rather than here.
+     *
+     * The animal comes by the name the stay kept of it where the pet itself
+     * has been deleted (`COALESCE`), exactly as the board reads one: a cage is
+     * not empty because a record was tidied up this morning.
+     *
+     * @param  string[]  $cageIds
+     * @return array<int, object>
+     */
+    public function openInCages(array $cageIds): array
+    {
+        return Tenant::table('hospitalizations as s')
+            ->leftJoin('patients as p', fn ($j) => Tenant::on($j, 'p.patient_id', 's.patient_id'))
+            ->whereIn('s.cage_id', $cageIds)
+            ->where('s.status', self::OPEN)
+            ->orderBy('s.admitted_at')->orderBy('s.stay_id')
+            ->select('s.cage_id', 's.stay_id', 's.admitted_at')
+            ->selectRaw('COALESCE(p.name, s.patient_name) as patient')
+            ->get()->all();
+    }
+
     public function openInCage(string $cageId, string $exceptStayId): array
     {
         return Tenant::table('hospitalizations as s')

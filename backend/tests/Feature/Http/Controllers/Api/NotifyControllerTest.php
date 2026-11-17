@@ -487,13 +487,16 @@ class NotifyControllerTest extends TestCase
             ->assertJsonPath('sent', [])->assertJsonPath('sms_left', null);
         $this->assertSame(0, (int) $this->user->fresh()->sms_used);
 
-        // A refused delete tells nobody: the appointment has started, so it is
-        // the clinic's record and stays — and the owner hears nothing of it.
+        // An hour that has gone is no longer a reason to keep it [249]: a
+        // scheduled appointment goes whenever it was. Nothing is **sent** about
+        // it, though — the owner was told of an hour that has passed, and there
+        // is nothing left to tell them off (App\Support\Notifiable), so the SMS
+        // is not spent either.
         $started = $this->create('appointments', ['patient_id' => $this->patient->patient_id,
             'start_time' => now()->subHour()->format('Y-m-d H:i:s'), 'status' => 'scheduled',
             'sms_sent_at' => now()->subDay()->format('Y-m-d H:i:s')])->appointment_id;
-        $delete($started, 'sms')->assertStatus(409);
-        $this->assertSame(1, Tenant::table('appointments')->where('appointment_id', $started)->count());
+        $delete($started, 'sms')->assertOk()->assertJsonPath('sent', []);
+        $this->assertSame(0, Tenant::table('appointments')->where('appointment_id', $started)->count());
         $this->assertSame(0, (int) $this->user->fresh()->sms_used);
 
         // The owner was told about this one, so both channels go out with the delete.

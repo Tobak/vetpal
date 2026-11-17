@@ -66,13 +66,38 @@
     + {{ tab() === 'ward' ? i18n.t('New Hospitalization') : i18n.t('New appointment') }}</a>
 </div>
 @if (tab() === 'ward') {
-  <p class="muted small">{{ i18n.t('Each bar is one stay: from the day the animal came in to the day it left, or to today while it is still in.') }}</p>
+  <p class="muted small">{{ i18n.t('Each bar is one stay: from the day the animal came in to the day it left, or to today while it is still in.') }}
+    {{ i18n.t('While an animal is in, drag either end: the day it came in, or the day it is expected out.') }}
+    {{ view() === 'day'
+        ? i18n.t('Hold it at the left or right edge to move it to another day.')
+        : i18n.t('Hold it at the left or right edge to move it to another week.') }}</p>
 } @else {
 <p class="muted small">{{ i18n.t('Click an empty slot to add an appointment.') }} {{ i18n.t('Drag a scheduled appointment to move it, or its bottom edge to change its length.') }}
   {{ view() === 'day'
       ? i18n.t('Hold it at the left or right edge to move it to another day.')
       : i18n.t('Hold it at the left or right edge to move it to another week.') }}</p>
 }
+
+<!-- The key to the colours, and the switches that go with it [249]: a legend
+     that can only be read is read once, while the question a week raises —
+     «only what is still to come», «where did Thursday's no-shows go» — is one
+     click away from the very same words. Each one says how many of its kind
+     this week holds, so a colour with nothing in it says 0 instead of looking
+     switched off; a switched-off one is drawn struck through, which is the one
+     thing that cannot be mistaken for «none this week». -->
+<div class="cal-legend no-print" role="group" [attr.aria-label]="i18n.t('Show')">
+  @for (l of legend(); track l.code) {
+    <button type="button" class="legend-chip" [class.off]="!l.on" [attr.aria-pressed]="l.on"
+            (click)="toggleStatus(l.code)">
+      <span class="legend-dot {{ l.kind }} status-{{ l.code }}" aria-hidden="true"></span>
+      <span>{{ l.label }}</span>
+      <span class="legend-count">{{ l.count }}</span>
+    </button>
+  }
+  @if (anyHidden()) {
+    <button type="button" class="legend-all" (click)="showAll()">{{ i18n.t('Show all') }}</button>
+  }
+</div>
 
 <!-- No grid (day headings, lines) until this week's appointments have arrived —
      except under a card being carried, where the week stepped into is drawn
@@ -111,7 +136,8 @@
              [style.left.%]="a.left" [style.width]="'calc(' + a.width + '% - 3px)'"
              [attr.href]="a.href" [title]="a.tooltip" (click)="open($event, a)"
              (dragstart)="$event.preventDefault()" (pointerdown)="dragStart($event, a)">
-            <time>{{ a.time }}</time>
+            <!-- No hour on the card: it hangs from its own line of the grid, which is
+                 the hour, and the tooltip and the card's own page say it in words. -->
             <!-- The pet's name is the one the appointment kept where the pet has been
                  deleted (no code behind it): the day it was booked on stands, and says so. -->
             <strong [class.gone]="a.patient && !a.patient_id">{{ a.patient }}</strong>
@@ -170,8 +196,8 @@
      is drawn before the stays arrive, exactly as the diary's is, so the days
      and the headings never jump. -->
 @if (tab() === 'ward') {
-  <div class="cal-scroll" appTopScroll>
-    <div class="ward" [class.one-day]="view() === 'day'">
+  <div class="cal-scroll" appTopScroll [class.zoomed]="zoomed()" [style.transform-origin]="zoomFrom()">
+    <div class="ward" [class.one-day]="view() === 'day'" [class.resizing]="!!stayDrag()">
       <div class="cal-corner ward-corner"></div>
       @for (d of grid(); track d.date) {
         <div class="cal-dayname" [class.today]="d.date === today">
@@ -193,16 +219,37 @@
         @for (d of grid(); track d.date; let c = $index) {
           <div class="ward-cell" [class.today]="d.date === today" [style.grid-row]="i + 2" [style.grid-column]="c + 2"></div>
         }
+        <!-- A link (opens the stay; ctrl/middle-click: new tab) that, while the
+             animal is in, can also be taken by either end and pulled to
+             another day [248][249]. `--known` is where the stay so far ends
+             and what is expected begins; it is 100% on every other bar, which
+             leaves the gradient with nothing to draw. -->
         <a class="ward-bar status-{{ r.status }}" [class.before]="r.before" [class.after]="r.after"
+           [class.ahead]="r.known < 100" [class.dragging]="stayDrag()?.id === r.id"
+           [style.--known]="r.known + '%'"
            [style.grid-row]="i + 2" [style.grid-column]="(r.start + 2) + ' / span ' + r.span"
-           [attr.href]="r.href" [title]="r.tooltip" [routerLink]="['/records/hospitalizations', r.id]"
-           [queryParams]="returnParams()">
+           [attr.href]="r.href" [title]="r.tooltip" (click)="openStay($event, r)"
+           (dragstart)="$event.preventDefault()">
           <!-- «…» at an end the stay runs past: it came in before this week, or
                it is still in. -->
           @if (r.before) { <span class="ward-more" aria-hidden="true">…</span> }
           <strong>{{ r.patient }}</strong>
           <span>{{ r.reason }}</span>
           @if (r.after) { <span class="ward-more ms-auto" aria-hidden="true">…</span> }
+          <!-- The two ends, each drawn only on a stay that is **still on** and
+               only where this week draws that end of it: an end past the edge
+               of the screen is not one a hand can be on, and a stay that has
+               ended is two facts of record, which a grid is no place to
+               correct. The right-hand one writes the day the animal is
+               expected out — a plan, and the thing worth pulling about. -->
+          @if (r.canIn) {
+            <i class="ward-grip grip-in" [title]="i18n.t('Drag to change the day it came in')"
+               (pointerdown)="stayResizeStart($event, r, 'in')"></i>
+          }
+          @if (r.canOut) {
+            <i class="ward-grip grip-out" [title]="i18n.t('Drag to change the day it is expected out')"
+               (pointerdown)="stayResizeStart($event, r, 'out')"></i>
+          }
         </a>
       }
     </div>

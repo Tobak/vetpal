@@ -76,15 +76,25 @@
           <span class="nav-caret" aria-hidden="true"><app-icon name="chevron" [size]="15" /></span>
         </button>
         @if (openMenu() === g.key) {
+          <!-- A mark on every row of the rail and not only on the headings
+               [252]: an item inside an open group is read at a glance by its
+               shape exactly as one outside it is, and a column where half the
+               rows are words alone and half are a mark and a word reads as two
+               menus. The marks are a size down (17 against 19), which is the
+               indent's own way of saying these hang off the heading above. -->
           <ul class="nav-group">
             @for (t of g.tables(); track t) {
               @if (meta.table(t)?.menu !== false) {
-                <li><a class="nav-item-link" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
+                <li><a class="nav-item-link" [routerLink]="['/records', t]" routerLinkActive="active">
+                  <app-icon [name]="iconFor(t)" [size]="17" /><span>{{ meta.tableLabel(t) }}</span>
+                </a></li>
               }
             }
             @for (p of g.pages; track p.link) {
               <li><a class="nav-item-link" [routerLink]="p.link" routerLinkActive="active"
-                     [state]="p.carryUrl ? { from: url() } : undefined">{{ i18n.t(p.label) }}</a></li>
+                     [state]="p.carryUrl ? { from: url() } : undefined">
+                <app-icon [name]="p.icon" [size]="17" /><span>{{ i18n.t(p.label) }}</span>
+              </a></li>
             }
           </ul>
         }
@@ -171,9 +181,15 @@
          outside VetPal and have no trail of ours to walk back down, and an
          arrow beside a sign-in box is furniture. -->
     @if (rail()) {
-      <button type="button" class="topbar-back" [title]="i18n.t('Back')"
+      <button type="button" class="topbar-back" [title]="i18n.t('Back') + ' · Backspace'"
               [attr.aria-label]="i18n.t('Back')" (click)="goBack()">
         <app-icon name="arrow-left" [size]="19" />
+        <!-- The key that does the same thing, drawn as a key — the search box
+             carries its «/» exactly so [252]. A shortcut nobody is told about
+             is a shortcut nobody uses, and the one place to tell them is on
+             the button it stands for. ⌫ is the key's own mark, so it needs no
+             word and no translating; the tooltip says «Backspace» in full. -->
+        <kbd aria-hidden="true">⌫</kbd>
       </button>
     }
     <!-- One box for the whole clinic (shared/global-search.ts). Not for an

@@ -604,9 +604,9 @@ h6, .h6 { font-size: var(--t-base); }
 /* Figures that are read **down** a column line up only if every digit is the
    same width. Inter has the tabular set; this is every place the app stacks
    numbers: a table, money, the counts in the admin panel, a bill's total,
-   the hour on a calendar card and the dashboard's own counters. */
+   the hours down the calendar's gutter and the dashboard's own counters. */
 .data-table td, .money-in, .money-out, .admin-counts dt, .admin-rate,
-.stat strong, .bill-total, .cal-event time, .cal-hour, .datepicker-day,
+.stat strong, .bill-total, .cal-hour, .datepicker-day,
 .pay-row, .space-rates > div { font-variant-numeric: tabular-nums; }
 
 /* Fields white on the grey page (Bootstrap takes the page colour); read-only and disabled ones stay grey. */
@@ -755,7 +755,7 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
   margin: 0 0 6px 21px; padding: 2px 0 2px 12px; list-style: none;
   border-left: 1px solid var(--side-line);
 }
-.nav-group .nav-item-link { min-height: 34px; padding: 5px 10px; font-size: .78125rem; font-weight: 500; }
+.nav-group .nav-item-link { min-height: 34px; gap: 10px; padding: 5px 10px; font-size: .78125rem; font-weight: 500; }
 .nav-sep { height: 1px; margin: 10px 12px; background: var(--side-line); }
 /* Nothing is wrong: the one card in the app that reports no state at all, and
    the reason it is here is that the foot of a rail is the one place a clinic's
@@ -847,14 +847,25 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
    of a browser already knows. Green on hover, like everything else in the bar
    that is about to be pressed. */
 .topbar-back {
-  flex: 0 0 auto; display: grid; place-items: center;
-  width: 40px; height: 40px; padding: 0;
+  flex: 0 0 auto; display: flex; align-items: center; gap: .4rem;
+  min-width: 40px; height: 40px; padding: 0 .4rem 0 .55rem;
   color: var(--muted); background: var(--sunken);
   border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer;
 }
 .topbar-back:hover, .topbar-back:focus-visible {
   color: var(--accent); background: var(--accent-soft); border-color: var(--accent-line);
 }
+/* The key beside the arrow [252], drawn exactly as the search box draws its
+   «/» — same box, same size, same grey — because they are the same thing said
+   twice: this is the key for the button you are looking at. It goes on a
+   narrow screen with the search's own, there being no room for a hint beside a
+   ☰ and the reader's two things. */
+.topbar-back kbd {
+  padding: 3px 6px; border-radius: var(--r-xs);
+  color: var(--muted); background: var(--card); border: 1px solid var(--line);
+  font-family: inherit; font-size: .625rem; font-weight: 700; line-height: 1;
+}
+.topbar-back:hover kbd, .topbar-back:focus-visible kbd { border-color: var(--accent-line); }
 .topbar-right { margin-left: auto; display: flex; align-items: center; gap: .5rem; }
 /* The paw mark (same image as the favicon) before the name. */
 .logo { display: inline-block; vertical-align: -.3em; margin-right: .4rem; }
@@ -935,7 +946,8 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
   .topbar app-global-search { flex: 0 0 auto; width: 40px; }
   .topbar app-global-search:focus-within { flex: 1 1 auto; width: auto; }
   .topbar:has(app-global-search:focus-within) .topbar-right { display: none; }
-  .search-box kbd { display: none; }
+  .search-box kbd, .topbar-back kbd { display: none; }
+  .topbar-back { padding: 0; justify-content: center; width: 40px; }
 }
 /* The answers: under the box, the width of it, over whatever the page has
    there [234]. It is the form's own dropdown (`.combo-list`) in the search's
@@ -1177,6 +1189,15 @@ app-section { display: block; }
 /* A value read as one thing (a microchip's 15 digits): the column takes the width
    it needs instead of breaking the number over two lines (Registry 'nowrap'). */
 .data-table td.nowrap, .data-table td.nowrap .tag { white-space: nowrap; overflow-wrap: normal; }
+/* Where the arrows have got to [255]: a record the keyboard is standing on
+   wears the app's own mark rather than the browser's black outline — the one
+   thing on the page drawn in nobody's colours, and now something a clinic
+   reads all day instead of once in a while. The halo alone is too faint to
+   find in a long list, so the row's name is lit as well. */
+.data-table td a:focus-visible {
+  outline: none; border-radius: var(--r-xs); padding: 0 .15rem; margin: 0 -.15rem;
+  background: var(--accent-soft); box-shadow: var(--ring);
+}
 /* A date with a badge after it (the dashboard's expiring batches): one line
    wherever there is room, and on a phone the badge drops under the date rather
    than holding the column at the width of both and pushing the lot off the
@@ -1494,6 +1515,40 @@ th.sorted > a { color: var(--fg); }
 .ward-bar.before { border-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
 .ward-bar.after { border-right: 3px dotted var(--warn); border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
 .ward-more { color: var(--muted); }
+/* The two ends a stay can be pulled by [248]: the day it came in and the day
+   it went home. Drawn only on hover, as the diary's bottom edge is — a bar
+   with two grips painted on it at rest is a bar with two more things to read
+   — and wide enough for a finger (10px) over a bar that is only 2.6rem tall.
+   `touch-action: none` is what keeps a sideways pull from scrolling the week
+   out from under the hand instead of dragging the end. */
+.ward-bar { position: relative; }
+.ward-grip { position: absolute; top: 0; bottom: 0; width: 10px; cursor: ew-resize; touch-action: none; }
+.grip-in { left: 0; }
+.grip-out { right: 0; }
+.ward-bar:hover .ward-grip::before, .ward-grip:hover::before {
+  content: ''; position: absolute; top: 25%; bottom: 25%; width: 2px; border-radius: 1px;
+  background: currentColor; opacity: .45;
+}
+.grip-in::before { left: 2px; }
+.grip-out::before { right: 2px; }
+/* While an end is being pulled: the bar is the thing being changed, so it is
+   the thing that is faint, and the week under it stops taking the finger for a
+   sideways scroll (the diary's `.cal.moving` does the same). */
+.ward-bar.dragging { opacity: .55; }
+.ward.resizing { touch-action: none; cursor: ew-resize; user-select: none; }
+/* The part of an open bar that has **not happened yet** [249]: the days from
+   today to the one the animal is expected out. It is the same bar and the same
+   colour, lightened and closed with a dashed edge — a plan drawn as solidly as
+   the stay itself would be the grid telling the clinic something it does not
+   know. `--known` is where the one becomes the other, as a percentage of the
+   bar's own width (`wardRows`), so the mark lands on a day boundary whatever
+   the column is worth in pixels. */
+.ward-bar.ahead {
+  background: linear-gradient(to right, var(--warn-soft) 0 var(--known),
+              color-mix(in srgb, var(--warn-soft) 40%, transparent) var(--known) 100%);
+  border-right: 2px dashed color-mix(in srgb, var(--warn) 65%, transparent);
+}
+.ward-bar.ahead.after { border-right: 0; }
 /* What became of the stay, on the same scale the diary's cards use: amber
    while it is in, grey once the animal has gone home, red where it died. */
 .ward-bar.status-discharged { background: var(--tint-neutral); border-left-color: var(--grid); }
@@ -1802,7 +1857,7 @@ th.sorted > a { color: var(--fg); }
 /* Day columns share the page width equally (no minimum width), and the text
    in appointment blocks wraps to fit. */
 /* --slot-h is the height of one half-hour row: tall enough for a 30-minute
-   block to show its time, patient and reason. */
+   block to show its patient and reason. */
 .cal { --slot-h: 48px; display: grid; grid-template-columns: 3.25rem repeat(7, minmax(0, 1fr)); }
 /* One day instead of the week: the hours keep their gutter and the day takes
    the rest, which is the whole of the difference between the two views. */
@@ -1810,9 +1865,8 @@ th.sorted > a { color: var(--fg); }
 @media (max-width: 767.98px) {
   .cal { --slot-h: 64px; grid-template-columns: 2.5rem repeat(7, minmax(0, 1fr)); }
   .cal.one-day { grid-template-columns: 2.5rem minmax(0, 1fr); }
-  /* A day has room for what a week on a phone has not: the hour and the reason. */
+  /* A day has room for what a week on a phone has not: the reason under the name. */
   .cal.one-day .cal-event { font-size: var(--t-xs); }
-  .cal.one-day .cal-event time { display: inline; }
   .cal-dayname { padding: .3rem .2rem; font-size: var(--t-xs); text-align: center; }
   /* On its own line here, so the gap the base rule gives it would read as an
      indent. Written with .cal in front to outweigh that rule, which comes
@@ -1820,10 +1874,6 @@ th.sorted > a { color: var(--fg); }
   .cal .cal-dayname strong { display: block; margin-left: 0; }
   .cal-hour { padding: 0 .2rem; font-size: .65rem; }
   .cal-event { padding: .1rem .2rem; font-size: .65rem; }
-  .cal-event time { display: none; }
-  /* A week asked for at this width draws cards across the whole column
-     (`placed()`), so the ghost that stands for one does too. */
-  .cal:not(.one-day) .cal-ghost { width: auto; right: 3px; }
   .cal-slot span { display: none !important; }
 }
 .cal-corner, .cal-dayname { position: sticky; top: 0; z-index: 2; background: var(--sunken); border-bottom: 1px solid var(--line); }
@@ -1938,18 +1988,29 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .cal-slot:hover, .cal-slot:focus-visible { background: var(--accent-soft); outline: none; }
 .cal-slot:hover span, .cal-slot:focus-visible span { display: inline; }
 .cal-slot:hover span::before, .cal-slot:focus-visible span::before { content: "+ "; }
-/* A card is as tall as the appointment is long and half a column wide (the
-   lanes, `placed()`), and only its **top** corners are rounded: a block
-   hanging from its hour, square where it ends on the next line of the grid,
-   rather than a lozenge floating between two hours. */
+/* A card is as tall as the appointment is long and as wide as its cluster
+   leaves it — the whole column alone, a lane of it among overlaps (the lanes,
+   `placed()`) — and only its **top** corners are rounded: a block hanging
+   from its hour, square where it ends on the next line of the grid, rather
+   than a lozenge floating between two hours. */
 .cal-event { display: block; margin: 2px 0; padding: .2rem .35rem; border-radius: var(--r-sm) var(--r-sm) 0 0; border-left: 3px solid var(--accent); background: var(--tint-info); color: var(--fg); text-decoration: none; font-size: .75rem; line-height: 1.25; overflow: hidden; }
 .cal-event.placed { position: absolute; margin: 1px 0 0 1px; z-index: 1; }
-.cal-event:hover, .cal-event:focus-visible { z-index: 3; box-shadow: var(--shadow-1); }
+/* A hovered card is read over the whole week: it grows to its full text, so it
+   has to pass over the cards beside it **and over their corner icons**, which
+   sit above the grid at 4 and otherwise punched three little holes in the name
+   being read. Its own icons come back up over it — the siblings the template
+   writes right after it, in that order — because the corner it covers first is
+   the one they sit in. The stack: a card 1, the corner icons 4, a hovered card
+   6, its own icons 7, the drag ghost 8. */
+.cal-event:hover, .cal-event:focus-visible { z-index: 6; box-shadow: var(--shadow-1); }
+.cal-event:hover + .cal-delete, .cal-event:focus-visible + .cal-delete,
+.cal-event:hover + .cal-delete + .cal-notify, .cal-event:focus-visible + .cal-delete + .cal-notify,
+.cal-event:hover + .cal-delete + .cal-notify + .cal-notify,
+.cal-event:focus-visible + .cal-delete + .cal-notify + .cal-notify { z-index: 7; }
 /* If a long name or reason still doesn't fit, hovering/focusing a block grows
    it to show everything (min-height keeps at least its normal size). */
 .cal-event.placed:hover, .cal-event.placed:focus-visible { height: auto !important; }
 .cal-event.short:hover span, .cal-event.short:focus-visible span { display: block; }
-.cal-event time { color: var(--muted); margin-right: .25rem; }
 .cal-event strong { display: block; overflow-wrap: anywhere; }
 .cal-event span { display: block; color: var(--muted); overflow-wrap: anywhere; }
 .cal-event.short span { display: none; }
@@ -1968,13 +2029,43 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .cal-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
 .cal-resize:hover, .cal-event:hover .cal-resize { border-bottom: 3px solid currentColor; opacity: .35; }
 /* Where the card will land: the shape of the card itself, so what is drawn
-   while a finger is down is the same object it will let go of. */
-.cal-ghost { position: absolute; left: 1px; width: calc(50% - 4px); z-index: 5; display: flex; align-items: flex-start; padding: .15rem .35rem; border: 2px dashed var(--accent); border-radius: var(--r-sm) var(--r-sm) 0 0; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); font-size: .75rem; font-weight: 600; pointer-events: none; }
+   while a finger is down is the same object it will let go of — the whole
+   column, which is what a card dropped on a free hour becomes, and all a drag
+   can honestly promise (a drop into somebody else's hours then shares it). */
+.cal-ghost { position: absolute; left: 1px; right: 3px; z-index: 8; display: flex; align-items: flex-start; padding: .15rem .35rem; border: 2px dashed var(--accent); border-radius: var(--r-sm) var(--r-sm) 0 0; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); font-size: .75rem; font-weight: 600; pointer-events: none; }
 .cal-ghost.bad { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
 .cal-delete { position: absolute; z-index: 4; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-top: 2px; padding: 0; border: 0; border-radius: var(--r-xs); background: var(--glass-dim); color: var(--muted); cursor: pointer; }
 .cal-delete svg { width: 12px; height: 12px; }
 .cal-delete:hover, .cal-delete:focus-visible { background: var(--danger-soft); color: var(--danger); outline: none; }
 .cal-filter .form-select { width: auto; min-width: 12rem; }
+
+/* ── The calendar's legend, which is also its switches [249] ──────────────
+   A row of small chips over the week, one per status, each carrying the very
+   swatch its cards are drawn in: the dot takes the card's own classes
+   (`.cal-event.status-…`, `.ward-bar.status-…`), so the key cannot drift from
+   the thing it is a key to — a colour changed in one rule changes in both.
+   A switched-off chip is struck through and faded, which says «hidden» in a
+   way that an empty colour (a status with nothing in it this week, drawn with
+   its 0) never could. */
+.cal-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: -.25rem 0 .6rem; }
+.legend-chip {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .2rem .55rem .2rem .4rem;
+  border: 1px solid var(--line); border-radius: var(--r-pill);
+  background: var(--card); color: var(--fg); font-size: var(--t-xs); line-height: 1.6; cursor: pointer;
+}
+.legend-chip:hover, .legend-chip:focus-visible { border-color: var(--accent-line); background: var(--accent-soft); outline: none; }
+.legend-dot { width: 13px; height: 13px; border-radius: 3px; border-left-width: 3px; border-left-style: solid; }
+/* The swatch is a block of the card's own colour and nothing else: the rules it
+   borrows are written for a card, so the parts that belong to a card — its
+   padding, its type, its rounded top — are taken back off here. */
+.legend-dot.cal-event, .legend-dot.ward-bar { display: inline-block; margin: 0; padding: 0; box-shadow: none; }
+.legend-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.legend-chip.off { color: var(--muted); background: var(--sunken); }
+.legend-chip.off span:not(.legend-dot) { text-decoration: line-through; }
+.legend-chip.off .legend-dot { opacity: .35; }
+.legend-all { padding: .2rem .55rem; border: 0; border-radius: var(--r-pill); background: none; color: var(--accent); font-size: var(--t-xs); cursor: pointer; }
+.legend-all:hover, .legend-all:focus-visible { background: var(--accent-soft); outline: none; }
 .cal-filter input[type="date"] { width: auto; }
 
 /* What the app has just done, under the header and staying there (app.html):

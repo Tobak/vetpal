@@ -18,7 +18,12 @@ interface Column {
   name: string;
   f: FieldMeta;
   computed?: ComputedMeta;
+  /** The column saying what is in the record now (the metadata's `occupant`). */
+  occupant?: boolean;
 }
+
+/** The name a column of that kind is kept under, which no field can have. */
+const OCCUPANT_COL = '@occupant';
 
 /**
  * What writes a computed column (Registry: a table's 'computed', by its 'kind').
@@ -74,6 +79,8 @@ interface Page {
   total: number;
   labels: Record<string, Record<string, string>>;
   counts: Record<string, Record<string, number>>;
+  /** What is in each row **now**, by the row's id: the animals in a cage. */
+  occupants: Record<string, string[]>;
 }
 
 export interface SortState {
@@ -122,6 +129,7 @@ export class RecordTable {
   protected total = signal(0);
   protected labels = signal<Page['labels']>({});
   protected counts = signal<Page['counts']>({});
+  protected occupants = signal<Page['occupants']>({});
   protected loading = signal(false);
   protected loadFailed = signal(false);
   protected errors = signal<string[]>([]);
@@ -138,7 +146,10 @@ export class RecordTable {
    * code is still found by the search box, which reads every field and not only
    * the columns. A table named by its own code (a use of a material) draws no
    * code column either: nameCol() hands the link to the material instead.
-   * A computed column (a reminder's interval) follows the field it names.
+   * A computed column (a reminder's interval) follows the field it names, and
+   * the column saying what is in the record **now** (the metadata's
+   * `occupant`: the animals in a cage) follows the **name**, because «who is
+   * in it» is a question about the thing the name has just said.
    */
   protected columns = computed<Column[]>(() => {
     const m = this.m();
@@ -149,6 +160,9 @@ export class RecordTable {
         continue;
       }
       out.push({ name, f });
+      if (m.occupant && name === this.nameCol()) {
+        out.push({ name: OCCUPANT_COL, f: { type: 'text' }, occupant: true });
+      }
       for (const [key, c] of extra.filter(([, c]) => c.after === name)) {
         out.push({ name: key, f: { type: 'text' }, computed: c });
       }
@@ -156,6 +170,11 @@ export class RecordTable {
     // One whose field is hidden or filtered away still has its say, at the end.
     for (const [key, c] of extra.filter(([, c]) => !out.some(col => col.computed === c))) {
       out.push({ name: key, f: { type: 'text' }, computed: c });
+    }
+    // …and so does that column, where the name it belongs beside is the one a
+    // filter has pinned (a cage's own list of cages, were there ever one).
+    if (m.occupant && !out.some(c => c.occupant)) {
+      out.push({ name: OCCUPANT_COL, f: { type: 'text' }, occupant: true });
     }
 
     return out;
@@ -366,10 +385,12 @@ export class RecordTable {
         this.rows.set(page.data);
         this.labels.set(page.labels);
         this.counts.set(page.counts);
+        this.occupants.set(page.occupants ?? {});
       } else {
         this.rows.update(r => [...r, ...page.data]);
         this.labels.update(l => mergeDeep(l, page.labels));
         this.counts.update(c => mergeDeep(c, page.counts));
+        this.occupants.update(o => ({ ...o, ...(page.occupants ?? {}) }));
       }
       this.total.set(page.total);
       this.shownKey.set(key);
@@ -392,9 +413,22 @@ export class RecordTable {
     this.sortChange.emit({ sort: col, dir: dir ?? (current.sort === col && current.dir === 'asc' ? 'desc' : 'asc') });
   }
 
-  /** A column's title: its field's, or the computed column's own (translated here). */
+  /** A column's title: its field's, or a column of the metadata's own (translated here). */
   protected title(c: Column): string {
+    if (c.occupant) return this.i18n.t(this.m().occupant!.label);
+
     return c.computed ? this.i18n.t(c.computed.label) : this.meta.fieldLabel(this.table(), c.name);
+  }
+
+  /**
+   * What is in this row now, as the cell says it: the animals in the cage, one
+   * after another where two kittens share one. A stay whose pet has been
+   * deleted without leaving even its name is still an animal in a cage, so it
+   * is said to be one rather than dropped — the cage would otherwise read free
+   * while something is in it, which is the one thing this column must not do.
+   */
+  protected occupied(row: Row): string {
+    return (this.occupants()[this.id(row)] ?? []).map(n => n || this.i18n.t('An animal')).join(', ');
   }
 
   /** What a cell says: a computed column is written from the row, the rest read off it. */

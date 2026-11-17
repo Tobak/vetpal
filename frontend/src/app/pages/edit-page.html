@@ -99,7 +99,17 @@
             @case ('enum') {
               <select class="form-select" [id]="'f-' + fd.name" [required]="!!fd.f.required"
                       (change)="set(fd.name, $any($event.target).value || null)">
-                <option value="">—</option>
+                <!-- «—» is an answer, and a list that must be answered has no such
+                     answer to offer [252]: a required choice opens on its default
+                     (the Registry's, or the first word of the list) and the empty
+                     line is left to the fields that may genuinely be left empty.
+                     The exception is a **stored** row whose required box is empty
+                     — older data, an import — where drawing the first word would
+                     be the form quietly saying the record holds something it does
+                     not. There the line stays until the reader answers it. -->
+                @if (!fd.f.required || !values()[fd.name]) {
+                  <option value="">—</option>
+                }
                 <!-- A future appointment: only scheduled / cancelled. -->
                 @for (code of meta.enumCodes(fd.f, values(), values()[fd.name]); track code) {
                   <option [value]="code" [selected]="code === values()[fd.name]">{{ meta.enumLabel(fd.f, code) }}</option>

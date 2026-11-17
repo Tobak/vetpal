@@ -130,6 +130,45 @@ class CalendarServiceTest extends TestCase
         $this->assertSame('2026-10-19', app(CalendarService::class)->week('nonsense', null)['monday']);
     }
 
+    /**
+     * A stay dragged by one of its ends [248][249] changes that end and
+     * **nothing else**: the whole stored row goes back with the save, so the
+     * reason, the cage, the vet and the status are still the clinic's own
+     * words afterwards — a drag on a calendar is not a half-filled form.
+     */
+    public function test_dragging_a_stay_changes_the_one_day_and_leaves_the_row_alone(): void
+    {
+        $this->seedClinic();
+        $records = app(RecordService::class);
+        $cage = $records->create('cages', ['name' => 'Κλουβί 1', 'kind' => 'cage'])['id'];
+        $patient = $this->makePatient();
+        $id = $records->create('hospitalizations', ['patient_id' => $patient->patient_id, 'cage_id' => $cage,
+            'admitted_at' => '2026-10-19 23:40', 'reason' => 'Μετεγχειρητική παρακολούθηση',
+            'status' => 'in', 'expected_discharge' => '2026-10-21',
+            'instructions' => 'Νηστεία ως το πρωί'])['id'];
+
+        $moved = app(CalendarService::class)->moveStay($id, null, '2026-10-24');
+
+        $this->assertSame('2026-10-24', $moved['expected_discharge']);
+        $this->assertSame('2026-10-19 23:40:00', $moved['admitted_at']);
+        $this->assertSame(['Μετεγχειρητική παρακολούθηση', $cage, 'in', 'Νηστεία ως το πρωί'],
+            [$moved['reason'], $moved['cage_id'], $moved['status'], $moved['instructions']]);
+    }
+
+    /** Neither end given: nothing is written, and the stay comes back as it stands. */
+    public function test_a_drag_that_asks_for_nothing_changes_nothing(): void
+    {
+        $this->seedClinic();
+        $records = app(RecordService::class);
+        $patient = $this->makePatient();
+        $id = $records->create('hospitalizations', ['patient_id' => $patient->patient_id,
+            'admitted_at' => '2026-10-19 09:00', 'reason' => 'Παρακολούθηση', 'status' => 'in'])['id'];
+
+        $same = app(CalendarService::class)->moveStay($id, null, null);
+
+        $this->assertSame('2026-10-19 09:00:00', $same['admitted_at']);
+    }
+
     /** A stay whose pet has been deleted keeps its place, under the name it kept. */
     public function test_a_stay_whose_pet_is_gone_is_still_on_the_ward_week(): void
     {

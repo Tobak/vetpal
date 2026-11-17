@@ -63,7 +63,7 @@ class CalendarServiceTest extends TestCase
         }
     }
 
-    public function test_move_refuses_other_statuses_off_step_times_after_hours_and_the_past(): void
+    public function test_move_refuses_other_statuses_off_step_times_and_after_hours(): void
     {
         $this->travelTo('2026-10-22 12:00:00');
         $stored = ['status' => 'scheduled', 'start_time' => '2026-10-23 10:00:00', 'end_time' => '2026-10-23 11:00:00'];
@@ -72,7 +72,6 @@ class CalendarServiceTest extends TestCase
             [$stored, '2026-10-24 10:10', 422, 'Appointments can only be moved to 08:00–20:00, every 15 minutes.'],
             [$stored, '2026-10-24 07:45', 422, 'Appointments can only be moved to 08:00–20:00, every 15 minutes.'],
             [$stored, '2026-10-24 19:15', 422, 'Appointments can only be moved to 08:00–20:00, every 15 minutes.'], // would end 20:15
-            [$stored, '2026-10-22 11:45', 422, "An appointment can't be moved to the past."],
             [$stored, 'tomorrow', 422, "Start Time: invalid date/time 'tomorrow'"],
         ];
         foreach ($cases as [$row, $start, $status, $message]) {
@@ -84,6 +83,10 @@ class CalendarServiceTest extends TestCase
             }
         }
         $this->serviceWith($stored, ['start_time' => '2026-10-24 19:00:00'])->move('A1', '2026-10-24 19:00'); // ends 20:00: fine
+        // And **backwards** [249]: a card is dropped on an hour that has gone to
+        // put right what the day really was, which is half of what this grid is
+        // for. The clinic's hours and the steps are what still hold.
+        $this->serviceWith($stored, ['start_time' => '2026-10-21 09:00:00'])->move('A1', '2026-10-21 09:00');
     }
 
     private function serviceExpecting(string $from, string $to, ?string $vet, array $appointments = [], ?string $room = null): CalendarService

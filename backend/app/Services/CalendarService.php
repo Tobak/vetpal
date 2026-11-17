@@ -167,10 +167,15 @@ class CalendarService
                 'from' => sprintf('%02d:00', $open / 60), 'to' => sprintf('%02d:00', $close / 60), 'step' => $step,
             ])]);
         }
-        // Resizing keeps the start, so an appointment under way can still be lengthened.
-        if ($from != $old && $from->format('Y-m-d H:i:s') <= now()->format('Y-m-d H:i:s')) {
-            throw new RecordException([__("An appointment can't be moved to the past.")]);
-        }
+        // A **past** hour is allowed [249]. It was refused until then, on the
+        // reasoning that a booking is a promise and a promise cannot be made
+        // backwards; what the clinic actually does with this grid is the other
+        // thing — putting right what has already happened. «He came at nine,
+        // not at eleven» is a correction, and the only way to make it was the
+        // card's own form, over a calendar where the card was right there under
+        // the hand. The clinic's hours and the steps still hold, the status
+        // rules still hold, and an owner is not written to about an hour that
+        // has gone (App\Support\Notifiable), so nothing is sent by mistake.
 
         return $this->records->update('appointments', $id, [
             'start_time' => $from->format('Y-m-d H:i:s'),
@@ -178,13 +183,74 @@ class CalendarService
         ] + $stored);
     }
 
+    /**
+     * A stay dragged by one of its ends in the ward week [248], and **only
+     * while the animal is in** [249]: the day it came in, or the day it is
+     * expected out. One end or the other, never both — the ward is a row of
+     * days, so what is dragged is a date.
+     *
+     * A stay that has ended is two facts of record and is left to its card: an
+     * animal that went home on Tuesday went home on Tuesday, and a grid where
+     * a hand can slip is no place to say otherwise. A stay that is **still
+     * on** is the opposite — the day it came in is a fact, kept to the minute
+     * the clinic typed (the browser sends the whole stamp back, its own day
+     * and that minute), and the day it is expected out is a **plan**, which is
+     * what the right-hand end writes. Changing a plan by pulling it is the one
+     * thing this grid is better at than a form, and nothing a clinic has to be
+     * careful with: `expected_discharge` is what the owner was told to expect
+     * and no part of what was done.
+     *
+     * The discharge itself stays where it belongs — an hour, a status and
+     * usually a summary, on the card — so nothing here can send an animal home
+     * or bring one back.
+     *
+     * Everything else is the table's own: it is saved like any edit, so a day
+     * expected before the day in is refused by the rule that refuses it on the
+     * card (App\Services\HospitalizationService), and a cage that now holds
+     * two animals is said afterwards as it is said there.
+     *
+     * @return array the updated stay
+     *
+     * @throws RecordException 404 unknown, 409 not in hospital, 422 not a date or against a rule
+     */
+    public function moveStay(string $id, ?string $admitted, ?string $expected): array
+    {
+        $stored = $this->records->show('hospitalizations', $id)['data'];
+        if ($stored['status'] !== HospitalizationRepository::OPEN) {
+            throw new RecordException([__('Only a stay that is still on can be dragged.')], 409);
+        }
+        $data = [];
+        if ($admitted !== null) {
+            $data['admitted_at'] = $this->time($admitted, 'admitted_at', 'hospitalizations')->format('Y-m-d H:i:s');
+        }
+        if ($expected !== null) {
+            $data['expected_discharge'] = $this->day($expected, 'expected_discharge');
+        }
+
+        return $data === [] ? $stored : $this->records->update('hospitalizations', $id, $data + $stored);
+    }
+
+    /** A plain Y-m-d, which is what `expected_discharge` is; anything else is a 422 in the field's own name. */
+    private function day(string $value, string $field): string
+    {
+        $wanted = substr($value, 0, 10);
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d', $wanted);
+        if (! $d || $d->format('Y-m-d') !== $wanted) {
+            throw new RecordException([__(":field: invalid date/time ':value'", [
+                'field' => Registry::fieldLabel('hospitalizations', $field), 'value' => $value,
+            ])]);
+        }
+
+        return $wanted;
+    }
+
     /** "Y-m-d H:i" (or datetime-local) → a time; RecordException 422 otherwise. */
-    private function time(string $value, string $field): DateTimeImmutable
+    private function time(string $value, string $field, string $table = 'appointments'): DateTimeImmutable
     {
         $wanted = str_replace('T', ' ', substr($value, 0, 16));
         $t = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $wanted);
         if (! $t || $t->format('Y-m-d H:i') !== $wanted) {
-            throw new RecordException([__(":field: invalid date/time ':value'", ['field' => Registry::fieldLabel('appointments', $field), 'value' => $value])]);
+            throw new RecordException([__(":field: invalid date/time ':value'", ['field' => Registry::fieldLabel($table, $field), 'value' => $value])]);
         }
 
         return $t;

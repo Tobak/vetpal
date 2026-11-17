@@ -584,6 +584,11 @@ export class EditPage implements MayLeave {
         const v = this.query().get(name);
         if (name !== m.pk && v !== null) prefill[name] = toInput(f, v);
         else if (f.default !== undefined) prefill[name] = String(f.default);
+        // A list that must be answered opens on an answer [252]. Where the
+        // Registry names no default the first word of the list is it — which
+        // is the one the box would draw anyway with no «—» in it, and the
+        // record now holds what the reader can see rather than nothing.
+        else if (f.type === 'enum' && f.required) prefill[name] = Object.keys(f.options ?? {})[0] ?? '';
       }
       this.values.set(prefill);
       this.baseline.set(prefill);

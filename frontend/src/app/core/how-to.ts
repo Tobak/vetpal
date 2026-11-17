@@ -15,7 +15,7 @@ export interface HowToSection {
  * Bumped whenever the screenshots are retaken: the files are copied by the
  * build without content hashes, so their links carry this instead.
  */
-export const HOW_TO_SHOTS_VERSION = 6;
+export const HOW_TO_SHOTS_VERSION = 7;
 
 /** Greek screenshots for the Greek guide; the others show the English interface. */
 export function shotUrl(lang: Lang, name: string): string {
@@ -27,7 +27,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
   en: [
     {
       id: 'start', title: 'Getting around',
-      intro: 'VetPal opens on the dashboard. Everything else is in the menu at the top; on a phone or small screen it folds into the ☰ button.',
+      intro: 'VetPal opens on the dashboard. Everything else is on the rail down the left-hand side; on a phone or a narrow window it folds away behind the ☰ button and opens over the page.',
       steps: [
         'Calendar: the week\'s appointments, by vet.',
         'Owners, Patients and Reminders: the clinic\'s lists. Click a record\'s name or code (or the pencil icon) to open its card, a linked record\'s name (a patient\'s owner) to open that one, and + New to add one.',
@@ -35,15 +35,18 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Clinic: the practice itself — the Vets who work in it, and the Rooms appointments are booked into.',
         'Materials: stock, batches and the controlled-drugs register.',
         'Import: bring in clients, pets and more from another program or from Excel.',
-        'pet.gov.gr ↗ (top right): the National Companion Animal Registry\'s sign-in for vets, in a new tab.',
-        'How to: this guide. The flag at the top right changes the language (English, Spanish, Italian, Greek).',
+        'Animal types, Clinic, Materials, Income and expenses and More are the rail\'s folding groups: a click opens one in place and closes the one before it, so the whole menu is one column and never a dropdown over the page.',
+        'pet.gov.gr ↗ (at the foot of the rail): the National Companion Animal Registry\'s sign-in for vets, in a new tab.',
+        'How to: this guide, under More. The flag at the top right changes the language (English, Spanish, Italian, Greek).',
+        'The ← arrow beside the search box goes back to the page you came from — the list you were reading, the calendar, a search hit — and finds it as you left it, how far down you had read included.',
+        'A ⬆ button appears over the lower right corner the moment a page is scrolled: one click and it runs back to the top, where the heading, the buttons and the search are.',
         'The sun (or moon) beside the flag sets light or dark: one click and the page changes, the sun saying it is light now and the moon that it is dark. VetPal is light until you choose otherwise. The choice belongs to the screen you are reading on, not to your account: the clinic computer and your own phone each keep their own.',
         'Help & feedback: write to us about a problem, an idea or a question; the answer appears on the same page.',
       ],
       tips: [
         'Appointments are read on the Calendar, and visits (clinical history) and medications are opened from their patient, so none of the three is in the menu. Each also has a list of its own on the patient\'s card.',
         'Each account is a clinic of its own: no other account can see or change its records or files. A new one is made with Create an account on the sign-in page, and starts empty but for the standard species and breeds.',
-        'Your name at the top right opens your Profile: change your name, your email (with your current password), your password — which signs you out on every other device — and the language VetPal opens in wherever you sign in.',
+        'Your name at the foot of the rail opens your Profile: change your name, your email (with your current password), your password — which signs you out on every other device — and the language VetPal opens in wherever you sign in.',
         'Nothing you type is lost by accident: leaving a record you have filled in without saving asks you first, and if a save is refused the card opens the part the field is in, outlines it and says what is wrong under it.',
       ],
       shots: [{ name: 'dashboard', caption: 'The dashboard: record counts, notifications, stock alerts and upcoming appointments.' }],
@@ -87,12 +90,14 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Click an empty slot and a small box opens over the week for that day and hour: choose the patient (the owner and their phone show under it), write the reason, pick the vet and the room, and press Book — the calendar stays where it is and the appointment appears in it. The appointment lasts half an hour unless you give it an end time. More details… opens the full card instead, with what you have typed already in it; + New appointment goes straight there.',
         'In the form choose the patient (type part of its name or its owner\'s), the vet, the room, the times and the reason, then Save.',
         'Rooms: every appointment is in one. A clinic starts with a single room, so there is nothing to choose and nothing to see. Open Clinic ▸ Rooms to rename it — «Surgery», «Room 2» — or to add another; from then on the calendar gets a room list beside the vet one, every card says which room it is in, and a new appointment is offered the room you are looking at. In the Rooms list, Appointments beside a room opens the calendar on that room, and the room\'s own card has Open in Calendar for the same thing.',
-        'Drag a scheduled appointment to move it; drag its bottom edge to make it longer or shorter.',
+        'Drag a scheduled appointment to move it; drag its bottom edge to make it longer or shorter. Hold it at the left or right edge of the week and the calendar steps on a week at a time, so an appointment can be carried into a week that was never on screen.',
+        'An hour that has already gone is allowed: dropping a card on yesterday is how you put right what the day really was. Nothing is sent to an owner about an hour that has passed.',
+        'Under the toolbar the colours are named — Scheduled, Completed, Cancelled, No-show — with how many of each this week holds. Click one to hide those appointments; click it again, or Show all, to bring them back. The same row of switches is on the Hospitalizations tab, for the ward\'s own four.',
         'Click an appointment to edit it or change its status (Completed, Cancelled, No-show).',
         'On a saved appointment\'s card, Open in Calendar opens the week it belongs to — useful when you got there from a patient or a list.',
       ],
       tips: [
-        'Only scheduled appointments that haven\'t started yet can be deleted; the others are kept as the clinic\'s record.',
+        'Only scheduled appointments can be deleted, whenever they were: a booking nobody kept is not a record of anything. What you did with the hour — Completed, Cancelled, No-show — is kept as the clinic\'s record.',
         'Booking a room that is already taken at that hour is allowed — a quick nail clip during a long surgery is a real day — and VetPal only says so in amber: «Room «Surgery» is taken 10:00–10:30 (Luna)».',
         'The first room is the one VetPal falls back to, so it is never deleted — not by the Delete button and not by merging it into another; renaming it is an ordinary edit, and «Surgery» is the same room. Every room added after it goes as usual, and deleting one leaves its appointments standing, without a room, until the next save asks for one. Two rooms entered by mistake are merged on the room\'s own card, into the first one.',
       ],
@@ -232,6 +237,8 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Write the care instructions — what to give, how often, fasting — and save. The animal is now In hospital, on the dashboard and under its own name on its card.',
         'During the stay, add a line to the Hospitalization sheet on the stay\'s card every time you look at the animal: the hour opens on now, and the temperature, pulse, breathing, SpO₂, what it ate, what was given and who wrote it are one row. Click the hour of a line to open it and write the rest — its weight, urine, faeces and notes — or to correct it.',
         'At the end set the status (Discharged, Died or Referred on) and the hour it left; the hour is asked for only then. Write the discharge summary for the owner and save: the stay leaves the ward and the cage is free.',
+        'The Calendar\'s Hospitalizations tab reads the same week as a ward: one row per animal and a bar across the days it was in, amber while it is in, grey once it has gone home. The vet and room lists are not drawn there — neither narrows a ward — and + New writes a stay.',
+        'While an animal is in you can drag either end of its bar: the left one is the day it came in, the right one the day you expect it out. The days after today are drawn lighter and end in a dash — they are the plan, not what has happened — and holding an end at the edge of the week carries it into the next. A stay that is over has no handles: the day it came in and the day it left are what happened, and they are corrected on the card.',
         'Press Print the hospitalization report on the stay\'s card for the sheet that goes home: the practice\'s letterhead, the animal and the owner, the stay itself, the vitals as diagrams and every check in a table under them. Press Print there — the toolbar is not printed, only the sheet.',
       ],
       tips: [
@@ -242,7 +249,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'What was given on the sheet is your own words and moves no stock. Record the materials on the stay\'s visit, where the lot number and the controlled-drugs register already are.',
         'Your own notes are left off that report until you tick With the practice’s own notes: the care instructions, the stay\'s notes and each line\'s notes are what you wrote to yourself. The discharge summary is always on it — it is written to be handed over.',
       ],
-      shots: [],
+      shots: [{ name: 'ward', caption: 'The calendar read as a ward: one bar per stay, and the days expected drawn lighter.' }],
     },
     {
       id: 'files', title: 'Files and DICOM images',
@@ -426,7 +433,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
     },
     {
       id: 'account', title: 'Your account: plan, space and SMS',
-      intro: 'Your name at the top right opens Profile: your details, your password, the language VetPal opens in, and what your account has.',
+      intro: 'Your name at the foot of the rail opens Profile: your details, your password, the language VetPal opens in, and what your account has.',
       steps: [
         'Your details: your name or the clinic\'s. The email you sign in with is not changed here — write to us and we change it for you.',
         'Password: your current one, then the new one twice. At least 10 characters with upper and lower case and a number, and not a password that has turned up in a known leak. Changing it signs you out on every other device.',
@@ -474,7 +481,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
   el: [
     {
       id: 'start', title: 'Πρώτα βήματα',
-      intro: 'Το VetPal ανοίγει στον Πίνακα ελέγχου. Όλα τα υπόλοιπα βρίσκονται στο μενού επάνω· σε κινητό ή μικρή οθόνη συμπτύσσεται στο κουμπί ☰.',
+      intro: 'Το VetPal ανοίγει στον Πίνακα ελέγχου. Όλα τα υπόλοιπα βρίσκονται στη στήλη αριστερά· σε κινητό ή σε στενό παράθυρο κρύβεται πίσω από το κουμπί ☰ και ανοίγει πάνω από τη σελίδα.',
       steps: [
         'Ημερολόγιο: τα ραντεβού της εβδομάδας, ανά κτηνίατρο.',
         'Ιδιοκτήτες, Ασθενείς και Υπενθυμίσεις: οι λίστες της κλινικής. Κάντε κλικ στο όνομα ή στον κωδικό μιας εγγραφής (ή στο μολύβι) για να ανοίξετε την καρτέλα της, στο όνομα μιας συνδεδεμένης εγγραφής (τον ιδιοκτήτη ενός ασθενούς) για να ανοίξετε εκείνη, και στο + Νέα εγγραφή για να προσθέσετε.',
@@ -482,15 +489,18 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Κτηνιατρείο: το κτηνιατρείο το ίδιο — οι Κτηνίατροι που δουλεύουν σε αυτό και οι Αίθουσες στις οποίες κλείνονται τα ραντεβού.',
         'Υλικά: απόθεμα, παρτίδες και το βιβλίο ελεγχόμενων φαρμάκων.',
         'Εισαγωγή: φέρτε πελάτες, ζώα και άλλα από άλλο πρόγραμμα ή από Excel.',
-        'pet.gov.gr ↗ (επάνω δεξιά): η είσοδος κτηνιάτρων του Εθνικού Μητρώου Ζώων Συντροφιάς, σε νέα καρτέλα.',
-        'Οδηγίες: αυτός ο οδηγός. Η σημαία επάνω δεξιά αλλάζει τη γλώσσα (Αγγλικά, Ισπανικά, Ιταλικά, Ελληνικά).',
+        'Είδη ζώων, Κτηνιατρείο, Υλικά, Έσοδα/Έξοδα και Περισσότερα είναι οι ομάδες της στήλης: ένα κλικ ανοίγει μία στη θέση της και κλείνει την προηγούμενη, ώστε όλο το μενού να είναι μία στήλη και ποτέ ένα πτυσσόμενο πάνω από τη σελίδα.',
+        'pet.gov.gr ↗ (στο κάτω μέρος της στήλης): η είσοδος κτηνιάτρων του Εθνικού Μητρώου Ζώων Συντροφιάς, σε νέα καρτέλα.',
+        'Οδηγίες: αυτός ο οδηγός, στα Περισσότερα. Η σημαία επάνω δεξιά αλλάζει τη γλώσσα (Αγγλικά, Ισπανικά, Ιταλικά, Ελληνικά).',
+        'Το βέλος ← δίπλα στην αναζήτηση γυρίζει στη σελίδα από την οποία ήρθατε — τη λίστα που διαβάζατε, το ημερολόγιο, ένα αποτέλεσμα αναζήτησης — και τη βρίσκει όπως την αφήσατε, μαζί με το σημείο όπου είχατε φτάσει.',
+        'Το κουμπί ⬆ εμφανίζεται πάνω από την κάτω δεξιά γωνία μόλις η σελίδα κυλήσει: ένα κλικ και επιστρέφει στην κορυφή, εκεί όπου είναι ο τίτλος, τα κουμπιά και η αναζήτηση.',
         'Ο ήλιος (ή το φεγγάρι) δίπλα στη σημαία ορίζει φωτεινή ή σκοτεινή εμφάνιση: ένα κλικ και η σελίδα αλλάζει — ο ήλιος λέει ότι τώρα είναι φωτεινή, το φεγγάρι ότι είναι σκοτεινή. Το VetPal είναι φωτεινό μέχρι να επιλέξετε κάτι άλλο. Η επιλογή ανήκει στην οθόνη που διαβάζετε, όχι στον λογαριασμό σας: ο υπολογιστής του ιατρείου και το κινητό σας κρατούν ο καθένας τη δική του.',
         'Βοήθεια & σχόλια: γράψτε μας για ένα πρόβλημα, μια ιδέα ή μια ερώτηση· η απάντηση εμφανίζεται στην ίδια σελίδα.',
       ],
       tips: [
         'Τα ραντεβού διαβάζονται στο Ημερολόγιο, και οι επισκέψεις (ιατρικό ιστορικό) και η φαρμακευτική αγωγή ανοίγουν από τον ασθενή, γι\' αυτό κανένα από τα τρία δεν είναι στο μενού. Καθένα έχει και τη δική του λίστα στην καρτέλα του ασθενή.',
         'Κάθε λογαριασμός είναι ένα ξεχωριστό ιατρείο: κανένας άλλος λογαριασμός δεν βλέπει ούτε αλλάζει τις εγγραφές ή τα αρχεία του. Νέος λογαριασμός δημιουργείται με το Δημιουργήστε λογαριασμό στη σελίδα σύνδεσης και ξεκινά άδειος, με μόνο τα συνηθισμένα είδη και ράτσες.',
-        'Το όνομά σας επάνω δεξιά ανοίγει το Προφίλ: αλλάξτε το όνομα, το email (με τον τρέχοντα κωδικό), τον κωδικό — που σας αποσυνδέει από κάθε άλλη συσκευή — και τη γλώσσα στην οποία ανοίγει το VetPal όπου κι αν συνδεθείτε.',
+        'Το όνομά σας στο κάτω μέρος της στήλης ανοίγει το Προφίλ: αλλάξτε το όνομα, το email (με τον τρέχοντα κωδικό), τον κωδικό — που σας αποσυνδέει από κάθε άλλη συσκευή — και τη γλώσσα στην οποία ανοίγει το VetPal όπου κι αν συνδεθείτε.',
         'Τίποτα από όσα γράφετε δεν χάνεται κατά λάθος: αν φύγετε από μια εγγραφή που συμπληρώσατε χωρίς να την αποθηκεύσετε, θα ερωτηθείτε πρώτα, και αν η αποθήκευση απορριφθεί η καρτέλα ανοίγει το μέρος όπου βρίσκεται το πεδίο, το επισημαίνει και λέει από κάτω τι φταίει.',
       ],
       shots: [{ name: 'dashboard', caption: 'Ο πίνακας ελέγχου: πλήθος εγγραφών, ειδοποιήσεις, απόθεμα και επερχόμενα ραντεβού.' }],
@@ -533,12 +543,14 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Κάντε κλικ σε κενό διάστημα και ανοίγει ένα μικρό πλαίσιο πάνω από την εβδομάδα για εκείνη την ημέρα και ώρα: επιλέξτε τον ασθενή (ο ιδιοκτήτης και το τηλέφωνό του φαίνονται από κάτω), γράψτε την αιτία, διαλέξτε κτηνίατρο και αίθουσα και πατήστε Κράτηση — το ημερολόγιο μένει εκεί που είναι και το ραντεβού εμφανίζεται μέσα του. Το ραντεβού κρατά μισή ώρα, εκτός αν δώσετε ώρα λήξης. Το Περισσότερα στοιχεία… ανοίγει την πλήρη καρτέλα, με όσα έχετε ήδη γράψει μέσα· το + Νέο ραντεβού πηγαίνει κατευθείαν εκεί.',
         'Στη φόρμα επιλέξτε τον ασθενή (γράψτε μέρος του ονόματός του ή του ιδιοκτήτη), τον κτηνίατρο, την αίθουσα, τις ώρες και την αιτία, και πατήστε Αποθήκευση.',
         'Αίθουσες: κάθε ραντεβού γίνεται σε μία. Το κτηνιατρείο ξεκινά με μία μόνο αίθουσα, οπότε δεν υπάρχει τίποτα να επιλέξετε και τίποτα να δείτε. Ανοίξτε Κτηνιατρείο ▸ Αίθουσες για να τη μετονομάσετε — «Χειρουργείο», «Αίθουσα 2» — ή για να προσθέσετε άλλη· από εκεί και πέρα το ημερολόγιο αποκτά λίστα αιθουσών δίπλα σε αυτήν των κτηνιάτρων, κάθε κάρτα λέει σε ποια αίθουσα είναι, και σε νέο ραντεβού προτείνεται η αίθουσα που βλέπετε. Στη λίστα Αίθουσες, το Ραντεβού δίπλα σε μια αίθουσα ανοίγει το ημερολόγιο σε αυτήν, και η καρτέλα της αίθουσας έχει το Άνοιγμα στο ημερολόγιο για το ίδιο.',
-        'Σύρετε ένα προγραμματισμένο ραντεβού για να το μετακινήσετε· σύρετε την κάτω άκρη του για να αλλάξετε τη διάρκεια.',
+        'Σύρετε ένα προγραμματισμένο ραντεβού για να το μετακινήσετε· σύρετε την κάτω άκρη του για να αλλάξετε τη διάρκεια. Κρατήστε το στην αριστερή ή τη δεξιά άκρη της εβδομάδας και το ημερολόγιο προχωρά μία εβδομάδα κάθε φορά, ώστε ένα ραντεβού να μεταφέρεται σε εβδομάδα που δεν ήταν καν στην οθόνη.',
+        'Επιτρέπεται και ώρα που έχει ήδη περάσει: αφήνοντας ένα ραντεβού στο χθες διορθώνετε αυτό που πραγματικά έγινε. Για ώρα που πέρασε δεν στέλνεται τίποτα στον ιδιοκτήτη.',
+        'Κάτω από τη γραμμή εργαλείων ονομάζονται τα χρώματα — Προγραμματισμένο, Ολοκληρώθηκε, Ακυρώθηκε, Δεν προσήλθε — μαζί με το πόσα έχει η εβδομάδα από το καθένα. Ένα κλικ κρύβει τα αντίστοιχα ραντεβού· άλλο ένα, ή η Εμφάνιση όλων, τα επαναφέρει. Η ίδια σειρά διακοπτών υπάρχει και στην καρτέλα Νοσηλείες, για τις δικές της τέσσερις καταστάσεις.',
         'Κάντε κλικ σε ένα ραντεβού για επεξεργασία ή αλλαγή κατάστασης (Ολοκληρώθηκε, Ακυρώθηκε, Δεν προσήλθε).',
         'Στην καρτέλα ενός αποθηκευμένου ραντεβού, το Άνοιγμα στο ημερολόγιο ανοίγει την εβδομάδα στην οποία ανήκει — χρήσιμο όταν ήρθατε από έναν ασθενή ή μια λίστα.',
       ],
       tips: [
-        'Διαγράφονται μόνο προγραμματισμένα ραντεβού που δεν έχουν αρχίσει· τα υπόλοιπα μένουν ως αρχείο της κλινικής.',
+        'Διαγράφονται μόνο προγραμματισμένα ραντεβού, όποτε κι αν ήταν: ένα ραντεβού που δεν τηρήθηκε δεν είναι αρχείο τίποτα. Ό,τι έγινε με την ώρα — Ολοκληρώθηκε, Ακυρώθηκε, Δεν προσήλθε — μένει ως αρχείο της κλινικής.',
         'Δύο ραντεβού στην ίδια αίθουσα την ίδια ώρα επιτρέπονται — ένα γρήγορο κόψιμο νυχιών μέσα σε μια μεγάλη επέμβαση είναι πραγματική μέρα — και το VetPal απλώς σας το λέει με κεχριμπαρένιο μήνυμα: «Η αίθουσα «Χειρουργείο» είναι κατειλημμένη 10:00–10:30 (Λούνα)».',
         'Η πρώτη αίθουσα είναι αυτή στην οποία καταλήγει ένα ραντεβού όταν δεν επιλεγεί άλλη, γι᾽ αυτό δεν διαγράφεται ποτέ — ούτε με το κουμπί Διαγραφή ούτε με συγχώνευσή της σε άλλη· η μετονομασία της είναι απλή επεξεργασία, και το «Χειρουργείο» είναι η ίδια αίθουσα. Όποια αίθουσα προσθέσετε μετά διαγράφεται κανονικά, και τα ραντεβού της μένουν, χωρίς αίθουσα, ώσπου η επόμενη αποθήκευση να ζητήσει μία. Δύο αίθουσες που καταχωρίστηκαν από λάθος συγχωνεύονται από την καρτέλα της αίθουσας, μέσα στην πρώτη.',
       ],
@@ -678,6 +690,8 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Γράψτε τις οδηγίες νοσηλείας — τι να δίνεται, πόσο συχνά, νηστεία — και αποθηκεύστε. Το ζώο νοσηλεύεται πλέον: φαίνεται στον πίνακα και κάτω από το όνομά του στην καρτέλα του.',
         'Όσο νοσηλεύεται, προσθέτετε μια γραμμή στο Φύλλο νοσηλείας, στην καρτέλα της νοσηλείας, κάθε φορά που ελέγχετε το ζώο: η ώρα ανοίγει στην τρέχουσα, και θερμοκρασία, σφύξεις, αναπνοές, SpO₂, τροφή, τι δόθηκε και ποιος το έγραψε είναι μία σειρά. Πατήστε την ώρα μιας γραμμής για να την ανοίξετε και να γράψετε τα υπόλοιπα — βάρος, ούρα, κόπρανα, σημειώσεις — ή για να τη διορθώσετε.',
         'Στο τέλος ορίστε την κατάσταση (Εξιτήριο, Θάνατος ή Παραπομπή) και την ώρα εξόδου· η ώρα ζητείται μόνο τότε. Γράψτε το σημείωμα εξιτηρίου για τον ιδιοκτήτη και αποθηκεύστε: η νοσηλεία φεύγει από τον πίνακα και το κλουβί ελευθερώνεται.',
+        'Η καρτέλα Νοσηλείες του Ημερολογίου διαβάζει την ίδια εβδομάδα ως θάλαμο: μία γραμμή ανά ζώο και μια μπάρα στις ημέρες που ήταν μέσα, πορτοκαλί όσο νοσηλεύεται, γκρι μόλις πάει σπίτι. Οι λίστες κτηνιάτρου και αίθουσας δεν σχεδιάζονται εκεί — καμία δεν περιορίζει έναν θάλαμο — και το + Νέα γράφει νοσηλεία.',
+        'Όσο το ζώο νοσηλεύεται, σύρετε όποιο άκρο της μπάρας θέλετε: το αριστερό είναι η ημέρα εισαγωγής, το δεξί η αναμενόμενη ημέρα εξόδου. Οι ημέρες μετά το σήμερα σχεδιάζονται πιο ανοιχτές και τελειώνουν με διακεκομμένη γραμμή — είναι το σχέδιο, όχι ό,τι έχει γίνει — και κρατώντας ένα άκρο στην άκρη της εβδομάδας περνάτε στην επόμενη. Μια νοσηλεία που τελείωσε δεν έχει λαβές: η ημέρα εισαγωγής και η ημέρα εξόδου είναι γεγονότα και διορθώνονται στην καρτέλα.',
         'Πατήστε «Εκτύπωση αναφοράς νοσηλείας» στην καρτέλα της νοσηλείας για το φύλλο που παίρνει μαζί του ο ιδιοκτήτης: τα στοιχεία του ιατρείου, το ζώο και τον ιδιοκτήτη, τη νοσηλεία ιδία, τα ζωτικά σημεία ως διαγράμματα και κάθε έλεγχο σε πίνακα κάτω από αυτά. Από εκεί πατήστε Εκτύπωση — τα κουμπιά δεν τυπώνονται, μόνο το φύλλο.',
       ],
       tips: [
@@ -688,7 +702,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Το «Τι δόθηκε» στο φύλλο είναι τα δικά σας λόγια και δεν κινεί απόθεμα. Καταγράψτε τα υλικά στην επίσκεψη της νοσηλείας, όπου υπάρχουν ήδη η παρτίδα και το βιβλίο ναρκωτικών.',
         'Οι δικές σας σημειώσεις μένουν έξω από την αναφορά, αν δεν επιλέξετε «Με τις σημειώσεις του ιατρείου»: οι οδηγίες νοσηλείας, οι σημειώσεις της νοσηλείας και οι σημειώσεις κάθε γραμμής είναι ό,τι γράψατε στον εαυτό σας. Το σημείωμα εξιτηρίου είναι πάντα μέσα — γράφεται για να δοθεί.',
       ],
-      shots: [],
+      shots: [{ name: 'ward', caption: 'Το ημερολόγιο ως θάλαμος: μία μπάρα ανά νοσηλεία, με τις αναμενόμενες ημέρες πιο ανοιχτές.' }],
     },
     {
       id: 'files', title: 'Αρχεία και εικόνες DICOM',
@@ -872,7 +886,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
     },
     {
       id: 'account', title: 'Ο λογαριασμός σας: πλάνο, χώρος και SMS',
-      intro: 'Το όνομά σας πάνω δεξιά ανοίγει το Προφίλ: τα στοιχεία σας, τον κωδικό, τη γλώσσα με την οποία ανοίγει το VetPal, και τι έχει ο λογαριασμός σας.',
+      intro: 'Το όνομά σας στο κάτω μέρος της στήλης ανοίγει το Προφίλ: τα στοιχεία σας, τον κωδικό, τη γλώσσα με την οποία ανοίγει το VetPal, και τι έχει ο λογαριασμός σας.',
       steps: [
         'Τα στοιχεία σας: το όνομά σας ή του ιατρείου. Το email με το οποίο συνδέεστε δεν αλλάζει από εδώ — γράψτε μας και το αλλάζουμε εμείς.',
         'Κωδικός: ο τρέχων και μετά ο νέος δύο φορές. Τουλάχιστον 10 χαρακτήρες με κεφαλαία, πεζά και αριθμό, και όχι κωδικός που έχει εμφανιστεί σε γνωστή διαρροή. Η αλλαγή σας αποσυνδέει από κάθε άλλη συσκευή.',
@@ -920,7 +934,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
   es: [
     {
       id: 'start', title: 'Primeros pasos',
-      intro: 'VetPal se abre en el panel. Todo lo demás está en el menú superior; en un móvil o pantalla pequeña se pliega en el botón ☰.',
+      intro: 'VetPal se abre en el panel. Todo lo demás está en la columna de la izquierda; en un móvil o una ventana estrecha se pliega tras el botón ☰ y se abre sobre la página.',
       steps: [
         'Calendario: las citas de la semana, por veterinario.',
         'Propietarios, Pacientes y Recordatorios: las listas de la clínica. Haga clic en el nombre o el código de un registro (o en el lápiz) para abrir su ficha, en el nombre de un registro vinculado (el propietario de un paciente) para abrir ese, y en + Nuevo para añadir uno.',
@@ -928,15 +942,18 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Clínica: la clínica en sí — los Veterinarios que trabajan en ella y las Salas en las que se reservan las citas.',
         'Materiales: stock, lotes y el libro de medicamentos controlados.',
         'Importar: traiga clientes, mascotas y más desde otro programa o desde Excel.',
-        'pet.gov.gr ↗ (arriba a la derecha): el acceso para veterinarios del Registro Nacional de Animales de Compañía de Grecia, en una pestaña nueva.',
-        'Cómo se usa: esta guía. La bandera arriba a la derecha cambia el idioma (inglés, español, italiano, griego).',
+        'Tipos de animales, Clínica, Materiales, Ingresos y gastos y Más son los grupos plegables de la columna: un clic abre uno en su sitio y cierra el anterior, de modo que todo el menú es una sola columna y nunca un desplegable sobre la página.',
+        'pet.gov.gr ↗ (al pie de la columna): el acceso para veterinarios del Registro Nacional de Animales de Compañía de Grecia, en una pestaña nueva.',
+        'Cómo se usa: esta guía, dentro de Más. La bandera arriba a la derecha cambia el idioma (inglés, español, italiano, griego).',
+        'La flecha ← junto al buscador vuelve a la página de la que vino — la lista que estaba leyendo, el calendario, un resultado de búsqueda — y la encuentra tal como la dejó, incluido el punto hasta donde había leído.',
+        'El botón ⬆ aparece sobre la esquina inferior derecha en cuanto la página se desplaza: un clic y vuelve arriba, donde están el título, los botones y el buscador.',
         'El sol (o la luna) junto a la bandera elige el aspecto claro u oscuro: un clic y la página cambia — el sol dice que ahora es claro, la luna que es oscuro. VetPal es claro hasta que elija otra cosa. La elección pertenece a la pantalla en la que lee, no a su cuenta: el ordenador de la clínica y su propio móvil guardan cada uno la suya.',
         'Ayuda y comentarios: escríbanos sobre un problema, una idea o una pregunta; la respuesta aparece en la misma página.',
       ],
       tips: [
         'Las citas se consultan en el Calendario, y las visitas (historial clínico) y la medicación se abren desde su paciente, por eso ninguna de las tres está en el menú. Cada una tiene además su propia lista en la ficha del paciente.',
         'Cada cuenta es una clínica propia: ninguna otra cuenta ve ni cambia sus registros o archivos. Una nueva se crea con Cree una cuenta en la página de acceso, y empieza vacía salvo las especies y razas habituales.',
-        'Su nombre arriba a la derecha abre su Perfil: cambie su nombre, su email (con su contraseña actual), su contraseña —lo que cierra la sesión en todos los demás dispositivos— y el idioma en que se abre VetPal dondequiera que inicie sesión.',
+        'Su nombre al pie de la columna abre su Perfil: cambie su nombre, su email (con su contraseña actual), su contraseña —lo que cierra la sesión en todos los demás dispositivos— y el idioma en que se abre VetPal dondequiera que inicie sesión.',
         'Nada de lo que escribe se pierde por descuido: si sale de un registro que ha rellenado sin guardarlo, se le pregunta primero, y si un guardado se rechaza la ficha abre la parte donde está el campo, lo resalta y dice debajo qué ocurre.',
       ],
       shots: [{ name: 'dashboard', caption: 'El panel: número de registros, notificaciones, stock y próximas citas.' }],
@@ -979,12 +996,14 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Haga clic en un hueco libre y se abre una pequeña caja sobre la semana para ese día y esa hora: elija el paciente (debajo aparecen el propietario y su teléfono), escriba el motivo, elija el veterinario y la sala y pulse Reservar — el calendario se queda donde está y la cita aparece en él. La cita dura media hora salvo que le dé una hora de fin. Más datos… abre la ficha completa, con lo que ya haya escrito; + Nueva cita va directamente allí.',
         'En el formulario elija el paciente (escriba parte de su nombre o del propietario), el veterinario, la sala, las horas y el motivo, y pulse Guardar.',
         'Salas: cada cita está en una. La clínica empieza con una sola sala, así que no hay nada que elegir ni nada que ver. Abra Clínica ▸ Salas para cambiarle el nombre — «Quirófano», «Sala 2» — o para añadir otra; desde entonces el calendario tiene una lista de salas junto a la de veterinarios, cada ficha dice en qué sala está, y una cita nueva recibe la sala que está viendo. En la lista Salas, Citas junto a una sala abre el calendario en esa sala, y la ficha de la sala tiene Abrir en el calendario para lo mismo.',
-        'Arrastre una cita programada para moverla; arrastre su borde inferior para alargarla o acortarla.',
+        'Arrastre una cita programada para moverla; arrastre su borde inferior para alargarla o acortarla. Si la mantiene en el borde izquierdo o derecho de la semana, el calendario avanza de semana en semana, de modo que una cita puede llevarse a una semana que nunca estuvo en pantalla.',
+        'También se permite una hora que ya pasó: soltar una cita en el día de ayer es como se corrige lo que realmente ocurrió. De una hora pasada no se envía nada al propietario.',
+        'Bajo la barra de herramientas se nombran los colores — Programada, Completada, Cancelada, No se presentó — con cuántas tiene la semana de cada uno. Un clic oculta esas citas; otro clic, o Mostrar todo, las devuelve. La misma fila de interruptores está en la pestaña Hospitalizaciones, para sus cuatro estados.',
         'Haga clic en una cita para editarla o cambiar su estado (Completada, Cancelada, No se presentó).',
         'En la ficha de una cita guardada, Abrir en el calendario abre la semana a la que pertenece — útil cuando ha llegado desde un paciente o una lista.',
       ],
       tips: [
-        'Solo se pueden eliminar citas programadas que aún no han empezado; las demás se conservan como registro de la clínica.',
+        'Solo se pueden eliminar citas programadas, sean de cuando sean: una cita que nadie cumplió no es registro de nada. Lo que se hizo con la hora — Completada, Cancelada, No se presentó — se conserva como registro de la clínica.',
         'Reservar una sala que ya está ocupada a esa hora está permitido — un corte de uñas rápido durante una operación larga es un día real — y VetPal solo lo avisa en ámbar: «La sala «Quirófano» está ocupada 10:00–10:30 (Luna)».',
         'La primera sala es aquella en la que acaba una cita cuando no se elige ninguna, así que no se elimina nunca: ni con el botón Eliminar ni fusionándola con otra; cambiarle el nombre es una edición normal, y «Quirófano» es la misma sala. Cualquier sala añadida después se elimina como siempre, y sus citas se mantienen, sin sala, hasta que el siguiente guardado pida una. Dos salas creadas por error se fusionan desde la ficha de la sala, dentro de la primera.',
       ],
@@ -1124,6 +1143,8 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Escriba las instrucciones de cuidado — qué dar, con qué frecuencia, ayuno — y guarde. El animal está ya Ingresado: en el panel y bajo su nombre en su propia ficha.',
         'Durante la estancia añada una línea a la Hoja de hospitalización, en la ficha de la hospitalización, cada vez que mire al animal: la hora se abre en la actual, y temperatura, pulso, respiración, SpO₂, comida, qué se le dio y quién lo anotó son una fila. Pulse la hora de una línea para abrirla y escribir el resto — peso, orina, heces, notas — o para corregirla.',
         'Al final ponga el estado (Alta, Fallecido o Derivado) y la hora de salida; la hora se pide solo entonces. Escriba el informe de alta para el propietario y guarde: la hospitalización sale del panel y la jaula queda libre.',
+        'La pestaña Hospitalizaciones del Calendario lee la misma semana como sala: una fila por animal y una barra sobre los días que estuvo dentro, ámbar mientras está ingresado, gris en cuanto se va a casa. Allí no se dibujan las listas de veterinario ni de sala — ninguna acota una sala — y + Nueva escribe una hospitalización.',
+        'Mientras el animal está ingresado puede arrastrar cualquiera de los extremos de su barra: el izquierdo es el día de ingreso, el derecho el día de alta prevista. Los días posteriores a hoy se dibujan más claros y terminan en un trazo discontinuo — son el plan, no lo ocurrido — y si mantiene un extremo en el borde de la semana pasa a la siguiente. Una hospitalización terminada no tiene tiradores: el día de ingreso y el de salida son hechos y se corrigen en la ficha.',
         'Pulse Imprimir el informe de hospitalización en la ficha de la hospitalización para la hoja que se lleva el propietario: los datos de la clínica, el animal y el propietario, la hospitalización misma, las constantes como diagramas y cada control en una tabla debajo. Allí pulse Imprimir — los botones no se imprimen, solo la hoja.',
       ],
       tips: [
@@ -1134,7 +1155,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Lo que se le dio en la hoja son sus propias palabras y no mueve existencias. Registre los materiales en la visita de la hospitalización, donde ya están el lote y el libro de estupefacientes.',
         'Sus propias notas quedan fuera de ese informe hasta que marque Con las notas propias de la clínica: las instrucciones de cuidado, las notas de la hospitalización y las de cada línea son lo que se escribió a sí mismo. El informe de alta siempre va en él: está escrito para entregarse.',
       ],
-      shots: [],
+      shots: [{ name: 'ward', caption: 'El calendario leído como sala: una barra por hospitalización, con los días previstos más claros.' }],
     },
     {
       id: 'files', title: 'Archivos e imágenes DICOM',
@@ -1318,7 +1339,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
     },
     {
       id: 'account', title: 'Su cuenta: plan, espacio y SMS',
-      intro: 'Su nombre arriba a la derecha abre el Perfil: sus datos, su contraseña, el idioma con el que abre VetPal y lo que tiene su cuenta.',
+      intro: 'Su nombre al pie de la columna abre el Perfil: sus datos, su contraseña, el idioma con el que abre VetPal y lo que tiene su cuenta.',
       steps: [
         'Sus datos: su nombre o el de la clínica. El correo con el que entra no se cambia aquí — escríbanos y lo cambiamos nosotros.',
         'Contraseña: la actual y luego la nueva dos veces. Al menos 10 caracteres con mayúsculas, minúsculas y un número, y nunca una contraseña aparecida en una filtración conocida. Cambiarla le desconecta de cualquier otro dispositivo.',
@@ -1366,7 +1387,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
   it: [
     {
       id: 'start', title: 'Primi passi',
-      intro: 'VetPal si apre sul pannello. Tutto il resto è nel menu in alto; su un telefono o uno schermo piccolo si raccoglie nel pulsante ☰.',
+      intro: 'VetPal si apre sul pannello. Tutto il resto è nella colonna a sinistra; su un telefono o in una finestra stretta si richiude dietro al pulsante ☰ e si apre sopra la pagina.',
       steps: [
         'Calendario: gli appuntamenti della settimana, per veterinario.',
         'Proprietari, Pazienti e Promemoria: gli elenchi della clinica. Faccia clic sul nome o sul codice di un record (o sulla matita) per aprire la sua scheda, sul nome di un record collegato (il proprietario di un paziente) per aprire quello, e su + Nuovo per aggiungerne uno.',
@@ -1374,15 +1395,18 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Clinica: la clinica stessa — i Veterinari che vi lavorano e le Sale in cui si prenotano gli appuntamenti.',
         'Materiali: scorte, lotti e il registro dei farmaci controllati.',
         'Importa: porti clienti, animali e altro da un altro programma o da Excel.',
-        'pet.gov.gr ↗ (in alto a destra): l\'accesso per veterinari del Registro Nazionale degli Animali da Compagnia greco, in una nuova scheda.',
-        'Guida: questa guida. La bandiera in alto a destra cambia la lingua (inglese, spagnolo, italiano, greco).',
+        'Tipi di animali, Clinica, Materiali, Entrate e uscite e Altro sono i gruppi a fisarmonica della colonna: un clic ne apre uno sul posto e chiude il precedente, così tutto il menu è una sola colonna e mai un menu a tendina sopra la pagina.',
+        'pet.gov.gr ↗ (in fondo alla colonna): l\'accesso per veterinari del Registro Nazionale degli Animali da Compagnia greco, in una nuova scheda.',
+        'Guida: questa guida, dentro Altro. La bandiera in alto a destra cambia la lingua (inglese, spagnolo, italiano, greco).',
+        'La freccia ← accanto alla ricerca torna alla pagina da cui è arrivato — l\'elenco che stava leggendo, il calendario, un risultato di ricerca — e la ritrova com\'era, fin dove l\'aveva letta.',
+        'Il pulsante ⬆ compare sopra l\'angolo in basso a destra appena la pagina scorre: un clic e risale in cima, dove stanno il titolo, i pulsanti e la ricerca.',
         'Il sole (o la luna) accanto alla bandiera sceglie l\'aspetto chiaro o scuro: un clic e la pagina cambia — il sole dice che ora è chiaro, la luna che è scuro. VetPal è chiaro finché non sceglie diversamente. La scelta appartiene allo schermo su cui si legge, non all\'account: il computer della clinica e il proprio telefono ne conservano ciascuno una.',
         'Aiuto e suggerimenti: ci scriva per un problema, un’idea o una domanda; la risposta compare nella stessa pagina.',
       ],
       tips: [
         'Gli appuntamenti si leggono nel Calendario, e le visite (cartella clinica) e le terapie si aprono dal loro paziente, per questo nessuno dei tre è nel menu. Ognuno ha anche il proprio elenco nella scheda del paziente.',
         'Ogni account è una clinica a sé: nessun altro account ne vede o ne cambia i record o i file. Uno nuovo si crea con Crei un account nella pagina di accesso, e parte vuoto tranne le specie e razze abituali.',
-        'Il suo nome in alto a destra apre il Profilo: cambi il nome, l\'email (con la password attuale), la password — che la disconnette da tutti gli altri dispositivi — e la lingua in cui si apre VetPal ovunque acceda.',
+        'Il suo nome in fondo alla colonna apre il Profilo: cambi il nome, l\'email (con la password attuale), la password — che la disconnette da tutti gli altri dispositivi — e la lingua in cui si apre VetPal ovunque acceda.',
         'Niente di quanto scrive va perduto per distrazione: se lascia un record che ha compilato senza salvarlo le viene chiesto prima, e se un salvataggio viene rifiutato la scheda apre la parte in cui si trova il campo, lo evidenzia e dice sotto che cosa non va.',
       ],
       shots: [{ name: 'dashboard', caption: 'Il pannello: numero di record, notifiche, scorte e prossimi appuntamenti.' }],
@@ -1425,12 +1449,14 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Faccia clic su uno spazio libero e si apre una piccola casella sopra la settimana per quel giorno e quell\'ora: scelga il paziente (sotto compaiono il proprietario e il suo telefono), scriva il motivo, scelga il veterinario e la sala e prema Prenota — il calendario resta dov\'è e l\'appuntamento compare al suo interno. L\'appuntamento dura mezz\'ora se non gli dà un\'ora di fine. Più dati… apre la scheda completa, con quanto ha già scritto; + Nuovo appuntamento va direttamente là.',
         'Nel modulo scelga il paziente (scriva parte del suo nome o del proprietario), il veterinario, la sala, gli orari e il motivo, poi Salva.',
         'Sale: ogni appuntamento è in una. La clinica parte con una sola sala, quindi non c\'è nulla da scegliere né nulla da vedere. Apra Clinica ▸ Sale per rinominarla — «Sala operatoria», «Sala 2» — o per aggiungerne un\'altra; da allora il calendario ha un elenco di sale accanto a quello dei veterinari, ogni scheda dice in quale sala si trova, e un nuovo appuntamento riceve la sala che sta guardando. Nell\'elenco Sale, Appuntamenti accanto a una sala apre il calendario su quella sala, e la scheda della sala ha Apri nel calendario per lo stesso.',
-        'Trascini un appuntamento in programma per spostarlo; trascini il bordo inferiore per allungarlo o accorciarlo.',
+        'Trascini un appuntamento in programma per spostarlo; trascini il bordo inferiore per allungarlo o accorciarlo. Se lo tiene sul bordo sinistro o destro della settimana, il calendario avanza di una settimana per volta, così un appuntamento può essere portato in una settimana mai apparsa sullo schermo.',
+        'È ammessa anche un\'ora già passata: lasciare un appuntamento su ieri è il modo di correggere com\'è andata davvero. Per un\'ora passata non viene inviato nulla al proprietario.',
+        'Sotto la barra degli strumenti i colori sono nominati — In programma, Completato, Annullato, Non presentato — con quanti ne ha la settimana per ciascuno. Un clic nasconde quegli appuntamenti; un altro, o Mostra tutto, li riporta. La stessa fila di interruttori è nella scheda Ricoveri, per i suoi quattro stati.',
         'Faccia clic su un appuntamento per modificarlo o cambiarne lo stato (Completato, Annullato, Non presentato).',
         'Nella scheda di un appuntamento salvato, Apri nel calendario apre la settimana a cui appartiene — utile quando ci è arrivato da un paziente o da un elenco.',
       ],
       tips: [
-        'Si possono eliminare solo appuntamenti in programma non ancora iniziati; gli altri restano come registro della clinica.',
+        'Si possono eliminare solo appuntamenti in programma, di qualunque data: un appuntamento che nessuno ha rispettato non è il registro di nulla. Ciò che è stato fatto dell\'ora — Completato, Annullato, Non presentato — resta come registro della clinica.',
         'Prenotare una sala già occupata a quell\'ora è permesso — un taglio di unghie rapido durante un intervento lungo è una giornata vera — e VetPal lo dice soltanto in ambra: «La sala «Sala operatoria» è occupata 10:00–10:30 (Luna)».',
         'La prima sala è quella in cui finisce un appuntamento quando non se ne sceglie nessuna, quindi non viene mai eliminata: né con il pulsante Elimina né unificandola con un\'altra; rinominarla è una modifica normale, e «Sala operatoria» è la stessa sala. Ogni sala aggiunta dopo si elimina come sempre, e i suoi appuntamenti restano, senza sala, finché il salvataggio successivo non ne chiede una. Due sale inserite per errore si unificano dalla scheda della sala, dentro la prima.',
       ],
@@ -1570,6 +1596,8 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Scriva le istruzioni di cura — cosa dare, ogni quanto, digiuno — e salvi. L\'animale è ora Ricoverato: nella bacheca e sotto il suo nome nella sua scheda.',
         'Durante il ricovero aggiunga una riga al Foglio di ricovero, nella scheda del ricovero, ogni volta che guarda l\'animale: l\'ora si apre su quella attuale, e temperatura, battito, respiro, SpO₂, cibo, cosa è stato dato e chi l\'ha scritto sono una riga. Prema l\'ora di una riga per aprirla e scrivere il resto — peso, urine, feci, note — o per correggerla.',
         'Alla fine imposti lo stato (Dimissione, Decesso o Inviato altrove) e l\'ora di uscita; l\'ora viene chiesta solo allora. Scriva la nota di dimissione per il proprietario e salvi: il ricovero esce dalla bacheca e la gabbia è libera.',
+        'La scheda Ricoveri del Calendario legge la stessa settimana come reparto: una riga per animale e una barra sui giorni in cui è stato dentro, ambra finché è ricoverato, grigia appena torna a casa. Lì non vengono disegnati gli elenchi di veterinario e sala — nessuno dei due restringe un reparto — e + Nuovo scrive un ricovero.',
+        'Finché l\'animale è ricoverato può trascinare uno dei due estremi della barra: quello sinistro è il giorno di ricovero, quello destro il giorno di uscita prevista. I giorni dopo oggi sono disegnati più chiari e finiscono con un tratteggio — sono il piano, non ciò che è successo — e tenendo un estremo sul bordo della settimana si passa a quella dopo. Un ricovero concluso non ha maniglie: il giorno di ricovero e quello di uscita sono fatti e si correggono nella scheda.',
         'Prema Stampa la relazione di ricovero nella scheda del ricovero per il foglio che il proprietario porta a casa: l\'intestazione della clinica, l\'animale e il proprietario, il ricovero stesso, i parametri vitali come diagrammi e ogni controllo in una tabella sotto. Lì prema Stampa — i pulsanti non vengono stampati, solo il foglio.',
       ],
       tips: [
@@ -1580,7 +1608,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Cosa è stato dato nel foglio sono le sue parole e non muove il magazzino. Registri i materiali nella visita del ricovero, dove ci sono già il lotto e il registro degli stupefacenti.',
         'Le sue note restano fuori da quella relazione finché non spunta Con le note interne della clinica: le istruzioni di cura, le note del ricovero e quelle di ogni riga sono ciò che ha scritto per sé. La nota di dimissione c\'è sempre: è scritta per essere consegnata.',
       ],
-      shots: [],
+      shots: [{ name: 'ward', caption: 'Il calendario letto come reparto: una barra per ricovero, con i giorni previsti più chiari.' }],
     },
     {
       id: 'files', title: 'File e immagini DICOM',
@@ -1764,7 +1792,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
     },
     {
       id: 'account', title: 'Il suo account: piano, spazio e SMS',
-      intro: 'Il suo nome in alto a destra apre il Profilo: i suoi dati, la password, la lingua con cui VetPal si apre e quello che il suo account ha.',
+      intro: 'Il suo nome in fondo alla colonna apre il Profilo: i suoi dati, la password, la lingua con cui VetPal si apre e quello che il suo account ha.',
       steps: [
         'I suoi dati: il suo nome o quello della clinica. L\'email con cui accede non si cambia qui — ci scriva e la cambiamo noi.',
         'Password: quella attuale e poi la nuova due volte. Almeno 10 caratteri con maiuscole, minuscole e un numero, e mai una password comparsa in una violazione nota. Cambiarla la disconnette da ogni altro dispositivo.',

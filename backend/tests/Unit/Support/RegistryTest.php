@@ -365,6 +365,12 @@ class RegistryTest extends TestCase
             foreach ($m['computed'] ?? [] as $c) {
                 $want[$c['label']] = $table;
             }
+            // The title of the column saying what is in a record **now** (the
+            // 'occupant' on the cages) is a string of the metadata in the same
+            // way, and in no 'fields' either.
+            if (isset($m['occupant'])) {
+                $want[$m['occupant']['label']] = $table;
+            }
             foreach ($m['fields'] as $col => $f) {
                 $want[Registry::fieldLabel($table, $col)] = $table;
                 if (isset($f['hint'])) {
@@ -400,6 +406,54 @@ class RegistryTest extends TestCase
                 }
             }
             $this->assertSame([], $missing, "lang-$lang.ts is missing ".count($missing).' Registry strings');
+        }
+    }
+
+    /**
+     * And every Registry string the **server itself** prints is in its own
+     * dictionaries [250].
+     *
+     * The division is real — /api/meta hands the metadata over in English and
+     * the browser translates it — but the server does not only hand it over:
+     * it **refuses** with it. Every refusal out of RecordService names the
+     * field it is about (`:field`, from Registry::fieldLabel) and an enum's
+     * names the choices (Registry::enumLabel), so a label missing from
+     * backend/lang/el.json came back at a Greek clinic as English in the
+     * middle of its own sentence: «Κατάσταση: η τιμή «scheduled» δεν είναι μία
+     * από: In hospital, Εξιτήριο, Died, Referred on» — three of the four
+     * choices untranslated, which is how this was found.
+     *
+     * Labels and options only: what the server prints of the metadata, not the
+     * hints and sections that a card draws and the browser alone translates.
+     */
+    public function test_every_registry_string_the_server_prints_is_in_its_own_dictionaries(): void
+    {
+        app()->setLocale('en');
+        $want = [];
+        foreach (Registry::TABLES as $table => $m) {
+            // A list's heading and a record's own name, both of which the
+            // server says back when it has saved or deleted one.
+            $want[$m['label']] = $table;
+            $want[$m['singular']] = $table;
+            foreach ($m['fields'] as $col => $f) {
+                $want[Registry::fieldLabel($table, $col)] = $table;
+                foreach ($f['options'] ?? [] as $option) {
+                    $want[$option] = $table;
+                }
+            }
+        }
+
+        foreach (['el', 'es', 'it'] as $lang) {
+            $file = lang_path("$lang.json");
+            $this->assertFileExists($file);
+            $keys = json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
+            $missing = [];
+            foreach ($want as $string => $table) {
+                if (! isset($keys[$string]) && ! isset($keys["table:$string"])) {
+                    $missing[] = "$table: $string";
+                }
+            }
+            $this->assertSame([], $missing, "lang/$lang.json is missing ".count($missing).' Registry strings the server prints');
         }
     }
 

@@ -345,6 +345,11 @@ try {
     } else {
       console.log('    (no visit in this clinic: visit, visit-materials left out)');
     }
+    // The ward week [250]: this week and not a fixed one, since the stays the
+    // demo seeds are counted from today (DemoCareSeeder) — two animals in now,
+    // the days they are expected out drawn lighter after today, and the four
+    // colours named and switchable under the toolbar.
+    await go('/calendar?tab=ward'); await shot(name('ward'));
     await go('/records/medications/new?patient_id=P024'); await shot(name('medication-new'));
     await go('/records/reminders'); await shot(name('reminders'));
     await go('/records/reminders/new?patient_id=P024'); await shot(name('reminder-new'));

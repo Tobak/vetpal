@@ -20,6 +20,10 @@ use Illuminate\Http\Request;
  * (drag and drop); the answer carries 'warnings' when it has landed in a room
  * that is already taken at that hour, and 'notify' — what may be sent about it
  * now that it is there.
+ * PATCH /calendar/stays/{id} {admitted_at?|expected_discharge?} — the ward's
+ * own drag [248][249]: a stay still on, pulled by the day it came in or by the
+ * day it is expected out. The answer carries 'warnings' as the move above
+ * does, the cage it is in being the thing worth a word here.
  */
 class CalendarController extends Controller
 {
@@ -59,5 +63,23 @@ class CalendarController extends Controller
         return response()->json(['message' => $message, 'data' => $data,
             'warnings' => $records->warnings('appointments', $data),
             'notify' => $notify->state('appointments', $id)]);
+    }
+
+    /**
+     * The ward week's drag: one end of a stay to another day. Nothing is sent
+     * to anybody about a stay, so there is no 'notify' here — only what the
+     * save is worth saying about it, which is the cage it shares.
+     */
+    public function moveStay(Request $request, CalendarService $calendar, RecordService $records, string $id): JsonResponse
+    {
+        [$in, $out] = [$request->input('admitted_at'), $request->input('expected_discharge')];
+        $data = $calendar->moveStay($id, is_string($in) ? $in : null, is_string($out) ? $out : null);
+
+        $message = is_string($out)
+            ? __('Expected out on :day.', ['day' => substr((string) $data['expected_discharge'], 0, 10)])
+            : __('Admission set to :time.', ['time' => substr((string) $data['admitted_at'], 0, 16)]);
+
+        return response()->json(['message' => $message, 'data' => $data,
+            'warnings' => $records->warnings('hospitalizations', $data)]);
     }
 }

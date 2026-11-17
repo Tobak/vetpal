@@ -284,6 +284,43 @@ class HospitalizationServiceTest extends TestCase
         $this->assertSame('Κλουβί 1', app(HospitalizationService::class)->board()['rows'][0]['cage']);
     }
 
+    /**
+     * The cages' own list answers «is it free?»: the generic list of cages
+     * carries, beside its rows, what is in each of them now — an open stay's
+     * animal, two where two share a cage, and nothing for a cage nobody is in
+     * or for one whose animal has gone home.
+     */
+    public function test_the_cage_list_says_what_is_in_each_cage_now(): void
+    {
+        $empty = $this->records->create('cages', ['name' => 'Κλουβί 2', 'kind' => 'cage'])['id'];
+        $stay = $this->admit();
+        $other = $this->makePatient(['name' => 'Μίτση'])->patient_id;
+        $this->records->create('hospitalizations', ['patient_id' => $other, 'cage_id' => $this->cage,
+            'status' => 'in', 'admitted_at' => '2026-11-16 09:45', 'reason' => 'Παρακολούθηση']);
+
+        $list = $this->records->list('cages', $this->records->listOptions('cages', []), 0, 25);
+
+        // Longest in first, as the board is read; the empty cage says nothing at all.
+        $this->assertSame([$this->cage => ['Λούνα', 'Μίτση']], $list['occupants']);
+        $this->assertArrayNotHasKey($empty, $list['occupants']);
+
+        // Discharged, and the cage is free the moment it is: the column is the
+        // open stays and never the ones a cage has ever held.
+        $this->save($stay['id'], ['status' => 'discharged', 'discharged_at' => '2026-11-16 12:00']);
+        $again = $this->records->list('cages', $this->records->listOptions('cages', []), 0, 25);
+        $this->assertSame([$this->cage => ['Μίτση']], $again['occupants']);
+    }
+
+    /** Every other table asks nobody what is in it: no class, no query, nothing. */
+    public function test_a_table_with_no_occupant_answers_an_empty_one(): void
+    {
+        $this->admit();
+
+        $list = $this->records->list('patients', $this->records->listOptions('patients', []), 0, 25);
+
+        $this->assertSame([], $list['occupants']);
+    }
+
     public function test_deleting_a_stay_takes_its_sheet_with_it(): void
     {
         $stay = $this->admit();

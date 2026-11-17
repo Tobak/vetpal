@@ -101,6 +101,24 @@ class HospitalizationRepositoryTest extends TestCase
     }
 
     /**
+     * Who is in a page of cages: one read for all of them, every code a
+     * binding, and the pet read through the name the stay kept of it.
+     */
+    public function test_who_is_in_a_page_of_cages_is_one_read_with_every_code_bound(): void
+    {
+        $q = $this->captureQueries(fn () => (new HospitalizationRepository)
+            ->openInCages(['D001', "D002' or 1=1 --", 'D003']));
+
+        $this->assertCount(1, $q);
+        $sql = $this->sqlOf($q);
+        $this->assertStringContainsString('where `s`.`user_id` = ? and `s`.`cage_id` in (?, ?, ?) and `s`.`status` = ?', $sql);
+        $this->assertStringContainsString('left join `patients` as `p` on `p`.`patient_id` = `s`.`patient_id` and `p`.`user_id` = `s`.`user_id`', $sql);
+        $this->assertStringContainsString('COALESCE(p.name, s.patient_name) as patient', $sql);
+        $this->assertStringContainsString('order by `s`.`admitted_at` asc, `s`.`stay_id` asc', $sql);
+        $this->assertSame([self::TENANT, 'D001', "D002' or 1=1 --", 'D003', 'in'], $this->bindingsOf($q));
+    }
+
+    /**
      * The week's ward: a stay belongs to it when it began before the week
      * ended **and** had not ended before the week began — the open ones
      * passing the second half by being open at all. Both moments are bindings,

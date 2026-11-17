@@ -22,9 +22,14 @@ use Carbon\CarbonImmutable;
  * clinic that is told so can decide for itself, so it is said after the save
  * and never instead of it.
  *
+ * It is also what the **cages' own list** asks who is in each cage (the
+ * Registry's 'occupant' on `cages`, `occupants()` below), the one table whose
+ * rows are read with a question about another table's.
+ *
  * There is no endpoint of its own anywhere in the feature: the three tables
  * are Registry tables, so their CRUD, lists, cards, filters and child sections
- * are the generic ones, and the board rides on the dashboard's own request.
+ * are the generic ones, the board rides on the dashboard's own request and
+ * that column rides on the generic list's.
  */
 class HospitalizationService
 {
@@ -105,6 +110,37 @@ class HospitalizationService
             $out[] = $other->patient === null
                 ? __('Cage «:cage» already has an animal in it, in since :since.', $said)
                 : __('Cage «:cage» already has :patient in it, in since :since.', $said + ['patient' => (string) $other->patient]);
+        }
+
+        return $out;
+    }
+
+    /**
+     * What is in each of these cages **now** (the Registry's 'occupant' on
+     * `cages`): [cage => the animals in it, longest in first].
+     *
+     * «Is it free?» is the question a cage list is read with, and before this
+     * the list could not answer it — the board on the dashboard could, and the
+     * warning when a second animal is put in a cage could, but the list of the
+     * cages themselves said only what each one is called. The column is worked
+     * out on every read the way a describer's word is and stored nowhere: a
+     * cage is not changed by an animal being put in it.
+     *
+     * **Names, not a sentence**: a cage holding two kittens says both, and a
+     * stay whose pet has been deleted without even leaving a name says the
+     * empty string, which the browser draws in its own language. Nothing here
+     * is translated on this side, so the column follows a change of language
+     * like every other thing a list draws (the `described` flag is for exactly
+     * the columns that do not).
+     *
+     * @param  string[]  $ids
+     * @return array<string, string[]>
+     */
+    public function occupants(array $ids): array
+    {
+        $out = [];
+        foreach ($this->stays->openInCages($ids) as $stay) {
+            $out[(string) $stay->cage_id][] = (string) ($stay->patient ?? '');
         }
 
         return $out;

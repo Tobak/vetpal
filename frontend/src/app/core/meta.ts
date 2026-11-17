@@ -107,7 +107,7 @@ export interface TableMeta {
    */
   described?: boolean;
   /** Only records with this status and a `future` time still ahead can be deleted. */
-  deletable?: { status: string; future: string; message: string };
+  deletable?: { status: string; future?: string; message: string };
   /**
    * The server never deletes the **first** record of this list — the one a
    * `default_first` field falls back to, so a clinic can't lose the room an
@@ -141,6 +141,16 @@ export interface TableMeta {
    * first. Without it a list falls back to the pk, as every list used to.
    */
   order?: [string, 'asc' | 'desc'];
+  /**
+   * What is in a record **now**, drawn in a column of its own beside the name:
+   * the animals in a cage. Nothing stored on the record can say it — a cage is
+   * not changed by an animal being put in it — so the server works it out on
+   * every read of the list and hands it over beside the rows (`occupants`),
+   * keyed by the row's own id. Only the label is here, the class that answers
+   * it being the server's (the Registry's `occupant`); the names themselves are
+   * names, so the column follows a change of language like every other.
+   */
+  occupant?: { label: string };
   /** List columns the browser works out from the row rather than reads off it. */
   computed?: Record<string, ComputedMeta>;
   fields: Record<string, FieldMeta>;
@@ -257,7 +267,9 @@ export class Meta {
   canDelete(table: string, row: Record<string, unknown>): boolean {
     const rule = this.table(table)?.deletable;
     if (!rule) return true;
-    return row['status'] === rule.status && isFuture(row[rule.future]);
+    // The time half is optional [249]: an appointment is deletable while it is
+    // merely scheduled, whenever it was.
+    return row['status'] === rule.status && (!rule.future || isFuture(row[rule.future]));
   }
 
   /** An option field's codes, in order; with a 'future' rule only those allowed while its time is ahead (plus the current value). */

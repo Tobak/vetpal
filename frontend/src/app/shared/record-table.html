@@ -15,8 +15,9 @@
     <thead>
       <tr>
         @for (c of columns(); track c.name) {
-          <!-- A computed column (a reminder's interval) is in no column of the table, so there is nothing to sort by. -->
-          @if (sortable() && !c.computed) {
+          <!-- A computed column (a reminder's interval) and the «In it now» one are
+               in no column of the table, so there is nothing to sort by. -->
+          @if (sortable() && !c.computed && !c.occupant) {
             <th class="sortable {{ meta.colClass(c.f) }}" [class.sorted]="activeSort().sort === c.name"
                 [attr.aria-sort]="activeSort().sort === c.name ? (activeSort().dir === 'asc' ? 'ascending' : 'descending') : 'none'">
               <a href="#" (click)="$event.preventDefault(); setSort(c.name)">{{ title(c) }}</a>
@@ -45,6 +46,11 @@
             <td [class]="meta.colClass(c.f)">
               @if (c.computed) {
                 {{ text(row, c) }}
+              } @else if (c.occupant) {
+                <!-- What is in the record now (the metadata's `occupant`): the animals
+                     in this cage, read for the page beside the rows and never off one.
+                     Empty where nothing is in it, which is what «free» looks like. -->
+                {{ occupied(row) }}
               } @else if (c.name === nameCol() && row[c.name]) {
                 <a [routerLink]="['/records', table(), id(row)]" [queryParams]="{ return: returnUrl }">{{ cell(row, c.name, c.f) }}</a>
               } @else if (c.f.type === 'fk' && row[c.name]) {

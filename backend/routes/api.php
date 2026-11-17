@@ -252,6 +252,9 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     // The calendar's other tab: the same week read as the ward (who was in).
     Route::get('/calendar/ward', [CalendarController::class, 'ward']);
     Route::patch('/calendar/appointments/{id}', [CalendarController::class, 'move']);
+    // And the ward's own drag [248]: a stay pulled by the day it came in or the
+    // day it went home to another of the week's days.
+    Route::patch('/calendar/stays/{id}', [CalendarController::class, 'moveStay']);
 
     // What the owners' portal has asked for, and the clinic's two answers.
     // Reading and editing a request as a record is the generic API's work; only
