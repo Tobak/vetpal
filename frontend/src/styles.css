@@ -1333,8 +1333,8 @@ th.sorted > a { color: var(--fg); }
 /* How to page (pages/how-to-page.ts): contents beside the guide on wide screens, above it on small ones. */
 .howto { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 @media (min-width: 992px) {
-  .howto { grid-template-columns: 15rem minmax(0, 1fr); align-items: start; }
-  /* Eighteen sections are taller than the screen, so the sticky box is kept
+  .howto { grid-template-columns: 17rem minmax(0, 1fr); align-items: start; }
+  /* Two dozen sections are taller than the screen, so the sticky box is kept
      inside it and the list scrolls within: the Contents heading stays put and
      the last sections are reachable. The list itself needs min-height: 0, or
      a flex item refuses to shrink below its content and nothing scrolls. */
@@ -1342,7 +1342,13 @@ th.sorted > a { color: var(--fg); }
   .howto-toc ol { min-height: 0; overflow-y: auto; }
 }
 .howto-toc { padding: 1rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); }
-.howto-toc ol { margin: .5rem 0 0; padding-left: 1.3rem; }
+/* **The numbers always show** [264]: the list is numbered and its markers are
+   drawn outside the items, in this padding — 1.3rem fitted one digit, so from
+   section 10 on the second digit was cut off by the box the list scrolls in
+   (`overflow-y` makes a scroller of both axes, so there is nowhere for a
+   marker to hang). Two digits and a stop need 2.2rem, and the column is a
+   little wider to pay for it rather than the titles wrapping one word more. */
+.howto-toc ol { margin: .5rem 0 0; padding-left: 2.2rem; }
 .howto-toc li { padding: .15rem 0; }
 .howto-body { display: flex; flex-direction: column; gap: 1.25rem; }
 .howto-section { scroll-margin-top: 5rem; border-color: var(--line); }
