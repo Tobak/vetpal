@@ -18,16 +18,33 @@ import { Lightbox } from './shared/lightbox';
 import { LangSwitch } from './shared/lang-switch';
 import { ThemeSwitch } from './shared/theme-switch';
 import { GlobalSearch } from './shared/global-search';
-import { NavBar } from './shared/directives';
-import { Icon, Spinner } from './shared/icons';
+import { Icon, IconName, Spinner } from './shared/icons';
 
-/** The bar's dropdowns, by name; '' is none of them open. */
+/** The rail's folding groups, by name; '' is none of them open. */
 type NavMenu = '' | 'kinds' | 'clinic' | 'stock' | 'books' | 'more';
 
-/** Page frame: navbar (collapses on small screens), language flags, messages, loading screen. */
+/**
+ * One of the rail's folding groups: the heading, what opens under it, and
+ * whether the page now being read is one of them. `tables` is a function and
+ * not a list because the Registry arrives from the server after the app has
+ * started — the group has to be able to answer the question again once it has.
+ */
+interface NavGroup {
+  key: NavMenu;
+  label: string;
+  icon: IconName;
+  /** The Registry tables under this heading, each a link to its list. */
+  tables: () => string[];
+  /** And the pages that are not a table's list: the register, the two reports, the guide. */
+  pages: { link: string; label: string; carryUrl?: boolean }[];
+  /** Whether what is open belongs to this group: the heading then reads as current. */
+  here: () => boolean;
+}
+
+/** Page frame [228]: the rail (a drawer on small screens), the bar over the page, the standing bars, the loading screen. */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, GlobalSearch, Spinner, ConfirmDialog, Lightbox, NavBar],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, GlobalSearch, Spinner, ConfirmDialog, Lightbox],
   templateUrl: './app.html',
 })
 export class App {
@@ -139,35 +156,88 @@ export class App {
     return waiting === 0 ? '' : waiting > 99 ? '99+' : String(waiting);
   });
   /**
-   * What the navbar holds, so that it is measured again whenever that changes
-   * and not only when the window does (shared/directives.ts): the language
-   * every label is written in, the name beside the profile icon, and which
-   * tables the menu lists — an administrator's bar is one link long.
+   * Whether the page now open has the rail beside it [228]: somebody is
+   * signed in, and the page is not one that draws its own screen. The whole
+   * of the old bar's measuring went with it — a column is never short of the
+   * one dimension it grows in, so there is nothing left to measure and no
+   * `navKey` to re-measure on. That was ~90 lines of ResizeObserver and
+   * forced reflow (shared/directives.ts's NavBar, now deleted) whose entire
+   * job was that the same menu is 230px wider in Spanish than in English.
    */
-  protected navKey = computed(() => [
-    this.i18n.lang(),
-    this.auth.user()?.name ?? '',
-    this.auth.user()?.is_admin ?? false,
-    ...this.calendarTables(),
-    ...this.mainTables(),
-    // The badge on «Αιτήματα ραντεβού» is part of the row's width, so the bar
-    // has to be measured again when it appears, goes, or grows a digit —
-    // otherwise a clinic whose first request arrives while the page is open
-    // keeps the row it was measured without it, and in the one language where
-    // that row was already at the edge it runs off the page. Measured and not
-    // guessed is the whole rule here ([169]).
-    this.badge(),
-  ].join('|'));
+  protected rail = computed(() => !this.bare() && !!this.auth.user());
+  /**
+   * The letters in the circle at the foot of the rail. Two at most, from the
+   * first two words of the name — which is a first and a last name in all four
+   * languages, and one letter where somebody has given only one word.
+   */
+  protected initials = computed(() => (this.auth.user()?.name ?? '')
+    .split(/\s+/).filter(Boolean).slice(0, 2).map(w => [...w][0] ?? '').join(''));
+  /**
+   * The rail's five folding groups. A function rather than a constant because
+   * `tables` and `here` have to be asked again as the Registry and the address
+   * change; the order is the one the old bar's menu had, which is the order a
+   * clinic has learnt.
+   */
+  protected groups = (): NavGroup[] => [
+    { key: 'kinds', label: 'Animal types', icon: 'tag', pages: [],
+      tables: () => this.meta.names(true), here: this.onKindsPage },
+    { key: 'clinic', label: 'Clinic', icon: 'cross', pages: [],
+      tables: () => this.meta.names('clinic'), here: this.onClinicPage },
+    { key: 'stock', label: 'Materials', icon: 'box',
+      pages: [{ link: '/stock/register', label: 'Controlled drugs register' }],
+      tables: () => this.meta.names('stock'), here: this.onStockPage },
+    { key: 'books', label: 'Income and expenses', icon: 'card',
+      // The entries open newest first, which each table now carries itself (Registry 'order').
+      pages: [
+        { link: '/accounting/report', label: 'Income and expenses report' },
+        { link: '/accounting/debtors', label: 'Debtors' },
+      ],
+      tables: () => this.meta.names('accounting'), here: this.onBooksPage },
+    // The three that are about working the app rather than about the clinic's
+    // records: a spreadsheet brought in, the guide, and writing to us. None of
+    // them is opened in the course of a morning, which is why they are a group
+    // and not three rows of the rail [193]. «Help & feedback» passes the page
+    // it was opened from, sent with the message.
+    { key: 'more', label: 'More', icon: 'book', tables: () => [],
+      pages: [
+        { link: '/import', label: 'Import' },
+        { link: '/how-to', label: 'How to' },
+        { link: '/support', label: 'Help & feedback', carryUrl: true },
+      ],
+      here: this.onMorePage },
+  ];
+  /**
+   * The mark beside a table's name on the rail. A menu of icons is read by
+   * shape before it is read by word, which is most of what a rail buys over a
+   * row of links — so every table gets one on purpose, and a table added
+   * without one falls back to the four panes rather than to a gap: a missing
+   * icon must never be a missing row.
+   */
+  private readonly TABLE_ICONS: Record<string, IconName> = {
+    owners: 'users', patients: 'paw', appointments: 'calendar', appointment_requests: 'clock',
+    clinical_history: 'file', hospitalizations: 'bed', reminders: 'bell',
+    medications: 'pill', prescriptions: 'pill', prescription_items: 'pill',
+    species: 'tag', breeds: 'tag', veterinarians: 'cross', rooms: 'grid', cages: 'bed',
+    products: 'box', stock_batches: 'box', stock_usage: 'box',
+    services: 'card', charges: 'card', ledger_entries: 'card', payments: 'card',
+  };
+  protected iconFor = (table: string): IconName => this.TABLE_ICONS[table] ?? 'grid';
 
   constructor() {
     this.updates.start(); // a new build while this tab is open
     this.scroll.start(); // coming back to a page comes back to where it was read
-    // Close the mobile menu after choosing a page.
     this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(e => {
-      this.menuOpen.set(false);
-      this.openMenu.set('');
+      this.menuOpen.set(false); // the drawer, after choosing a page on a phone
       this.url.set(e.urlAfterRedirects);
       this.bare.set(this.wantsNoChrome());
+      // The rail shows where you are [228]: the group holding the page just
+      // opened unfolds, and whichever was open before folds with it. On the
+      // old bar this line read `set('')` — a dropdown over the page had to be
+      // got rid of, and that is all it could do. A column has room to answer
+      // the better question, which is «where am I», and the answer costs one
+      // find: an address that belongs to no group closes them all exactly as
+      // before.
+      this.openMenu.set(this.groups().find(g => g.here())?.key ?? '');
       // Installable where the portal is read and nowhere else [226].
       this.installable.forUrl(e.urlAfterRedirects);
     });
@@ -211,11 +281,17 @@ export class App {
     this.auth.saveLocale(code).catch(() => undefined);
   }
 
-  /** The menu's dropdowns close on any click elsewhere, or Escape — and when the languages open. */
-  @HostListener('document:click')
+  /**
+   * Escape closes the drawer, and nothing else [228]. The groups used to close
+   * on any click elsewhere as well, because a dropdown floating over the page
+   * is in the reader's way until it does; a group that opens **inside** the
+   * rail is in nobody's way, so it stays open until it is folded or until the
+   * address moves out of it — and a clinic working through the materials is no
+   * longer re-opening that list after every click.
+   */
   @HostListener('document:keydown.escape')
-  protected closeMenus(): void {
-    this.openMenu.set('');
+  protected closeDrawer(): void {
+    this.menuOpen.set(false);
   }
 
   /** The one that was clicked opens, and whichever was open closes with it; clicked again it closes itself. */

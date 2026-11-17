@@ -4,12 +4,17 @@ import { Component, input } from '@angular/core';
 /** Every mark the app draws, named. A question may ask for one (core/dialog.ts). */
 export type IconName = 'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'download-folder' | 'close'
   | 'chart' | 'user' | 'copy' | 'check' | 'search' | 'alert' | 'sms' | 'email' | 'share' | 'shared'
-  | 'sun' | 'moon' | 'calendar' | 'bell';
+  | 'sun' | 'moon' | 'calendar' | 'bell'
+  // The marks the sidebar and the dashboard are built from [228]. A menu item
+  // is read at a glance by its shape before its word, which is the whole point
+  // of a rail of icons; the words are still there beside them.
+  | 'grid' | 'paw' | 'users' | 'file' | 'pill' | 'box' | 'card' | 'cross' | 'tag' | 'bed'
+  | 'plus' | 'chevron' | 'clock' | 'spark' | 'arrow' | 'menu' | 'upload' | 'book' | 'logout';
 
 @Component({
   selector: 'app-icon',
   template: `
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+    <svg viewBox="0 0 24 24" [attr.width]="size()" [attr.height]="size()" fill="none" stroke="currentColor" stroke-width="1.8"
          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
       @switch (name()) {
         @case ('edit') { <path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/> }
@@ -71,12 +76,59 @@ export type IconName = 'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'dow
           <path d="M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/>
           <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/>
         }
+        <!-- ── The sidebar's rail, and the dashboard's emblems [228] ─────────
+             Line marks at the same weight as the rest: four panes for the
+             dashboard, the brand's own paw for the patients, a clipboard for
+             what was written at a visit, a capsule for the prescriptions, a
+             carton for the materials, a card for the money. -->
+        @case ('grid') {
+          <rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/>
+          <rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>
+        }
+        @case ('paw') {
+          <path d="M12 13.2c-3.7 0-6.1 2.7-5.5 5.1.5 2 2.4 2.5 4 1.5.9-.6 2.1-.6 3 0 1.6 1 3.5.5 4-1.5.6-2.4-1.8-5.1-5.5-5.1Z"/>
+          <ellipse cx="6.2" cy="10" rx="2.1" ry="2.7" transform="rotate(-27 6.2 10)"/>
+          <ellipse cx="17.8" cy="10" rx="2.1" ry="2.7" transform="rotate(27 17.8 10)"/>
+          <ellipse cx="10" cy="6.5" rx="2" ry="2.6" transform="rotate(-8 10 6.5)"/>
+          <ellipse cx="14" cy="6.5" rx="2" ry="2.6" transform="rotate(8 14 6.5)"/>
+        }
+        @case ('users') {
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
+        }
+        @case ('file') { <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h6"/> }
+        @case ('pill') { <path d="m10.5 20.5 10-10a4.95 4.95 0 0 0-7-7l-10 10a4.95 4.95 0 0 0 7 7ZM8.5 8.5l7 7"/> }
+        @case ('box') { <path d="m21 8-9 5-9-5 9-5 9 5Z"/><path d="m3 8 9 5v9l-9-5V8ZM21 8l-9 5v9l9-5V8Z"/> }
+        @case ('card') { <rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M7 15h3"/> }
+        <!-- The clinic itself: the cross on its door. -->
+        @case ('cross') { <path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/> }
+        <!-- What an animal *is*: the species and the breeds, kept as lists. -->
+        @case ('tag') { <path d="M3 11.5V4a1 1 0 0 1 1-1h7.5L21 12.5 12.5 21z"/><circle cx="7.5" cy="7.5" r="1.4"/> }
+        <!-- The ward: a cage with an animal in it for the night. -->
+        @case ('bed') { <path d="M3 18V7M3 11h11a4 4 0 0 1 4 4v3M3 18h18M21 18v-3"/><circle cx="7.5" cy="8.5" r="1.6"/> }
+        @case ('plus') { <path d="M12 5v14M5 12h14"/> }
+        @case ('chevron') { <path d="m9 18 6-6-6-6"/> }
+        @case ('clock') { <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/> }
+        <!-- Nothing is wrong: the one mark on the page that reports no state. -->
+        @case ('spark') { <path d="m12 3 1.1 3.5a6 6 0 0 0 4 4L21 12l-3.9 1.4a6 6 0 0 0-4 4L12 21l-1.3-3.6a6 6 0 0 0-4-4L3 12l3.7-1.5a6 6 0 0 0 4-4L12 3Z"/> }
+        @case ('arrow') { <path d="M5 12h14M14 7l5 5-5 5"/> }
+        @case ('menu') { <path d="M4 7h16M4 12h16M4 17h16"/> }
+        @case ('upload') { <path d="M12 19V8"/><path d="M7 13l5-5 5 5"/><path d="M5 4h14"/> }
+        @case ('book') { <path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 0 2 2h13"/> }
+        @case ('logout') { <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/> }
       }
     </svg>
   `,
 })
 export class Icon {
   readonly name = input.required<IconName>();
+  /**
+   * How big the mark is drawn, in pixels. 18 as it always was, so every call
+   * already written is unchanged; the sidebar's rail and the dashboard's
+   * emblems ask for their own sizes [228], which is what a mark drawn inside
+   * a 38px tinted square needs and a table's edit button does not.
+   */
+  readonly size = input(18);
 }
 
 /** Loading indicator: two circular arrows, spinning (animation in styles.css: .spin-arrows). */

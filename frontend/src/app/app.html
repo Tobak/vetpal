@@ -1,189 +1,172 @@
-<!-- The header and anything that belongs under it (the bars, and what the app has
-     just saved or refused) scroll as one block and stay at the top of the page.
+<!-- The app's frame [228]: a rail down the left with the whole menu on it, a
+     bar over the page with the search and the reader's own things, and under
+     the bar anything the app has just said (the standing bars, the flash).
 
-     A page that draws its own screen is left without any of it (app.ts's bare()):
-     the payment page is meant to look like the card gateway the clinic was sent
-     to, so not only the navbar but an update bar or a flash message over it would
-     say otherwise. Such a page says what it has to say itself, as the public
-     pages do. -->
+     A page that draws its own screen is left without any of it (app.ts's
+     bare()): the payment page is meant to look like the card gateway the
+     clinic was sent to, so not only the frame but an update bar or a flash
+     message over it would say otherwise. Such a page says what it has to say
+     itself, as the public pages do — and the owners' portal, every route of
+     which is bare, brings its own shell.
+
+     The rail is drawn only for somebody signed in (`rail()`): the login page
+     and the public ones have no menu to put on it, and an empty 248px column
+     of dark green beside a sign-in box is furniture holding nothing up. -->
+@if (rail()) {
+<aside class="sidebar no-print" [class.sidebar-open]="menuOpen()">
+  <a class="brand" routerLink="/" (click)="menuOpen.set(false)">
+    <span class="brand-mark" aria-hidden="true"><app-icon name="paw" [size]="23" /></span>
+    <span>VetPal</span>
+    <!-- Only while the rail is a drawer; the media query draws it. -->
+    <button type="button" class="brand-close" [attr.aria-label]="i18n.t('Close')"
+            (click)="$event.preventDefault(); $event.stopPropagation(); menuOpen.set(false)">
+      <app-icon name="close" />
+    </button>
+  </a>
+
+  <nav class="main-nav" [attr.aria-label]="i18n.t('Menu')">
+    <p class="nav-label">{{ i18n.t('Workspace') }}</p>
+    @if (auth.user()!.is_admin) {
+      <a class="nav-item-link" routerLink="/admin" routerLinkActive="active">
+        <app-icon name="grid" [size]="19" /><span>{{ i18n.t('Administration') }}</span>
+      </a>
+    } @else {
+      <!-- The dashboard is a menu item of its own now. It was the brand mark
+           alone before, which is a thing you have to know; on a rail there is
+           a row for it, and the page every morning starts on should have one. -->
+      <a class="nav-item-link" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+        <app-icon name="grid" [size]="19" /><span>{{ i18n.t('Dashboard') }}</span>
+      </a>
+      <a class="nav-item-link" routerLink="/calendar" routerLinkActive="active">
+        <app-icon name="calendar" [size]="19" /><span>{{ i18n.t('Calendar') }}</span>
+      </a>
+      <!-- What a pet is due stands with the diary, not among the records. -->
+      @for (t of calendarTables(); track t) {
+        <a class="nav-item-link" [routerLink]="['/records', t]" routerLinkActive="active">
+          <app-icon [name]="iconFor(t)" [size]="19" /><span>{{ meta.tableLabel(t) }}</span>
+        </a>
+      }
+      <div class="nav-sep"></div>
+      @for (t of mainTables(); track t) {
+        @if (meta.table(t)?.menu !== false) {
+          <a class="nav-item-link" [routerLink]="['/records', t]" routerLinkActive="active">
+            <app-icon [name]="iconFor(t)" [size]="19" /><span>{{ meta.tableLabel(t) }}</span><!--
+              The one menu item with a number on it: an appointment request is
+              the only record somebody **outside** the clinic creates, so it is
+              the only list that can grow while nobody here is looking. Drawn
+              only while something is waiting. The screen reader is told what
+              the number means; sighted readers have the item's own label
+              beside it.
+            --><!--
+         -->@if (t === WAITING_TABLE && badge()) {<span class="nav-count"
+                [attr.aria-label]="i18n.t('%s waiting', badge())">{{ badge() }}</span>}
+          </a>
+        }
+      }
+      <div class="nav-sep"></div>
+      <!-- The four groups, and «More» under them. Each opens **in place**: the
+           heading stays where it is and its items push the rest of the rail
+           down, which is the one thing a column can do that the old row's
+           floating dropdowns could not. `openMenu` is still one signal and not
+           five booleans, so they go on closing one another by construction. -->
+      @for (g of groups(); track g.key) {
+        <button type="button" class="nav-item-link" [class.open]="openMenu() === g.key" [class.active]="g.here()"
+                [attr.aria-expanded]="openMenu() === g.key" (click)="toggleMenu(g.key)">
+          <app-icon [name]="g.icon" [size]="19" /><span>{{ i18n.t(g.label) }}</span>
+          <span class="nav-caret" aria-hidden="true"><app-icon name="chevron" [size]="15" /></span>
+        </button>
+        @if (openMenu() === g.key) {
+          <ul class="nav-group">
+            @for (t of g.tables(); track t) {
+              @if (meta.table(t)?.menu !== false) {
+                <li><a class="nav-item-link" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
+              }
+            }
+            @for (p of g.pages; track p.link) {
+              <li><a class="nav-item-link" [routerLink]="p.link" routerLinkActive="active"
+                     [state]="p.carryUrl ? { from: url() } : undefined">{{ i18n.t(p.label) }}</a></li>
+            }
+          </ul>
+        }
+      }
+    }
+  </nav>
+
+  <!-- The way out to the National Companion Animal Registry's own site, in a
+       new tab. It was a button in the old bar's right-hand end, among the
+       reader's things, where it never belonged: it is a **place to go**, which
+       is what a rail is a list of. Not for an administrator, who has no
+       clinic. -->
+  @if (!auth.user()!.is_admin) {
+    <a class="sidebar-card" [href]="petGovUrl" target="_blank" rel="noopener">
+      <app-icon name="arrow" [size]="16" />
+      <span>
+        <strong>pet.gov.gr</strong>{{ i18n.t('Opens in a new tab.') }}
+      </span>
+    </a>
+  }
+
+  <!-- Whose account this is, at the foot of the rail: the name, the clinic it
+       works in, and the way out. -->
+  <div class="side-profile">
+    <a class="side-profile-link" routerLink="/profile" routerLinkActive="active"
+       [attr.aria-label]="i18n.t('Profile') + ': ' + auth.user()!.name">
+      <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+      <span class="side-profile-who">
+        <span class="side-profile-name">{{ auth.user()!.name }}</span>
+        <!-- The clinic being worked in, under whoever is working in it — but
+             only when they are two different names. The account that **owns**
+             a clinic is the clinic (User::clinic is the owner's own name), so
+             for them the second line was the first line again. -->
+        @if (auth.user()!.is_admin) {
+          <span class="side-profile-role">{{ i18n.t('Administration') }}</span>
+        } @else if (auth.user()!.clinic && auth.user()!.clinic !== auth.user()!.name) {
+          <span class="side-profile-role">{{ auth.user()!.clinic }}</span>
+        }
+      </span>
+    </a>
+    <button type="button" class="side-out" [title]="i18n.t('Log out')" [attr.aria-label]="i18n.t('Log out')" (click)="logout()">
+      <app-icon name="logout" [size]="17" />
+    </button>
+  </div>
+</aside>
+<!-- Only a drawer has anything under it to dim; the media query draws it. -->
+@if (menuOpen()) {
+  <button type="button" class="sidebar-veil no-print" tabindex="-1" aria-hidden="true" (click)="menuOpen.set(false)"></button>
+}
+}
+
+<div class="page" [class.has-rail]="rail()">
 @if (!bare()) {
 <div class="app-top">
-<nav class="navbar bg-body border-bottom" [appNavBar]="navKey()" (changed)="menuOpen.set(false)">
-  <div class="container-fluid">
-    <a class="navbar-brand fw-bold" routerLink="/"><img class="logo" src="favicon.svg?v=2" alt="" width="28" height="28">VetPal</a>
-    <!-- One box for the whole clinic (shared/global-search.ts). Outside the
-         folding menu on purpose: it is how a clinic with the phone in its hand
-         finds a pet, and behind the ☰ button it would be two clicks again.
-         Not for an administrator, who has no clinic to search. -->
-    @if (auth.user() && !auth.user()!.is_admin) {
-      <app-global-search class="me-2" />
-    }
-    <!-- The three things about the **reader** rather than about the records,
-         together at the bar's right-hand end: whose account this is, the
-         light or dark of the screen it is read on, and the language. The
-         profile used to sit inside the folding menu, a ☰ away on a phone and
-         in the middle of the row on a desktop. Only the icon of it unless the
-         bar has room for the clinic's name — which is what it gives up first
-         (`nav-roomy`, measured by shared/directives.ts; §3).
-         ms-auto rides on whichever of them is first: the profile when there
-         is a reader, the theme when there is not (the login page), or the
-         three would sit against the logo with the whole bar empty to their
-         right. On one row the open menu has flex-grow and takes that space, so
-         it changes nothing there. Language: shared/lang-switch.ts, the one
-         piece the owners' portal draws as well. -->
-    @if (auth.user()) {
-      <a class="small nav-user nav-right ms-auto me-2" routerLink="/profile" routerLinkActive="active"
-         [title]="i18n.t('Profile')" [attr.aria-label]="i18n.t('Profile') + ': ' + auth.user()!.name">
-        <app-icon name="user" /><span class="nav-user-name">{{ auth.user()!.name }}</span>
+  <header class="topbar">
+    @if (rail()) {
+      <button type="button" class="topbar-menu" aria-controls="main-nav" [attr.aria-expanded]="menuOpen()"
+              [attr.aria-label]="i18n.t('Menu')" (click)="menuOpen.set(!menuOpen())">
+        <app-icon name="menu" />
+      </button>
+    } @else {
+      <!-- No rail on this page, so the bar carries the mark: the login page and
+           the public ones would otherwise not say anywhere what app they are. -->
+      <a class="topbar-brand" routerLink="/">
+        <span class="brand-mark" aria-hidden="true"><app-icon name="paw" [size]="20" /></span>
+        <span>VetPal</span>
       </a>
     }
-    <app-theme-switch class="nav-right me-2" [class.ms-auto]="!auth.user()" />
-    <app-lang-switch class="nav-right me-2" (opened)="closeMenus()" (chosen)="keepLang($event)" />
-    @if (auth.user()) {
-      <button class="navbar-toggler" type="button" aria-controls="main-nav" [attr.aria-expanded]="menuOpen()"
-              [attr.aria-label]="i18n.t('Menu')" (click)="menuOpen.set(!menuOpen())">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-      <div class="collapse navbar-collapse" id="main-nav" [class.show]="menuOpen()">
-        @if (auth.user()!.is_admin) {
-        <ul class="navbar-nav me-auto">
-          <li class="nav-item"><a class="nav-link" routerLink="/admin" routerLinkActive="active">{{ i18n.t('Administration') }}</a></li>
-        </ul>
-        } @else {
-        <ul class="navbar-nav me-auto">
-          <li class="nav-item"><a class="nav-link" routerLink="/calendar" routerLinkActive="active">{{ i18n.t('Calendar') }}</a></li>
-          <!-- What a pet is due stands with the diary, not among the records. -->
-          @for (t of calendarTables(); track t) {
-            <li class="nav-item"><a class="nav-link" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
-          }
-          <li class="nav-sep"></li>
-          @for (t of mainTables(); track t) {
-            @if (meta.table(t)?.menu !== false) {
-              <li class="nav-item"><a class="nav-link" [routerLink]="['/records', t]" routerLinkActive="active">
-                {{ meta.tableLabel(t) }}<!--
-                  The one menu item with a number on it: an appointment request
-                  is the only record somebody **outside** the clinic creates, so
-                  it is the only list that can grow while nobody here is looking.
-                  Drawn only while something is waiting, so the bar is its usual
-                  self on a morning with nothing to answer — and its width is in
-                  `navKey`, so the bar is measured again when it appears ([169]).
-                  The screen reader is told what the number means; sighted
-                  readers have the item's own label beside it.
-                --><!--
-               -->@if (t === WAITING_TABLE && badge()) {<span class="nav-count"
-                    [attr.aria-label]="i18n.t('%s waiting', badge())">{{ badge() }}</span>}
-              </a></li>
-            }
-          }
-          <li class="nav-sep"></li>
-          <!-- What an animal is: the species and the breeds, the reference lists a patient points at. -->
-          <li class="nav-item nav-dropdown">
-            <button type="button" class="nav-link" [class.active]="onKindsPage()" aria-haspopup="true" [attr.aria-expanded]="openMenu() === 'kinds'"
-                    (click)="$event.stopPropagation(); toggleMenu('kinds')">
-              {{ i18n.t('Animal types') }} <span class="caret" aria-hidden="true">▾</span>
-            </button>
-            @if (openMenu() === 'kinds') {
-              <ul class="dropdown-menu show">
-                @for (t of meta.names(true); track t) {
-                  @if (meta.table(t)?.menu !== false) {
-                    <li><a class="dropdown-item" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
-                  }
-                }
-              </ul>
-            }
-          </li>
-          <li class="nav-sep"></li>
-          <!-- The clinic itself: who works in it and the rooms they work in. -->
-          <li class="nav-item nav-dropdown">
-            <button type="button" class="nav-link" [class.active]="onClinicPage()" aria-haspopup="true" [attr.aria-expanded]="openMenu() === 'clinic'"
-                    (click)="$event.stopPropagation(); toggleMenu('clinic')">
-              {{ i18n.t('Clinic') }} <span class="caret" aria-hidden="true">▾</span>
-            </button>
-            @if (openMenu() === 'clinic') {
-              <ul class="dropdown-menu show">
-                @for (t of meta.names('clinic'); track t) {
-                  @if (meta.table(t)?.menu !== false) {
-                    <li><a class="dropdown-item" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
-                  }
-                }
-              </ul>
-            }
-          </li>
-          <!-- Materials: one menu item opening its lists and the controlled-drugs register. -->
-          <li class="nav-item nav-dropdown">
-            <button type="button" class="nav-link" [class.active]="onStockPage()" aria-haspopup="true" [attr.aria-expanded]="openMenu() === 'stock'"
-                    (click)="$event.stopPropagation(); toggleMenu('stock')">
-              {{ i18n.t('Materials') }} <span class="caret" aria-hidden="true">▾</span>
-            </button>
-            @if (openMenu() === 'stock') {
-              <ul class="dropdown-menu show">
-                @for (t of meta.names('stock'); track t) {
-                  @if (meta.table(t)?.menu !== false) {
-                    <li><a class="dropdown-item" [routerLink]="['/records', t]" routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
-                  }
-                }
-                <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item" routerLink="/stock/register" routerLinkActive="active">{{ i18n.t('Controlled drugs register') }}</a></li>
-              </ul>
-            }
-          </li>
-          <!-- The clinic's own books: its lists, and the two reports over them. The
-               entries open newest first, which is the way money is read. -->
-          <li class="nav-item nav-dropdown">
-            <button type="button" class="nav-link" [class.active]="onBooksPage()" aria-haspopup="true" [attr.aria-expanded]="openMenu() === 'books'"
-                    (click)="$event.stopPropagation(); toggleMenu('books')">
-              {{ i18n.t('Income and expenses') }} <span class="caret" aria-hidden="true">▾</span>
-            </button>
-            @if (openMenu() === 'books') {
-              <ul class="dropdown-menu show">
-                @for (t of meta.names('accounting'); track t) {
-                  @if (meta.table(t)?.menu !== false) {
-                    <!-- The entries open newest first, which each table now carries itself (Registry 'order'). -->
-                    <li><a class="dropdown-item" [routerLink]="['/records', t]"
-                           routerLinkActive="active">{{ meta.tableLabel(t) }}</a></li>
-                  }
-                }
-                <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item" routerLink="/accounting/report" routerLinkActive="active">{{ i18n.t('Income and expenses report') }}</a></li>
-                <li><a class="dropdown-item" routerLink="/accounting/debtors" routerLinkActive="active">{{ i18n.t('Debtors') }}</a></li>
-              </ul>
-            }
-          </li>
-          <li class="nav-sep"></li>
-          <!-- The three that are about working the app rather than about the
-               clinic's records: a spreadsheet brought in, the guide, and writing
-               to us. Grouped like the four menus before them [193] — none of them
-               is opened in the course of a morning, and three more words at the
-               end of the row were three the bar gave up its own width for, which
-               is what sends the whole menu behind the ☰ (nav-roomy, §3). -->
-          <li class="nav-item nav-dropdown">
-            <button type="button" class="nav-link" [class.active]="onMorePage()" aria-haspopup="true" [attr.aria-expanded]="openMenu() === 'more'"
-                    (click)="$event.stopPropagation(); toggleMenu('more')">
-              {{ i18n.t('More') }} <span class="caret" aria-hidden="true">▾</span>
-            </button>
-            @if (openMenu() === 'more') {
-              <ul class="dropdown-menu show">
-                <li><a class="dropdown-item" routerLink="/import" routerLinkActive="active">{{ i18n.t('Import') }}</a></li>
-                <li><a class="dropdown-item" routerLink="/how-to" routerLinkActive="active">{{ i18n.t('How to') }}</a></li>
-                <!-- Passes the page it was opened from, sent with the message. -->
-                <li><a class="dropdown-item" routerLink="/support" routerLinkActive="active" [state]="{ from: url() }">{{ i18n.t('Help & feedback') }}</a></li>
-              </ul>
-            }
-          </li>
-        </ul>
-        }
-        <div class="nav-actions d-flex align-items-center gap-2">
-          <!-- The National Companion Animal Registry's sign-in for vets, in a new tab (not for administrators: no clinic). -->
-          @if (!auth.user()!.is_admin) {
-            <a class="btn btn-outline-primary btn-sm text-nowrap" [href]="petGovUrl" target="_blank" rel="noopener"
-               [title]="i18n.t('Open pet.gov.gr')">pet.gov.gr ↗</a>
-          }
-          <button class="btn btn-outline-secondary btn-sm" type="button" [title]="auth.user()!.name" (click)="logout()">{{ i18n.t('Log out') }}</button>
-        </div>
-      </div>
+    <!-- One box for the whole clinic (shared/global-search.ts). Not for an
+         administrator, who has no clinic to search. -->
+    @if (auth.user() && !auth.user()!.is_admin) {
+      <app-global-search />
     }
-  </div>
-</nav>
+    <!-- The two things about the **reader** rather than about the records: the
+         light or dark of the screen it is read on, and the language. The
+         account itself is at the foot of the rail now, which is where a rail
+         keeps it; on a page with no rail there is no account to show. -->
+    <div class="topbar-right">
+      <app-theme-switch />
+      <app-lang-switch (chosen)="keepLang($event)" />
+    </div>
+  </header>
 @if (auth.user()?.impersonator) {
   <!-- An administrator opened this account from the admin panel; one click returns them to their own. -->
   <div class="impersonation-bar no-print" role="status">
@@ -243,6 +226,7 @@
     </div>
   }
 </main>
+</div>
 <!-- Confirmations (core/dialog.ts) -->
 <app-confirm-dialog />
 <!-- Pictures (core/lightbox.ts) -->

@@ -1,16 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64">
-  <!-- VetPal mark: two paw prints, like the 🐾 next to the name. -->
-  <defs>
-    <g id="paw">
-      <path d="M16 14.5c-4.8 0-9.5 5.8-9.5 10 0 3.1 2.4 4.8 5.2 4.8 1.7 0 2.7-.9 4.3-.9s2.6.9 4.3.9c2.8 0 5.2-1.7 5.2-4.8 0-4.2-4.7-10-9.5-10z"/>
-      <ellipse cx="5.6" cy="12.4" rx="3.3" ry="4.3" transform="rotate(-25 5.6 12.4)"/>
-      <ellipse cx="11.7" cy="6.2" rx="3.4" ry="4.7" transform="rotate(-8 11.7 6.2)"/>
-      <ellipse cx="20.3" cy="6.2" rx="3.4" ry="4.7" transform="rotate(8 20.3 6.2)"/>
-      <ellipse cx="26.4" cy="12.4" rx="3.3" ry="4.3" transform="rotate(25 26.4 12.4)"/>
-    </g>
-  </defs>
-  <g fill="#e8862a">
-    <use xlink:href="#paw" href="#paw" transform="translate(1 31) rotate(-18 16 16)"/>
-    <use xlink:href="#paw" href="#paw" transform="translate(31 1) rotate(18 16 16)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="VetPal">
+  <!-- VetPal's mark [231]: the one the menu wears — a paw in a mint tile with
+       the bottom-left corner squared off, the only asymmetric shape in the app
+       (`.brand-mark` in styles.css, `app-icon name="paw"`). It was two orange
+       paw prints until the shell was redrawn [228], and a mark the app no
+       longer shows anywhere is the wrong thing for a tab, a home screen and
+       every page that signs somebody in to be wearing.
+
+       The tile's radii are the rail's own, to scale: 12/37 and 5/37 of the
+       side (20.8 and 8.6 here). The paw is drawn exactly as the component
+       draws it, at 70% of the tile rather than the rail's 62% — a favicon is
+       read at 16px, where the extra 8% is the difference between a paw and a
+       smudge, and nothing else about it changes. -->
+  <path fill="#8ed1ad"
+        d="M20.8 0h22.4A20.8 20.8 0 0 1 64 20.8v22.4A20.8 20.8 0 0 1 43.2 64H8.6A8.6 8.6 0 0 1 0 55.4V20.8A20.8 20.8 0 0 1 20.8 0Z"/>
+  <g transform="translate(9.6 9.6) scale(1.86667)"
+     fill="none" stroke="#163f31" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 13.2c-3.7 0-6.1 2.7-5.5 5.1.5 2 2.4 2.5 4 1.5.9-.6 2.1-.6 3 0 1.6 1 3.5.5 4-1.5.6-2.4-1.8-5.1-5.5-5.1Z"/>
+    <ellipse cx="6.2" cy="10" rx="2.1" ry="2.7" transform="rotate(-27 6.2 10)"/>
+    <ellipse cx="17.8" cy="10" rx="2.1" ry="2.7" transform="rotate(27 17.8 10)"/>
+    <ellipse cx="10" cy="6.5" rx="2" ry="2.6" transform="rotate(-8 10 6.5)"/>
+    <ellipse cx="14" cy="6.5" rx="2" ry="2.6" transform="rotate(8 14 6.5)"/>
   </g>
 </svg>

@@ -49,15 +49,23 @@
      strengths of type and the two faint ones are steps of the same slate the
      design system names, so a rule, a stripe and a timestamp are one grey at
      different strengths rather than four near-misses of each other. */
-  --bg: #f8fafc; --fg: #0f172a; --muted: #64748b; --line: #e2e8f0;
+  /* The ramp is a **sage** slate now [228]: the same one ramp, warmed by the
+     green the brand is, so the canvas a clinic reads all day sits under the
+     forest of the rail instead of against it. The design's own page is
+     #f4f7f5 with a mint glow top-right (see `body` below), which is where
+     these come from. */
+  --bg: #f4f7f5; --fg: #17231f; --muted: #708078; --line: #e0e8e4;
   --card: #fff;
-  --sunken: #f8fafc;        /* a column title, a table foot: a shade under the card */
-  --row-odd: #f1f5f9; --row-even: #fff;
-  --grid: #cbd5e1;          /* the dotted rule between cells */
+  --sunken: #f7faf8;        /* a column title, a table foot: a shade under the card */
+  --row-odd: #f4f7f5; --row-even: #fff;
+  --grid: #cbd8d2;          /* the dotted rule between cells */
   --on-accent: #fff;        /* letters on any filled brand surface */
-  --faint: #94a3b8;         /* a day outside the month */
-  --fainter: #cbd5e1;       /* …and one that cannot be chosen at all */
-  --arrow: #cbd5e1;         /* a sort arrow at rest */
+  --faint: #93a39c;         /* a day outside the month */
+  --fainter: #c4d1cb;       /* …and one that cannot be chosen at all */
+  --arrow: #c4d1cb;         /* a sort arrow at rest */
+  /* A heading is a shade darker than the text under it, which is the one
+     thing the design does to separate the two without changing their size. */
+  --heading: #1c3028;
   /* A list's own links, and the counter beside the «Σχετικά» ones. Tokens of
      their own because the dark theme takes them out of the teal: a table is
      read as one column of type and a teal line through a page of warm letters
@@ -77,14 +85,14 @@
   /* The teal-forest of the design system [227], a step deeper than the teal
      it replaces (6.4:1 on a card against 5.0:1), with its own pressed and
      hovered shades and the sage it tints a surface with. */
-  --accent: #1e6b52; --accent-soft: #e8f3ef;
-  --accent-hover: #15543f; --accent-hover-line: #15543f;
-  --accent-strong: #0f3f2f; /* pressed */
-  --accent-mid: #2d8468;    /* a figure on a grey card: softer than the accent */
+  --accent: #28664e; --accent-soft: #e0efe7;
+  --accent-hover: #1e5540; --accent-hover-line: #1e5540;
+  --accent-strong: #164032; /* pressed */
+  --accent-mid: #2f7459;    /* a figure on a grey card: softer than the accent */
   /* A focused field's edge, which is now the brand itself [227] and no
      longer a paler cousin of it: the ring below is the glow, and the line is
      what somebody who cannot make out a .15 glow is left with. */
-  --accent-line: #1e6b52;
+  --accent-line: #28664e;
   /* The mark's own orange: a second *brand* colour and never a state, so it
      may stand on a brand surface and on money going out, nowhere else. */
   --brand-orange: #e67e22; --orange-deep: #d35400;
@@ -94,24 +102,68 @@
      now and no longer a teal a shade off the brand's: a colour means a
      state here, and the one state that must never be read as «ours» was
      the one wearing the house colour. */
-  --danger: #dc2626; --danger-soft: #fee2e2; --danger-face: #fef2f2; --danger-line: #fecaca;
-  --warn: #d97706; --warn-soft: #fffbeb; --warn-deep: #b45309;
-  --warn-text: #92400e; --warn-mark: #d97706;
-  --ok: #16a34a; --ok-soft: #f0fdf4;
-  --info-soft: #f0f9ff; --info-line: #0284c7;
+  /* The four keep their jobs and take the design's warmth [228]: the red is
+     a terracotta rather than a signal red, the amber a sand — a page of
+     clinical lists is quieter for it, and each is still the only thing on
+     the page wearing its hue. Contrast is checked against the card, not the
+     canvas: --danger 5.9:1, --warn-text 7.9:1, --ok 4.6:1. */
+  --danger: #b4453a; --danger-soft: #fae7e3; --danger-face: #fdf4f2; --danger-line: #f1d3cd;
+  --warn: #b8862f; --warn-soft: #fff8e9; --warn-deep: #8d631f;
+  --warn-text: #6b5120; --warn-mark: #b07d23;
+  --ok: #16a34a; --ok-soft: #eff8f3;
+  --info-soft: #f0f7fa; --info-line: #3c6f83;
 
   /* ── Option pills: a tint per state, pale enough for both row stripes ─ */
-  --tint-ok: #dcfce7; --tint-info: #e0f2fe; --tint-bad: #fee2e2;
-  --tint-partly: #fef3c7; --tint-neutral: #e2e8f0;
+  --tint-ok: #e0efe8; --tint-info: #e1edf1; --tint-bad: #fae7e3;
+  --tint-partly: #f4ead8; --tint-neutral: #eff3f1;
   --tint-male: #e7edfb; --tint-female: #fce7f3;
   /* Today's column on the calendar. Fainter than every other tint here
      because it washes a full column top to bottom, where the rest colour a
      pill or a card; the day's own headline keeps --accent-soft. */
-  --today-tint: #f4faf7;
+  --today-tint: #f3faf6;
 
   /* ── The dashboard's counter cards and their worn emblems ───────────── */
-  --stat-bg: #f1f5f9; --stat-bg-hover: #e2e8f0; --stat-line-hover: #d1e7dd;
-  --emblem-a: #b8c3d1; --emblem-b: #fbfdff; --emblem-c: #dbe3ec;
+  --stat-bg: #f4f7f5; --stat-bg-hover: #eaf1ed; --stat-line-hover: #c3dbce;
+  --emblem-a: #b4c5bd; --emblem-b: #fbfdfc; --emblem-c: #d9e5df;
+
+  /* ── The rail, and the bar over the page [228] ──────────────────────────
+     The one dark surface in a light app, and the reason it works: a sidebar
+     is furniture and not content, so it is the same forest every morning
+     whatever is on the page beside it — which is also why it is *not* built
+     out of --accent. The brand colour means «ours» wherever it is used, and
+     a whole wall of it would say that about the furniture instead of about
+     the things a clinic presses. */
+  --side-bg: #122820; --side-fg: #dce7e2; --side-ink: #a9bcb4; --side-dim: #779086;
+  --side-label: #718d82;                    /* the WORKSPACE line over the items */
+  --side-hover: rgba(255, 255, 255, .05);
+  --side-active-bg: #24483a; --side-active-fg: #effaf5; --side-mark: #89cdaa;
+  --side-line: rgba(255, 255, 255, .08);
+  --side-card-bg: rgba(128, 201, 165, .08); --side-card-line: rgba(128, 201, 165, .13);
+  --side-card-fg: #a8c2b7; --side-card-strong: #e8f3ee;
+  --brand-mark-bg: #8ed1ad; --brand-mark-fg: #163f31;
+  /* The count on a rail item: gold on the dark, where the bar's red would be
+     a wound on a wall of green and is wanted for what is actually wrong. */
+  --side-count-bg: #f1c989; --side-count-fg: #18382d;
+  /* The bar over the page is the page showing through, blurred — so a list
+     scrolled under it is felt rather than hidden. */
+  --topbar-bg: rgba(255, 255, 255, .76); --topbar-line: #e1e8e4;
+  /* The mint that lifts the top-right corner of every page. Faint on purpose:
+     it is the only gradient in the app and has to read as light and not as a
+     panel. */
+  --page-glow: rgba(213, 235, 224, .5);
+
+  /* ── The four emblem tints a figure is read through ─────────────────────
+     A counter card's mark sits in a tinted square, and the four are the
+     design's: they are **not** states — nothing is wrong with a mint card —
+     so they are named by their hue and never by a meaning, which is what
+     keeps them out of the way of the four above that do mean something. */
+  --emb-mint-bg: #ddf0e7; --emb-mint-fg: #2f7459;
+  --emb-blue-bg: #e0eef2; --emb-blue-fg: #3c6f83;
+  --emb-lilac-bg: #ebe6f2; --emb-lilac-fg: #6d5e88;
+  --emb-amber-bg: #f5ead3; --emb-amber-fg: #8b682a;
+
+  /* ── The rail's and the bar's measurements, read by the page as well ──── */
+  --side-w: 248px; --top-h: 76px;
 
   /* ── Standing bars: a state, not an error ───────────────────────────── */
   --bar-stopped: #92400e; --bar-leaving: #b45309;
@@ -214,22 +266,61 @@
   --d-veil: rgba(0, 0, 0, .6); --d-veil-dark: rgba(0, 0, 0, .75);
   --d-glass: rgba(28, 32, 38, .92); --d-glass-dim: rgba(28, 32, 38, .8);
 
+  /* A heading on a dark page is the text's own colour: the light theme darkens
+     a heading to separate it from the body, and darkening is the one move a
+     dark page cannot make. */
+  --d-heading: var(--d-fg);
+  /* The rail in the dark [228]. It is the one place where the two themes'
+     problem is the same shape — the rail is dark in both — so what changes
+     here is not its idea but its distance from the page behind it: a hair
+     darker than the canvas instead of a great deal darker, and the mint of
+     the active item is the dark theme's own brand mint rather than the
+     light theme's, so the two never disagree about what «ours» looks like. */
+  --d-side-bg: #101a16; --d-side-fg: #d7e3dd; --d-side-ink: #a2b3ab; --d-side-dim: #7d8c85;
+  --d-side-label: #6f847b;
+  --d-side-hover: rgba(255, 255, 255, .06);
+  --d-side-active-bg: #1d3a2f; --d-side-active-fg: #e8f6ef;
+  --d-side-line: rgba(255, 255, 255, .09);
+  --d-side-card-bg: rgba(140, 213, 183, .08); --d-side-card-line: rgba(140, 213, 183, .14);
+  --d-side-card-fg: #9fb6ac; --d-side-card-strong: #e2efe8;
+  /* The count on a rail item takes the letters' own gold here, which is what
+     every other number on a dark page is drawn in. */
+  --d-side-count-bg: #e6c667; --d-side-count-fg: #241d06;
+  --d-topbar-bg: rgba(28, 32, 38, .8); --d-topbar-line: var(--d-line);
+  --d-page-glow: rgba(45, 120, 95, .14);
+
+  /* The four emblem tints against a dark card: re-chosen, not flipped, for
+     the reason every tint here is. */
+  --d-emb-mint-bg: #15332a; --d-emb-mint-fg: #8cd5b7;
+  --d-emb-blue-bg: #162b33; --d-emb-blue-fg: #86c0d4;
+  --d-emb-lilac-bg: #272136; --d-emb-lilac-fg: #bcacd8;
+  --d-emb-amber-bg: #342a14; --d-emb-amber-fg: #ddb469;
+
 
   /* ── Shape, depth and focus ─────────────────────────────────────────── */
-  --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px; --r-pill: 999px;
+  /* A step softer at every rung [228]: the design presses 9–10px corners into
+     the things a clinic types into and 13–14px into the cards they sit on,
+     which is what makes a page of boxes read as one surface rather than as a
+     grid of tiles. The five names and their jobs are unchanged, so nothing
+     below had to be touched to take it. */
+  --r-xs: 5px; --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 18px; --r-pill: 999px;
   /* Two shadows and not one blur [227]: a close, nearly opaque one for the
      edge and a wider, fainter one for the fall, which is how a card lifts a
      millimetre off the page instead of floating a centimetre over it — the
      design system asks for no heavy shadow anywhere, a page of diagnostics
      being noisy enough. The third is for what is drawn **over** a page and
      has a veil under it to do most of the separating. */
-  --shadow-1: 0 1px 3px rgba(15, 23, 42, .06), 0 1px 2px -1px rgba(15, 23, 42, .04);
-  --shadow-2: 0 4px 6px -1px rgba(15, 23, 42, .07), 0 2px 4px -2px rgba(15, 23, 42, .05);
-  --shadow-3: 0 20px 25px -5px rgba(15, 23, 42, .14), 0 8px 10px -6px rgba(15, 23, 42, .08);
-  --ring: 0 0 0 3px rgba(30, 107, 82, .15);
-  --ring-danger: 0 0 0 3px rgba(220, 38, 38, .15);
-  --veil: rgba(15, 23, 42, .35);      /* the dimmed page under a dialog */
-  --veil-dark: rgba(15, 23, 42, .7);  /* …and under the picture viewer */
+  /* Cast in the page's own green rather than in slate [228], so the fall of
+     a card is the canvas darkened and not a grey laid over it, and wider and
+     fainter than before: the design lifts a card by spreading its shadow,
+     which is quieter at the same height. */
+  --shadow-1: 0 1px 2px rgba(23, 55, 42, .05), 0 4px 16px rgba(23, 55, 42, .03);
+  --shadow-2: 0 2px 5px rgba(23, 55, 42, .05), 0 7px 22px rgba(30, 60, 48, .05);
+  --shadow-3: 0 24px 70px rgba(8, 25, 18, .28), 0 8px 10px -6px rgba(8, 25, 18, .1);
+  --ring: 0 0 0 3px rgba(40, 102, 78, .14);
+  --ring-danger: 0 0 0 3px rgba(180, 69, 58, .15);
+  --veil: rgba(10, 28, 21, .56);      /* the dimmed page under a dialog */
+  --veil-dark: rgba(10, 28, 21, .78); /* …and under the picture viewer */
   --glass: rgba(255, 255, 255, .92);  /* a round button over an image */
   --glass-dim: rgba(255, 255, 255, .75);
 
@@ -252,14 +343,14 @@
   --bs-border-radius: var(--r-md); --bs-border-radius-sm: var(--r-sm);
   --bs-border-radius-lg: var(--r-lg); --bs-border-radius-xl: var(--r-xl);
   --bs-border-radius-xxl: var(--r-xl); --bs-border-radius-pill: var(--r-pill);
-  --bs-primary: var(--accent); --bs-primary-rgb: 30, 107, 82;
+  --bs-primary: var(--accent); --bs-primary-rgb: 40, 102, 78;
   /* Every plain link in the app is Bootstrap's, and Bootstrap's is this:
      the brand teal on paper and on a light screen, the letters' gold in the
      dark (where the two -rgb lines below are overridden), so a link reads as
      one of the words around it rather than as the one cold thing on a warm
      page — the dashboard's «Materials →», a card's links, the portal's. */
-  --bs-link-color: var(--list-link); --bs-link-color-rgb: 30, 107, 82;
-  --bs-link-hover-color: var(--list-link-hover); --bs-link-hover-color-rgb: 15, 84, 63;
+  --bs-link-color: var(--list-link); --bs-link-color-rgb: 40, 102, 78;
+  --bs-link-hover-color: var(--list-link-hover); --bs-link-hover-color-rgb: 22, 64, 50;
   --bs-body-bg: var(--bg);
 }
 
@@ -282,7 +373,7 @@
     --bg: var(--d-bg); --card: var(--d-card); --sunken: var(--d-sunken);
     --row-odd: var(--d-row-odd); --row-even: var(--d-row-even);
     --line: var(--d-line); --grid: var(--d-grid);
-    --fg: var(--d-fg); --muted: var(--d-muted);
+    --fg: var(--d-fg); --muted: var(--d-muted); --heading: var(--d-heading);
     --faint: var(--d-faint); --fainter: var(--d-fainter); --arrow: var(--d-arrow);
     --list-link: var(--d-list-link); --list-link-hover: var(--d-list-link-hover);
     --list-count-bg: var(--d-list-count-bg);
@@ -307,6 +398,20 @@
     --stat-bg: var(--d-stat-bg); --stat-bg-hover: var(--d-stat-bg-hover);
     --stat-line-hover: var(--d-stat-line-hover);
     --emblem-a: var(--d-emblem-a); --emblem-b: var(--d-emblem-b); --emblem-c: var(--d-emblem-c);
+    --side-bg: var(--d-side-bg); --side-fg: var(--d-side-fg); --side-ink: var(--d-side-ink);
+    --side-dim: var(--d-side-dim); --side-label: var(--d-side-label); --side-hover: var(--d-side-hover);
+    --side-active-bg: var(--d-side-active-bg); --side-active-fg: var(--d-side-active-fg);
+    --side-mark: var(--d-accent); --side-line: var(--d-side-line);
+    --side-card-bg: var(--d-side-card-bg); --side-card-line: var(--d-side-card-line);
+    --side-card-fg: var(--d-side-card-fg); --side-card-strong: var(--d-side-card-strong);
+    --side-count-bg: var(--d-side-count-bg); --side-count-fg: var(--d-side-count-fg);
+    --brand-mark-bg: var(--d-accent); --brand-mark-fg: var(--d-on-accent);
+    --topbar-bg: var(--d-topbar-bg); --topbar-line: var(--d-topbar-line);
+    --page-glow: var(--d-page-glow);
+    --emb-mint-bg: var(--d-emb-mint-bg); --emb-mint-fg: var(--d-emb-mint-fg);
+    --emb-blue-bg: var(--d-emb-blue-bg); --emb-blue-fg: var(--d-emb-blue-fg);
+    --emb-lilac-bg: var(--d-emb-lilac-bg); --emb-lilac-fg: var(--d-emb-lilac-fg);
+    --emb-amber-bg: var(--d-emb-amber-bg); --emb-amber-fg: var(--d-emb-amber-fg);
     --bar-stopped: var(--d-bar-stopped); --bar-leaving: var(--d-bar-leaving);
     --flash-ok-bg: var(--d-flash-ok-bg); --flash-ok-line: var(--d-flash-ok-line); --flash-ok-fg: var(--d-flash-ok-fg);
     --flash-bad-bg: var(--d-flash-bad-bg); --flash-bad-line: var(--d-flash-bad-line); --flash-bad-fg: var(--d-flash-bad-fg);
@@ -334,10 +439,13 @@
   :root, :root[data-theme="dark"] {
     color-scheme: light;
     --bg: #fff; --card: #fff; --sunken: #fff; --row-odd: #fff; --row-even: #fff;
-    --fg: #000; --muted: #333; --line: #999; --grid: #999;
+    --fg: #000; --muted: #333; --line: #999; --grid: #999; --heading: #000;
+    /* Nothing of the rail or the bar is printed (both are .no-print), so only
+       the glow has to be said here: a gradient costs ink and says nothing. */
+    --page-glow: transparent;
     --list-link: var(--accent); --list-link-hover: var(--accent); --list-count-bg: var(--accent-soft);
     --nav-ink: var(--muted); --nav-ink-hover: var(--accent); --stat-ink: var(--accent-mid);
-    --bs-link-color-rgb: 30, 107, 82; --bs-link-hover-color-rgb: 15, 84, 63;
+    --bs-link-color-rgb: 40, 102, 78; --bs-link-hover-color-rgb: 22, 64, 50;
     --shadow-1: none; --shadow-2: none; --shadow-3: none;
   }
 }
@@ -370,6 +478,28 @@
    heading look chosen rather than merely larger. Greek keeps a touch more,
    its letterforms being wider — -.015em closes «Ραντεβού» too far. */
 h1, h2, h3, .h3, .h4, .h5, .navbar-brand { letter-spacing: -.01em; }
+
+/* …and they are **set**, not merely larger [228]. The design carries every
+   headline at 800 with the tracking pulled in hard — which is the single
+   thing that makes a page of small cards read as designed rather than as
+   Bootstrap with the colours changed — and darkens it a step below the text
+   it heads (--heading). The three sizes keep the tracking they can take:
+   a 34px greeting closes further than a 13px card title, below which
+   negative tracking only blurs the word. Greek is why none of this goes
+   further: «Ραντεβού» at -.03em runs its letters together. */
+h1, .h1, h2, .h2, h3, .h3 { color: var(--heading); font-weight: 800; }
+h1, .h1 { letter-spacing: -.028em; }
+h2, .h2, h3, .h3 { letter-spacing: -.018em; }
+h4, .h4, h5, .h5, h6, .h6 { color: var(--heading); font-weight: 700; }
+
+/* The small uppercase line over a headline — the date over the greeting, the
+   word over a page's name. It is the design's one piece of letter-spaced
+   type, and it only works that way: at 10px, uppercase and wide-tracked, it
+   reads as a label and is never mistaken for the sentence under it. */
+.eyebrow {
+  margin: 0 0 .35rem; color: var(--muted);
+  font-size: .625rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+}
 
 /* Figures that are read **down** a column line up only if every digit is the
    same width. Inter has the tabular set; this is every place the app stacks
@@ -408,95 +538,283 @@ a { text-decoration: none; font-weight: 600; }
 .stat, .cal-event { font-weight: 400; }
 h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 
-/* Header */
-.navbar-brand { color: var(--fg); }
+/* ── The rail [228] ───────────────────────────────────────────────────────
+   The menu was a row across the top and is a column down the left. What
+   forced it was not taste: the row had to be **measured** (shared/directives.ts
+   still does the measuring for what is left of it) because the same menu is
+   230px wider in Spanish than in English, and no width could ever be right
+   for four languages at once — so the bar spent its life giving things up,
+   first the clinic's name, then the spacing, then the whole menu behind a ☰.
+   A column has the one dimension nobody is short of. Every item is drawn at
+   every width, in every language, with its own icon beside it, and the five
+   dropdowns that used to hang off the row open **in place** underneath their
+   heading instead of floating over the page.
+
+   It is fixed rather than sticky: a menu that scrolls away is a menu you
+   scroll back for, and at 248px the page loses less to it than the old bar
+   lost to being two rows tall in Greek. */
+.sidebar {
+  position: fixed; inset: 0 auto 0 0; z-index: 1035;
+  width: var(--side-w); display: flex; flex-direction: column;
+  padding: 0 14px 18px; overflow: hidden;
+  color: var(--side-fg); background: var(--side-bg);
+  border-right: 1px solid var(--side-line);
+}
+/* The brand sits at exactly the bar's height, so the two tops line up across
+   the seam and the page reads as one piece of furniture and not two. */
+.brand {
+  height: var(--top-h); flex: 0 0 auto; padding: 0 12px;
+  display: flex; align-items: center; gap: 11px;
+  color: #fff; font-size: 1.3rem; font-weight: 800; letter-spacing: -.025em;
+}
+.brand:hover, .brand:focus-visible { color: #fff; }
+/* The paw in a mint tile with one corner squared off — the only asymmetric
+   shape in the app, which is what makes a mark a mark. */
+.brand-mark {
+  width: 37px; height: 37px; flex: 0 0 auto; display: grid; place-items: center;
+  color: var(--brand-mark-fg); background: var(--brand-mark-bg);
+  border-radius: 12px 12px 12px 5px;
+}
+.brand-close { display: none; margin-left: auto; padding: 6px; border: 0; background: none; color: #fff; }
+/* The menu is the only part of the rail that scrolls [228]: VetPal's is twice
+   the length of the design's — eight items there, a score and five folding
+   groups here — so on a laptop in landscape the foot of the rail was below
+   the fold and the way out of the app was a scroll away. The brand stays at
+   the top, the pet.gov.gr card and the account stay at the bottom, and the
+   list between them takes whatever is left. `min-height: 0` is what makes
+   that true: a flex item will not shrink below its content without it, so
+   the list pushed the foot off the bottom instead of scrolling. */
+.main-nav {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding-top: 16px; border-top: 1px solid var(--side-line);
+}
+.nav-label {
+  margin: 0 12px 10px; color: var(--side-label);
+  font-size: .625rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase;
+}
+/* One rule for every item, whether it is a link to a page or the button that
+   opens a group: they are the same thing to read, so they are the same thing
+   to draw. `text-align: left` because a <button> centres its text and an <a>
+   does not — which is the whole of what used to make the two look different. */
+.nav-item-link {
+  width: 100%; min-height: 43px; display: flex; align-items: center; gap: 12px;
+  margin-bottom: 3px; padding: 7px 12px; border: 0; background: none;
+  color: var(--side-ink); border-radius: var(--r-md);
+  font-size: .8125rem; font-weight: 600; text-align: left; line-height: 1.25;
+  transition: background-color .18s ease, color .18s ease;
+}
+.nav-item-link > app-icon { flex: 0 0 auto; }
+.nav-item-link > span { min-width: 0; flex: 1 1 auto; }
+.nav-item-link:hover, .nav-item-link:focus-visible { color: #fff; background: var(--side-hover); }
+/* A group's heading while its items are showing: open, but not the page —
+   so it takes the hover's face and never the marker. Written **before**
+   `.active` and not after, because a group holding the page you are on wears
+   both at once and the marker has to win. */
+.nav-item-link.open { color: #fff; background: var(--side-hover); }
+/* The page you are on: lifted a shade out of the wall, with a mint marker
+   down its left edge — drawn as an inset shadow so it costs no layout and
+   cannot push the label a pixel sideways on becoming current. */
+.nav-item-link.active {
+  color: var(--side-active-fg); background: var(--side-active-bg);
+  box-shadow: inset 3px 0 0 var(--side-mark);
+}
+/* The chevron at the end of a group heading, turned down while it is open.
+   Written as `.nav-item-link > .nav-caret` and not as `.nav-caret` [233]: the
+   caret is a `span` and so is the label, so `.nav-item-link > span` above —
+   a class and a type, which outweighs a class on its own — was giving the
+   caret `flex: 1 1 auto` as well. Both spans then shared the free space, the
+   caret's box ended at the right edge but the arrow was drawn at that box's
+   **left** edge, and so every group's arrow sat in a different place
+   (measured: 154, 169, 182 and 188px across four headings of the same rail).
+   The label grows and the caret does not, which puts it against the padding. */
+.nav-item-link > .nav-caret { flex: 0 0 auto; margin-left: auto; color: var(--side-dim); transition: transform .18s ease; }
+.nav-item-link.open .nav-caret { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .nav-caret { transition: none; } }
+/* A group's items, indented under their heading: the rail's own second level,
+   which is what the five floating dropdowns have become. The line down the
+   left is what says "these belong to that" without a box around them. */
+.nav-group {
+  margin: 0 0 6px 21px; padding: 2px 0 2px 12px; list-style: none;
+  border-left: 1px solid var(--side-line);
+}
+.nav-group .nav-item-link { min-height: 34px; padding: 5px 10px; font-size: .78125rem; font-weight: 500; }
+.nav-sep { height: 1px; margin: 10px 12px; background: var(--side-line); }
+/* Nothing is wrong: the one card in the app that reports no state at all, and
+   the reason it is here is that the foot of a rail is the one place a clinic's
+   eye rests without being sent anywhere. */
+.sidebar-card {
+  display: flex; align-items: flex-start; gap: 9px; margin: 12px 4px 16px; padding: 13px;
+  color: var(--side-card-fg); background: var(--side-card-bg);
+  border: 1px solid var(--side-card-line); border-radius: var(--r-lg);
+  font-size: .625rem; line-height: 1.55;
+}
+.sidebar-card > app-icon { flex: 0 0 auto; color: var(--side-mark); }
+.sidebar-card strong { display: block; margin-bottom: 2px; color: var(--side-card-strong); font-size: .6875rem; }
+/* Whose account this is, at the foot of the rail. It was at the end of the top
+   bar before, and in the folded menu before that; a rail has a foot, which is
+   where it belongs and where it costs the records nothing. */
+.side-profile {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 10px;
+  padding-top: 13px; border-top: 1px solid var(--side-line);
+}
+.side-profile-link { min-width: 0; flex: 1 1 auto; display: flex; align-items: center; gap: 10px; color: inherit; font-weight: 400; }
+.side-profile-link:hover .side-profile-name, .side-profile-link:focus-visible .side-profile-name { color: #fff; }
+.avatar {
+  width: 36px; height: 36px; flex: 0 0 auto; display: grid; place-items: center;
+  color: var(--brand-mark-fg); background: var(--side-fg); border-radius: 50%;
+  font-size: .6875rem; font-weight: 800; text-transform: uppercase;
+}
+.side-profile-who { min-width: 0; flex: 1 1 auto; }
+.side-profile-name, .side-profile-role { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-profile-name { color: var(--side-card-strong); font-size: .6875rem; font-weight: 700; }
+.side-profile-role { margin-top: 2px; color: var(--side-dim); font-size: .5625rem; }
+.side-out { flex: 0 0 auto; padding: 6px; border: 0; background: none; color: var(--side-dim); border-radius: var(--r-sm); }
+.side-out:hover, .side-out:focus-visible { color: #fff; background: var(--side-hover); }
+/* How many appointment requests are waiting, on that one rail item
+   (core/requests-waiting.ts). Gold and not the app's red: red means something
+   is **wrong**, and a client politely asking for a Tuesday is not — on a wall
+   of dark green the red also read as a wound where on the old white bar it
+   read as a note. `tabular-nums` and a fixed min-width keep "3" and "12" the
+   same round shape instead of the one-digit pill being an oval. */
+.nav-count {
+  flex: 0 0 auto; min-width: 20px; height: 20px; padding: 0 5px;
+  display: grid; place-items: center;
+  border-radius: var(--r-pill); background: var(--side-count-bg); color: var(--side-count-fg);
+  font-size: .625rem; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+/* On the page it belongs to the number has been read: the list is right there. */
+.nav-item-link.active .nav-count { background: var(--side-mark); }
+
+/* ── The bar over the page ────────────────────────────────────────────────
+   What is left of the old navbar: the search, and the things about the
+   **reader** rather than about the records — the theme, the language, the way
+   out to pet.gov.gr, and (while the rail is away) the button that brings it
+   back. It is the page showing through, blurred, so a list scrolled under it
+   is felt rather than hidden. */
+.topbar {
+  position: relative;
+  min-height: var(--top-h); display: flex; align-items: center; gap: 1rem;
+  padding: .75rem 2rem;
+  border-bottom: 1px solid var(--topbar-line);
+}
+/* The glass is a layer of its own and not the bar's own property [234]: a
+   `backdrop-filter` makes its element the containing block of every
+   `position: fixed` **inside** it. The search still opened a panel over the
+   page when this was found out, and that panel, being inside the bar, was
+   drawn inside the bar's own 76px instead of over the screen. Nothing in the
+   bar is `fixed` any more (the search is typed into in place now, below), so
+   nothing depends on this today; it stays so that whatever is put in the bar
+   next does not have to find it out again, and because a pseudo-element blurs
+   exactly the same pixels while containing nothing at all. It is behind the
+   bar's own contents and still over the page:
+   a negative layer paints inside its stacking context, which here is
+   `.app-top`'s 1030, and not under it. */
+.topbar::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: var(--topbar-bg); backdrop-filter: blur(12px);
+}
+/* A browser without backdrop-filter would show the page sliding through the
+   bar's 24% of transparency, so it is opaque there instead. */
+@supports not (backdrop-filter: blur(1px)) { .topbar::before { background: var(--card); } }
+.topbar-menu { display: none; flex: 0 0 auto; padding: 6px; border: 0; background: none; color: var(--fg); border-radius: var(--r-sm); }
+/* On the pages with no rail — the login, the public ones — the bar carries the
+   mark itself, or the app would have no name anywhere on the screen. */
+.topbar-brand { display: flex; align-items: center; gap: 10px; color: var(--heading); font-size: 1.1rem; font-weight: 800; letter-spacing: -.02em; }
+.topbar-brand .brand-mark { width: 32px; height: 32px; }
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: .5rem; }
 /* The paw mark (same image as the favicon) before the name. */
 .logo { display: inline-block; vertical-align: -.3em; margin-right: .4rem; }
-/* Never broken mid-label: a menu entry that wraps («Βοήθεια &» over
-   «σχόλια») makes the bar two rows tall and pushes its right-hand end off the
-   page, which is the very thing the guide's 1760px window exists to avoid. */
-.navbar .nav-link { border-radius: var(--r-sm); padding-left: .55rem !important; padding-right: .55rem !important; white-space: nowrap; }
-/* Hovered (and keyboard-focused) reads like the page you are on: the same pill. */
-.navbar .nav-link:hover, .navbar .nav-link:focus-visible, .navbar .nav-link.active { background: var(--bg); color: var(--fg); }
-/* The folded menu, when open: a light grey panel like the page, edge to edge;
-   the current page — and whatever is hovered — white with a teal marker. */
-.navbar:not(.navbar-expand) .navbar-collapse { margin: .5rem -.75rem -.5rem; padding: .5rem .75rem .75rem; background: var(--bg); border-top: 1px solid var(--line); }
-.navbar:not(.navbar-expand) .nav-link:hover, .navbar:not(.navbar-expand) .nav-link:focus-visible,
-.navbar:not(.navbar-expand) .nav-link.active { background: var(--card); color: var(--nav-ink-hover); box-shadow: inset 3px 0 0 var(--nav-ink-hover); }
-/* What the bar gives up, in order, when there is not room for all of it:
-   first the clinic's name beside the profile icon and the roomier links
-   (everything below `.nav-roomy`, which is the bar with room to spare), and
-   then the menu itself, which goes behind the ☰ — `.navbar-expand` is
-   Bootstrap's own switch, put on the element by the measurement instead of
-   being left to a breakpoint (shared/directives.ts). It is the **unsuffixed**
-   one on purpose: `.navbar-expand-xl` and its brothers are each written
-   inside a `@media (min-width: …)`, so below that width the class says
-   nothing at all — while `.navbar-expand` holds at every width, which is the
-   only kind of switch a measurement can throw.
 
-   The two widths this used to be keyed to (1900 for the name, 1200 for the
-   menu) were the Greek bar's, measured; but the same menu is 230px wider in
-   Spanish than in English, with the Greek one between them, so a width can
-   only ever be right for one language — a Greek clinic below about 1740, and
-   a Spanish one below about 1860, read a row that ran off the page. What the
-   bar needs is a thing to measure, not a number to keep. */
-.navbar.navbar-expand:not(.nav-roomy) .nav-link { padding-left: .4rem !important; padding-right: .4rem !important; }
-.navbar.navbar-expand:not(.nav-roomy) .navbar-brand { margin-right: .5rem; }
-/* The clinic's name goes with the icon wherever it is drawn: the folded bar
-   holds the logo, the search, the profile, the theme, the flag and the ☰ and
-   has no room for a name besides. */
-.navbar .nav-user-name { display: none; }
-.navbar.nav-roomy .nav-user-name { display: inline; }
-/* The reader's three things stand at the end of the row while there is one. */
-.navbar.navbar-expand .nav-right { order: 6; }
-.navbar.navbar-expand app-lang-switch { margin-right: 0 !important; }
-.navbar.navbar-expand .nav-actions { margin-right: .5rem; }
-.navbar:not(.navbar-expand) .nav-actions { padding-top: .5rem; padding-bottom: .5rem; }
-/* How many appointment requests are waiting, on that one menu item
-   (core/requests-waiting.ts). The app's own red, which is what a thing to do
-   is drawn in everywhere else — the dashboard's «what is owed», a material at
-   zero, «σήμερα» — so the colour says the same here as it does there, and
-   nothing else in the bar is coloured at all.
-
-   `em`, not `rem`: the folded bar and the squeezed one draw their links at
-   different sizes, and a badge keyed to the root would be the same lump in
-   both. A fixed `min-width` with centred text keeps «3» and «12» the same
-   round shape instead of the one-digit pill being an oval. `tabular-nums`
-   keeps the width from moving between two numbers of the same length, which
-   would re-measure the bar for nothing. */
-.nav-count {
-  display: inline-block; min-width: 1.5em; margin-left: .4em; padding: 0 .35em;
-  border-radius: 999px; background: var(--danger); color: #fff;
-  font-size: .72em; font-weight: 700; line-height: 1.5em; text-align: center;
-  font-variant-numeric: tabular-nums; vertical-align: .08em;
+/* The rail is away below this, and comes back as a drawer over the page. The
+   number is the rail's own width doubled and a little — the width at which a
+   page of cards beside a 248px column stops being a page and starts being a
+   gutter. It is a **layout** threshold and not a language one, which is why it
+   can be a number at all where the old bar's could not: what is measured here
+   is the page, and every language's page is the same width. */
+@media (max-width: 991.98px) {
+  .sidebar { transform: translateX(-100%); transition: transform .22s ease; box-shadow: var(--shadow-3); }
+  .sidebar.sidebar-open { transform: translateX(0); }
+  .brand-close, .topbar-menu { display: grid; place-items: center; }
+  .topbar { padding-left: 1rem; padding-right: 1rem; }
+  /* The page under an open drawer, dimmed: a tap anywhere on it closes the
+     drawer, which is what every reader of a phone already expects. */
+  .sidebar-veil { position: fixed; inset: 0; z-index: 1034; background: var(--veil); border: 0; }
 }
-/* On the page it belongs to the number has been read: the list is right there.
-   Kept drawn rather than hidden, so the row's width does not change under a
-   bar that was measured with it (shared/directives.ts). */
-.navbar .nav-link.active .nav-count { background: var(--fg); }
-/* The menu's own dividers: nothing to divide while it is a folded list. */
-.nav-sep { display: none; width: 1px; background: var(--line); margin: .35rem .4rem; }
-.navbar.navbar-expand .nav-sep { display: block; }
+@media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
 .lang-switch { position: relative; }
-/* One box for the whole clinic (shared/global-search.ts): a button in the bar,
-   and a panel over the page. Near the top rather than in the middle of the
-   screen — it is a way in, so it stands where the reader is already looking,
-   and the answers grow downwards into the page instead of pushing the box
-   about. The backdrop and the panel's own shadow are the dialog's, which is
-   what every other thing drawn over a page here looks like. */
-.search-open { display: inline-flex; align-items: center; padding: .2rem .45rem; }
-/* Two classes and not one [221]: it shares its element with `.dialog-backdrop`,
-   which is declared further down with the same specificity, so a single class
-   lost its `align-items` to that rule's `center` and its `padding-top` to the
-   four-value `padding` the safe-area insets brought [220] — the palette was
-   being centred on the screen, which is the one thing the paragraph above says
-   it must not be. The offset carries the inset with it for the same reason the
-   dialog's padding does. */
-.dialog-backdrop.search-backdrop { align-items: flex-start; padding-top: calc(4.5rem + env(safe-area-inset-top)); }
-.search-palette { width: min(34rem, 100%); padding: .75rem; border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow-3); }
-/* `svh` and not `vh` [221]: how much of the screen the answers may take is a
-   screenful measure, and `vh` is the screen the phone's bars are hidden on. */
-.search-hits { list-style: none; margin: .5rem 0 0; padding: 0; max-height: min(60svh, 24rem); overflow-y: auto; overscroll-behavior: contain; }
+/* One box for the whole clinic (shared/global-search.ts): **the field in the
+   bar is the search**, and the answers hang under it [234]. It was a button
+   over a panel for as long as there was nothing here to type into — [221]
+   drew the panel because the trigger was a bare icon in a navbar with no room
+   in it, and [228] gave the bar the width for a real box but left the button
+   under it. A field that looks exactly like a search box and answers a click
+   by dimming the page and opening a *second* search box is a field that moves
+   while the reader is aiming at it. So there is no backdrop and no palette
+   here any more: a list of a few records is not a thing to dim a clinic's
+   screen for.
+
+   The component's own element is the bar's flex item **and** the list's
+   anchor, so both the growing and the hanging happen on it: a box inside an
+   `inline` host shrink-wraps and no `flex: 1` inside it can reach past that. */
+.topbar app-global-search { flex: 1 1 auto; min-width: 0; max-width: 26rem; display: block; position: relative; }
+/* The magnifier and the key sit **over** the input, not beside it: an
+   `<input>` has no inside to put anything in, so the wrapper is the box one
+   sees, the input lies across the whole of it with nothing of its own on, and
+   its padding is what keeps the letters off the two. Laid across it rather
+   than beside it so that a tap anywhere on the box — the icon included —
+   lands in the field, which on a phone is the whole of the target. */
+.search-box {
+  position: relative; display: flex; align-items: center; gap: .625rem;
+  height: 40px; padding: 0 .75rem;
+  color: var(--muted); background: var(--sunken);
+  border: 1px solid var(--line); border-radius: var(--r-md);
+}
+.search-box:hover { color: var(--fg); background: var(--card); }
+.search-box:focus-within { color: var(--fg); background: var(--card); border-color: var(--accent-line); box-shadow: var(--ring); }
+.search-box > app-icon { flex: 0 0 auto; pointer-events: none; }
+.search-input {
+  position: absolute; inset: 0; width: 100%;
+  padding: 0 2.6rem 0 2.45rem; border: 0; background: none; color: var(--fg);
+  font: inherit; font-size: .8125rem; font-weight: 400;
+}
+.search-input:focus { outline: none; box-shadow: none; }
+.search-input::placeholder { color: var(--muted); opacity: 1; }
+/* Chrome's own ✕ in a `type="search"` would sit under the key; Escape empties
+   the box and a Backspace was always there. */
+.search-input::-webkit-search-cancel-button { display: none; }
+/* The key that puts the cursor in it, drawn as a key — and gone the moment it
+   has: it says how to get into a box, which is nothing to read while typing
+   in one. */
+.search-box kbd {
+  flex: 0 0 auto; margin-left: auto; padding: 3px 7px; border-radius: var(--r-xs);
+  color: var(--muted); background: var(--card); border: 1px solid var(--line);
+  font-family: inherit; font-size: .625rem; font-weight: 700; line-height: 1;
+}
+.search-box:focus-within kbd { display: none; }
+/* On a phone it is the bare icon it always was — there is no room for the
+   words beside a ☰ and the reader's own two things — and it takes the bar for
+   as long as it is being typed into, which is the one moment it needs the
+   width. `:focus-within` is the whole mechanism: no JavaScript, and the
+   reader's things come back the moment the cursor leaves. The placeholder is
+   drawn past the icon, so in a 40px box there is nothing of it to see. */
+@media (max-width: 575.98px) {
+  .topbar app-global-search { flex: 0 0 auto; width: 40px; }
+  .topbar app-global-search:focus-within { flex: 1 1 auto; width: auto; }
+  .topbar:has(app-global-search:focus-within) .topbar-right { display: none; }
+  .search-box kbd { display: none; }
+}
+/* The answers: under the box, the width of it, over whatever the page has
+   there [234]. It is the form's own dropdown (`.combo-list`) in the search's
+   clothes, at the same 1050 — over everything a page draws, and never across
+   the rail, which it has no width to reach. `svh` and not `vh` [221]: how
+   much of the screen the answers may take is a screenful measure, and `vh` is
+   the screen the phone's bars are hidden on. */
+.search-hits {
+  position: absolute; z-index: 1050; top: calc(100% + 4px); left: 0; right: 0;
+  list-style: none; margin: 0; padding: .25rem;
+  max-height: min(60svh, 24rem); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-2);
+}
 .search-hit { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; padding: .45rem .6rem; border-radius: var(--r-md); color: var(--fg); }
 /* The one the arrow keys are on reads like a hovered one: there is only ever one of either. */
 .search-hit:hover, .search-hit:focus-visible, .search-hit.active { background: var(--accent-soft); }
@@ -742,6 +1060,17 @@ app-section { display: block; }
 @media (max-width: 767.98px) { .data-table th.wrap-sm { white-space: normal; } }
 /* Column titles never wrap or break: each column is at least as wide as its title. */
 .data-table th { font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: var(--sunken); white-space: nowrap; overflow-wrap: normal; hyphens: none; text-align: center; }
+/* **Every** column title is centred, whatever the cells under it do: a money
+   or a quantity column still ranges its figures right (`text-end`, which is
+   what lets a column of euro be read down) and a few columns range their
+   cells left, but the title over them is a label for the column and not the
+   last line of it. Written as `thead th` and with `!important` for two
+   reasons: Bootstrap's `.text-end`/`.text-start` are themselves `!important`
+   and are written on the `th` as well as on the `td` (and in two tables the
+   class is **bound** — `meta.colClass()`, `[class.text-end]="c.numeric"` —
+   so there is no markup to take it off), and a `tfoot` carries figures in
+   `th` cells (a bill's total) which have to stay ranged right. */
+.data-table thead th { text-align: center !important; }
 /* Values sit under the middle of their column, as the titles do. The row's edit
    and delete icons keep their own alignment (.row-actions, below). */
 .data-table td { text-align: center; }
@@ -797,8 +1126,11 @@ th.sorted > a { color: var(--fg); }
 .patient-photo img, .patient-photo-empty { width: 180px; height: 180px; border-radius: var(--r-lg); }
 .patient-photo a img { display: block; object-fit: cover; box-shadow: 0 0 0 1px var(--line); }
 .patient-photo-empty { display: flex; align-items: center; justify-content: center; background: var(--bg); border: 1px dashed var(--line); }
-.patient-photo-empty img { width: 64px; height: 64px; opacity: .45; }
-.patient-photo-empty.loading img { opacity: 0; }
+/* The «no photo yet» mark is the icon component's paw since [231], drawn in the
+   muted text colour rather than the brand's: the mark in `favicon.svg` is now a
+   paw in a mint tile, and a tile faded to .45 is a green square. */
+.patient-photo-empty svg { width: 64px; height: 64px; color: var(--muted); opacity: .45; }
+.patient-photo-empty.loading svg { opacity: 0; }
 .photo-credit { max-width: 180px; color: var(--muted); font-size: .7rem; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
 .photo-credit a { color: inherit; }
 .patient-photo figcaption { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; }
@@ -825,17 +1157,12 @@ th.sorted > a { color: var(--fg); }
 .import-name { width: auto; min-width: 14rem; max-width: 20rem; }
 .import-note { margin-bottom: .75rem; color: var(--accent); font-weight: 600; }
 .attach-title { display: inline-flex; align-items: center; gap: .5rem; }
-/* Materials menu (app.html): a dropdown under its item; inline in the folded menu. */
-.nav-dropdown { position: relative; }
-.nav-dropdown > .nav-link { border: 0; background: none; width: 100%; text-align: start; }
-.nav-dropdown .caret { font-size: .65rem; color: var(--muted); }
-.nav-dropdown .dropdown-menu { position: absolute; top: calc(100% + 4px); left: 0; min-width: 14rem; }
-.nav-dropdown .dropdown-item:hover, .nav-dropdown .dropdown-item:focus-visible,
-.nav-dropdown .dropdown-item.active { background: var(--accent-soft); color: var(--fg); }
-/* Bold stays the page you are on, so hovering a list of items doesn't reflow it. */
-.nav-dropdown .dropdown-item.active { font-weight: 600; }
-.navbar:not(.navbar-expand) .nav-dropdown .dropdown-menu { position: static; margin: 0 0 .25rem .75rem; border: 0; padding: 0; background: none; box-shadow: none; }
-.navbar:not(.navbar-expand) .nav-dropdown .dropdown-item { border-radius: var(--r-sm); padding: .4rem .7rem; }
+/* The five menus that used to float over the page as dropdowns now open in
+   place inside the rail [228], so nothing of them is left here: .nav-group
+   and .nav-caret above are the whole of it. A dropdown had to be positioned,
+   closed on an outside click and kept from running off the bottom of the
+   window; a list that pushes the items under it down has none of those
+   problems to have. */
 /* How to page (pages/how-to-page.ts): contents beside the guide on wide screens, above it on small ones. */
 .howto { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 @media (min-width: 992px) {
@@ -1044,7 +1371,7 @@ th.sorted > a { color: var(--fg); }
 .debtors tfoot th { border-top: 2px solid var(--line); background: var(--sunken); }
 .print-only { display: none; }
 @media print {
-  .navbar, .no-print, .update-bar, .alert, .flash { display: none !important; }
+  .sidebar, .sidebar-veil, .topbar, .no-print, .update-bar, .alert, .flash { display: none !important; }
   .print-only { display: block; }
   .data-table { border: 0; }
   .data-table .d-none { display: table-cell !important; }
@@ -1158,6 +1485,105 @@ th.sorted > a { color: var(--fg); }
 .stat-day { min-height: 0; justify-content: center; gap: .15rem; }
 .stat-day strong { font-size: 2.4rem; }
 @media (max-width: 575.98px) { .stat-day strong { font-size: 1.9rem; } }
+/* ── The dashboard's own shape [228] ──────────────────────────────────────
+   The page a clinic opens on, read top to bottom in the order it was already
+   read in: the day, the way into the records, then everything there is to do
+   about the day. What changed is how each of those is **drawn**, not which
+   comes first — that order is argued out at length in dashboard-page.ts and
+   none of it has been touched. */
+
+/* The greeting. The date over it is the day being **read**, which is the one
+   thing this page needed a place for and never had: the picker said it, and a
+   control is not a statement. On any day but today the greeting stands down
+   and the page is called what it is (dashboard-page.ts's greeting()), because
+   «Good morning» over last Tuesday's figures is the kind of wording that
+   makes a reader doubt the figures. */
+.welcome {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+  gap: 1rem 1.25rem; margin-bottom: 1.5rem;
+}
+.welcome-who { min-width: 0; flex: 1 1 18rem; }
+.welcome h1 { margin: 0; font-size: clamp(1.5rem, 2.2vw, 2.125rem); }
+.welcome-sub { margin: .3rem 0 0; color: var(--muted); font-size: var(--t-md); }
+.welcome-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+
+/* The day's own four figures. The emblem is what the design adds and it earns
+   its square: four cards of nothing but a word and a number are read as a
+   block of numbers, and a mark in front of each gives the eye somewhere to
+   land. The four tints are hues and not states — see --emb-* in the tokens —
+   so a clinic never has to wonder what the amber one is warning about. */
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .875rem; margin-bottom: 1.125rem; }
+@media (max-width: 1199.98px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 575.98px) { .stats { gap: .625rem; } }
+.stat-card {
+  min-width: 0; display: flex; align-items: flex-start; gap: .8rem; padding: 1.0625rem;
+  color: var(--fg); font-weight: 400; text-decoration: none;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+  transition: border-color .15s ease-in-out, box-shadow .15s ease-in-out;
+}
+.stat-card:hover, .stat-card:focus-visible { color: var(--fg); border-color: var(--stat-line-hover); box-shadow: var(--shadow-2); }
+.stat-emblem { width: 38px; height: 38px; flex: 0 0 auto; display: grid; place-items: center; border-radius: var(--r-md); }
+.stat-emblem.mint { color: var(--emb-mint-fg); background: var(--emb-mint-bg); }
+.stat-emblem.blue { color: var(--emb-blue-fg); background: var(--emb-blue-bg); }
+.stat-emblem.lilac { color: var(--emb-lilac-fg); background: var(--emb-lilac-bg); }
+.stat-emblem.amber { color: var(--emb-amber-fg); background: var(--emb-amber-bg); }
+.stat-body { min-width: 0; flex: 1 1 auto; }
+/* The word first and the figure under it, which is the other half of what the
+   design does here: a label read before its number is a question answered,
+   where a number read before its label is a number you then have to go and
+   name. */
+.stat-label { display: block; margin-bottom: .25rem; color: var(--muted); font-size: var(--t-xs); font-weight: 700; }
+.stat-card strong {
+  display: block; color: var(--stat-ink);
+  font-size: 1.6rem; line-height: 1.15; letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+.stat-card strong.money-in { color: var(--accent); }
+.stat-card strong.money-out { color: var(--orange-deep); }
+/* What is still owed is not a way money went but a thing to do, so it is red
+   — as everything on this page that wants doing today is — and only while
+   there is anything owed, so the colour is never decoration. */
+.stat-card strong.money-due { color: var(--danger); }
+.stat-note {
+  display: block; margin-top: .25rem; overflow: hidden;
+  color: var(--faint); font-size: var(--t-xs); text-overflow: ellipsis; white-space: nowrap;
+}
+/* On a phone the emblems go and the figures stay: four marks in two columns
+   are decoration at that width, and the numbers are what was come for. */
+@media (max-width: 575.98px) {
+  .stat-card { padding: .8rem; }
+  .stat-emblem { display: none; }
+  .stat-card strong { font-size: 1.35rem; }
+}
+
+/* Each block of the page as one card: its heading on a face of its own, a rule
+   under it, and the list below sharing the card's own edges. Before this the
+   heading floated over the page and the table was a separate box under it,
+   which read as two things whenever the heading carried a link — and every
+   one of them does. */
+.dash-block {
+  margin-bottom: 1.125rem; overflow: hidden;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+}
+.dash-block > .toolbar, .dash-block > .card-head {
+  min-height: 4.3rem; margin: 0; padding: .75rem 1.2rem;
+  border-bottom: 1px solid var(--line); background: var(--card);
+}
+.dash-block > .toolbar h2, .dash-block > .card-head h2 { margin: 0; font-size: var(--t-base); }
+/* The table inside has the card's edges already, so it gives up its own. */
+.dash-block > .data-table { margin: 0; border: 0; border-radius: 0; background: none; }
+/* …and so does a card body used in place of a table (the «tell the owners» row). */
+.dash-block > .dash-body { padding: 1rem 1.2rem; }
+/* A block whose heading **is** its content: nothing to rule off. */
+.dash-block.dash-plain > .toolbar { border-bottom: 0; }
+/* The two materials blocks stand side by side on a wide screen, so the margin
+   that separates stacked blocks would push one of them down. */
+.dash-pair { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1.125rem; align-items: start; }
+.dash-pair > .dash-block { margin-bottom: 0; }
+@media (max-width: 991.98px) { .dash-pair { grid-template-columns: minmax(0, 1fr); } }
+
 /* Each record type's mark, pressed into the card: tilted, grey, worn, and
    printed out of register — the dark copy up-left and the near-white one
    down-right sink it below the surface (.em-a/.em-b/.em-c in table-emblem.ts).
@@ -1242,6 +1668,30 @@ th.sorted > a { color: var(--fg); }
    then sticks to — it would have unstuck the two tops. `clip` cuts the
    overflow off without any of that. */
 body { overflow-x: clip; }
+/* The one gradient in the app [228]: a wash of mint in the top-right corner
+   of every page, under everything. It is what keeps a canvas of pale sage
+   from reading as grey — a flat fill at this lightness has no direction to
+   it, and a clinic reads these pages for eight hours. `transparent 28rem`
+   and not a colour stop, so it is gone well before the first card below the
+   fold and never looks like a panel. Fixed, so it stays in the corner of the
+   **screen** rather than scrolling off the top of a long list. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(circle at 75% 0%, var(--page-glow), transparent 28rem);
+}
+/* Everything sits beside the rail, bar and page alike: the rail is `fixed`,
+   so it is out of the flow and the page would otherwise start underneath it.
+   One margin on the one wrapper, rather than a left offset on each of the
+   three things inside it, which is what kept the flash bar and the page from
+   ever disagreeing about where the left edge is.
+
+   The class is put on by app.ts and not by a media query, because what
+   decides it is whether there **is** a rail — a signed-in clinic has one, the
+   login page and the pages that draw their own screen (`bare`) do not. The
+   width it gives back on a phone is the media query's business, below. */
+.page { min-height: 100svh; }
+.page.has-rail { margin-left: var(--side-w); }
+@media (max-width: 991.98px) { .page.has-rail { margin-left: 0; } }
 /* And again on the one box every page is drawn in, because on an iPhone the
    rule above does nothing at all [222]. `body`'s overflow is the one value a
    browser is meant to hand to the **viewport**, and WebKit has never done it:
@@ -1270,7 +1720,8 @@ body { overflow-x: clip; }
    [205]'s and [207]'s safe-area insets among them — lost to it silently and had
    been doing nothing at all; and the portal's top could not be let out of it.
    The same 1rem, said once, where it can be answered. */
-.app-main { position: relative; min-height: calc(100svh - 57px); padding: 1rem; }
+.app-main { position: relative; min-height: calc(100svh - var(--top-h)); padding: 1.5rem 2rem 2.5rem; }
+@media (max-width: 991.98px) { .app-main { padding: 1.25rem 1rem 2rem; } }
 /* On a portal route this box gives up its own width and gutter [223]: the top
    below is the app's navbar for an owner and is the **window's** width, as the
    clinic's is, and it could never be while it was drawn inside a box capped at
@@ -1336,7 +1787,12 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
    a bar edge to edge like the ones above it, square and flush under the
    navbar, its bottom edge a darker shade of its own background: green when
    something was saved and red when it was refused. */
-.app-top { position: sticky; top: 0; z-index: 1030; background: var(--bg); }
+/* Transparent, and that is the point [228]: the bar inside it is 76% white
+   over a blur, so a list has to be able to slide **under** it. Every other
+   thing in here — the impersonation, stopped, leaving, update and flash bars
+   — paints its own full-width colour already, so nothing is left see-through
+   that should not be. */
+.app-top { position: sticky; top: 0; z-index: 1030; background: transparent; }
 
 /* Installed on a phone's home screen, the app runs **edge to edge**
    (`viewport-fit=cover`, src/index.html) [205]: the notch, the rounded corners
@@ -1370,11 +1826,23 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
      is over its ends. */
   .portal-page { padding-left: calc(1rem + env(safe-area-inset-left)); padding-right: calc(1rem + env(safe-area-inset-right)); }
   .portal-bar { padding-left: calc(1rem + env(safe-area-inset-left)); padding-right: calc(1rem + env(safe-area-inset-right)); }
+  /* The page's own gutter plus the inset, at whichever width it is being
+     drawn at — so the two rules above stay the one place the gutter is said. */
   .app-main {
     padding-left: calc(1rem + env(safe-area-inset-left));
     padding-right: calc(1rem + env(safe-area-inset-right));
-    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(2rem + env(safe-area-inset-bottom));
   }
+  @media (min-width: 992px) {
+    .app-main {
+      padding-left: calc(2rem + env(safe-area-inset-left));
+      padding-right: calc(2rem + env(safe-area-inset-right));
+      padding-bottom: calc(2.5rem + env(safe-area-inset-bottom));
+    }
+  }
+  /* The rail runs to the edges of the screen, so the notch is over its top
+     and the home bar over its foot. */
+  .sidebar { padding-top: env(safe-area-inset-top); padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
 }
 .flash { display: flex; align-items: center; gap: .75rem; margin: 0; padding: .5rem 1rem; border: 0; border-bottom: 1px solid; border-radius: 0; font-weight: 600; }
 /* The message itself gives way to the screen and never the other way round
@@ -1448,12 +1916,6 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .password-toggle { display: inline-flex; align-items: center; padding: 0 .65rem; border-color: var(--bs-border-color); color: var(--muted); background: var(--card); }
 .password-toggle:hover, .password-toggle:focus-visible { color: var(--accent); background: var(--accent-soft); border-color: var(--bs-border-color); }
 .password-toggle[aria-pressed="true"] { color: var(--accent); }
-
-/* The signed-in user in the header: a link to the profile page. */
-/* Never over two lines: the clinic's name breaking in half makes the bar
-   look as though it has run out of room even where it has not. */
-.nav-user { display: inline-flex; align-items: center; gap: .3rem; color: var(--nav-ink); font-weight: 400; white-space: nowrap; }
-.nav-user:hover, .nav-user.active { color: var(--nav-ink-hover); }
 
 /* Profile page (pages/profile-page.ts): one column of settings. */
 .profile { max-width: 560px; }

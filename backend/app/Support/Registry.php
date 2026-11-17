@@ -575,11 +575,19 @@ final class Registry
          * rather than a second parent for every line of the books and a ward dose
          * the controlled-drugs register could not see.
          *
-         * In the **menu**, unlike a visit, a medication or a prescription: those
-         * are read one animal at a time on its card, and a ward is read whole.
+         * **Not** in the menu [232]. It was, and the reasoning was that a visit
+         * or a prescription is read one animal at a time while a ward is read
+         * whole — but the place a ward is read whole is the **dashboard**, which
+         * draws who is in the building the moment anything is, and from there the
+         * list is one link away. A menu item that mostly opens an empty list is a
+         * row of the menu spent on the days nothing is admitted.
          */
         'hospitalizations' => [
             'label' => 'Hospitalizations', 'singular' => 'Hospitalization',
+            // Reached from the dashboard's «In the ward» block, from the calendar's
+            // ward week [213], from the animal's own card and from the cage holding
+            // it — never from the main menu.
+            'menu' => false,
             'pk' => 'stay_id', 'prefix' => 'Y', 'display' => 'admitted_at',
             // Newest first — and, being a date, what the list's «από … έως …»
             // narrows by (Registry::periodColumn): a ward is also read by month.
@@ -892,7 +900,12 @@ final class Registry
                 // column at a glance, and the column is as wide as the longer of them.
                 'kind' => ['type' => 'enum', 'required' => true, 'nowrap' => true,
                     'options' => ['income' => 'Income', 'expense' => 'Expense']],
-                'entry_date' => ['type' => 'date', 'required' => true, 'label' => 'Date'],
+                // Whole, like the kind above it [235]: a `td` wraps anywhere, so on a
+                // narrow desktop the books were reading «03/11/202 6» and «120, 00 €».
+                // A date and a figure are short enough to be given their width (§4), and
+                // what then takes the wrapping is the description, which is the one column
+                // here made of words and the one that should.
+                'entry_date' => ['type' => 'date', 'required' => true, 'label' => 'Date', 'nowrap' => true],
                 'category' => ['type' => 'enum', 'required' => true, 'show' => 'md', 'options' => [
                     'services' => 'Services', 'products' => 'Products sold', 'income_other' => 'Other income',
                     'materials' => 'Materials', 'rent' => 'Rent', 'salaries' => 'Salaries', 'utilities' => 'Utilities',
@@ -900,7 +913,7 @@ final class Registry
                 'description' => ['type' => 'text', 'required' => true,
                     'hint' => 'An entry the books wrote themselves names its own visit, appointment or delivery, and is read in each language, so what you type here shows only once that record is gone.'],
                 'amount' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => LedgerService::MAX_AMOUNT, 'required' => true,
-                    'money' => true,
+                    'money' => true, 'nowrap' => true,
                     'hint' => 'VAT included. On a visit\'s or a batch\'s own entry it is worked out from the charges or the delivery, and typing over it is undone the next time one of those changes.'],
                 'vat_amount' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => LedgerService::MAX_AMOUNT, 'label' => 'VAT',
                     'money' => true, 'list' => false, 'hint' => 'The VAT inside the amount.'],
@@ -910,7 +923,7 @@ final class Registry
                 // being recorded, never by this card being typed into, so a figure
                 // typed over here would have been undone by the next payment anyway.
                 'paid_amount' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => LedgerService::MAX_AMOUNT, 'label' => 'Paid',
-                    'show' => 'lg', 'money' => true, 'readonly' => true, 'default' => '0.00',
+                    'show' => 'lg', 'money' => true, 'nowrap' => true, 'readonly' => true, 'default' => '0.00',
                     'hint' => 'What has been paid against this entry. The payments below are what move it.'],
                 'status' => ['type' => 'enum', 'required' => true, 'readonly' => true, 'default' => 'unpaid', 'options' => [
                     'unpaid' => 'Owed', 'partly' => 'Partly paid', 'paid' => 'Paid'],
@@ -918,9 +931,18 @@ final class Registry
                 'owner_id' => ['type' => 'fk', 'ref' => 'owners', 'label' => 'Debtor', 'show' => 'md', 'show_contact' => true,
                     'on_delete' => 'set null',
                     'hint' => 'Who owes it — on income from a visit, the animal\'s owner.'],
-                'record_id' => ['type' => 'fk', 'ref' => 'clinical_history', 'label' => 'Visit', 'on_delete' => 'set null', 'show' => 'xl'],
-                'appointment_id' => ['type' => 'fk', 'ref' => 'appointments', 'on_delete' => 'set null', 'show' => 'xl'],
-                'batch_id' => ['type' => 'fk', 'ref' => 'stock_batches', 'label' => 'Batch', 'on_delete' => 'set null', 'show' => 'xl'],
+                // What the entry was **about**, read on its card and on no list [235].
+                // Eleven columns is three past where a list stops showing more and starts
+                // showing the same data worse (§4), and these three are the ones to go:
+                // the money, the day, the debtor and whether it is owed are what the books
+                // are read down a column for, while which visit or which delivery a line
+                // came from is a question asked of one line at a time — and the entry's
+                // own description already names it («Επίσκεψη 2026-11-03 — Λούνα»,
+                // LedgerService's describer). Empty on a typed-in entry, too, which is the
+                // other half of the cost: three columns of blank down most of the page.
+                'record_id' => ['type' => 'fk', 'ref' => 'clinical_history', 'label' => 'Visit', 'on_delete' => 'set null', 'list' => false],
+                'appointment_id' => ['type' => 'fk', 'ref' => 'appointments', 'on_delete' => 'set null', 'list' => false],
+                'batch_id' => ['type' => 'fk', 'ref' => 'stock_batches', 'label' => 'Batch', 'on_delete' => 'set null', 'list' => false],
                 'notes' => ['type' => 'textarea', 'list' => false],
             ],
         ],

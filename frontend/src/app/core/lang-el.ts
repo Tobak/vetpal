@@ -201,6 +201,18 @@ export const LANG_EL: Record<string, string> = {
   "Completed": "Ολοκληρώθηκε",
   "Could not reach the server.": "Δεν ήταν δυνατή η επικοινωνία με τον διακομιστή.",
   "Cross-origin request blocked": "Το αίτημα από άλλη τοποθεσία απορρίφθηκε",
+  // The dashboard's greeting [228]: the three parts of the day are the
+  // clock's, and the name is the reader's first. The sentence under it is
+  // drawn only on today, so it may say «today» and mean it.
+  "Good morning, %s": "Καλημέρα, %s",
+  "Good afternoon, %s": "Καλό απόγευμα, %s",
+  "Good evening, %s": "Καλησπέρα, %s",
+  "Here’s what’s happening at your practice today.": "Τι συμβαίνει σήμερα στο ιατρείο σας.",
+  "%d open entries": "%d ανοιχτές εγγραφές",
+  // The rail [228]: the word over the menu, and the note under the
+  // pet.gov.gr card at its foot.
+  "Workspace": "Ο χώρος μου",
+  "Opens in a new tab.": "Ανοίγει σε νέα καρτέλα.",
   "Dashboard": "Πίνακας ελέγχου",
   "Database connection failed. Start MySQL in the XAMPP control panel and check config.php.": "Η σύνδεση με τη βάση δεδομένων απέτυχε. Ξεκινήστε τη MySQL από τον πίνακα ελέγχου του XAMPP και ελέγξτε το config.php.",
   "Date Of Birth": "Ημερομηνία γέννησης",

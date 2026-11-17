@@ -14,13 +14,15 @@ import { Flag } from './icons';
  * It sets the language itself, that being the whole of what it is for, and
  * says which with `chosen` for whoever has somewhere to keep it (a clinic's
  * account, an owner's). A reader with no account keeps it in this browser,
- * which core/i18n.ts does for everybody anyway. `opened` is for a navbar with
- * menus of its own to close.
+ * which core/i18n.ts does for everybody anyway. It had an `opened` output too,
+ * for a navbar with floating dropdowns of its own to close when this one
+ * opened; the menu is a rail whose groups fold in place since [228] and there
+ * is nothing left anywhere that needs telling.
  */
 @Component({
   selector: 'app-lang-switch',
   imports: [Flag],
-  // The caller adds its own classes (the navbar's placement) to these.
+  // The caller adds its own classes (where the bar puts it) to these.
   host: { class: 'lang-switch dropdown' },
   template: `
     <button type="button" class="lang-current" aria-haspopup="true" [attr.aria-expanded]="open()"
@@ -47,19 +49,13 @@ export class LangSwitch {
   protected readonly langs = LANGS;
   /** The language just picked, for whoever keeps it somewhere besides this browser. */
   readonly chosen = output<Lang>();
-  /** The list was opened, so a menu bar can close its own dropdowns. */
-  readonly opened = output<void>();
 
   protected open = signal(false);
   protected current = computed(() => LANGS.find(l => l.code === this.i18n.lang()) ?? LANGS[0]);
 
   protected toggle(event: Event): void {
     event.stopPropagation(); // or the document click below closes it the moment it opens
-    const open = !this.open();
-    this.open.set(open);
-    if (open) {
-      this.opened.emit();
-    }
+    this.open.set(!this.open());
   }
 
   protected choose(code: Lang): void {

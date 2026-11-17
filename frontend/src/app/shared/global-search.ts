@@ -25,12 +25,23 @@ const WAIT_MS = 250;
  * the first letter — and a clinic with the phone in its hand is the commonest
  * reader of all.
  *
- * It is a **button that opens a panel** rather than a box sitting in the
- * navbar: that bar is already full enough that between 1200 and 1400px it
- * tightens its links and drops the user's name to stay on one row ([139]), and
- * a box wide enough to read a pet and its owner in would have pushed the Greek
- * menu onto a third row. An icon costs nothing, the panel gets the width of
- * the screen, and `/` opens it from anywhere without the mouse.
+ * **It is the box itself, and the answers hang under it** [234]. It was a
+ * button that opened a panel over the page, which is what [221] built when the
+ * trigger was a bare icon in a navbar with no room in it: there was nowhere to
+ * type, so the typing had to happen somewhere else. [228] made the trigger the
+ * design's wide field — and a field that looks exactly like a search box and
+ * answers a click by dimming the page and opening a second search box is the
+ * one thing it must not do. The reader aims at the box they can see. So the
+ * box they can see is the box: `/` and Ctrl-K focus it, the answers drop
+ * under it as the form's own comboboxes do (`shared/combobox.ts`, whose
+ * manners this copies down to the `mousedown` that keeps a click from being
+ * eaten by the blur), and nothing is drawn over the page at all. The old
+ * worry — that a box here would have to hand its first letter on to a real
+ * one — is answered by there being only one box now.
+ *
+ * On a phone it is still the bare icon, there being no room beside a ☰ for
+ * anything else; it widens to the bar on focus and gives the row back when it
+ * is left (`:focus-within` in styles.css, no JavaScript in it).
  *
  * What it is not is a list: a few of each table, in the tables' own order, with
  * every list still there — with its sorting, its filters and its paging — for
@@ -40,39 +51,44 @@ const WAIT_MS = 250;
   selector: 'app-global-search',
   imports: [RouterLink, Icon],
   template: `
-    <button type="button" class="btn btn-outline-secondary btn-sm search-open" [attr.aria-expanded]="open()"
-            [attr.aria-label]="i18n.t('Search everything…')" [title]="i18n.t('Search everything…') + ' (/)'"
-            (click)="$event.stopPropagation(); show()">
-      <app-icon name="search" />
-    </button>
+    <!-- The magnifier and the slash key are drawn inside the box rather than being
+         parts of it: the box is an input, so what sits on it has to sit over
+         it (.search-box in styles.css). The words are the placeholder, and the
+         aria-label carries them whatever the width. -->
+    <div class="search-box">
+      <app-icon name="search" [size]="17" />
+      <input #box class="search-input" type="search" role="combobox" autocomplete="off" spellcheck="false"
+             aria-controls="search-hits" [attr.aria-expanded]="open()"
+             [placeholder]="i18n.t('Search everything…')" [attr.aria-label]="i18n.t('Search everything…')"
+             [value]="text()" (focus)="onFocus()" (input)="onType($any($event.target).value)"
+             (keydown)="onKey($event)" (blur)="open.set(false)">
+      <kbd aria-hidden="true">/</kbd>
+    </div>
     @if (open()) {
-      <!-- Over the page, near the top: it is a way in, so it stands where a
-           reader is already looking rather than in the middle of the screen. -->
-      <div class="dialog-backdrop search-backdrop" (click)="close()">
-        <div class="search-palette" role="dialog" [attr.aria-label]="i18n.t('Search everything…')" (click)="$event.stopPropagation()">
-          <input #box class="form-control" type="search" role="combobox" autocomplete="off"
-                 aria-controls="search-hits" [attr.aria-expanded]="hits().length > 0"
-                 [placeholder]="i18n.t('Search everything…')" [attr.aria-label]="i18n.t('Search everything…')"
-                 [value]="text()" (input)="onType($any($event.target).value)" (keydown)="onKey($event)">
-          @if (text().length >= MIN_LENGTH) {
-            <ul class="search-hits" id="search-hits" role="listbox">
-              @for (h of hits(); track h.table + h.id; let i = $index) {
-                <li role="option" [attr.aria-selected]="i === active()">
-                  <a class="search-hit" [class.active]="i === active()" [routerLink]="['/records', h.table, h.id]"
-                     [queryParams]="{ return: from() }" (click)="close()">
-                    <span class="search-hit-label">{{ h.label }}</span>
-                    <small class="muted">{{ kind(h.table) }}</small>
-                  </a>
-                </li>
-              } @empty {
-                <li class="search-none muted">{{ searching() ? i18n.t('Loading…') : i18n.t('Nothing found') }}</li>
-              }
-            </ul>
-          } @else {
-            <p class="search-none muted mb-0">{{ i18n.t('Type a name, a phone number or a code.') }}</p>
+      <!-- Under the box and the width of it, over whatever the page has there:
+           a list of a few records is not a thing to dim a clinic's screen for. -->
+      <ul class="search-hits" id="search-hits" role="listbox">
+        @if (text().trim().length >= MIN_LENGTH) {
+          @for (h of hits(); track h.table + h.id; let i = $index) {
+            <li role="option" [attr.aria-selected]="i === active()">
+              <!-- mousedown is where a click on a hit is lost: the box blurs
+                   first, the list goes, and the click lands on the page behind
+                   it. Preventing the default keeps the focus where it is and
+                   leaves the click — and a middle click, and Ctrl-click —
+                   exactly as they were. -->
+              <a class="search-hit" [class.active]="i === active()" [routerLink]="['/records', h.table, h.id]"
+                 [queryParams]="{ return: from() }" (mousedown)="$event.preventDefault()" (click)="done()">
+                <span class="search-hit-label">{{ h.label }}</span>
+                <small class="muted">{{ kind(h.table) }}</small>
+              </a>
+            </li>
+          } @empty {
+            <li class="search-none muted">{{ searching() ? i18n.t('Loading…') : i18n.t('Nothing found') }}</li>
           }
-        </div>
-      </div>
+        } @else {
+          <li class="search-none muted">{{ i18n.t('Type a name, a phone number or a code.') }}</li>
+        }
+      </ul>
     }
   `,
 })
@@ -83,12 +99,13 @@ export class GlobalSearch {
   private router = inject(Router);
 
   protected readonly MIN_LENGTH = MIN_LENGTH;
+  /** Whether the answers are drawn: the box has the reader's cursor in it. */
   protected open = signal(false);
   protected text = signal('');
   protected hits = signal<Hit[]>([]);
   protected searching = signal(false);
   protected active = signal(0);
-  /** Where the reader was when they opened it, for the card's own Cancel to come back to. */
+  /** Where the reader was when they typed, for the card's own Cancel to come back to. */
   protected from = signal('');
 
   private box = viewChild<ElementRef<HTMLInputElement>>('box');
@@ -103,26 +120,15 @@ export class GlobalSearch {
     return singular ? this.i18n.t(singular) : table;
   };
 
-  protected show(): void {
+  protected onFocus(): void {
     this.from.set(this.router.url);
     this.open.set(true);
-    this.text.set('');
-    this.hits.set([]);
     this.active.set(0);
-    // After the panel is in the page, and without moving it [221]: the panel
-    // is over the page and the page under it stays where the reader left it.
-    setTimeout(() => this.box()?.nativeElement.focus({ preventScroll: true }));
-  }
-
-  protected close(): void {
-    clearTimeout(this.timer);
-    this.generation++; // nothing still on its way may land in a closed panel
-    this.open.set(false);
-    this.searching.set(false);
   }
 
   protected onType(text: string): void {
     this.text.set(text);
+    this.open.set(true);
     this.active.set(0);
     clearTimeout(this.timer);
     if (text.trim().length < MIN_LENGTH) {
@@ -134,6 +140,17 @@ export class GlobalSearch {
     }
     this.searching.set(true);
     this.timer = setTimeout(() => this.ask(text.trim()), WAIT_MS);
+  }
+
+  /** A hit was taken: the bar goes back to what it says when nobody is searching. */
+  protected done(): void {
+    clearTimeout(this.timer);
+    this.generation++; // nothing still on its way may land in a box that has been left
+    this.text.set('');
+    this.hits.set([]);
+    this.searching.set(false);
+    this.open.set(false);
+    this.box()?.nativeElement.blur();
   }
 
   private async ask(q: string): Promise<void> {
@@ -156,34 +173,45 @@ export class GlobalSearch {
     const n = this.hits().length;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
+      this.open.set(true);
       if (n) this.active.set((this.active() + (e.key === 'ArrowDown' ? 1 : -1) + n) % n);
     } else if (e.key === 'Enter') {
       e.preventDefault();
       const hit = this.hits()[this.active()];
       if (hit) {
-        this.close();
-        this.router.navigate(['/records', hit.table, hit.id], { queryParams: { return: this.from() } });
+        const to = ['/records', hit.table, hit.id];
+        const from = this.from();
+        this.done();
+        this.router.navigate(to, { queryParams: { return: from } });
+      }
+    } else if (e.key === 'Escape') {
+      // The first Escape empties the box, the second gives the page the
+      // keyboard back — a reader who mistyped wants the box, not the page.
+      e.preventDefault();
+      if (this.text()) {
+        this.onType('');
+      } else {
+        this.done();
       }
     }
   }
 
   /**
-   * `/` opens it from anywhere, as it does on every page that has a search —
-   * but never while something is being typed into, or a pet called «Λ/2» could
-   * not be named. Ctrl-K as well, for whoever reaches for that first.
+   * `/` puts the cursor in the box from anywhere, as it does on every page
+   * that has a search — but never while something is being typed into, or a
+   * pet called «Λ/2» could not be named. Ctrl-K as well, for whoever reaches
+   * for that first. Without moving the page [221]: the bar is sticky and
+   * already on the screen, so there is nothing to scroll to.
    */
   @HostListener('document:keydown', ['$event'])
   protected onShortcut(e: KeyboardEvent): void {
-    if (this.open()) {
-      if (e.key === 'Escape') this.close();
-
-      return;
-    }
     const target = e.target as HTMLElement | null;
     const typing = !!target?.closest('input, textarea, select, [contenteditable="true"]');
     if ((e.key === '/' && !typing && !e.ctrlKey && !e.metaKey) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
       e.preventDefault();
-      this.show();
+      const box = this.box()?.nativeElement;
+      box?.focus({ preventScroll: true });
+      box?.select();
     }
   }
 }

@@ -201,6 +201,18 @@ export const LANG_IT: Record<string, string> = {
   "Completed": "Completato",
   "Could not reach the server.": "Impossibile raggiungere il server.",
   "Cross-origin request blocked": "Richiesta da un'altra origine bloccata",
+  // The dashboard's greeting [228]: the three parts of the day are the
+  // clock's, and the name is the reader's first. The sentence under it is
+  // drawn only on today, so it may say «today» and mean it.
+  "Good morning, %s": "Buongiorno, %s",
+  "Good afternoon, %s": "Buon pomeriggio, %s",
+  "Good evening, %s": "Buonasera, %s",
+  "Here’s what’s happening at your practice today.": "Ecco cosa succede oggi nella tua clinica.",
+  "%d open entries": "%d voci aperte",
+  // The rail [228]: the word over the menu, and the note under the
+  // pet.gov.gr card at its foot.
+  "Workspace": "Il mio spazio",
+  "Opens in a new tab.": "Si apre in una nuova scheda.",
   "Dashboard": "Pannello",
   "Database connection failed. Start MySQL in the XAMPP control panel and check config.php.": "Connessione al database non riuscita. Avvii MySQL dal pannello di controllo di XAMPP e verifichi la configurazione.",
   "Date Of Birth": "Data di nascita",

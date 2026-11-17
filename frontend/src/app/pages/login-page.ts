@@ -30,7 +30,7 @@ const FAILED: Record<string, string> = {
   imports: [Icon, RouterLink],
   template: `
     <div class="login-box card card-body">
-      <h1 class="h4 mb-3"><img class="logo" src="favicon.svg?v=2" alt="" width="32" height="32">VetPal</h1>
+      <h1 class="h4 mb-3"><img class="logo" src="favicon.svg?v=3" alt="" width="32" height="32">VetPal</h1>
       @if (maintenance.on()) {
         <div class="alert alert-warning">{{ i18n.t('VetPal is being maintained right now. Only administrators can sign in.') }}</div>
       }

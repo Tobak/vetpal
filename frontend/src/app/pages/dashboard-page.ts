@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
+import { Auth } from '../core/auth';
 import { Dialog } from '../core/dialog';
 import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
@@ -131,11 +132,23 @@ type Channel = 'sms' | 'email';
   imports: [RouterLink, DatePicker, TableEmblem, NotifyButton, Icon],
   template: `
     <!-- What the whole dashboard is read for: the day it starts from and whose it is.
-         Above everything it drives — the two «tell everyone» buttons included. -->
-    <div class="toolbar">
-      <h1 class="h3">{{ i18n.t('Dashboard') }}</h1>
+         Above everything it drives — the two «tell everyone» buttons included.
+
+         The day being read is said in words over the heading [228], which is
+         the one thing this page never had a place for: the picker beside it
+         has always *carried* the date, but a control is a thing you set and
+         not a thing you read, and a clinic looking at last Tuesday's figures
+         had only a small box in the corner to tell it so. -->
+    <section class="welcome">
+      <div class="welcome-who">
+        <p class="eyebrow">{{ longDate() }}</p>
+        <h1>{{ greeting() }}</h1>
+        @if (onToday()) {
+          <p class="welcome-sub">{{ i18n.t('Here’s what’s happening at your practice today.') }}</p>
+        }
+      </div>
       @if (data(); as d) {
-        <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="welcome-controls">
           <!-- The day both lists start from; today by default. -->
           <app-date-picker [small]="true" [required]="true" [value]="d.date" [ariaLabel]="i18n.t('From date')"
                            (valueChange)="setDate($event ?? '')" />
@@ -157,7 +170,7 @@ type Channel = 'sms' | 'email';
           </select>
         </div>
       }
-    </div>
+    </section>
     @if (data(); as d) {
       <!-- Said once the space is nearly gone, so nobody meets the limit only when an upload is refused. -->
       @if (d.storage?.warn) {
@@ -174,41 +187,55 @@ type Channel = 'sms' | 'email';
            Each opens where that figure is worked on, and the two that are money
            carry their colour — the one still owed in the app's own red, which is
            what a thing to do is drawn in everywhere else on this page. -->
-      <div class="row g-3 mb-4">
-        <div class="col-6 col-lg-3">
-          <!-- The day on the calendar, not the week: this figure is one day's. -->
-          <a class="card card-body stat stat-day h-100" [routerLink]="['/calendar']" [queryParams]="dayParams()">
+      <!-- Each wears a mark in a tinted square [228]: four cards of a word and
+           a number read as a block of numbers, and the mark is what gives the
+           eye somewhere to land. The tints are hues and not states (--emb-* in
+           styles.css), so nothing here is being warned about. -->
+      <div class="stats">
+        <!-- The day on the calendar, not the week: this figure is one day's. -->
+        <a class="stat-card" [routerLink]="['/calendar']" [queryParams]="dayParams()">
+          <span class="stat-emblem mint" aria-hidden="true"><app-icon name="calendar" [size]="20" /></span>
+          <span class="stat-body">
+            <span class="stat-label">{{ i18n.t('Appointments') }}</span>
             <strong>{{ d.day.appointments }}</strong>
-            <span>{{ i18n.t('Appointments') }}</span>
-          </a>
-        </div>
-        <div class="col-6 col-lg-3">
-          <!-- The visits of that one day, which is what «από … έως …» narrows a
-               list of events to (Registry 'order' + periodColumn). -->
-          <a class="card card-body stat stat-day h-100" [routerLink]="['/records/clinical_history']" [queryParams]="periodParams()">
+          </span>
+        </a>
+        <!-- The visits of that one day, which is what «από … έως …» narrows a
+             list of events to (Registry 'order' + periodColumn). -->
+        <a class="stat-card" [routerLink]="['/records/clinical_history']" [queryParams]="periodParams()">
+          <span class="stat-emblem blue" aria-hidden="true"><app-icon name="paw" [size]="20" /></span>
+          <span class="stat-body">
+            <span class="stat-label">{{ i18n.t('Visits') }}</span>
             <strong>{{ d.day.visits }}</strong>
-            <span>{{ i18n.t('Visits') }}</span>
-          </a>
-        </div>
-        <div class="col-6 col-lg-3">
-          <!-- What came in that day, by the books' own reckoning: the report
-               opens on the same single day, where it is broken down by how it
-               was paid. -->
-          <a class="card card-body stat stat-day h-100" [routerLink]="['/accounting/report']" [queryParams]="periodParams()">
+          </span>
+        </a>
+        <!-- What came in that day, by the books' own reckoning: the report
+             opens on the same single day, where it is broken down by how it
+             was paid. -->
+        <a class="stat-card" [routerLink]="['/accounting/report']" [queryParams]="periodParams()">
+          <span class="stat-emblem lilac" aria-hidden="true"><app-icon name="card" [size]="20" /></span>
+          <span class="stat-body">
+            <span class="stat-label">{{ i18n.t('Collected') }}</span>
             <strong [class.money-in]="d.day.collected_eur > 0">{{ euro(d.day.collected_eur) }}</strong>
-            <span>{{ i18n.t('Collected') }}</span>
-          </a>
-        </div>
-        <div class="col-6 col-lg-3">
-          <!-- The one figure here that is not about the day at all, and the one
-               that is a thing to do: red while anything is owed, and the
-               debtors report is where it is chased. The entries it is owed on
-               follow the word, as a series badge follows a reminder. -->
-          <a class="card card-body stat stat-day h-100" routerLink="/accounting/debtors">
+          </span>
+        </a>
+        <!-- The one figure here that is not about the day at all, and the one
+             that is a thing to do: red while anything is owed, and the debtors
+             report is where it is chased. The entries it is owed on are the
+             note under it — which is what the design's fourth card keeps that
+             line for, and the one of the four the app has a true figure for.
+             The other three are left without one rather than given a number
+             nobody worked out. -->
+        <a class="stat-card" routerLink="/accounting/debtors">
+          <span class="stat-emblem amber" aria-hidden="true"><app-icon name="clock" [size]="20" /></span>
+          <span class="stat-body">
+            <span class="stat-label">{{ i18n.t('Owed') }}</span>
             <strong [class.money-due]="d.day.owed_eur > 0">{{ euro(d.day.owed_eur) }}</strong>
-            <span>{{ i18n.t('Owed') }}@if (d.day.owed_entries) { <span class="muted"> · {{ d.day.owed_entries }}</span> }</span>
-          </a>
-        </div>
+            @if (d.day.owed_entries) {
+              <span class="stat-note">{{ i18n.t('%d open entries', d.day.owed_entries) }}</span>
+            }
+          </span>
+        </a>
       </div>
       <!-- Then the records themselves [197]: the same counter cards as ever, an
            index as much as a count, and second — under the day's four figures
@@ -257,11 +284,12 @@ type Channel = 'sms' | 'email';
            suit and the clinic books the time. «Κλείσε ραντεβού» opens the calendar
            on that day, where the booking is made as any other is. -->
       @if (d.requests.count) {
-        <div class="toolbar section">
+        <section class="dash-block">
+        <div class="toolbar">
           <h2 class="h5">{{ i18n.t('Appointment Requests') }} <small class="muted">({{ d.requests.count }})</small></h2>
           <a routerLink="/records/appointment_requests">{{ i18n.t('Appointment Requests') }} →</a>
         </div>
-        <div class="data-table table-responsive mb-4">
+        <div class="data-table table-responsive">
           <table class="table table-sm table-hover align-middle">
             <thead>
               <tr>
@@ -312,6 +340,7 @@ type Channel = 'sms' | 'email';
             </tbody>
           </table>
         </div>
+        </section>
       }
       <!-- Who is in the clinic right now. After the owners' asks, and under
            the records like every other thing to do [219]: a ward is read at
@@ -325,11 +354,12 @@ type Channel = 'sms' | 'email';
            no buttons: the animal, where it is, since when, when it is expected
            out and when it was last looked at. -->
       @if (d.hospital.count) {
-        <div class="toolbar section">
+        <section class="dash-block">
+        <div class="toolbar">
           <h2 class="h5">{{ i18n.t('In the ward') }} <small class="muted">({{ d.hospital.count }})</small></h2>
           <a routerLink="/records/hospitalizations">{{ meta.tableLabel('hospitalizations') }} →</a>
         </div>
-        <div class="data-table table-responsive mb-4 ward-table">
+        <div class="data-table table-responsive ward-table">
           <table class="table table-sm table-hover align-middle">
             <thead>
               <tr>
@@ -370,12 +400,14 @@ type Channel = 'sms' | 'email';
             </tbody>
           </table>
         </div>
+        </section>
       }
       <!-- Telling everyone at once, about both lists below: the appointments of
            the day and the next, and the reminders of the days ahead. The buttons say how many messages
            that is before they are pressed, and the box adds the owners that
            channel can't reach through the other one, number and all. -->
-      <div class="card card-body mb-4">
+      <section class="dash-block">
+        <div class="dash-body">
         @if (pending()) {
           <!-- One row and not five. It is the action over the two lists under it,
                so it still stands first — but a card of its own height here pushed
@@ -415,8 +447,10 @@ type Channel = 'sms' | 'email';
             <span class="muted">{{ i18n.t('Every owner due has been told.') }}</span>
           </div>
         }
-      </div>
-      <div class="toolbar section">
+        </div>
+      </section>
+      <section class="dash-block">
+      <div class="toolbar">
         <!-- How many, and over how long: a heading that says whether to scroll.
              The count is the whole set, these notifications being uncapped. -->
         <h2 class="h5">{{ i18n.t('Notifications') }} <small class="muted">({{ d.notifications.length }} · {{ i18n.t('%d days', notificationDays) }})</small></h2>
@@ -483,8 +517,10 @@ type Channel = 'sms' | 'email';
           </tbody>
         </table>
       </div>
+      </section>
 
-      <div class="toolbar section">
+      <section class="dash-block">
+      <div class="toolbar">
         <h2 class="h5">{{ i18n.t('Upcoming appointments') }}</h2>
         <!-- The list first, as the other sections link to theirs; the calendar beside it, on the week shown. -->
         <a routerLink="/records/appointments" [queryParams]="{ sort: 'start_time', dir: 'desc' }">{{ i18n.t('Appointments') }} →</a>
@@ -542,11 +578,12 @@ type Channel = 'sms' | 'email';
           </tbody>
         </table>
       </div>
+      </section>
 
       <!-- Materials: what to order, and lots to use first or throw away. -->
-      <div class="row g-3">
-        <div class="col-lg-5">
-          <div class="toolbar section">
+      <div class="dash-pair">
+        <section class="dash-block">
+          <div class="toolbar">
             <h2 class="h5">{{ i18n.t('Low stock') }} <small class="muted">({{ d.stock.low.length }})</small></h2>
             <a routerLink="/records/products">{{ i18n.t('Materials') }} →</a>
           </div>
@@ -580,9 +617,9 @@ type Channel = 'sms' | 'email';
               </tbody>
             </table>
           </div>
-        </div>
-        <div class="col-lg-7">
-          <div class="toolbar section">
+        </section>
+        <section class="dash-block">
+          <div class="toolbar">
             <h2 class="h5">{{ i18n.t('Expiring batches') }} <small class="muted">({{ d.stock.expiring.length }} · {{ i18n.t('%d days', expiryDays) }})</small></h2>
             <a routerLink="/records/stock_batches" [queryParams]="{ sort: 'expiry_date' }">{{ i18n.t('Batches') }} →</a>
           </div>
@@ -633,7 +670,7 @@ type Channel = 'sms' | 'email';
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
       </div>
     }
   `,
@@ -641,6 +678,8 @@ type Channel = 'sms' | 'email';
 export class DashboardPage {
   protected i18n = inject(I18n);
   protected meta = inject(Meta);
+  /** Only for the greeting's name [228]. */
+  private auth = inject(Auth);
   private api = inject(Api);
   private dialog = inject(Dialog);
   private flash = inject(Flash);
@@ -726,6 +765,61 @@ export class DashboardPage {
     'ledger_entries',
   ].filter(t => t === DashboardPage.CONTROLLED || !!this.meta.table(t));
   protected readonly today = ymd(new Date());
+  /**
+   * Whether the page is showing today. Three things read it [228]: the
+   * greeting, the sentence under it, and (as before) the «Today» button
+   * beside the picker. Until the first answer is in there is no date to
+   * compare, and the page opens on today unless the address says otherwise —
+   * so the unanswered state is «today» and the heading never flickers from
+   * one wording to the other while it loads.
+   */
+  protected onToday = computed(() => (this.data()?.date ?? this.today) === this.today);
+  /**
+   * The day being read, written out: «Tuesday, 17 November». Intl and not a
+   * dictionary — a weekday and a month name in four languages are 48 strings
+   * that every browser already has, and the Greek genitive («17 Νοεμβρίου»)
+   * comes out right only because the browser is formatting a whole date
+   * rather than being handed a month to paste a number beside.
+   *
+   * No year, on purpose: the dashboard is read about this week, and a year on
+   * the line would be four characters that are the same every morning. A day
+   * far enough away for the year to matter was typed into the picker by
+   * somebody who knows which year they typed.
+   */
+  protected longDate = computed(() => {
+    const date = this.data()?.date ?? this.today;
+    const [y, m, d] = date.split('-').map(Number);
+    if (!y || !m || !d) return '';
+
+    return new Intl.DateTimeFormat(this.i18n.lang(), { weekday: 'long', day: 'numeric', month: 'long' })
+      .format(new Date(y, m - 1, d));
+  });
+  /**
+   * What the page is headed. On today it greets the reader by the name on the
+   * account, which is the design's own opening and the one line on the page
+   * that is about the reader rather than about the practice; on any other day
+   * it is called what it is. «Good morning» over last Tuesday's figures would
+   * be the kind of wording that makes a reader doubt the figures (SKILLS §4:
+   * wording has to match behaviour), and this page can show any day.
+   *
+   * The **whole** name, not its first word: an account's name is as often a
+   * practice's as a person's («Δοκιμαστική Κλινική»), and the first word of
+   * one of those is a name cut in half rather than a first name.
+   *
+   * The three parts of the day are the clock's, not the clinic's: whoever
+   * opens VetPal at seven is being greeted, not told when the practice opens.
+   */
+  protected greeting = computed(() => {
+    if (!this.onToday()) return this.i18n.t('Dashboard');
+
+    const name = (this.auth.user()?.name ?? '').trim();
+    if (!name) return this.i18n.t('Dashboard');
+
+    const hour = new Date().getHours();
+    const word = hour < 12 ? 'Good morning, %s' : hour < 18 ? 'Good afternoon, %s' : 'Good evening, %s';
+
+    return this.i18n.t(word, name);
+  });
   /** For the space warning. */
   protected size = fileSize;
   /** The day's two money figures, in the separators of the language being read. */

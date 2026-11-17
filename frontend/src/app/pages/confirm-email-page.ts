@@ -32,7 +32,7 @@ interface Link {
   imports: [RouterLink, Icon],
   template: `
     <div class="login-box card card-body">
-      <h1 class="h4 mb-3"><img class="logo" src="favicon.svg?v=2" alt="" width="32" height="32">VetPal</h1>
+      <h1 class="h4 mb-3"><img class="logo" src="favicon.svg?v=3" alt="" width="32" height="32">VetPal</h1>
 
       @if (loading()) {
         <p class="muted mb-0">{{ i18n.t('Loading…') }}</p>

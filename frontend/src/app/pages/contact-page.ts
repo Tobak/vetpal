@@ -17,7 +17,7 @@ import { DigitsOnly } from '../shared/directives';
   imports: [RouterLink, DigitsOnly],
   template: `
     <div class="login-box card card-body">
-      <h1 class="h4 mb-1"><img class="logo" src="favicon.svg?v=2" alt="" width="32" height="32">VetPal</h1>
+      <h1 class="h4 mb-1"><img class="logo" src="favicon.svg?v=3" alt="" width="32" height="32">VetPal</h1>
       <p class="muted mb-3">{{ i18n.t('Questions, a demo or prices? Leave your details and we’ll get back to you.') }}</p>
       @if (sent()) {
         <div class="alert alert-success">{{ i18n.t(sent()!) }}</div>

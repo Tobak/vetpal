@@ -201,6 +201,18 @@ export const LANG_ES: Record<string, string> = {
   "Completed": "Completada",
   "Could not reach the server.": "No se pudo conectar con el servidor.",
   "Cross-origin request blocked": "Solicitud de otro origen bloqueada",
+  // The dashboard's greeting [228]: the three parts of the day are the
+  // clock's, and the name is the reader's first. The sentence under it is
+  // drawn only on today, so it may say «today» and mean it.
+  "Good morning, %s": "Buenos días, %s",
+  "Good afternoon, %s": "Buenas tardes, %s",
+  "Good evening, %s": "Buenas noches, %s",
+  "Here’s what’s happening at your practice today.": "Esto es lo que ocurre hoy en tu clínica.",
+  "%d open entries": "%d apuntes pendientes",
+  // The rail [228]: the word over the menu, and the note under the
+  // pet.gov.gr card at its foot.
+  "Workspace": "Mi espacio",
+  "Opens in a new tab.": "Se abre en una pestaña nueva.",
   "Dashboard": "Panel",
   "Database connection failed. Start MySQL in the XAMPP control panel and check config.php.": "No se pudo conectar con la base de datos. Inicie MySQL en el panel de control de XAMPP y revise la configuración.",
   "Date Of Birth": "Fecha de nacimiento",

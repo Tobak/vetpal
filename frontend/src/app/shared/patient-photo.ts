@@ -5,6 +5,7 @@ import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Lightbox } from '../core/lightbox';
 import { AttachmentList, attachmentUrl } from './attachments';
+import { Icon } from './icons';
 
 /**
  * The patient's photo on their card: shown (click: full size in the lightbox),
@@ -12,6 +13,7 @@ import { AttachmentList, attachmentUrl } from './attachments';
  */
 @Component({
   selector: 'app-patient-photo',
+  imports: [Icon],
   template: `
     <figure class="patient-photo">
       @if (src(); as src) {
@@ -19,7 +21,11 @@ import { AttachmentList, attachmentUrl } from './attachments';
           <img [src]="src" [alt]="i18n.t('Photo')" width="180" height="180">
         </a>
       } @else {
-        <div class="patient-photo-empty" [class.loading]="!loaded()"><img src="favicon.svg?v=2" alt="" width="64" height="64"></div>
+        <!-- No photo yet: the brand's own paw, faint, where the animal's face will be.
+             Drawn by the icon component and not by favicon.svg [231] — the mark in
+             that file is now a paw **in a mint tile**, and a tile at .45 opacity is a
+             green square in a dashed box rather than the watermark this wants. -->
+        <div class="patient-photo-empty" [class.loading]="!loaded()"><app-icon name="paw" [size]="64" /></div>
       }
       @if (credit(); as c) {
         <!-- Freely licensed photos (CC BY / BY-SA) must name their author and licence. -->
