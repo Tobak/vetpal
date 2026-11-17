@@ -1457,8 +1457,14 @@ th.sorted > a { color: var(--fg); }
    word over its own colour, so the pair reads as two of a kind before it
    reads as one chosen. */
 .cal-tabs { display: flex; gap: .25rem; margin-bottom: .75rem; border-bottom: 1px solid var(--line); }
+/* Square, and not the folder tab's rounded shoulders [247]: a tab whose top
+   corners are round and whose bottom ones are not is half of two shapes, and
+   at this size — two short words on a 36px strip — the curve is read as a
+   wobble rather than as a corner. The rounding in this design belongs to the
+   boxes a clinic types into and the cards they sit on; a tab is a flag on an
+   edge, and an edge is straight. */
 .cal-tab { --tab: var(--accent); padding: .45rem .9rem; border: 1px solid transparent; border-bottom: 0;
-  border-radius: var(--r-md) var(--r-md) 0 0; margin-bottom: -1px;
+  border-radius: 0; margin-bottom: -1px;
   color: var(--muted); background: var(--card); text-decoration: none; font-weight: 600; box-shadow: inset 0 3px 0 color-mix(in srgb, var(--tab) 35%, transparent); }
 .cal-tab.tab-ward { --tab: var(--warn); }
 .cal-tab:hover, .cal-tab:focus-visible { color: var(--tab); background: color-mix(in srgb, var(--tab) 8%, var(--card)); }
