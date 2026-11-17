@@ -5,7 +5,7 @@ import { Auth, goToLogin } from './core/auth';
 import { Flash, safeReturn } from './core/flash';
 import { I18n, Lang } from './core/i18n';
 import { Installable } from './core/installable';
-import { ARROWS, covered, owned, railRing, step, typing } from './core/key-nav';
+import { ARROWS, covered, editing, owned, railRing, step, typing } from './core/key-nav';
 import { Loading } from './core/loading';
 import { Meta } from './core/meta';
 import { NavBack } from './core/nav-back';
@@ -339,9 +339,10 @@ export class App {
    * Where a browser has no `showPicker` for a select the key is handed back to
    * it rather than swallowed, so Enter goes on submitting the card as it
    * always did there and the browser's own Alt+↓ goes on opening the list.
-   * Nothing is taken from the keyboard by this: ↑/↓ no longer change a select
-   * (`core/key-nav.ts`), and that is the whole reason it needs a key of its
-   * own.
+   * Nothing is taken from the keyboard by this, and nothing is **needed** of
+   * it either since [263], ↑/↓ changing a select again (`core/key-nav.ts`): it
+   * is the way to **see** the options before answering, which is the one thing
+   * stepping blind through them cannot do, and so it stays.
    */
   private pickerKey(event: KeyboardEvent): boolean {
     if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.altKey) return false;
@@ -364,10 +365,14 @@ export class App {
    * it lands where the arrow lands: the page before, as it was read.
    *
    * It is a **key**, so everything a key must stand clear of is here. Not
-   * while anything is being typed into (`input`, `textarea`, a select or a
-   * box the page has made editable), where Backspace is a rubber and taking
-   * the page away under a half-written word would be the worst thing in the
-   * app. Not with a modifier held, which belongs to the browser. Not while a
+   * while anything is being **typed into**, where Backspace is a rubber and
+   * taking the page away under a half-written word would be the worst thing in
+   * the app — which is `editing()` in `core/key-nav.ts` now [263], shared with
+   * the search's `/` because the two keys are owed the same answer, and no
+   * longer a list of tags of its own: a `select` and a readonly date field are
+   * boxes nothing is written into, so they used to swallow the key for
+   * nothing and a clinic standing on a toolbar's filter had no way back.
+   * Not with a modifier held, which belongs to the browser. Not while a
    * dialog, the lightbox, the date picker, the viewer or the search's own list
    * is open: the top thing on the screen is what a key is about, and each of
    * those answers Escape for itself — the one list of them is `covered()`,
@@ -379,9 +384,7 @@ export class App {
    */
   private backKey(event: KeyboardEvent): boolean {
     if (event.key !== 'Backspace' || event.ctrlKey || event.metaKey || event.altKey || this.bare() || !this.auth.user()) return false;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return false;
-    if (covered()) return false;
+    if (editing(event.target) || covered()) return false;
     event.preventDefault();
     this.goBack();
 

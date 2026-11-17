@@ -29,12 +29,22 @@
  * **A box being typed into keeps the key it needs.** The caret is what ←/→
  * mean inside a word, so they move about the page only from an end of the
  * value (and never while something is selected); ↑/↓ are a textarea's lines,
- * a select's options and a number box's own step, so there they are left
- * alone. Anything drawn **over** the page — a dialog, the lightbox, the
+ * a number box's own step and **a list's options — a `select`'s and a
+ * dropdown's alike** [263], those being the two keys every program on a
+ * clinic's desk changes a list with, so there they are left alone. Nothing is
+ * shut out by it: ←/→ carry on into the row before and the row after at a
+ * row's ends, so a field that keeps ↑/↓ is still a field the whole page can be
+ * walked past. Anything drawn **over** the page — a dialog, the lightbox, the
  * search's list, a dropdown, the date picker, the DICOM viewer — answers the
  * arrows for itself, and this does nothing at all while one is up. A dropdown
  * is only ever up because the reader opened it with Enter [257], so that is no
  * longer something an arrow can walk into by accident.
+ *
+ * **And a box nothing can be typed into keeps no key at all** [261][263]: a
+ * date field is readonly, being picked from its calendar, and nothing is typed
+ * into a `select`, so Backspace goes back and `/` reaches the search from both
+ * of them exactly as it does from the page around them (`editing()`, the one
+ * copy of that question).
  */
 
 /** The four keys, as a direction. */
@@ -104,6 +114,18 @@ const OVER = '.dialog-backdrop, .lightbox, .search-hits, .datepicker-popup, .dic
  * the reader asked for and never to a field they were only passing.
  */
 const LIST = '.combo-list';
+
+/**
+ * A dropdown of ours (`shared/combobox.ts`), by the role it already carries
+ * for a screen reader — nothing else in the app is a `combobox`. **↑/↓ are
+ * its own** [263], the option above and the option below, exactly as they are
+ * a `select`'s: it stands in for one all over the app and a hand reaching for
+ * those two keys is answering the field, not leaving it.
+ */
+const COMBO = '[role="combobox"]';
+
+/** Input types nothing is written into: a tick, a button, a file, a slider. */
+const UNTYPED = new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'range', 'color', 'image', 'hidden']);
 
 /**
  * Whether something drawn over the page answers **every** navigation key for
@@ -239,6 +261,37 @@ export function step(from: Element | null, dir: Dir): HTMLElement | null {
 }
 
 /**
+ * Whether a key pressed here would be **typed into something**.
+ *
+ * The question Backspace (`app.ts`'s `backKey`) and `/` (the search's
+ * `onShortcut`) each ask before taking a key for the app, and **one copy of
+ * it** [263] because the two are owed the same answer: both may only have the
+ * key while nothing is being written, Backspace being a rubber and `/` a
+ * character in a pet called «Λ/2».
+ *
+ * They each used to ask it as `closest('input, textarea, select, …')`, which
+ * is the **tag** and not the question — so the two boxes a toolbar is made of
+ * swallowed both keys. A date field is readonly, being picked from its
+ * calendar [261], and a filter is a `select`: nothing is typed into either, so
+ * a clinic standing on one could neither go back nor search, and the key did
+ * nothing whatsoever instead. That is `typing()`'s own rule one function down
+ * — «a box nothing can be typed into keeps no key» — asked of the whole key
+ * rather than of an arrow.
+ */
+export function editing(target: EventTarget | null): boolean {
+  // The press's target, which is an element for every key a reader can press
+  // (the body, where nothing has the focus) — asked as one rather than cast to
+  // one, this being read by two document listeners and a crash in either
+  // taking every key in the app down with it.
+  const box = target instanceof Element ? target.closest<HTMLElement>('input, textarea, [contenteditable="true"]') : null;
+  if (!box) return false;
+  if (box.isContentEditable) return true;
+  const field = box as HTMLInputElement | HTMLTextAreaElement;
+
+  return !field.readOnly && !field.disabled && !UNTYPED.has(field.type);
+}
+
+/**
  * Whether the box being typed into keeps this key for itself.
  *
  * The caret is what ←/→ mean inside a value, so they are the box's until it is
@@ -258,17 +311,26 @@ export function typing(el: HTMLElement, dir: Dir): boolean {
   // caret's rule was written to avoid.
   if ((el as HTMLInputElement | HTMLTextAreaElement).readOnly) return false;
   const vertical = dir === 'up' || dir === 'down';
-  // **A `select` keeps no arrow at all** [260]. ↑/↓ on a shut one do not open
-  // it, they *change* it — and a filter changes the page: the calendar's vet
-  // and room and the dashboard's vet each navigate on `change`, so arrowing
-  // down a page through one of those filters reloaded the diary under a reader
-  // who was only on their way past, once per press. A select is answered the
-  // way every other list in the app is answered now, with Enter (app.ts's
-  // `pickerKey`), and while the browser's own list is up the browser has every
-  // key anyway — it is drawn outside the page.
+  // **↑/↓ answer a `select` and ←/→ leave it** [263]. They are the two keys a
+  // list is changed with in every program a clinic has ever used, so a filter
+  // and an enum field are changed with them here too — the calendar's vet and
+  // room, the dashboard's vet, a card's «Κατάσταση». It was the other way
+  // round for a commit [260], the arrows being the page's everywhere, because
+  // a filter that navigates on `change` reloaded the diary under a reader who
+  // was only on their way past; what that missed is that **←/→ already go on
+  // into the row before and the row after** at a row's ends, so a field that
+  // keeps ↑/↓ is still a field the whole page can be walked past — exactly as
+  // a textarea and a number box have always been. Enter still opens the
+  // browser's own list (app.ts's `pickerKey`) for a reader who wants to see
+  // the options before choosing, and while that list is up the browser has
+  // every key anyway, it being drawn outside the page.
+  if (el.tagName === 'SELECT') return vertical;
   if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') return false;
   const box = el as HTMLInputElement | HTMLTextAreaElement;
-  if (vertical) return el.tagName === 'TEXTAREA' || (box as HTMLInputElement).type === 'number';
+  // A dropdown of ours is a `select` in every way that matters to a hand, so
+  // it keeps the same two keys [263] — `shared/combobox.ts` steps its value
+  // with them while the list is shut and walks the highlight while it is open.
+  if (vertical) return el.tagName === 'TEXTAREA' || (box as HTMLInputElement).type === 'number' || el.matches(COMBO);
   // A number, date or colour box has no caret to read (`selectionStart` is
   // null there): nothing to be at the end of, so the arrow is the page's.
   const { selectionStart: start, selectionEnd: end } = box;

@@ -2,6 +2,7 @@ import { Component, ElementRef, HostListener, computed, inject, signal, viewChil
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
+import { editing } from '../core/key-nav';
 import { Meta } from '../core/meta';
 import { Icon } from './icons';
 
@@ -198,16 +199,23 @@ export class GlobalSearch {
 
   /**
    * `/` puts the cursor in the box from anywhere, as it does on every page
-   * that has a search — but never while something is being typed into, or a
-   * pet called «Λ/2» could not be named. Ctrl-K as well, for whoever reaches
-   * for that first. Without moving the page [221]: the bar is sticky and
-   * already on the screen, so there is nothing to scroll to.
+   * that has a search — but never while something is being **typed into**, or
+   * a pet called «Λ/2» could not be named. That is `editing()` in
+   * `core/key-nav.ts` [263], shared with Backspace-goes-back because the two
+   * keys ask the same question, and no longer a list of tags here: a `select`
+   * and a readonly date field (a filter's two boxes) are boxes nothing is
+   * written into, so `/` used to do nothing at all from them — the key a
+   * clinic reaches for most, dead on the toolbar it was reached for from.
+   *
+   * Ctrl-K as well, for whoever reaches for that first — and that one works
+   * **while** typing, deliberately, a modifier being nobody's character.
+   * Without moving the page [221]: the bar is sticky and already on the
+   * screen, so there is nothing to scroll to.
    */
   @HostListener('document:keydown', ['$event'])
   protected onShortcut(e: KeyboardEvent): void {
-    const target = e.target as HTMLElement | null;
-    const typing = !!target?.closest('input, textarea, select, [contenteditable="true"]');
-    if ((e.key === '/' && !typing && !e.ctrlKey && !e.metaKey) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
+    const slash = e.key === '/' && !e.ctrlKey && !e.metaKey && !editing(e.target);
+    if (slash || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
       e.preventDefault();
       const box = this.box()?.nativeElement;
       box?.focus({ preventScroll: true });
