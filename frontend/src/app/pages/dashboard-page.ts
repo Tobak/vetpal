@@ -13,6 +13,7 @@ import { PART_WORDS, URGENCY_WORDS, urgencyCss, wordFor } from '../shared/reques
 import { DatePicker } from '../shared/date-picker';
 import { Icon } from '../shared/icons';
 import { money } from '../shared/money';
+import { nightsText } from '../shared/nights-text';
 import { NotifyButton } from '../shared/notify-button';
 import { TableEmblem } from '../shared/table-emblem';
 import { fileSize } from '../shared/sizes';
@@ -26,7 +27,7 @@ interface Dashboard {
    * being owed now or not. The clinic's own, never the vet the lists below
    * are filtered to (the backend's DashboardService::day).
    */
-  day: { appointments: number; visits: number; collected_eur: number; owed_eur: number; owed_entries: number };
+  day: { appointments: number; visits: number; hospitalizations: number; collected_eur: number; owed_eur: number; owed_entries: number };
   /** The vet both lists are filtered to, as the server read it; null: all of them. */
   vet: string | null;
   counts: Partial<Record<string, number>>;
@@ -207,6 +208,22 @@ type Channel = 'sms' | 'email';
           <span class="stat-body">
             <span class="stat-label">{{ i18n.t('Visits') }}</span>
             <strong>{{ d.day.visits }}</strong>
+          </span>
+        </a>
+        <!-- And how many animals the ward held that day [242], beside the
+             visits for the reason they stand together: both are what the
+             clinic **did** that day, where the two beside them are money. A
+             stay is a span and not an hour, so this is every animal that was
+             in the building at some moment of the day and not the admissions
+             of it — an animal in since Monday is here on Thursday. It opens
+             the calendar's **ward** tab on that same day, which draws exactly
+             the bars this figure counted; the label is the table's own, so it
+             needed no string of its own in three dictionaries. -->
+        <a class="stat-card" [routerLink]="['/calendar']" [queryParams]="wardParams()">
+          <span class="stat-emblem slate" aria-hidden="true"><app-icon name="bed" [size]="20" /></span>
+          <span class="stat-body">
+            <span class="stat-label">{{ meta.tableLabel('hospitalizations') }}</span>
+            <strong>{{ d.day.hospitalizations }}</strong>
           </span>
         </a>
         <!-- What came in that day, by the books' own reckoning: the report
@@ -844,21 +861,17 @@ export class DashboardPage {
   /** The vet by name, for the sentence over the two buttons; empty when all are shown. */
   protected vetName = computed(() => this.vets().find(v => v.id === this.data()?.vet)?.label ?? '');
   /**
-   * How long an animal has been in, under the hour it came in. Worked out
-   * **here** and not on the server, the way an animal's age is worked out
-   * from its date of birth (shared/age-text.ts): it is a count of nights in
-   * the reader's own clock, and the server would have to be asked again at
-   * midnight to keep it true.
+   * How long an animal has been in, under the hour it came in. Counted in the
+   * browser and in the reader's own clock (shared/nights-text.ts), which is
+   * also what the stay's own printed report counts — one copy of the rule, so
+   * the board and the paper can never disagree about how long a dog has been
+   * in a cage.
    *
-   * One night and many are separate strings, as every other counted thing
-   * in the app is: no language puts a number and its unit together the same
-   * way, and «1 νύχτες» is not Greek.
+   * The words for a stay with no midnight in it yet are this page's own: an
+   * animal that is still in came in today.
    */
   protected nights(admittedAt: string): string {
-    const came = new Date(admittedAt.replace(' ', 'T'));
-    const days = Math.floor((midnight(new Date()) - midnight(came)) / 86_400_000);
-    if (days < 1) return this.i18n.t('Came in today');
-    return days === 1 ? this.i18n.t('1 night') : this.i18n.t('%d nights', days);
+    return nightsText(this.i18n, admittedAt) || this.i18n.t('Came in today');
   }
 
   /** Editing an appointment or reminder returns to this dashboard: its date and its vet. */
@@ -877,6 +890,13 @@ export class DashboardPage {
    * week of columns would not add up to it.
    */
   protected dayParams = computed(() => ({ ...this.calendarParams(), view: 'day' }));
+  /**
+   * The ward figure opens the calendar's **ward** tab on that same day [242]:
+   * the tab is where a stay is read as a span, and the day is the one the
+   * figure counted — a week of bars would not add up to it, exactly as a week
+   * of columns would not add up to the appointments beside it.
+   */
+  protected wardParams = computed(() => ({ ...this.dayParams(), tab: 'ward' }));
   /**
    * And the day's visits and money open their list and their report narrowed
    * to the same single day, which is «από … έως …» with both ends on it.
@@ -1141,7 +1161,3 @@ function ymd(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** The start of a day in the reader's own clock, for counting whole days between two. */
-function midnight(d: Date): number {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-}

@@ -143,7 +143,7 @@ export class App {
    * one that can turn up while nobody here is looking — which is what a badge
    * on a menu is for. Every other list is as long as the clinic last made it.
    */
-  protected readonly WAITING_TABLE = 'appointment_requests';
+  protected readonly WAITING_TABLE = RequestsWaiting.TABLE;
   /**
    * What the badge says, '' when it says nothing. Capped, because the number
    * sits in a row whose width is measured: «99+» is three characters and a

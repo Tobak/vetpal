@@ -2,7 +2,7 @@
   <div class="toolbar">
     <h1 [class]="'h3 page-group group-' + meta.groupOf(table())">
       {{ meta.tableLabel(table()) }}
-      @if (shown(); as s) {
+      @if (counted(); as s) {
         <small>{{ s.shown < s.total ? i18n.t('showing %d of %d', s.shown, s.total) : '(' + s.total + ')' }}</small>
       }
     </h1>
@@ -44,6 +44,27 @@
     </p>
   }
 
-  <app-record-table [table]="table()" [filters]="filters()" [period]="period()" [q]="q()" [sort]="sort()"
-                    (sortChange)="onSort($event)" (totalChange)="shown.set($event)" />
+  <!-- A list that is also a **work queue** is drawn in two (Registry `queue`):
+       the asks still waiting, and under them what became of the rest. The same
+       search, the same days and the same sort arrows narrow both — they are one
+       set of records read in two halves, not two lists — and a row answered on
+       its card is in the second one on the way back. The upper heading is the
+       status's own word, so it says exactly what the pill in the rows says. -->
+  @if (queue(); as queue) {
+    <div class="section">
+      <h2 class="h5">{{ meta.enumLabel(m.fields[queue.column], queue.value) }}
+        <small class="muted">({{ shown()?.total ?? 0 }})</small></h2>
+      <app-record-table [table]="table()" [filters]="queueFilters()" [period]="period()" [q]="q()" [sort]="sort()"
+                        (sortChange)="onSort($event)" (totalChange)="shown.set($event)" />
+    </div>
+    <div class="section">
+      <h2 class="h5">{{ i18n.t('Answered') }}
+        <small class="muted">({{ restShown()?.total ?? 0 }})</small></h2>
+      <app-record-table [table]="table()" [filters]="restFilters()" [period]="period()" [q]="q()" [sort]="restSort()"
+                        (sortChange)="onSort($event)" (totalChange)="restShown.set($event)" />
+    </div>
+  } @else {
+    <app-record-table [table]="table()" [filters]="filters()" [period]="period()" [q]="q()" [sort]="sort()"
+                      (sortChange)="onSort($event)" (totalChange)="shown.set($event)" />
+  }
 }

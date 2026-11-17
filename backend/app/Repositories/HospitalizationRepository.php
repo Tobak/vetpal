@@ -104,6 +104,29 @@ class HospitalizationRepository
     }
 
     /**
+     * How many stays were in the building at any moment of [$from, $to) — the
+     * same test `overlapping()` above makes, counted instead of listed, for
+     * the dashboard's figure for the day it is reading [242].
+     *
+     * `$withOpen` is the one thing the count has to be told, and it is the
+     * browser's own rule written on this side (`wardRows` in
+     * `pages/calendar-page.ts` draws an open stay **to today and no further**):
+     * on a day still to come, a stay nobody has discharged says nothing about
+     * who will be in the cage, so it is not counted — and the figure then
+     * agrees with the ward week the card links to, which would draw no bar
+     * for it either.
+     */
+    public function countOverlapping(string $from, string $to, bool $withOpen): int
+    {
+        return Tenant::table('hospitalizations')
+            ->where('admitted_at', '<', $to)
+            ->where(fn ($w) => $withOpen
+                ? $w->whereNull('discharged_at')->orWhere('discharged_at', '>=', $from)
+                : $w->where('discharged_at', '>=', $from))
+            ->count();
+    }
+
+    /**
      * Another open stay of the same animal, this one aside: what makes a second
      * admission a refusal (App\Services\HospitalizationService). One animal
      * cannot be in two cages, and a clinic that admitted the same dog twice

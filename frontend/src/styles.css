@@ -161,15 +161,28 @@
   --emb-blue-bg: #e0eef2; --emb-blue-fg: #3c6f83;
   --emb-lilac-bg: #ebe6f2; --emb-lilac-fg: #6d5e88;
   --emb-amber-bg: #f5ead3; --emb-amber-fg: #8b682a;
+  /* The fifth [242], for the ward. A **neutral** and not a fifth hue: the four
+     above have the clear ones between them, and what was left — a rose or a
+     teal — would have been `--tint-bad` in a square, or a blue by another
+     name. A slate reads as no hue at all, which is the whole rule here. */
+  --emb-slate-bg: #e7e9ee; --emb-slate-fg: #5c6475;
 
   /* ── The rail's and the bar's measurements, read by the page as well ──── */
   --side-w: 248px; --top-h: 76px;
 
   /* ── Standing bars: a state, not an error ───────────────────────────── */
   --bar-stopped: #92400e; --bar-leaving: #b45309;
-  --flash-ok-bg: #bbf7d0; --flash-ok-line: #15803d; --flash-ok-fg: #14532d;
-  --flash-bad-bg: #fecaca; --flash-bad-line: #b91c1c; --flash-bad-fg: #7f1d1d;
-  --flash-warn-bg: #fde68a; --flash-warn-line: #b45309; --flash-warn-fg: #78350f;
+  /* The bar across the top of the page after a save [245]: the three tints are
+     the state colours' own family now and no longer the saturated mint, pink
+     and mustard they arrived as — a full-width band is the largest surface in
+     the app wearing a state, so it is the one that had to come down the
+     furthest. The edge and the letters keep the volume: the ✓ or ! line is the
+     state at full strength, which is what makes a quiet band still a signal.
+     Letters on the band: ok 8.4:1, bad 7.8:1, warn 6.5:1. The dark theme's
+     three are already a dark surface with a bright edge and are untouched. */
+  --flash-ok-bg: #e3f1e9; --flash-ok-line: #2f7459; --flash-ok-fg: #1d4d3a;
+  --flash-bad-bg: #fbe8e4; --flash-bad-line: #b4453a; --flash-bad-fg: #7c2f27;
+  --flash-warn-bg: #f7eedd; --flash-warn-line: #b8862f; --flash-warn-fg: #6b5120;
 
   /* ── The three worlds (SKILLS §4) ───────────────────────────────────── */
   --group-stock: #3f5a8f; --group-accounting: #6b4a86;
@@ -295,6 +308,7 @@
   --d-emb-blue-bg: #162b33; --d-emb-blue-fg: #86c0d4;
   --d-emb-lilac-bg: #272136; --d-emb-lilac-fg: #bcacd8;
   --d-emb-amber-bg: #342a14; --d-emb-amber-fg: #ddb469;
+  --d-emb-slate-bg: #212630; --d-emb-slate-fg: #a7b1c4;
 
 
   /* ── Shape, depth and focus ─────────────────────────────────────────── */
@@ -431,6 +445,7 @@
     --emb-blue-bg: var(--d-emb-blue-bg); --emb-blue-fg: var(--d-emb-blue-fg);
     --emb-lilac-bg: var(--d-emb-lilac-bg); --emb-lilac-fg: var(--d-emb-lilac-fg);
     --emb-amber-bg: var(--d-emb-amber-bg); --emb-amber-fg: var(--d-emb-amber-fg);
+    --emb-slate-bg: var(--d-emb-slate-bg); --emb-slate-fg: var(--d-emb-slate-fg);
     --bar-stopped: var(--d-bar-stopped); --bar-leaving: var(--d-bar-leaving);
     --flash-ok-bg: var(--d-flash-ok-bg); --flash-ok-line: var(--d-flash-ok-line); --flash-ok-fg: var(--d-flash-ok-fg);
     --flash-bad-bg: var(--d-flash-bad-bg); --flash-bad-line: var(--d-flash-bad-line); --flash-bad-fg: var(--d-flash-bad-fg);
@@ -546,6 +561,36 @@ h6, .h6 { font-size: var(--t-base); }
    is `.tag`'s: the two are the same object drawn by two authors, and reading
    them at two sizes in one row was never intended. */
 .badge { --bs-badge-font-size: var(--t-sm); }
+/* …and its colours are `.tag`'s too [245], for the same reason the size is.
+   Bootstrap's contextual badges are a signal yellow (#ffc107), a signal red
+   (#dc3545) and a solid grey — chosen against no palette of ours, and left
+   behind when the design system re-chose every other state colour in the app
+   [227][228]: the dashboard's four lists each end in a column of them, so the
+   loudest thing on the page a clinic opens on was the one thing nobody had
+   drawn. They say *state*, and the tints that say state here are the
+   `--tint-*` five a pill already wears — pale enough for both row stripes,
+   with the state's own deep letters on them. Contrast is against the tint,
+   not the card: danger 4.6:1, warning 6.3:1, the slate 5.0:1, success 4.8:1,
+   info 4.7:1. The neutral badge is the slate and not `--tint-neutral` with
+   `--muted` on it, which is a 3.8:1 nobody can read at 10px bold; the slate
+   is a **neutral** and not a sixth hue (see the tokens), so the badge that
+   means «nothing is being said about this yet» is the one place outside the
+   emblems it belongs — it takes no meaning there that it did not have.
+   `text-bg-dark` is left alone: the admin panel's «Administrator» is not a
+   state at all, and reads as a different kind of thing beside these.
+   `!important` is Bootstrap's own — `.text-bg-*` is a utility and sets both
+   properties that way, so the only way past it is the same way, and the
+   two-class selector is what wins on specificity. Scoped to `.badge`, which
+   is the only element those classes are ever on here. Every token flips with
+   the theme, so the dark badge is re-chosen and not inverted. */
+.badge.text-bg-danger { color: var(--danger) !important; background-color: var(--tint-bad) !important; }
+.badge.text-bg-warning { color: var(--warn-text) !important; background-color: var(--tint-partly) !important; }
+.badge.text-bg-secondary { color: var(--emb-slate-fg) !important; background-color: var(--emb-slate-bg) !important; }
+.badge.text-bg-success { color: var(--accent-mid) !important; background-color: var(--tint-ok) !important; }
+.badge.text-bg-info { color: var(--info-line) !important; background-color: var(--tint-info) !important; }
+/* The quiet counter — a reminder's «2/3», a bill's unit — which was a white
+   chip with black letters and so a bright hole in the dark theme. */
+.badge.text-bg-light { color: var(--fg) !important; background-color: var(--sunken) !important; }
 
 /* The small uppercase line over a headline — the date over the greeting, the
    word over a page's name. It is the design's one piece of letter-spaced
@@ -1346,6 +1391,33 @@ th.sorted > a { color: var(--fg); }
 .mc-swatch { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; vertical-align: baseline; }
 .mc-swatch-in { background: var(--ok); }
 .mc-swatch-out { background: var(--brand-orange); }
+/* A stay's vitals (shared/vitals-chart.ts): one panel per vital, each on the
+   same hours. SVG and not a canvas for the same reason the money chart is —
+   this one is on a sheet that is **printed** — so every colour here is a
+   token and follows the theme and the print reset above, and nothing in the
+   component carries a `style` attribute the CSP would refuse.
+   A panel is as wide as its box but never narrower than can be read: on a
+   phone it scrolls inside its own edges, exactly as the months do, and on
+   paper the print rules below take that cap off again. */
+.vitals-panel { margin: 0 0 .6rem; break-inside: avoid; }
+.vc-title { font-size: var(--t-sm); font-weight: 600; }
+.vitals-box { overflow-x: auto; }
+.vitals-chart { display: block; width: 100%; min-width: 26rem; height: auto; }
+.vc-grid { stroke: var(--grid); stroke-width: 1; }
+.vc-base { stroke: var(--muted); stroke-width: 1; }
+.vc-axis { fill: var(--muted); font-size: 9px; font-family: inherit; }
+.vc-line { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+/* The dot's ring is the page's own background, so a mark reads as a mark
+   where the line doubles back on itself. */
+.vc-ring { fill: var(--card); }
+.vc-dot { fill: var(--accent); }
+.vc-value { fill: var(--fg); font-size: 9px; font-weight: 600; font-family: inherit; }
+/* The same figures said in numbers, under the drawing: a hundred rows of a
+   long stay, so a step down from the sheet's own size — and the hour of a
+   check on one line, as it is on the stay's own card. */
+.sheet-checks { font-size: .8rem; }
+.sheet-checks td.nowrap { white-space: nowrap; }
+.sheet-free { margin: .15rem 0 0; overflow-wrap: anywhere; white-space: pre-line; }
 /* Adding a billed line on a visit's or an appointment's card. */
 .charge-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; align-items: center; }
 /* The bill block's rule belongs to where it sits, not to the block: under a
@@ -1422,6 +1494,9 @@ th.sorted > a { color: var(--fg); }
   .sheet-row .s-temp { flex: 0 0 8rem; }
   .sheet-row .s-pulse { flex: 0 0 10rem; }
   .sheet-row .s-resp { flex: 0 0 11.5rem; }
+  /* «SpO₂ (%)» is the same seven characters in all four languages, so this
+     one box needs no room for a longer word than its own. */
+  .sheet-row .s-spo2 { flex: 0 0 7.5rem; }
   .sheet-row .s-food { flex: 0 0 10rem; }
   /* The two that are read rather than counted: what is left of the line,
      and never narrower than the words they hold. */
@@ -1456,6 +1531,11 @@ th.sorted > a { color: var(--fg); }
      own resolution, being SVG — and never scrolled off the side of the paper. */
   .money-chart-box { overflow: visible; }
   .money-chart { max-width: 100%; }
+  /* And the same for a stay's vitals: the reading width the panels keep on a
+     phone would hang them off the edge of A4, where the whole sheet is only
+     18cm wide. */
+  .vitals-box { overflow: visible; }
+  .vitals-chart { min-width: 0; max-width: 100%; }
 }
 /* Picture viewer (shared/lightbox.ts): the image on a card, its tools on the top right corner. */
 .lightbox-backdrop { z-index: 1090; background: var(--veil-dark); }
@@ -1583,12 +1663,18 @@ th.sorted > a { color: var(--fg); }
 .welcome-sub { margin: .3rem 0 0; color: var(--muted); font-size: var(--t-md); }
 .welcome-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 
-/* The day's own four figures. The emblem is what the design adds and it earns
-   its square: four cards of nothing but a word and a number are read as a
-   block of numbers, and a mark in front of each gives the eye somewhere to
-   land. The four tints are hues and not states — see --emb-* in the tokens —
-   so a clinic never has to wonder what the amber one is warning about. */
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .875rem; margin-bottom: 1.125rem; }
+/* The day's own figures — five since the ward joined them [242]. The emblem is
+   what the design adds and it earns its square: cards of nothing but a word
+   and a number are read as a block of numbers, and a mark in front of each
+   gives the eye somewhere to land. The tints are hues and not states — see
+   --emb-* in the tokens — so a clinic never has to wonder what the amber one
+   is warning about.
+   One row of five while the page is wide enough to read them in one glance,
+   which is what the row is for; below that two columns, where five cards are
+   two rows and a last one on its own — ragged, and still better than five
+   figures squeezed to the width of the word over them. */
+.stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .875rem; margin-bottom: 1.125rem; }
+@media (max-width: 1399.98px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 1199.98px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 575.98px) { .stats { gap: .625rem; } }
 .stat-card {
@@ -1604,6 +1690,7 @@ th.sorted > a { color: var(--fg); }
 .stat-emblem.blue { color: var(--emb-blue-fg); background: var(--emb-blue-bg); }
 .stat-emblem.lilac { color: var(--emb-lilac-fg); background: var(--emb-lilac-bg); }
 .stat-emblem.amber { color: var(--emb-amber-fg); background: var(--emb-amber-bg); }
+.stat-emblem.slate { color: var(--emb-slate-fg); background: var(--emb-slate-bg); }
 .stat-body { min-width: 0; flex: 1 1 auto; }
 /* The word first and the figure under it, which is the other half of what the
    design does here: a label read before its number is a question answered,
@@ -2399,6 +2486,12 @@ a.portal-who.active { background: var(--accent-soft); color: var(--accent); }
 :root[data-theme="dark"] .sheet {
   color-scheme: light;
   --card: #fff; --fg: #000; --muted: #333; --line: #999; --grid: #999; --heading: #000;
+  /* The accent is ink on a sheet too, now that one of them draws **data** with
+     it (shared/vitals-chart.ts): the dark theme's mint is chosen to carry on a
+     dark card and reads as a pale smear on this white one — and would reach
+     the printer as one. The light theme's own value, written out here as
+     weight-chart.ts writes it out for the same reason. */
+  --accent: #28664e; --accent-mid: #2f7459;
   --list-link: var(--accent); --list-link-hover: var(--accent);
 }
 
@@ -2408,7 +2501,11 @@ a.portal-who.active { background: var(--accent-soft); color: var(--accent); }
      screenshot of one. No @page here on purpose: it would be the whole app's,
      and the register and the reports print as they always have.
      The sheet's own toolbar carries `no-print`, which the rule above hides. */
-  .sheet { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #fff; color: #000; }
+  .sheet { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #fff; color: #000;
+    /* …and on the paper itself, which is where a reader on a dark screen was
+       sending the dark theme's accent: the block at the top of this file
+       rebuilds the page's tokens for print and leaves --accent alone. */
+    --accent: #28664e; --accent-mid: #2f7459; }
   .sheet h2, .sheet-pairs dt, .sheet-signature, .sheet-muted, .sheet-table th { color: #333; }
   .sheet-head { border-bottom-color: #000; }
   .sheet-signature { border-top-color: #000; }

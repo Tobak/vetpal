@@ -160,6 +160,26 @@ class HospitalizationServiceTest extends TestCase
 
     /* ----------------------------------------------------------- the board */
 
+    public function test_a_days_figure_is_the_whole_day_and_counts_open_stays_only_up_to_today(): void
+    {
+        $today = now()->toDateString();
+        $this->stays->shouldReceive('countOverlapping')->once()
+            ->with($today.' 00:00:00', now()->addDay()->toDateString().' 00:00:00', true)->andReturn(3);
+
+        $this->assertSame(3, $this->service->onDay($today));
+    }
+
+    public function test_a_day_still_to_come_counts_no_open_stay(): void
+    {
+        $day = now()->addDays(3)->toDateString();
+        // Nobody knows who will be in a cage on Friday, and the ward week the
+        // dashboard's card links to draws no bar for one either.
+        $this->stays->shouldReceive('countOverlapping')->once()
+            ->with($day.' 00:00:00', now()->addDays(4)->toDateString().' 00:00:00', false)->andReturn(0);
+
+        $this->assertSame(0, $this->service->onDay($day));
+    }
+
     public function test_the_board_names_what_it_draws_and_says_times_to_the_minute(): void
     {
         $this->stays->shouldReceive('openCount')->once()->andReturn(3);

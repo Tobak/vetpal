@@ -36,7 +36,7 @@ class DashboardServiceTest extends TestCase
             'controlled' => 0], $summary['counts']);
         $this->assertSame(['low' => [], 'expiring' => []], $summary['stock']);
         // Nothing is on today: every appointment made above is a day ahead or more.
-        $this->assertSame(['appointments' => 0, 'visits' => 0, 'collected_eur' => 0.0,
+        $this->assertSame(['appointments' => 0, 'visits' => 0, 'hospitalizations' => 0, 'collected_eur' => 0.0,
             'owed_eur' => 0.0, 'owed_entries' => 0], $summary['day']);
         // Tomorrow's dashboard counts tomorrow's one appointment.
         $this->assertSame(1, $service->summary(now()->addDay()->format('Y-m-d'))['day']['appointments']);
@@ -135,8 +135,49 @@ class DashboardServiceTest extends TestCase
         // Yesterday took nothing and holds nothing — but is owed exactly the same,
         // a debt being owed now or not at all.
         $yesterday = app(DashboardService::class)->summary(now()->subDay()->format('Y-m-d'))['day'];
-        $this->assertSame(['appointments' => 0, 'visits' => 1, 'collected_eur' => 0.0,
+        $this->assertSame(['appointments' => 0, 'visits' => 1, 'hospitalizations' => 0, 'collected_eur' => 0.0,
             'owed_eur' => 60.0, 'owed_entries' => 1], $yesterday);
+    }
+
+    /**
+     * The day's fifth figure [242]: how many animals the ward **held** that
+     * day, which is the overlap the calendar's ward week asks and not the
+     * admissions of the day — an animal in since Monday is in the clinic on
+     * Thursday, and a figure counting arrivals would read 0 on a full ward.
+     */
+    public function test_the_day_counts_the_animals_the_ward_held_that_day(): void
+    {
+        $this->seedClinic();
+        $day = now()->format('Y-m-d');
+        $long = $this->makePatient(['name' => 'Λούνα']);
+        $short = $this->makePatient(['name' => 'Μίλο']);
+        $gone = $this->makePatient(['name' => 'Βάρος']);
+        // In since three days ago and still in: in the building today.
+        $this->create('hospitalizations', ['patient_id' => $long->patient_id, 'reason' => 'Παρακολούθηση',
+            'admitted_at' => now()->subDays(3)->format('Y-m-d H:i:s'), 'status' => 'in']);
+        // In and out again this morning: still a stay the ward held today.
+        $this->create('hospitalizations', ['patient_id' => $short->patient_id, 'reason' => 'Χειρουργείο',
+            'admitted_at' => now()->startOfDay()->addHours(7)->format('Y-m-d H:i:s'), 'status' => 'discharged',
+            'discharged_at' => now()->startOfDay()->addHours(11)->format('Y-m-d H:i:s')]);
+        // Out the day before yesterday: on no day of this one.
+        $this->create('hospitalizations', ['patient_id' => $gone->patient_id, 'reason' => 'Γαστρεντερίτιδα',
+            'admitted_at' => now()->subDays(4)->format('Y-m-d H:i:s'), 'status' => 'discharged',
+            'discharged_at' => now()->subDays(2)->format('Y-m-d H:i:s')]);
+
+        $service = app(DashboardService::class);
+
+        $this->assertSame(2, $service->summary($day)['day']['hospitalizations']);
+        // Yesterday: the long stay alone. The third went home the day before
+        // that, and a stay is counted on the days it covers and no others.
+        $this->assertSame(1, $service->summary(now()->subDay()->format('Y-m-d'))['day']['hospitalizations']);
+        // Two days back, the day the third was discharged: both of them.
+        $this->assertSame(2, $service->summary(now()->subDays(2)->format('Y-m-d'))['day']['hospitalizations']);
+        // Four days back, the day the third came in.
+        $this->assertSame(1, $service->summary(now()->subDays(4)->format('Y-m-d'))['day']['hospitalizations']);
+        // A day still to come counts **no** open stay: nobody knows who will be
+        // in a cage on Friday, and the ward week the card links to draws none
+        // either (`wardRows` in pages/calendar-page.ts).
+        $this->assertSame(0, $service->summary(now()->addDay()->format('Y-m-d'))['day']['hospitalizations']);
     }
 
     /**

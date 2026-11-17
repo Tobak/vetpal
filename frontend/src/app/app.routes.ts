@@ -84,6 +84,13 @@ export const routes: Routes = [
       // colleague it is referred to. Neither stores anything.
       { path: 'statements/:id', loadComponent: () => import('./pages/statements-page').then(m => m.StatementsPage), title: 'VetPal' },
       { path: 'history/:id', loadComponent: () => import('./pages/history-page').then(m => m.HistoryPage), title: 'VetPal' },
+      // And the fourth: one hospitalization as it is handed over at the door
+      // or sent on with a referral — the stay, its monitoring sheet drawn as
+      // diagrams and said in numbers. A document and not the stay's card,
+      // which is a form with the sheet's own writing row under it, and lazy
+      // like its three siblings: the chart is in nobody's bundle until a
+      // report is printed.
+      { path: 'hospitalizations/:id', loadComponent: () => import('./pages/hospital-report-page').then(m => m.HospitalReportPage), title: 'VetPal' },
       // Loaded only when opened: the DICOM parser and decoders stay out of the main bundle.
       { path: 'viewer', loadComponent: () => import('./pages/dicom-viewer-page').then(m => m.DicomViewerPage), title: 'VetPal' },
       { path: 'records/:table', component: ListPage, title: 'VetPal' },

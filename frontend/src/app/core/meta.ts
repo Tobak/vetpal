@@ -126,6 +126,15 @@ export interface TableMeta {
    */
   notify?: { about: string; due: string; off: Record<string, string>; retell: string[] };
   /**
+   * Its list is **in two** — a work queue above, what has been answered below
+   * (`pages/list-page.html`): `column` is the field that says which, and
+   * `value` the one code the upper list holds. The lower one is every other
+   * code of that column, which the server takes as one filter naming several.
+   * Only the owners' appointment requests have it, a request being the one
+   * record somebody outside the clinic writes.
+   */
+  queue?: { column: string; value: string };
+  /**
    * How the list is sorted when the URL asks for nothing: [column, direction].
    * A list draws no code column (shared/record-table.ts), so what it is ordered
    * by has to be a column the reader can see — owners by name, money newest

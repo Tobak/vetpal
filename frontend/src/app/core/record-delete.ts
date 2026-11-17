@@ -5,6 +5,7 @@ import { Flash } from './flash';
 import { I18n } from './i18n';
 import { Meta } from './meta';
 import { NotifyOff } from './notify-off';
+import { RequestsWaiting } from './requests-waiting';
 
 /**
  * Deleting a record, from a list row or its own card: ask in the app's
@@ -25,6 +26,7 @@ export class RecordDelete {
   private i18n = inject(I18n);
   private meta = inject(Meta);
   private off = inject(NotifyOff);
+  private waiting = inject(RequestsWaiting);
 
   /**
    * True once deleted, false if cancelled; a refusal from the server
@@ -60,7 +62,13 @@ export class RecordDelete {
     if (!answer.ok) return false;
     const r = await this.api.delete<{ message: string }>(url, answer.picked.length ? { notify: answer.picked.join(',') } : {});
     this.flash.next(r.message);
-    for (const t of [table, ...Object.keys(also.counts)]) this.meta.invalidate(t);
+    // Every table this went through: its dropdown choices are stale, and the
+    // badge on the menu may have been counting one of the rows just deleted —
+    // a pending ask, or the owner or the pet whose asks went with them.
+    for (const t of [table, ...Object.keys(also.counts)]) {
+      this.meta.invalidate(t);
+      this.waiting.changed(t);
+    }
     return true;
   }
 }

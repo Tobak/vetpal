@@ -10,10 +10,11 @@ class DocumentControllerTest extends TestCase
 {
     use CreatesClinicRecords, RefreshDatabase;
 
-    public function test_both_sheets_need_a_login(): void
+    public function test_every_sheet_needs_a_login(): void
     {
         $this->getJson('/api/owners/O001/statements')->assertUnauthorized();
         $this->getJson('/api/patients/P001/history')->assertUnauthorized();
+        $this->getJson('/api/hospitalizations/Y001/report')->assertUnauthorized();
     }
 
     public function test_the_statements_are_read_with_the_practices_letterhead(): void
@@ -77,13 +78,43 @@ class DocumentControllerTest extends TestCase
             ->assertJsonPath('practice.name', $this->user->name);
     }
 
-    public function test_another_clinic_reads_neither(): void
+    public function test_a_stay_report_carries_the_stay_the_animal_and_its_sheet(): void
     {
         $this->seedClinic();
         $patient = $this->makePatient();
+        $cage = $this->create('cages', ['name' => 'Κλουβί 3', 'kind' => 'cage']);
+        $stay = $this->create('hospitalizations', ['patient_id' => $patient->patient_id,
+            'reason' => 'Γαστρεντερίτιδα', 'admitted_at' => '2026-11-10 18:00:00', 'status' => 'in',
+            'cage_id' => $cage->cage_id]);
+        $this->create('hospital_entries', ['stay_id' => $stay->stay_id, 'checked_at' => '2026-11-11 08:00:00',
+            'temperature_c' => '38.2', 'spo2_pct' => 97]);
+        $this->create('hospital_entries', ['stay_id' => $stay->stay_id, 'checked_at' => '2026-11-10 20:00:00',
+            'temperature_c' => '39.4', 'spo2_pct' => 94]);
+
+        $this->api()->getJson("/api/hospitalizations/{$stay->stay_id}/report")->assertOk()
+            ->assertJsonPath('stay.reason', 'Γαστρεντερίτιδα')
+            ->assertJsonPath('stay.cage', 'Κλουβί 3')
+            ->assertJsonPath('patient.name', 'Λούνα')
+            ->assertJsonPath('patient.owner', 'Μαρία Παπαδοπούλου')
+            // Oldest first: the diagrams read left to right.
+            ->assertJsonPath('checks.0.temperature_c', '39.4')
+            ->assertJsonPath('checks.1.spo2_pct', 97)
+            ->assertJsonPath('cut', [])
+            ->assertJsonPath('practice.name', $this->user->name);
+
+        $this->api()->getJson('/api/hospitalizations/Y999/report')->assertNotFound();
+    }
+
+    public function test_another_clinic_reads_none_of_them(): void
+    {
+        $this->seedClinic();
+        $patient = $this->makePatient();
+        $stay = $this->create('hospitalizations', ['patient_id' => $patient->patient_id,
+            'reason' => 'Παρακολούθηση', 'admitted_at' => '2026-11-10 18:00:00', 'status' => 'in']);
         $other = $this->otherClinic();
 
         $this->apiAs($other)->getJson("/api/owners/{$patient->owner_id}/statements")->assertNotFound();
         $this->apiAs($other)->getJson("/api/patients/{$patient->patient_id}/history")->assertNotFound();
+        $this->apiAs($other)->getJson("/api/hospitalizations/{$stay->stay_id}/report")->assertNotFound();
     }
 }

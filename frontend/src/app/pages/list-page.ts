@@ -1,5 +1,5 @@
 import { KeyValuePipe } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { I18n } from '../core/i18n';
@@ -72,13 +72,79 @@ export class ListPage {
   protected period = computed(() => (this.periodColumn()
     ? { from: day(this.query().get('from')), to: day(this.query().get('to')) }
     : { from: null, to: null }));
+  /**
+   * The list is **in two** where the table says so (Registry `queue`): the
+   * rows still waiting above, everything else below. A request from an owner
+   * is the one record somebody outside the clinic writes, so its list is a
+   * work queue and a record of what was done with it at once, and the two are
+   * read differently.
+   *
+   * Null for every other table — and null as well while the reader has asked
+   * for one value of that very column («only the declined ones», a filter
+   * chip or a link from somewhere else): they have narrowed the list to one
+   * half themselves, and splitting it again would draw an empty queue over
+   * what they asked for. Null, too, where the column has no other code to
+   * put in the second list, which would otherwise be a filter naming nothing
+   * and so no filter at all.
+   */
+  protected queue = computed(() => {
+    const q = this.m()?.queue;
+
+    return q && !(q.column in this.filters()) && this.restCodes().length ? q : null;
+  });
+  /** The codes of the lower list: every choice of that column but the queue's own. */
+  private restCodes = computed(() => {
+    const q = this.m()?.queue;
+
+    return Object.keys((q && this.m()?.fields[q.column]?.options) || {}).filter(code => code !== q!.value);
+  });
+  /** The upper list: the one code the queue keeps above, on top of whatever the URL asks. */
+  protected queueFilters = computed(() => ({ ...this.filters(), [this.queue()!.column]: this.queue()!.value }));
+  /**
+   * The lower one: all the other codes as a single filter naming several,
+   * which the server takes as one (RecordService::listOptions). The status
+   * column stays a **column** here, unlike a filter that pins one value —
+   * three of them are in this list and which a row is is the first thing it
+   * has to say (shared/record-table.ts reads that off the comma).
+   */
+  protected restFilters = computed(() => ({ ...this.filters(), [this.queue()!.column]: this.restCodes().join(',') }));
   protected sort = computed<SortState | null>(() => {
     const s = this.query().get('sort');
     return s && this.m()?.fields[s] ? { sort: s, dir: this.query().get('dir') === 'desc' ? 'desc' : 'asc' } : null;
   });
+  /**
+   * What the lower list is read by while the URL asks for no sort: the table's
+   * own order **the other way round**. A queue is soonest first because it is
+   * work still to do; what has been answered is newest first because it is
+   * what happened — the same rule every other list in the app is ordered by,
+   * applied to the two halves separately. Asked for a sort, both take it: the
+   * arrows live in the URL, and two lists of the same records disagreeing
+   * about their order would be the page arguing with itself.
+   */
+  protected restSort = computed<SortState | null>(() => {
+    const order = this.m()?.order;
+
+    return this.sort() ?? (order ? { sort: order[0], dir: order[1] === 'asc' ? 'desc' : 'asc' } : null);
+  });
   /** Names of the filtered-on records, for the filter chips. */
   protected filterLabels = signal<Partial<Record<string, string>>>({});
   protected shown = signal<{ shown: number; total: number } | null>(null);
+  /** The same for the lower list, where there is one. */
+  protected restShown = signal<{ shown: number; total: number } | null>(null);
+  /**
+   * What the heading counts: the list, or **both halves together** where it is
+   * in two — the figure beside the page's title is about the records the page
+   * is showing, however many tables it draws them in. Nothing until both have
+   * answered, rather than half a number.
+   */
+  protected counted = computed(() => {
+    const [queue, rest] = [this.shown(), this.restShown()];
+    if (!this.queue()) {
+      return queue;
+    }
+
+    return queue && rest ? { shown: queue.shown + rest.shown, total: queue.total + rest.total } : null;
+  });
   protected searchText = signal('');
   private searchTimer?: ReturnType<typeof setTimeout>;
 
@@ -89,6 +155,17 @@ export class ListPage {
       }
     });
     effect(() => this.searchText.set(this.q()));
+    // Another table: the figures beside the headings belong to the list being
+    // left, so they go before the new one's tables have answered — the one
+    // beside the title is the two halves added up and would otherwise be a
+    // sum of two different lists for as long as the first request takes.
+    effect(() => {
+      this.table();
+      untracked(() => {
+        this.shown.set(null);
+        this.restShown.set(null);
+      });
+    });
     effect(() => {
       const filters = this.filters();
       const m = this.m();

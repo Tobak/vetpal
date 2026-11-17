@@ -154,6 +154,33 @@ class RecordControllerTest extends TestCase
     }
 
     /**
+     * The two halves of a queue, each asked for in one request [244]: the
+     * appointment requests list draws the pending ones above and everything
+     * else below, which is one filter naming one code and one naming the other
+     * three. The codes are the field's own, so a name that is not is no filter
+     * and not a 422 — a filter naming no record never was.
+     */
+    public function test_a_list_can_be_asked_for_several_codes_of_one_column(): void
+    {
+        $patient = $this->makePatient();
+        $day = now()->addDays(3)->format('Y-m-d');
+        foreach (['pending', 'pending', 'booked', 'declined', 'withdrawn'] as $i => $status) {
+            $this->create('appointment_requests', ['patient_id' => $patient->patient_id, 'preferred_date' => $day,
+                'part_of_day' => 'any', 'urgency' => 'whenever', 'status' => $status, 'reason' => "Ask $i"]);
+        }
+
+        $this->api()->getJson('/api/records/appointment_requests?status=pending')->assertOk()->assertJsonPath('total', 2);
+        $rest = $this->api()->getJson('/api/records/appointment_requests?status=booked,declined,withdrawn&sort=preferred_date&dir=desc')
+            ->assertOk()->assertJsonPath('total', 3);
+        $statuses = array_map(fn (array $row) => $row['status'], $rest->json('data'));
+        sort($statuses); // all three asked for are there, and nothing else: the day they share decides no order
+        $this->assertSame(['booked', 'declined', 'withdrawn'], $statuses);
+        // Both halves are the whole list, and an unknown code narrows nothing.
+        $this->api()->getJson('/api/records/appointment_requests')->assertJsonPath('total', 5);
+        $this->api()->getJson('/api/records/appointment_requests?status=booked,nonsense')->assertJsonPath('total', 5);
+    }
+
+    /**
      * «Από … έως …» — what a calendar cannot be asked: a month, and the hours
      * of its last day included. Only for a list read by a date; a list ordered
      * by a name is not narrowed by one, and neither is a day that is no day.

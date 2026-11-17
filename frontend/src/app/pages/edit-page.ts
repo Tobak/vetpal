@@ -6,6 +6,7 @@ import { Flash, safeReturn } from '../core/flash';
 import { Dialog } from '../core/dialog';
 import { MayLeave } from '../core/unsaved';
 import { RecordDelete } from '../core/record-delete';
+import { RequestsWaiting } from '../core/requests-waiting';
 import { I18n } from '../core/i18n';
 import { ageText } from '../shared/age-text';
 import { FieldMeta, Meta, Option } from '../core/meta';
@@ -72,6 +73,7 @@ export class EditPage implements MayLeave {
   private deleter = inject(RecordDelete);
   private dialog = inject(Dialog);
   private off = inject(NotifyOff);
+  private waiting = inject(RequestsWaiting);
 
   private params = toSignal(this.route.paramMap, { requireSync: true });
   private query = toSignal(this.route.queryParamMap, { requireSync: true });
@@ -1084,6 +1086,10 @@ export class EditPage implements MayLeave {
         ? await this.api.post<Saved>(path, body)
         : await this.api.put<Saved>(`${path}/${encodeURIComponent(this.id()!)}`, body);
       this.meta.invalidate(table);
+      // The badge on the menu counts one table's pending rows, and this may
+      // have been one of them: an ask answered here leaves «pending», and an
+      // ask the clinic typed in itself arrives in it (core/requests-waiting.ts).
+      this.waiting.changed(table);
       if (this.isVisit()) {
         ['stock_usage', 'stock_batches', 'products'].forEach(t => this.meta.invalidate(t));
       }

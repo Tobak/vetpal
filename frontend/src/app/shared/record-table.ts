@@ -145,7 +145,7 @@ export class RecordTable {
     const extra = Object.entries(m.computed ?? {});
     const out: Column[] = [];
     for (const [name, f] of Object.entries(m.fields)) {
-      if (name in this.filters() || f.list === false || name === m.pk) {
+      if (this.pinned(name) || f.list === false || name === m.pk) {
         continue;
       }
       out.push({ name, f });
@@ -160,6 +160,20 @@ export class RecordTable {
 
     return out;
   });
+  /**
+   * Whether a filter has pinned this column to **one** value, which is the
+   * whole reason a filtered column is not drawn: every row of the list says
+   * the same thing there, and the chip above the list says it once. A filter
+   * naming **several** codes pins nothing — a queue's lower half is asked for
+   * every status but «pending» (pages/list-page.ts) — so the column stays,
+   * which of them a row is being the first thing it has to say.
+   */
+  private pinned(column: string): boolean {
+    const value = this.filters()[column];
+
+    return value !== undefined && !value.includes(',');
+  }
+
   /**
    * The «Related» links per row: the children the table says are worth the jump
    * (all of them by default, none for `false`, exactly those it names for a

@@ -32,6 +32,13 @@ import { stopped } from './stopped';
  */
 @Injectable({ providedIn: 'root' })
 export class RequestsWaiting {
+  /**
+   * The one table this counts. `app.ts` draws the badge on that menu item and
+   * `changed()` below answers for writes to it, so the name is here once
+   * rather than in each of them.
+   */
+  static readonly TABLE = 'appointment_requests';
+
   private api = inject(Api);
   private auth = inject(Auth);
 
@@ -75,5 +82,27 @@ export class RequestsWaiting {
   /** The number a page has already been given, so it is not asked for twice. */
   set(count: number): void {
     this.count.set(count);
+  }
+
+  /**
+   * A record of `table` has just been written or deleted in here, so the
+   * number may have moved: it is read again where that table is the one it
+   * counts, and nothing happens for any other.
+   *
+   * It is called from the two seams every write goes through — the save
+   * (`pages/edit-page.ts`) and the delete (`core/record-delete.ts`), beside
+   * the dropdown caches being dropped there — because the three things that
+   * move this count from **inside** the clinic are all one of those: an ask
+   * answered on its own card (its status leaves «pending»), a pending one
+   * deleted, and a new one the clinic typed in itself. A delete says every
+   * table it cascaded into, so an owner or a pet taken away moves the badge
+   * too, their asks going with them. What arrives from **outside** — the
+   * owner's own asks and withdrawals — is what the poll above is for, and
+   * the dashboard hands its own number over through `set()`.
+   */
+  changed(table: string): void {
+    if (table === RequestsWaiting.TABLE) {
+      void this.refresh();
+    }
   }
 }

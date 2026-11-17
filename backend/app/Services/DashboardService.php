@@ -13,8 +13,9 @@ use DateTimeImmutable;
 use DateTimeInterface;
 
 /**
- * What the chosen day came to (`day`: its appointments, its visits, what was
- * taken and what is still owed), the record counts, the next scheduled
+ * What the chosen day came to (`day`: its appointments, its visits, the
+ * animals the ward held that day, what was taken and what is still owed), the
+ * record counts, the next scheduled
  * appointments from that date (today's from the current hour on), and the
  * reminders' notifications due within a week of it, and the materials running
  * low or expiring.
@@ -113,21 +114,22 @@ class DashboardService
 
     /**
      * What the day itself came to: the appointments it holds, the visits
-     * written on it, what was taken that day and what the clinic is still
-     * owed. The four figures the dashboard opens on — a day of work, where it
-     * used to open on how many species and breeds the reference lists hold,
-     * which no decision follows from.
+     * written on it, how many animals the ward held [242], what was taken that
+     * day and what the clinic is still owed. The figures the dashboard opens on
+     — a day of work, where it used to open on how many species and breeds the
+     * reference lists hold, which no decision follows from.
      *
      * The clinic's own, never one doctor's, by the same rule as the record
      * counts, the space and the materials above: a visit carries no vet at
-     * all and money is nobody's in particular, so a half-filtered row of
-     * figures would say less than an honest unfiltered one. The lists below
-     * are the vet's; these four are the practice's.
+     * all, money is nobody's in particular, and an animal in a cage is the
+     * practice's charge whoever admitted it, so a half-filtered row of figures
+     * would say less than an honest unfiltered one. The lists below are the
+     * vet's; these are the practice's.
      *
      * Owed is the one figure with no date in it: a debt is owed now or it is
      * not (App\Services\AccountingService::dayMoney).
      *
-     * @return array{appointments: int, visits: int, collected_eur: float, owed_eur: float, owed_entries: int}
+     * @return array{appointments: int, visits: int, hospitalizations: int, collected_eur: float, owed_eur: float, owed_entries: int}
      */
     private function day(DateTimeImmutable $from): array
     {
@@ -137,6 +139,11 @@ class DashboardService
             'appointments' => $this->appointments->countBetween($day.' 00:00:00',
                 $from->modify('+1 day')->format('Y-m-d').' 00:00:00'),
             'visits' => $this->records->count('clinical_history', ['visit_date' => $day]),
+            // How many animals the ward held that day [242], beside the visits
+            // written on it: a stay is a **span**, so this is the overlap the
+            // calendar's ward week asks and not the admissions of the day — an
+            // animal in since Monday is in the clinic on Thursday.
+            'hospitalizations' => $this->ward->onDay($day),
             ...$this->accounting->dayMoney($day),
         ];
     }

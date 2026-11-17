@@ -42,6 +42,27 @@ class RecordRepositoryTest extends TestCase
     }
 
     /**
+     * A filter naming several values is one `in (…)` with a binding each [244]
+     * — the lower half of a queue, asked for every status but the one above
+     * it — and the count beside the page asks the same question.
+     */
+    public function test_paginate_and_count_take_a_filter_naming_several_values(): void
+    {
+        $queries = $this->captureQueries(fn () => $this->repo->paginate('appointment_requests',
+            ['status' => ['booked', 'declined', 'withdrawn']], null, ['column' => 'preferred_date', 'dir' => 'desc'], 0, 10));
+
+        $sql = $this->sqlOf($queries);
+        $this->assertStringContainsString('where `appointment_requests`.`user_id` = ? and `status` in (?, ?, ?)', $sql);
+        $this->assertStringNotContainsString('booked', $sql);
+        foreach (['booked', 'declined', 'withdrawn'] as $code) {
+            $this->assertContains($code, $this->bindingsOf($queries));
+        }
+
+        $counted = $this->captureQueries(fn () => $this->repo->count('appointment_requests', ['status' => ['booked', 'declined']]));
+        $this->assertStringContainsString('`status` in (?, ?)', $this->sqlOf($counted));
+    }
+
+    /**
      * The Greeklish pattern (App\Support\Greeklish) is a value like any other
      * — bound, never written into the SQL — and the columns it is asked of are
      * the Registry's. It is asked of the linked record's name as well, so

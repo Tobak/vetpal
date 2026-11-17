@@ -261,9 +261,21 @@
       @if (statementsFor(); as owner) {
         <a class="btn btn-outline-secondary" [routerLink]="['/statements', owner]">{{ i18n.t('Print the statements') }}</a>
       }
-      <!-- A saved patient: its clinical history, laid out for paper. -->
+      <!-- A saved patient: its clinical history, laid out for paper — and, beside
+           it, the same visits as a picture [238]. The two answer one question
+           between them ("how has this animal been?"), so they stand together
+           here rather than the chart sitting in the visits' own toolbar, which
+           had to be unfolded to be found. -->
       @if (historyFor(); as patient) {
         <a class="btn btn-outline-secondary" [routerLink]="['/history', patient]">{{ i18n.t('Print the clinical history') }}</a>
+        <app-weight-chart [patientId]="patient" [patientName]="stored()?.['name'] ?? ''" />
+      }
+      <!-- A saved stay: the report of it, laid out for paper — the sheet drawn
+           as diagrams and said in numbers, for the owner at the door and for
+           the colleague an animal is referred on to. The same `savedStay()`
+           the monitoring sheet below the card hangs on. -->
+      @if (savedStay(); as stay) {
+        <a class="btn btn-outline-secondary" [routerLink]="['/hospitalizations', stay]">{{ i18n.t('Print the hospitalization report') }}</a>
       }
       <!-- A saved medication: the next prescription for it, with this medicine
            on it already. The other end of «Add to the medications». -->
@@ -396,9 +408,6 @@
           <a [routerLink]="['/records', ch.table]" [queryParams]="viewAllParams(ch.fk)">
             {{ (childTotals()[ch.table] ?? 0) > meta.pageSize ? i18n.t('View all %d', childTotals()[ch.table] ?? 0) : i18n.t('Open list') }} →
           </a>
-        }
-        @if (ch.table === 'clinical_history' && photoFor(); as patient) {
-          <app-weight-chart [patientId]="patient" [patientName]="stored()?.['name'] ?? ''" />
         }
         <a class="btn btn-primary btn-sm ms-auto" [routerLink]="['/records', ch.table, 'new']" [queryParams]="childParams(ch.table, ch.fk)">+ {{ i18n.t('Add') }}</a>
       </div>

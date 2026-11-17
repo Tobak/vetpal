@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers\Api;
 
 use App\Services\RecordService;
+use App\Support\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesClinicRecords;
 use Tests\TestCase;
@@ -100,6 +101,48 @@ class CalendarControllerTest extends TestCase
         $done = $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => "$day 09:00:00", 'status' => 'cancelled']);
         $this->api()->patchJson("/api/calendar/appointments/$done->appointment_id", ['start_time' => "$day 11:00"])->assertStatus(409);
         $this->assertDatabaseHas('appointments', ['appointment_id' => $done->appointment_id, 'start_time' => "$day 09:00:00"]);
+    }
+
+    /**
+     * The answer says what may be sent about it where it has landed: an
+     * appointment dragged out of the past can be told about again, and the
+     * calendar's buttons come alive on the card without the week being read
+     * over again. The stamps are the moved row's own too — a retime drops them
+     * (App\Listeners\ForgetNotified), so the tick goes with the time it was
+     * about.
+     */
+    public function test_a_move_says_what_may_be_sent_about_it_now(): void
+    {
+        $patient = $this->makePatient();
+        $gone = now()->subDays(2)->format('Y-m-d');
+        $a = $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => "$gone 10:00:00",
+            'end_time' => "$gone 10:30:00", 'status' => 'scheduled', 'sms_sent_at' => "$gone 09:00:00"]);
+
+        // Where it is, nothing can be sent about it: the hour has gone.
+        $this->api()->getJson("/api/calendar?week=$gone")->assertOk()
+            ->assertJsonPath('appointments.0.can_sms', false)->assertJsonPath('appointments.0.can_email', false);
+
+        $day = now()->addDays(2)->format('Y-m-d');
+        $this->api()->patchJson("/api/calendar/appointments/$a->appointment_id", ['start_time' => "$day 11:00"])->assertOk()
+            ->assertJsonPath('notify.can_sms', true)->assertJsonPath('notify.can_email', true)
+            ->assertJsonPath('notify.reach_sms', true)->assertJsonPath('notify.reach_email', true)
+            ->assertJsonPath('notify.email_unconfirmed', false)
+            ->assertJsonPath('notify.due_at', "$day 11:00")
+            // Told of the hour it has left behind, which is no longer true of it.
+            ->assertJsonPath('notify.sms_sent_at', null)->assertJsonPath('notify.email_sent_at', null);
+    }
+
+    /** An owner neither channel reaches: moved all the same, and still nothing to send. */
+    public function test_a_move_says_so_where_the_owner_cannot_be_reached(): void
+    {
+        $patient = $this->makePatient();
+        Tenant::table('owners')->update(['phone' => '2109876543', 'email' => null, 'email_confirmed_as' => null]);
+        $day = now()->addDays(2)->format('Y-m-d');
+        $a = $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => "$day 10:00:00", 'status' => 'scheduled']);
+
+        $this->api()->patchJson("/api/calendar/appointments/$a->appointment_id", ['start_time' => "$day 11:00"])->assertOk()
+            ->assertJsonPath('notify.can_sms', false)->assertJsonPath('notify.can_email', false)
+            ->assertJsonPath('notify.reach_sms', false)->assertJsonPath('notify.reach_email', false);
     }
 
     public function test_resizing_sets_a_new_end(): void

@@ -49,14 +49,29 @@ class RecordService
         $m = Registry::get($table);
         $filters = [];
         foreach ($m['fields'] as $c => $f) {
-            if (! is_string($params[$c] ?? null) || $params[$c] === '') {
+            $value = $params[$c] ?? null;
+            if (! is_string($value) || $value === '') {
                 continue;
             }
             // A linked record by its ID, or one of an enum's own codes — so a list
             // can be asked for one owner's entries, or only the ones still owed.
             // Anything else is not a filter: a free-text column is what ?q= is for.
-            if ($f['type'] === 'fk' || ($f['type'] === 'enum' && isset($f['options'][$params[$c]]))) {
-                $filters[$c] = $params[$c];
+            if ($f['type'] === 'fk') {
+                $filters[$c] = $value;
+
+                continue;
+            }
+            if ($f['type'] !== 'enum') {
+                continue;
+            }
+            // **Or several of its codes**, comma-separated [244]: a list asked
+            // for everything but one choice, which is the lower half of a queue
+            // (Registry 'queue' — what is no longer waiting). Every code has to
+            // be one of the field's own or there is no filter at all: a single
+            // unknown name would otherwise quietly widen the list to all of it.
+            $codes = explode(',', $value);
+            if (array_filter($codes, fn (string $code) => ! isset($f['options'][$code])) === []) {
+                $filters[$c] = count($codes) === 1 ? $codes[0] : $codes;
             }
         }
         $sort = is_string($params['sort'] ?? null) ? $params['sort'] : '';

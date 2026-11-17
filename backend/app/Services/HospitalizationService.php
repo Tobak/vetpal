@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Repositories\HospitalizationRepository;
 use App\Repositories\RecordRepository;
 use App\Support\Registry;
+use Carbon\CarbonImmutable;
 
 /**
  * The rules of a stay, and the ward the dashboard draws.
@@ -142,6 +143,28 @@ class HospitalizationService
                 'last_checked_at' => $s->last_checked_at === null ? null : self::minute((string) $s->last_checked_at),
             ], $this->stays->current(self::BOARD)),
         ];
+    }
+
+    /**
+     * How many animals the ward held on one day [242] — the dashboard's fifth
+     * figure, beside the visits written on that day.
+     *
+     * A stay is a **span**, so «on that day» is the overlap test the calendar's
+     * ward week already asks (App\Repositories\HospitalizationRepository), not
+     * the admissions of the day: an animal in since Monday is in the clinic on
+     * Thursday, and a figure that counted only arrivals would read 0 on a ward
+     * full of animals.
+     *
+     * A day still to come counts **no open stay**, for the reason the ward week
+     * draws none: nobody knows who will be in a cage on Friday, and the card
+     * links to that very week.
+     */
+    public function onDay(string $day): int
+    {
+        $from = CarbonImmutable::parse($day)->startOfDay();
+
+        return $this->stays->countOverlapping($from->format('Y-m-d H:i:s'),
+            $from->addDay()->format('Y-m-d H:i:s'), $from->toDateString() <= CarbonImmutable::now()->toDateString());
     }
 
     /** A stored datetime as the app says one: to the minute, never to the second. */

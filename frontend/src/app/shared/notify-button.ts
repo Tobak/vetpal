@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Api, apiErrors } from '../core/api';
 import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
@@ -129,6 +129,19 @@ export class NotifyButton {
   private justSent = signal<string | null>(null);
   private api = inject(Api);
   private flash = inject(Flash);
+
+  constructor() {
+    // The row under the button has been told about again, or is no longer the
+    // one this button sent about: an appointment moved to another time keeps
+    // its card (and so this very button), while the server drops the stamps
+    // saying the owner was told — what went out was about the hour it has
+    // left behind. So the page's answer takes over from what the button
+    // remembers of its own click, and the tick goes with the time it meant.
+    effect(() => {
+      this.sentAt();
+      untracked(() => this.justSent.set(null));
+    });
+  }
 
   protected async send(): Promise<void> {
     this.busy.set(true);

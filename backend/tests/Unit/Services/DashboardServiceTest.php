@@ -28,7 +28,8 @@ class DashboardServiceTest extends TestCase
     private const CONTROLLED = 99;
 
     /** What the mocked day answers, each figure told apart from every other. */
-    private const DAY = ['appointments' => 7, 'visits' => 3, 'collected_eur' => 95.5, 'owed_eur' => 1570.0, 'owed_entries' => 6];
+    private const DAY = ['appointments' => 7, 'visits' => 3, 'hospitalizations' => 4, 'collected_eur' => 95.5,
+        'owed_eur' => 1570.0, 'owed_entries' => 6];
 
     /**
      * A service whose repositories expect the notifications of $from (Y-m-d, start of day) and `upcoming`
@@ -84,6 +85,9 @@ class DashboardServiceTest extends TestCase
         // a cage is the practice's charge whichever doctor admitted it.
         $ward = Mockery::mock(HospitalizationService::class);
         $ward->shouldReceive('board')->once()->withNoArgs()->andReturn(['count' => 2, 'rows' => [['id' => 'Y001']]]);
+        // The day's own ward figure [242] is the other half of that: the board
+        // is undated, this one is asked the day being read and nothing else.
+        $ward->shouldReceive('onDay')->once()->andReturn(4);
 
         return new DashboardService($records, $repo, $notifications, $stock, Mockery::mock(StorageService::class),
             $notify, $accounting, $requests, $ward);

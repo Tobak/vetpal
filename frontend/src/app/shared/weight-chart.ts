@@ -1,8 +1,8 @@
-import { Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { Api } from '../core/api';
+import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Lightbox } from '../core/lightbox';
-import { Icon } from './icons';
 import { niceStep } from './money';
 
 type Row = Record<string, string | null>;
@@ -11,58 +11,78 @@ interface Point { date: string; kg: number; }
 /**
  * On a patient's card: a button that draws the weights of the patient's
  * visits over time (a line, the dates to scale) and opens the picture in
- * the lightbox, whose download button saves it as a PNG. Disabled until a
- * visit has a weight.
+ * the lightbox, whose download button saves it as a PNG.
+ *
+ * It stands in the card's own row of buttons, beside «Print the clinical
+ * history» [238]: the two are the same thing asked twice — what this animal's
+ * visits say, on paper and as a picture — and the chart was a step away in the
+ * visits' toolbar, which a reader had to unfold a list of rows to reach. No
+ * icon on it for that reason: the row it is in writes its buttons as words.
+ *
+ * The weights are asked for **on the click and not before**, which the move
+ * makes the rule rather than an optimisation: the button is now drawn on every
+ * saved patient's card instead of inside a part that is loaded when it is
+ * opened [194], and reading every visit of an animal on the way into its card
+ * is exactly the request that rule took away. So the button is never disabled —
+ * nothing is known about the weights until it is pressed — and a patient with
+ * none gets the amber flash saying so, in place of the old tooltip on a dead
+ * button. The load is a foreground one, so the app's own loading screen covers
+ * the wait.
  */
 @Component({
   selector: 'app-weight-chart',
-  imports: [Icon],
   template: `
-    <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="!points().length"
-            [title]="points().length ? i18n.t('Weight over time') : i18n.t('No weights recorded yet.')" (click)="open()">
-      <app-icon name="chart" /> {{ i18n.t('Weight chart') }}
+    <button type="button" class="btn btn-outline-secondary" [disabled]="busy()"
+            [title]="i18n.t('Weight over time')" (click)="open()">
+      {{ i18n.t('Weight chart') }}
     </button>
   `,
 })
 export class WeightChart {
   protected i18n = inject(I18n);
   private api = inject(Api);
+  private flash = inject(Flash);
   private lightbox = inject(Lightbox);
 
   readonly patientId = input.required<string>();
   readonly patientName = input('');
-  protected points = signal<Point[]>([]);
 
-  constructor() {
-    effect(() => {
-      const id = this.patientId();
-      untracked(() => this.load(id));
-    });
-  }
+  /** While the visits are being read, so a second press can't ask twice. */
+  protected busy = signal(false);
 
   /** Every visit of the patient, oldest first (the API gives at most 100 a page), keeping those weighed. */
-  private async load(patient: string): Promise<void> {
+  private async load(patient: string): Promise<Point[]> {
     const rows: Row[] = [];
     for (let offset = 0; ; offset += PAGE) {
       const r = await this.api.get<{ data: Row[] }>('records/clinical_history',
-        { patient_id: patient, sort: 'visit_date', dir: 'asc', offset, limit: PAGE }, true);
+        { patient_id: patient, sort: 'visit_date', dir: 'asc', offset, limit: PAGE });
       rows.push(...r.data);
       if (r.data.length < PAGE) break;
     }
-    this.points.set(rows.filter(r => r['weight_kg'] != null && r['visit_date'])
-      .map(r => ({ date: r['visit_date']!, kg: Number(r['weight_kg']) })));
+    return rows.filter(r => r['weight_kg'] != null && r['visit_date'])
+      .map(r => ({ date: r['visit_date']!, kg: Number(r['weight_kg']) }));
   }
 
-  protected open(): void {
+  protected async open(): Promise<void> {
+    this.busy.set(true);
+    let points: Point[];
+    try {
+      points = await this.load(this.patientId());
+    } finally {
+      this.busy.set(false);
+    }
+    if (!points.length) {
+      this.flash.next(this.i18n.t('No weights recorded yet.'), 'warning');
+      return;
+    }
     const title = `${this.patientName() ? this.patientName() + ' — ' : ''}${this.i18n.t('Weight (kg)')}`;
-    const png = draw(this.points(), title, this.subtitle());
+    const png = draw(points, title, this.subtitle(points));
     const name = `${this.patientName() || this.patientId()} - ${this.i18n.t('Weight')}.png`.replace(/[\\/:*?"<>|]/g, ' ');
     this.lightbox.show([{ src: png, download: png, filename: name, title }]);
   }
 
   /** "2025-11-14 – 2026-06-05 · 3 measurements" */
-  private subtitle(): string {
-    const p = this.points();
+  private subtitle(p: Point[]): string {
     const span = p.length > 1 ? `${p[0].date} – ${p[p.length - 1].date}` : p[0]?.date ?? '';
     return `${span} · ${this.i18n.t(p.length === 1 ? '%d measurement' : '%d measurements', p.length)}`;
   }

@@ -5,15 +5,17 @@ namespace App\Repositories;
 use App\Support\Tenant;
 
 /**
- * What the two printed sheets are read from — the statements an owner signs
- * and an animal's clinical history (App\Services\DocumentService).
+ * What the three printed sheets are read from — the statements an owner signs,
+ * an animal's clinical history and the report of one hospitalization
+ * (App\Services\DocumentService).
  *
- * Neither is one table: a statement names the owner **and** the animals the
- * clinic holds for them, and a history is every visit, stay, prescription and
- * home medication of one animal, each with the names of the records it points
- * at. So it is a handful of reads across the clinic rather than a dozen from
- * the browser, exactly as App\Repositories\PrescriptionRepository is for its
- * own sheet.
+ * None is one table: a statement names the owner **and** the animals the
+ * clinic holds for them, a history is every visit, stay, prescription and
+ * home medication of one animal, and a stay's report is the stay, the animal
+ * it was about and every line of its monitoring sheet — each with the names of
+ * the records it points at. So it is a handful of reads across the clinic
+ * rather than a dozen from the browser, exactly as
+ * App\Repositories\PrescriptionRepository is for its own sheet.
  *
  * Nothing here writes. All of it is the clinic's own: every query goes through
  * App\Support\Tenant, which puts the user into the where clause and into every
@@ -160,6 +162,63 @@ class DocumentRepository
             ->select('y.stay_id', 'y.admitted_at', 'y.discharged_at', 'y.status', 'y.reason',
                 'y.instructions', 'y.discharge_notes', 'y.notes', 'c.name as cage', 'y.cage_name',
                 'v.name as vet', 'y.veterinarian_name')
+            ->get()->all());
+    }
+
+    /**
+     * One stay, for the report printed of it: the stay's own columns and the
+     * names of the three things it points at — the cage, the vet and the visit
+     * it belongs to — each read through the name the stay **kept** of it
+     * (COALESCE), as the history's own list of stays is.
+     *
+     * The animal and its owner are deliberately **not** here: `patient()`
+     * above already reads exactly that head for the history sheet, and the
+     * report asks it of the stay's `patient_id`. Two sheets heading themselves
+     * from one query rather than from two select lists that drift.
+     *
+     * A visit's own name is its date (the Registry's 'display'), so the kept
+     * name is a date too and the COALESCE reads the same either way.
+     */
+    public function stay(string $stayId): ?object
+    {
+        return Tenant::table('hospitalizations as y')
+            ->leftJoin('cages as c', fn ($j) => Tenant::on($j, 'c.cage_id', 'y.cage_id'))
+            ->leftJoin('veterinarians as v', fn ($j) => Tenant::on($j, 'v.veterinarian_id', 'y.veterinarian_id'))
+            ->leftJoin('clinical_history as h', fn ($j) => Tenant::on($j, 'h.record_id', 'y.record_id'))
+            ->where('y.stay_id', $stayId)
+            ->select('y.stay_id', 'y.patient_id', 'y.patient_name', 'y.admitted_at', 'y.discharged_at',
+                'y.expected_discharge', 'y.status', 'y.reason', 'y.instructions', 'y.discharge_notes',
+                'y.notes', 'y.cage_id', 'y.veterinarian_id', 'y.record_id')
+            ->selectRaw('COALESCE(c.name, y.cage_name) as cage')
+            ->selectRaw('COALESCE(v.name, y.veterinarian_name) as vet')
+            ->selectRaw('COALESCE(h.visit_date, y.record_name) as visit')
+            ->first();
+    }
+
+    /**
+     * The monitoring sheet of one stay — every line of it, the hand that wrote
+     * each one by name, and the four columns the stay's own card leaves off
+     * (the weight, the urine, the faeces and the line's notes): a report is
+     * read whole, where a card is read between rounds.
+     *
+     * **Newest first and capped**, like every part of a history and for the
+     * same reason: what a cut leaves off is then the oldest check and never
+     * the last one taken. The report turns them back the other way up
+     * (App\Services\DocumentService::stay), a sheet on paper being read down
+     * its own hours.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function checks(string $stayId, int $limit): array
+    {
+        return self::rows(Tenant::table('hospital_entries as e')
+            ->leftJoin('veterinarians as v', fn ($j) => Tenant::on($j, 'v.veterinarian_id', 'e.veterinarian_id'))
+            ->where('e.stay_id', $stayId)
+            ->orderByDesc('e.checked_at')->orderByDesc('e.sheet_id')
+            ->limit($limit)
+            ->select('e.sheet_id', 'e.checked_at', 'e.temperature_c', 'e.pulse_bpm', 'e.respiration_bpm',
+                'e.spo2_pct', 'e.weight_kg', 'e.food', 'e.urine', 'e.faeces', 'e.given', 'e.notes')
+            ->selectRaw('COALESCE(v.name, e.veterinarian_name) as vet')
             ->get()->all());
     }
 

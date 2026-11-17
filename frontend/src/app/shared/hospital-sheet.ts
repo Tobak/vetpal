@@ -12,6 +12,7 @@ interface SheetRow {
   temperature_c: string | null;
   pulse_bpm: string | null;
   respiration_bpm: string | null;
+  spo2_pct: string | null;
   food: string | null;
   given: string | null;
   veterinarian_id: string | null;
@@ -28,8 +29,9 @@ interface SheetRow {
  * field of the stay.
  *
  * The row writes the **common** half of a check — the hour, the temperature,
- * the pulse, the breathing, what it ate, what was given and by whom — which is
- * what a nurse walking the cages has in their head. Everything else of a line
+ * the pulse, the breathing, the oxygen saturation [239], what it ate, what was
+ * given and by whom — which is what a nurse walking the cages has in their
+ * head, the probe already on the animal. Everything else of a line
  * (its weight, urine, faeces and notes) is on the line's own card, which its
  * hour links to, and that is also where one is corrected or deleted.
  *
@@ -55,6 +57,7 @@ interface SheetRow {
               <th>{{ label('temperature_c') }}</th>
               <th class="d-none d-lg-table-cell">{{ label('pulse_bpm') }}</th>
               <th class="d-none d-xl-table-cell">{{ label('respiration_bpm') }}</th>
+              <th class="d-none d-xl-table-cell">{{ label('spo2_pct') }}</th>
               <th class="d-none d-md-table-cell">{{ label('food') }}</th>
               <th>{{ label('given') }}</th>
               <th class="d-none d-lg-table-cell">{{ label('veterinarian_id') }}</th>
@@ -71,6 +74,7 @@ interface SheetRow {
                   <td>{{ r.temperature_c }}</td>
                   <td class="d-none d-lg-table-cell">{{ r.pulse_bpm }}</td>
                   <td class="d-none d-xl-table-cell">{{ r.respiration_bpm }}</td>
+                  <td class="d-none d-xl-table-cell">{{ r.spo2_pct }}</td>
                   <td class="d-none d-md-table-cell">{{ option('food', r.food) }}</td>
                   <td>{{ r.given }}</td>
                   <td class="d-none d-lg-table-cell">{{ vetName(r.veterinarian_id) }}</td>
@@ -88,7 +92,7 @@ interface SheetRow {
            the card itself can move.
 
            Every box is **named by its own placeholder** and nothing else — a
-           row of eight labels over eight boxes would be taller than the
+           row of nine labels over nine boxes would be taller than the
            sheet it writes into — so each one is as wide as that word in the
            longest language the app speaks, and the row wraps rather than
            squeezing them (the .sheet-row rules in styles.css). «Αναπνοές
@@ -109,6 +113,9 @@ interface SheetRow {
         <input class="form-control s-resp" type="number" inputmode="numeric" min="0" max="300" step="1"
                [attr.aria-label]="label('respiration_bpm')" [placeholder]="label('respiration_bpm')"
                [value]="respiration()" (input)="respiration.set($any($event.target).value)">
+        <input class="form-control s-spo2" type="number" inputmode="numeric" min="0" max="100" step="1"
+               [attr.aria-label]="label('spo2_pct')" [placeholder]="label('spo2_pct')"
+               [value]="spo2()" (input)="spo2.set($any($event.target).value)">
         <select class="form-select s-food" [attr.aria-label]="label('food')" (change)="food.set($any($event.target).value)">
           <option value="">{{ label('food') }}</option>
           @for (code of foodCodes(); track code) {
@@ -153,6 +160,7 @@ export class HospitalSheet {
   protected temperature = signal('');
   protected pulse = signal('');
   protected respiration = signal('');
+  protected spo2 = signal('');
   protected food = signal('');
   protected given = signal('');
   /** Kept between lines: the same hand usually writes several in a row. */
@@ -170,8 +178,8 @@ export class HospitalSheet {
   });
 
   /** Something was looked at: a line with nothing on it says nothing. */
-  protected canAdd = computed(() => [this.temperature(), this.pulse(), this.respiration(), this.food(), this.given()]
-    .some(v => v.trim() !== ''));
+  protected canAdd = computed(() => [this.temperature(), this.pulse(), this.respiration(), this.spo2(),
+    this.food(), this.given()].some(v => v.trim() !== ''));
 
   constructor() {
     this.meta.optionsFor('veterinarians').then(o => this.vets.set(o));
@@ -229,6 +237,7 @@ export class HospitalSheet {
         temperature_c: this.temperature(),
         pulse_bpm: this.pulse(),
         respiration_bpm: this.respiration(),
+        spo2_pct: this.spo2(),
         food: this.food(),
         given: this.given().trim(),
         veterinarian_id: this.vet(),
@@ -240,6 +249,7 @@ export class HospitalSheet {
       this.temperature.set('');
       this.pulse.set('');
       this.respiration.set('');
+      this.spo2.set('');
       this.food.set('');
       this.given.set('');
       await this.load(this.stayId());

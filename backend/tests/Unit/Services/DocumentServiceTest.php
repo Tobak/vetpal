@@ -121,4 +121,68 @@ class DocumentServiceTest extends TestCase
         $this->expectException(RecordException::class);
         $this->service()->history('P999', $this->clinic());
     }
+
+    public function test_a_stay_report_carries_the_animal_and_the_checks_oldest_first(): void
+    {
+        $this->documents->shouldReceive('stay')->once()->with('Y001')
+            ->andReturn((object) ['stay_id' => 'Y001', 'patient_id' => 'P001', 'patient_name' => 'Λούνα',
+                'admitted_at' => '2026-11-10 03:20:00', 'status' => 'in', 'cage' => 'Κλουβί 3']);
+        $this->documents->shouldReceive('patient')->once()->with('P001')
+            ->andReturn((object) ['patient_id' => 'P001', 'name' => 'Λούνα', 'owner' => 'Μαρία Παπαδοπούλου']);
+        // The repository reads them newest first; the sheet is read down its hours.
+        $this->documents->shouldReceive('checks')->once()->with('Y001', DocumentService::MAX_ROWS + 1)
+            ->andReturn([['sheet_id' => 'Z003', 'checked_at' => '2026-11-11 08:00:00'],
+                ['sheet_id' => 'Z002', 'checked_at' => '2026-11-10 20:00:00'],
+                ['sheet_id' => 'Z001', 'checked_at' => '2026-11-10 04:00:00']]);
+
+        $report = $this->service()->stay('Y001', $this->clinic());
+
+        $this->assertSame('Y001', $report['stay']['stay_id']);
+        $this->assertSame('Μαρία Παπαδοπούλου', $report['patient']['owner']);
+        $this->assertSame(['Z001', 'Z002', 'Z003'], array_column($report['checks'], 'sheet_id'));
+        $this->assertSame([], $report['cut']);
+        $this->assertSame(DocumentService::MAX_ROWS, $report['limit']);
+        $this->assertSame('Κτηνιατρείο Αθηνών', $report['practice']['name']);
+    }
+
+    public function test_a_stay_whose_animal_was_deleted_asks_for_no_animal(): void
+    {
+        $this->documents->shouldReceive('stay')->once()->with('Y001')
+            ->andReturn((object) ['stay_id' => 'Y001', 'patient_id' => null, 'patient_name' => 'Λούνα']);
+        // Never asked for: a null code would read another clinic's nothing, and
+        // the name the stay kept is what the report heads itself with [186].
+        $this->documents->shouldReceive('patient')->never();
+        $this->documents->shouldReceive('checks')->once()->andReturn([]);
+
+        $report = $this->service()->stay('Y001', $this->clinic());
+
+        $this->assertNull($report['patient']);
+        $this->assertSame('Λούνα', $report['stay']['patient_name']);
+        $this->assertSame([], $report['checks']);
+    }
+
+    public function test_a_stay_with_more_checks_than_the_sheet_prints_keeps_the_newest(): void
+    {
+        // Newest first, as the repository reads them: Z1 is this morning's.
+        $many = array_map(fn (int $n) => ['sheet_id' => 'Z'.$n], range(1, DocumentService::MAX_ROWS + 1));
+        $this->documents->shouldReceive('stay')->andReturn((object) ['stay_id' => 'Y001', 'patient_id' => null]);
+        $this->documents->shouldReceive('checks')->andReturn($many);
+
+        $report = $this->service()->stay('Y001', $this->clinic());
+
+        $this->assertCount(DocumentService::MAX_ROWS, $report['checks']);
+        $this->assertSame(['checks'], $report['cut']);
+        // The oldest check is the one left off, and the list is still turned the
+        // right way up: the last of it is the newest.
+        $this->assertSame('Z'.DocumentService::MAX_ROWS, $report['checks'][0]['sheet_id']);
+        $this->assertSame('Z1', $report['checks'][DocumentService::MAX_ROWS - 1]['sheet_id']);
+    }
+
+    public function test_a_stay_of_another_clinic_is_a_404(): void
+    {
+        $this->documents->shouldReceive('stay')->once()->with('Y999')->andReturn(null);
+
+        $this->expectException(RecordException::class);
+        $this->service()->stay('Y999', $this->clinic());
+    }
 }

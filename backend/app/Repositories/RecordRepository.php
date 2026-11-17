@@ -25,7 +25,7 @@ class RecordRepository
     /**
      * One page of rows plus the total number of matches.
      *
-     * @param  array<string, string>  $filters  column => exact value
+     * @param  array<string, string|list<string>>  $filters  column => exact value, or any of several
      * @param  array{pattern: string, like: string[], in: array<string, string[]>, linked?: array<string, string>, linked_parent?: array<string, array{string, string}>, digits?: array<string, string>, regexp?: array{pattern: string, columns: string[]}}|null  $search
      *                                                                                                                                                                                                                                                                      text search: LIKE $pattern on the 'like' columns, OR the column's value in the
      *                                                                                                                                                                                                                                                                      given codes, OR (linked: column => table) the linked record's name LIKE $pattern,
@@ -42,9 +42,7 @@ class RecordRepository
     {
         $pk = Registry::get($table)['pk'];
         $query = Tenant::table($table);
-        foreach ($filters as $column => $value) {
-            $query->where($column, $value);
-        }
+        self::narrow($query, $filters);
         if ($period) {
             // The whole of both days. A datetime column is compared against the
             // **moments** that bound them — `>= from 00:00:00` and `< the day
@@ -179,16 +177,34 @@ class RecordRepository
      * How many rows the table holds, or how many of them a column's exact
      * value — the dashboard counts the materials of one category this way.
      *
-     * @param  array<string, string>  $filters  column => exact value, as paginate() takes them
+     * @param  array<string, string|list<string>>  $filters  column => exact value, as paginate() takes them
      */
     public function count(string $table, array $filters = []): int
     {
         $query = Tenant::table($table);
-        foreach ($filters as $column => $value) {
-            $query->where($column, $value);
-        }
+        self::narrow($query, $filters);
 
         return $query->count();
+    }
+
+    /**
+     * The filters a list or a count is narrowed by: a column's exact value, or
+     * **any of several** of them [244] — an enum asked for every code but one,
+     * which is what a queue's lower half is (Registry 'queue'). The columns are
+     * the Registry's, as every identifier here is, and the values are bindings
+     * either way.
+     *
+     * @param  array<string, string|list<string>>  $filters
+     */
+    private static function narrow(Builder $query, array $filters): void
+    {
+        foreach ($filters as $column => $value) {
+            if (is_array($value)) {
+                $query->whereIn($column, $value);
+            } else {
+                $query->where($column, $value);
+            }
+        }
     }
 
     /* ---------------------------------------------------------- writes */

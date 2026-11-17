@@ -1267,6 +1267,8 @@ export const LANG_IT: Record<string, string> = {
   "Temp (°C)": "Temp. (°C)",
   "Pulse (bpm)": "Battito (/min)",
   "Respiration (/min)": "Respiro (/min)",
+  "SpO₂ (%)": "SpO₂ (%)",
+  "What the pulse oximeter reads. 95–100% is normal on room air.": "Ciò che legge il pulsossimetro. Il normale è 95–100% in aria ambiente.",
   "Food eaten": "Cibo",
   "Nothing": "Niente",
   "A little": "Un poco",
@@ -1397,4 +1399,10 @@ export const LANG_IT: Record<string, string> = {
   "from %s, still in": "dal %s, ancora ricoverato",
   "Print the statements": "Stampa le dichiarazioni",
   "Print the clinical history": "Stampa la storia clinica",
+  // The report of one stay: the sheet drawn as diagrams and said in numbers.
+  "Print the hospitalization report": "Stampa la relazione di ricovero",
+  "Hospitalization report": "Relazione di ricovero",
+  "HOSPITALIZATION REPORT": "RELAZIONE DI RICOVERO",
+  "This stay has more checks than one sheet prints: only the %d most recent are on it, and the oldest are left off.": "Questo ricovero ha più controlli di quanti ne stampi un foglio: sono stampati solo i %d più recenti, e i più vecchi restano fuori.",
+  "This report is what the practice has recorded about this stay, up to the day it was printed.": "Questa relazione è quanto la clinica ha registrato su questo ricovero fino al giorno della stampa.",
 };

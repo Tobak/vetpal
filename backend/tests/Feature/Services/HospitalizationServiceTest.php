@@ -186,6 +186,28 @@ class HospitalizationServiceTest extends TestCase
         $this->assertSame([], app(HospitalizationService::class)->rowWarnings($stay['data']));
     }
 
+    /* --------------------------------------------------------- the vitals */
+
+    public function test_a_check_keeps_the_oxygen_saturation_it_was_given(): void
+    {
+        $stay = $this->admit();
+
+        $line = $this->records->create('hospital_entries', ['stay_id' => $stay['id'],
+            'checked_at' => '2026-11-16 11:00', 'pulse_bpm' => '120', 'spo2_pct' => '96']);
+
+        $this->assertSame(96, (int) DB::table('hospital_entries')->where('sheet_id', $line['id'])->value('spo2_pct'));
+    }
+
+    /** A percentage has a ceiling, and it is the Registry's `max` that says so: there is no CHECK constraint anywhere in this schema. */
+    public function test_an_oxygen_saturation_over_a_hundred_is_refused(): void
+    {
+        $stay = $this->admit();
+
+        $this->expectException(RecordException::class);
+        $this->records->create('hospital_entries', ['stay_id' => $stay['id'],
+            'checked_at' => '2026-11-16 11:00', 'spo2_pct' => '101']);
+    }
+
     /* ------------------------------------------------------------ the ward */
 
     public function test_the_board_reads_the_open_stays_with_their_sheet(): void

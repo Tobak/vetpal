@@ -8,10 +8,11 @@ use App\Repositories\DocumentRepository;
 use App\Repositories\RecordRepository;
 
 /**
- * The two sheets the clinic prints and hands over, beside the prescription:
+ * The three sheets the clinic prints and hands over, beside the prescription:
  * the **statements an owner signs** — the GDPR information and consent, and
- * the consents to treatment, to anaesthesia and to euthanasia — and an
- * animal's **clinical history**.
+ * the consents to treatment, to anaesthesia and to euthanasia — an animal's
+ * **clinical history**, and the **report of one hospitalization**, which is
+ * what goes home with an owner at the door and with a referral.
  *
  * Both are documents and not forms, which is the rule those sheets follow
  * (§4 in `skills/ui.md`): a card is what the clinic types into, a sheet is
@@ -32,7 +33,10 @@ use App\Repositories\RecordRepository;
  *    practice's letterhead — the controller the statement is about;
  *  - a history: the animal with its identification and what the national
  *    registry records, its visits, its stays, the prescriptions written for it
- *    and what it takes at home.
+ *    and what it takes at home;
+ *  - a stay's report: the stay, the animal it was about, and every line of the
+ *    monitoring sheet written during it — the figures the sheet's diagrams are
+ *    drawn from.
  */
 class DocumentService
 {
@@ -119,6 +123,49 @@ class DocumentService
             'prescriptions' => $this->withMedicines($prescriptions),
             // The parts the cap has shortened, and the cap itself, so the page
             // can say what it is not printing without knowing the figure.
+            'cut' => $cut,
+            'limit' => self::MAX_ROWS,
+            'practice' => $clinic->letterhead(),
+        ];
+    }
+
+    /**
+     * One hospitalization as the report printed of it: the stay itself, the
+     * animal it was about, and the whole of its monitoring sheet — which is
+     * what the diagrams on that sheet are drawn from (shared/vitals-chart.ts).
+     *
+     * The animal is read **only** where the stay still points at one: a stay
+     * whose pet has since been deleted keeps the name it had (the Registry's
+     * 'keeps_name', [186]) and the report heads itself with that, because what
+     * the clinic did to an animal outlives the animal's own row.
+     *
+     * The checks come back **oldest first**, where everything else here is
+     * newest first: a sheet on paper is read down its own hours, and a diagram
+     * reads left to right. The cut is still taken off the newest end of the
+     * read (App\Repositories\DocumentRepository::checks), so what a long stay
+     * loses is its oldest checks and never this morning's.
+     *
+     * There is **no money on it**. The charges, the materials used and the bill
+     * are the stay's **visit's** — one episode, one bill — and are read and
+     * printed there; a report of the ward that totted up its own figures would
+     * be a second place a clinic could read what a stay cost.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws RecordException 404 for a stay that is not this clinic's
+     */
+    public function stay(string $stayId, User $clinic): array
+    {
+        $stay = $this->documents->stay($stayId) ?? throw RecordException::notFound();
+        $patient = $stay->patient_id === null ? null : $this->documents->patient((string) $stay->patient_id);
+
+        $cut = [];
+        $checks = $this->cut($this->documents->checks($stayId, self::MAX_ROWS + 1), 'checks', $cut);
+
+        return [
+            'stay' => (array) $stay,
+            'patient' => $patient === null ? null : (array) $patient,
+            'checks' => array_values(array_reverse($checks)),
             'cut' => $cut,
             'limit' => self::MAX_ROWS,
             'practice' => $clinic->letterhead(),

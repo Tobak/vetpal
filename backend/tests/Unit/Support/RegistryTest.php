@@ -113,6 +113,27 @@ class RegistryTest extends TestCase
     }
 
     /**
+     * The rail's own rows, in the rail's own order [241]: the main menu is
+     * built from this file (`app.html` draws `meta.names(false)` and skips
+     * what carries `'menu' => false`), so a table's **place** in the menu is
+     * where it stands in `TABLES` and nothing else — which is a thing to be
+     * able to read off a test rather than off a screenshot.
+     *
+     * `reminders` is the one of them the rail draws above the separator, with
+     * the calendar, because what a pet is due belongs with the diary.
+     */
+    public function test_the_main_menu_is_these_tables_in_this_order(): void
+    {
+        $menu = array_keys(array_filter(Registry::TABLES, fn (array $m) => ($m['group'] ?? null) === null
+            && empty($m['lookup']) && ($m['menu'] ?? true) !== false));
+
+        // Hospitalizations sits under the owners' waiting asks [241]: a ward is
+        // read whole on the dashboard for **now**, and from here for any other
+        // day — which is what taking it out of the menu [232] had left nowhere.
+        $this->assertSame(['owners', 'patients', 'appointment_requests', 'hospitalizations', 'reminders'], $menu);
+    }
+
+    /**
      * A table whose owner can be told about its rows names what the notify
      * side calls them, and that name points back at this very table — the two
      * maps are the only bridge between the Registry and NotifyRepository, so
@@ -213,6 +234,36 @@ class RegistryTest extends TestCase
      * so the fields have to be there, and the column it follows as well, or it
      * is drawn at the end of a list nobody meant to put it at the end of.
      */
+    /**
+     * A table whose list is drawn **in two** [244] — a work queue above, what
+     * has been answered below — says so with a column of its own and one of
+     * that column's codes. It has to be an enum, because the lower list is
+     * every **other** code of it (the browser works that out of the options
+     * `/api/meta` hands over), and it has to have another one, or the list
+     * below the queue would be asked for nothing at all.
+     */
+    public function test_a_queue_names_an_enum_of_its_own_table(): void
+    {
+        $queued = array_filter(Registry::TABLES, fn (array $m) => isset($m['queue']));
+        // A request from an owner is the one record somebody outside the clinic
+        // writes, which is what makes its list a queue as well as a record.
+        $this->assertSame(['appointment_requests'], array_keys($queued));
+        foreach ($queued as $table => $m) {
+            $column = $m['queue']['column'];
+            $this->assertArrayHasKey($column, $m['fields'], "queue of $table");
+            $this->assertSame('enum', $m['fields'][$column]['type'], "queue of $table");
+            // And drawn as a column: hidden, the three codes of the lower list
+            // would be in it with nothing to tell them apart. Asked of every
+            // field of the table at once, so the question is about the
+            // metadata and not about the one shape this table happens to have.
+            $hidden = array_keys(array_filter($m['fields'], fn (array $f) => ($f['list'] ?? null) === false));
+            $this->assertNotContains($column, $hidden, "$table is queued by a column it hides");
+            $options = $m['fields'][$column]['options'];
+            $this->assertArrayHasKey($m['queue']['value'], $options, "queue of $table");
+            $this->assertGreaterThan(1, count($options), "queue of $table has nothing to put below it");
+        }
+    }
+
     public function test_a_computed_column_is_made_of_fields_of_its_own_table(): void
     {
         $found = [];

@@ -4,6 +4,7 @@ namespace Tests\Unit\Http\Controllers\Api;
 
 use App\Http\Controllers\Api\CalendarController;
 use App\Services\CalendarService;
+use App\Services\NotifyService;
 use App\Services\RecordService;
 use Illuminate\Http\Request;
 use Mockery;
@@ -40,11 +41,36 @@ class CalendarControllerTest extends TestCase
         $calendar->shouldReceive('move')->once()->with('A001', '2026-11-02 11:00', null)->andReturn($moved);
         $records = Mockery::mock(RecordService::class);
         $records->shouldReceive('warnings')->once()->with('appointments', $moved)->andReturn(['taken']);
+        $notify = Mockery::mock(NotifyService::class);
+        $notify->shouldReceive('state')->once()->with('appointments', 'A001')->andReturn(null);
 
         $response = (new CalendarController)->move(
             Request::create('/api/calendar/appointments/A001', 'PATCH', ['start_time' => '2026-11-02 11:00']),
-            $calendar, $records, 'A001');
+            $calendar, $records, $notify, 'A001');
 
         $this->assertSame(['taken'], $response->getData(true)['warnings']);
+        $this->assertNull($response->getData(true)['notify']);
+    }
+
+    /**
+     * And what may be sent about it now that it has moved, read **after** the
+     * move so that it is of the hour it has landed at: the calendar's buttons
+     * are drawn from it without the week being read over again.
+     */
+    public function test_a_move_carries_what_may_be_sent_about_it_now(): void
+    {
+        $state = ['about' => 'appointment', 'id' => 'A001', 'can_sms' => true, 'sms_sent_at' => null];
+        $calendar = Mockery::mock(CalendarService::class);
+        $calendar->shouldReceive('move')->once()->andReturn(['appointment_id' => 'A001', 'start_time' => '2026-11-02 11:00:00', 'end_time' => null]);
+        $records = Mockery::mock(RecordService::class);
+        $records->shouldReceive('warnings')->once()->andReturn([]);
+        $notify = Mockery::mock(NotifyService::class);
+        $notify->shouldReceive('state')->once()->with('appointments', 'A001')->andReturn($state);
+
+        $response = (new CalendarController)->move(
+            Request::create('/api/calendar/appointments/A001', 'PATCH', ['start_time' => '2026-11-02 11:00']),
+            $calendar, $records, $notify, 'A001');
+
+        $this->assertSame($state, $response->getData(true)['notify']);
     }
 }

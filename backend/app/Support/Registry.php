@@ -482,6 +482,17 @@ final class Registry
             // of what has happened. Being ordered by a date is also what gives
             // the list its «από … έως …» pickers (Registry::periodColumn).
             'order' => ['preferred_date', 'asc'],
+            // **The list is in two** [244]: the asks still waiting above, what
+            // has been answered below. A request is the one record somebody
+            // outside the clinic writes, so this list is a work queue and a
+            // record of what was done with it at the same time, and the two are
+            // read differently — the queue soonest first, because it is work to
+            // do, and the rest newest first, because it is what happened. The
+            // front list is one value of one column; everything else of that
+            // column is the list under it, which is why a filter may name
+            // several codes (RecordService::listOptions). Drawn by
+            // pages/list-page.html, which is the only reader of this key.
+            'queue' => ['column' => 'status', 'value' => 'pending'],
             // The pet and its owner follow the date, a bare day naming a request
             // no better than an hour names an appointment.
             'option_names' => 'patient_id',
@@ -575,19 +586,21 @@ final class Registry
          * rather than a second parent for every line of the books and a ward dose
          * the controlled-drugs register could not see.
          *
-         * **Not** in the menu [232]. It was, and the reasoning was that a visit
-         * or a prescription is read one animal at a time while a ward is read
-         * whole — but the place a ward is read whole is the **dashboard**, which
-         * draws who is in the building the moment anything is, and from there the
-         * list is one link away. A menu item that mostly opens an empty list is a
-         * row of the menu spent on the days nothing is admitted.
+         * **In the menu** [241], after the owners' waiting asks. It was taken out
+         * of it [232] on the reasoning that the place a ward is read whole is the
+         * dashboard, and that a menu row which mostly opens an empty list is a
+         * row spent on the days nothing is admitted — but a clinic that keeps
+         * animals in reads the ward the other way round as well («what did we do
+         * with that dog last month»), and the dashboard only ever answers for
+         * **now**. The row is back where the Registry's own order has always put
+         * it, under the asks and over the clinic's lists: the rail is built from
+         * this file, so nothing else had to move.
          */
         'hospitalizations' => [
             'label' => 'Hospitalizations', 'singular' => 'Hospitalization',
-            // Reached from the dashboard's «In the ward» block, from the calendar's
-            // ward week [213], from the animal's own card and from the cage holding
-            // it — never from the main menu.
-            'menu' => false,
+            // In the main menu, and reached as well from the dashboard's «In the
+            // ward» block, from the calendar's ward week [213], from the animal's
+            // own card and from the cage holding it.
             'pk' => 'stay_id', 'prefix' => 'Y', 'display' => 'admitted_at',
             // Newest first — and, being a date, what the list's «από … έως …»
             // narrows by (Registry::periodColumn): a ward is also read by month.
@@ -669,6 +682,9 @@ final class Registry
                 'pulse_bpm' => ['type' => 'integer', 'min' => 0, 'max' => 400, 'label' => 'Pulse (bpm)', 'show' => 'lg'],
                 'respiration_bpm' => ['type' => 'integer', 'min' => 0, 'max' => 300, 'label' => 'Respiration (/min)',
                     'show' => 'xl'],
+                // The oximeter's own figure, kept with the pulse it is read with [239].
+                'spo2_pct' => ['type' => 'integer', 'min' => 0, 'max' => 100, 'label' => 'SpO₂ (%)', 'show' => 'xl',
+                    'hint' => 'What the pulse oximeter reads. 95–100% is normal on room air.'],
                 'weight_kg' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => 9999.99,
                     'label' => 'Weight (kg)', 'show' => 'xl'],
                 'food' => ['type' => 'enum', 'label' => 'Food eaten', 'show' => 'lg', 'nowrap' => true,

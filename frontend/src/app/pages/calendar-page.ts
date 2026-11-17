@@ -14,6 +14,7 @@ import { DatePicker } from '../shared/date-picker';
 import { TopScroll } from '../shared/directives';
 import { Icon } from '../shared/icons';
 import { NotifyButton } from '../shared/notify-button';
+import { NotifyState } from '../shared/notify-card';
 import { Booked, QuickAppointment } from '../shared/quick-appointment';
 
 interface Appointment {
@@ -966,9 +967,14 @@ export class CalendarPage {
       this.loaded.set({ key: before.key, week: { ...before.week, appointments: next } });
     }
     try {
-      const r = await this.api.patch<{ message: string; warnings?: string[]; data: Appointment }>(
+      const r = await this.api.patch<{ message: string; warnings?: string[]; data: Appointment; notify: NotifyState | null }>(
         `calendar/appointments/${encodeURIComponent(a.id)}`,
         end ? { start_time: start, end_time: end } : { start_time: start });
+      // What may be sent about it now that it is there, as the server says of the
+      // hour it has landed at: an appointment dragged out of the past can be
+      // written about again, and its buttons have to come alive where it lands
+      // rather than staying grey until the week is read over.
+      if (here && r.notify) this.restate(a.id, r.notify);
       // Only now that it really has moved: the owner is written to about the
       // time it is at, and the card says so again.
       const told = await this.off.tell('appointment', a.id, retell);
@@ -1021,6 +1027,29 @@ export class CalendarPage {
     if (shown) {
       this.loaded.set({ key: shown.key, week: { ...shown.week, appointments: shown.week.appointments.map(mark) } });
     }
+  }
+
+  /**
+   * What may be sent about a moved appointment, and whether the owner has been
+   * told, as the server answers of the time it has landed at (PATCH's
+   * `notify`) — the same five answers every row of the week carries, and the
+   * same ones a record's own card draws its buttons from. Nothing else of the
+   * card is touched: the hour has changed, not the owner or the pet.
+   */
+  private restate(id: string, s: NotifyState): void {
+    const shown = this.loaded();
+    if (!shown) return;
+    const apply = (x: Appointment): Appointment => (x.id !== id ? x : {
+      ...x,
+      sms_sent_at: s.sms_sent_at,
+      email_sent_at: s.email_sent_at,
+      can_sms: s.can_sms,
+      can_email: s.can_email,
+      reach_sms: s.reach_sms,
+      reach_email: s.reach_email,
+      email_unconfirmed: s.email_unconfirmed,
+    });
+    this.loaded.set({ key: shown.key, week: { ...shown.week, appointments: shown.week.appointments.map(apply) } });
   }
 
   /**

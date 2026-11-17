@@ -67,6 +67,28 @@ class RecordServiceTest extends TestCase
     }
 
     /**
+     * An enum filter may name **several** of its codes [244], which is what the
+     * lower half of a queue is asked for — every status but «pending». One
+     * code is still one value and not a list of one, so nothing else about a
+     * filter changes; a name that is not one of the field's own codes is no
+     * filter at all, among others as on its own, since a widened list is a
+     * worse answer than none.
+     */
+    public function test_an_enum_filter_may_name_several_of_its_codes(): void
+    {
+        $filters = fn (array $params) => $this->service->listOptions('appointment_requests', $params)['filters'];
+
+        $this->assertSame(['status' => ['booked', 'declined', 'withdrawn']],
+            $filters(['status' => 'booked,declined,withdrawn']));
+        $this->assertSame(['status' => 'pending'], $filters(['status' => 'pending']));
+        $this->assertSame([], $filters(['status' => 'booked,nonsense']));
+        $this->assertSame([], $filters(['status' => 'booked,']));
+        $this->assertSame([], $filters(['status' => 'nonsense']));
+        // A link is one record, as it always was: a comma is no part of an ID.
+        $this->assertSame(['patient_id' => 'P001,P002'], $filters(['patient_id' => 'P001,P002']));
+    }
+
+    /**
      * «Από … έως …»: a list read by a date can be asked for a period, which is
      * the one question the calendar and the cards cannot answer. Either bound
      * on its own is a half-open period; a list ordered by a **name** has no

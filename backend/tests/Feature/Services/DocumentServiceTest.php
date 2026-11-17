@@ -139,4 +139,92 @@ class DocumentServiceTest extends TestCase
         $this->expectException(RecordException::class);
         $this->documents->history($theirs, $this->user);
     }
+
+    public function test_a_stay_report_is_the_stay_the_animal_and_its_whole_sheet(): void
+    {
+        $patient = $this->makePatient(['date_of_birth' => '2021-03-05']);
+        $vet = $this->create('veterinarians', ['name' => 'Ελένη Παπαδοπούλου', 'status' => 'active']);
+        $cage = $this->create('cages', ['name' => 'Κλουβί 3', 'kind' => 'cage']);
+        $visit = $this->create('clinical_history', ['patient_id' => $patient->patient_id, 'visit_date' => '2026-11-10']);
+        $stay = $this->create('hospitalizations', ['patient_id' => $patient->patient_id, 'reason' => 'Γαστρεντερίτιδα',
+            'admitted_at' => '2026-11-10 18:00:00', 'status' => 'discharged', 'discharged_at' => '2026-11-12 10:00:00',
+            'veterinarian_id' => $vet->veterinarian_id, 'cage_id' => $cage->cage_id, 'record_id' => $visit->record_id,
+            'instructions' => 'Νηστεία 12 ώρες', 'discharge_notes' => 'Μαλακή τροφή για τρεις ημέρες']);
+        $second = $this->create('hospital_entries', ['stay_id' => $stay->stay_id, 'checked_at' => '2026-11-11 08:00:00',
+            'temperature_c' => '38.2', 'pulse_bpm' => 96, 'respiration_bpm' => 24, 'spo2_pct' => 97,
+            'weight_kg' => '24.30', 'food' => 'half', 'urine' => 'normal', 'faeces' => 'soft',
+            'given' => 'Ρινγκερ 100 ml', 'veterinarian_id' => $vet->veterinarian_id, 'notes' => 'Πίνει μόνη της']);
+        $first = $this->create('hospital_entries', ['stay_id' => $stay->stay_id, 'checked_at' => '2026-11-10 20:00:00',
+            'temperature_c' => '39.4', 'pulse_bpm' => 132, 'spo2_pct' => 94]);
+        // Another stay's line is on nobody else's report.
+        $other = $this->create('hospitalizations', ['patient_id' => $this->makePatient(['name' => 'Μίλο'])->patient_id,
+            'reason' => 'Παρακολούθηση', 'admitted_at' => '2026-11-11 09:00:00', 'status' => 'in']);
+        $this->create('hospital_entries', ['stay_id' => $other->stay_id, 'checked_at' => '2026-11-11 10:00:00',
+            'temperature_c' => '38.0']);
+
+        $report = $this->documents->stay($stay->stay_id, $this->user);
+
+        $this->assertSame('Γαστρεντερίτιδα', $report['stay']['reason']);
+        $this->assertSame('Κλουβί 3', $report['stay']['cage']);
+        $this->assertSame('Ελένη Παπαδοπούλου', $report['stay']['vet']);
+        $this->assertSame('2026-11-10', substr((string) $report['stay']['visit'], 0, 10));
+        $this->assertSame('Μαλακή τροφή για τρεις ημέρες', $report['stay']['discharge_notes']);
+        // The animal's own head, read exactly as the history sheet reads it.
+        $this->assertSame('Λούνα', $report['patient']['name']);
+        $this->assertSame('Μαρία Παπαδοπούλου', $report['patient']['owner']);
+        $this->assertSame('Σκύλος', $report['patient']['species']);
+        // Oldest first — a sheet on paper is read down its own hours — and this
+        // stay's lines alone.
+        $this->assertSame([$first->sheet_id, $second->sheet_id], array_column($report['checks'], 'sheet_id'));
+        $this->assertSame('39.4', $report['checks'][0]['temperature_c']);
+        $this->assertSame(97, $report['checks'][1]['spo2_pct']);
+        $this->assertSame('soft', $report['checks'][1]['faeces']);
+        $this->assertSame('Πίνει μόνη της', $report['checks'][1]['notes']);
+        $this->assertSame('Ελένη Παπαδοπούλου', $report['checks'][1]['vet']);
+        $this->assertSame([], $report['cut']);
+        $this->assertSame($this->user->email, $report['practice']['email']);
+    }
+
+    public function test_a_stay_report_prints_what_a_deleted_pet_cage_or_vet_left_behind(): void
+    {
+        $patient = $this->makePatient();
+        $vet = $this->create('veterinarians', ['name' => 'Ελένη Παπαδοπούλου', 'status' => 'active']);
+        $cage = $this->create('cages', ['name' => 'Κλουβί 3', 'kind' => 'cage']);
+        $stay = $this->create('hospitalizations', ['patient_id' => $patient->patient_id, 'reason' => 'Παρακολούθηση',
+            'admitted_at' => '2026-11-10 18:00:00', 'status' => 'in', 'veterinarian_id' => $vet->veterinarian_id,
+            'cage_id' => $cage->cage_id]);
+        $this->create('hospital_entries', ['stay_id' => $stay->stay_id, 'checked_at' => '2026-11-10 20:00:00',
+            'temperature_c' => '38.5', 'veterinarian_id' => $vet->veterinarian_id]);
+        $records = app(RecordService::class);
+        $records->delete('cages', $cage->cage_id);
+        $records->delete('veterinarians', $vet->veterinarian_id);
+        $records->delete('patients', $patient->patient_id);
+
+        $report = $this->documents->stay($stay->stay_id, $this->user);
+
+        // Nothing of the stay is gone with any of them: the report heads itself
+        // with the name the row kept of the animal, and reads the cage and the
+        // vet the same way (the Registry's 'keeps_name', [186]).
+        $this->assertNull($report['patient']);
+        // The name a stay keeps of its animal is the dropdown's own label
+        // ('label_with_parent'), so it carries the owner with it — which is
+        // exactly what a report of a deleted pet needs to still be able to say.
+        $this->assertSame('Λούνα — Μαρία Παπαδοπούλου', $report['stay']['patient_name']);
+        $this->assertSame('Κλουβί 3', $report['stay']['cage']);
+        $this->assertSame('Ελένη Παπαδοπούλου', $report['stay']['vet']);
+        // The line's own hand is kept the same way, the entry itself untouched.
+        $this->assertSame('Ελένη Παπαδοπούλου', $report['checks'][0]['vet']);
+    }
+
+    public function test_a_stay_of_another_clinic_is_not_found(): void
+    {
+        $other = $this->otherClinic();
+        $theirs = Tenant::act($other->id, fn () => $this->create('hospitalizations', [
+            'patient_id' => $this->makePatient()->patient_id, 'reason' => 'Παρακολούθηση',
+            'admitted_at' => '2026-11-10 18:00:00', 'status' => 'in',
+        ])->stay_id);
+
+        $this->expectException(RecordException::class);
+        $this->documents->stay($theirs, $this->user);
+    }
 }
