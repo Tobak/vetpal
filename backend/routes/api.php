@@ -104,6 +104,9 @@ Route::prefix('portal')->group(function () {
         Route::get('/pets', [PortalController::class, 'pets']);
         Route::get('/pets/{clinic}/{id}', [PortalController::class, 'pet'])->whereNumber('clinic');
         Route::get('/pets/{clinic}/{id}/photo', [PortalController::class, 'photo'])->whereNumber('clinic');
+        // The animal's history as a sheet, which is the clinic's own document
+        // read the portal's way: /portal/pets/{clinic}/{id}/history in the app.
+        Route::get('/pets/{clinic}/{id}/history', [PortalController::class, 'history'])->whereNumber('clinic');
         Route::get('/files/{id}', [PortalController::class, 'file'])->whereNumber('id');
 
         // The portal's only writes, and throttled on their own account: an ask

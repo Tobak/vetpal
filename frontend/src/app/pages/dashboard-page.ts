@@ -253,11 +253,15 @@ type Channel = 'sms' | 'email';
            further down a page whose shape then changed from day to day. The
            way into every list is not something to go looking for, so it is
            in the same place every morning: the day, then these, then
-           whatever there is to do about the day. -->
-      <div class="toolbar section">
-        <h2 class="h5">{{ i18n.t('Records') }}</h2>
-      </div>
-      <div class="row g-3 mb-4">
+           whatever there is to do about the day.
+
+           They are **not** headed by a word any more: «Εγγραφές» over a row of
+           cards that each name what they count said nothing the cards do not,
+           and a heading on this one block alone made the day's four figures
+           above look like part of it. The gap is the row's own now (mt-4) —
+           and backticks are not written in here: this template is a template
+           literal, so one of them ends it. -->
+      <div class="row g-3 mt-4 mb-4">
         @for (t of tables; track t) {
           <div class="col-6 col-md-4 col-lg-3 col-xl">
             <!-- Each card opens its own list; the appointments one wears a calendar,

@@ -141,9 +141,9 @@ import { watchPortalPage } from './portal-watch';
             </tbody>
           </table>
         </div>
-        <p class="muted small">{{ i18n.t('Your clinic writes to you when one of these comes up.') }}</p>
+        <p class="muted small">{{ i18n.t('The next seven days. Your clinic writes to you when one of these comes up.') }}</p>
       } @else {
-        <p class="muted">{{ i18n.t('Nothing is due at the moment.') }}</p>
+        <p class="muted">{{ i18n.t('Nothing is due in the next seven days.') }}</p>
       }
 
       @if (d.files.length) {

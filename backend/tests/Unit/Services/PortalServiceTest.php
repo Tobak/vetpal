@@ -6,6 +6,7 @@ use App\Exceptions\RecordException;
 use App\Repositories\PortalRepository;
 use App\Services\AppointmentRequestService;
 use App\Services\AttachmentService;
+use App\Services\DocumentService;
 use App\Services\PortalAccountService;
 use App\Services\PortalService;
 use App\Support\PortalOwner;
@@ -48,8 +49,10 @@ class PortalServiceTest extends TestCase
     private function who(): PortalOwner
     {
         return PortalOwner::of('maria@example.com', [
-            (object) ['user_id' => 1, 'owner_id' => 'O001', 'clinic' => 'A', 'clinic_email' => 'a@example.com'],
-            (object) ['user_id' => 7, 'owner_id' => 'O004', 'clinic' => 'B', 'clinic_email' => 'b@example.com'],
+            (object) ['user_id' => 1, 'owner_id' => 'O001', 'clinic' => 'A', 'clinic_email' => 'a@example.com',
+                'name' => 'Μαρία Παπαδοπούλου'],
+            (object) ['user_id' => 7, 'owner_id' => 'O004', 'clinic' => 'B', 'clinic_email' => 'b@example.com',
+                'name' => 'Μ. Παπαδοπούλου'],
         ]);
     }
 
@@ -66,7 +69,11 @@ class PortalServiceTest extends TestCase
         $who = $this->who();
         $this->portal->shouldReceive('pets')->once()->with($who)->andReturn([$this->pet()]);
         $this->portal->shouldReceive('appointments')->once()->with($who, null, true, PortalService::AHEAD)->andReturn([]);
-        $this->portal->shouldReceive('dueReminders')->once()->with($who, null, PortalService::AHEAD)->andReturn([]);
+        // The week: today and the six days after it, worked out by the service.
+        $this->portal->shouldReceive('dueReminders')->once()
+            ->with($who, null, CarbonImmutable::today()->format('Y-m-d'),
+                CarbonImmutable::today()->addDays(PortalService::REMINDER_DAYS - 1)->format('Y-m-d'),
+                PortalService::AHEAD)->andReturn([]);
         $this->portal->shouldReceive('sharedFiles')->once()->with($who, null, PortalService::FILES)->andReturn([]);
         // What they have asked for, across every practice: the first page's
         // other half of «what is coming».
@@ -89,14 +96,18 @@ class PortalServiceTest extends TestCase
         $atB = Mockery::on(fn (PortalOwner $o) => $o->pairs() === [['user_id' => 7, 'owner_id' => 'O004']]);
         $this->portal->shouldReceive('appointments')->once()->with($atB, 'P003', true, PortalService::ROWS)->andReturn([]);
         $this->portal->shouldReceive('appointments')->once()->with($atB, 'P003', false, PortalService::ROWS)->andReturn([]);
-        $this->portal->shouldReceive('dueReminders')->once()->with($atB, 'P003', PortalService::ROWS)->andReturn([]);
+        $this->portal->shouldReceive('dueReminders')->once()
+            ->with($atB, 'P003', CarbonImmutable::today()->format('Y-m-d'),
+                CarbonImmutable::today()->addDays(PortalService::REMINDER_DAYS - 1)->format('Y-m-d'),
+                PortalService::ROWS)->andReturn([]);
         $this->portal->shouldReceive('visits')->once()->with($atB, 'P003', PortalService::ROWS)->andReturn([]);
         // What it is taking today, asked for with the app's own day.
         $this->portal->shouldReceive('currentMedications')->once()
             ->with($atB, 'P003', CarbonImmutable::today()->format('Y-m-d'), PortalService::ROWS)->andReturn([]);
         $this->portal->shouldReceive('prescriptions')->once()->with($atB, 'P003', PortalService::ROWS)->andReturn([]);
-        // No prescriptions, so no medicines to ask for either.
-        $this->portal->shouldReceive('prescriptionItems')->once()->with([], PortalService::ROWS * PortalService::MEDICINES)->andReturn([]);
+        // No prescriptions, so no medicines to ask for either — and the
+        // backstop follows the documents actually read, which is none of them.
+        $this->portal->shouldReceive('prescriptionItems')->once()->with([], PortalService::MEDICINES)->andReturn([]);
         $this->portal->shouldReceive('sharedFiles')->once()->with($atB, 'P003', PortalService::FILES)->andReturn([]);
         // The requests are narrowed to the one clinic and the one pet as well.
         $this->requests->shouldReceive('theirs')->once()->with($atB, 'P003')->andReturn([]);
@@ -105,6 +116,93 @@ class PortalServiceTest extends TestCase
 
         $this->assertSame('P003', $page['pet']['id']);
         $this->assertSame(['id' => 7, 'name' => 'B', 'email' => 'b@example.com'], $page['clinic']);
+    }
+
+    /**
+     * The history sheet: the pet is proved first, every part is then asked of
+     * that clinic alone, and what comes back is the document — the letterhead,
+     * the owner as that practice names them, and the four parts.
+     */
+    public function test_the_history_sheet_is_the_pets_own_clinic_and_nothing_else(): void
+    {
+        $who = $this->who();
+        $atB = Mockery::on(fn (PortalOwner $o) => $o->pairs() === [['user_id' => 7, 'owner_id' => 'O004']]);
+        $cap = DocumentService::MAX_ROWS + 1;
+        $this->portal->shouldReceive('pet')->once()->with($who, 7, 'P003')->andReturn($this->pet(7, 'P003'));
+        $this->portal->shouldReceive('letterhead')->once()->with($who, 7)
+            ->andReturn((object) ['name' => 'Κτηνιατρείο Β', 'address' => 'Λ. Αλεξάνδρας 12', 'town' => 'Αθήνα',
+                'postal_code' => '11473', 'phone' => '2106543210', 'vat_number' => '123456789', 'email' => 'b@example.com']);
+        $this->portal->shouldReceive('visits')->once()->with($atB, 'P003', $cap)->andReturn([
+            (object) ['user_id' => 7, 'record_id' => 'H001', 'patient_id' => 'P003', 'patient' => 'Λούνα',
+                'visit_date' => '2026-11-02', 'weight_kg' => '12.4', 'complaint' => 'Βήχας',
+                'diagnosis' => 'Κρυολόγημα', 'treatment' => 'Ξεκούραση'],
+        ]);
+        $this->portal->shouldReceive('stays')->once()->with($atB, 'P003', $cap)->andReturn([
+            (object) ['user_id' => 7, 'stay_id' => 'Y001', 'patient_id' => 'P003', 'patient' => 'Λούνα',
+                'admitted_at' => '2026-11-02 10:00:00', 'discharged_at' => '2026-11-04 12:00:00',
+                'status' => 'discharged', 'reason' => 'Παρακολούθηση', 'discharge_notes' => 'Ξεκούραση μία εβδομάδα',
+                'vet' => 'Δρ. Παπαδόπουλος'],
+        ]);
+        $this->portal->shouldReceive('medications')->once()->with($atB, 'P003', $cap)->andReturn([
+            (object) ['user_id' => 7, 'medication_id' => 'M001', 'patient_id' => 'P003', 'drug' => 'Αμοξικιλλίνη',
+                'dose' => '1 δισκίο', 'frequency' => 'ανά 12 ώρες', 'route' => 'oral',
+                'start_date' => '2026-11-02', 'end_date' => '2026-11-09'],
+        ]);
+        $this->portal->shouldReceive('prescriptions')->once()->with($atB, 'P003', $cap)->andReturn([]);
+        $this->portal->shouldReceive('prescriptionItems')->once()->andReturn([]);
+
+        $sheet = $this->service->history($who, 7, 'P003');
+
+        $this->assertSame('Λούνα', $sheet['pet']['name']);
+        $this->assertSame(['id' => 7, 'name' => 'B', 'email' => 'b@example.com'], $sheet['clinic']);
+        // The owner as **that** clinic writes them, and the address they signed in with.
+        $this->assertSame(['name' => 'Μ. Παπαδοπούλου', 'email' => 'maria@example.com'], $sheet['owner']);
+        $this->assertSame('Κτηνιατρείο Β', $sheet['practice']['name']);
+        $this->assertSame('123456789', $sheet['practice']['vat_number']);
+        $this->assertSame('Κρυολόγημα', $sheet['visits'][0]['diagnosis']);
+        $this->assertSame('Ξεκούραση μία εβδομάδα', $sheet['stays'][0]['discharge_notes']);
+        $this->assertSame('Αμοξικιλλίνη', $sheet['medications'][0]['drug']);
+        $this->assertSame([], $sheet['prescriptions']);
+        // Nothing was past the cap, so the sheet claims no part was cut.
+        $this->assertSame([], $sheet['cut']);
+        $this->assertSame(DocumentService::MAX_ROWS, $sheet['limit']);
+    }
+
+    /** A part longer than the sheet prints is cut to the cap and says so. */
+    public function test_a_part_longer_than_the_sheet_prints_is_named_as_cut(): void
+    {
+        $who = $this->who();
+        $cap = DocumentService::MAX_ROWS;
+        $visits = [];
+        for ($i = 0; $i <= $cap; $i++) {   // one past the cap
+            $visits[] = (object) ['user_id' => 1, 'record_id' => 'H'.$i, 'patient_id' => 'P001', 'patient' => 'Λούνα',
+                'visit_date' => '2026-11-02', 'weight_kg' => null, 'complaint' => null,
+                'diagnosis' => null, 'treatment' => null];
+        }
+        $this->portal->shouldReceive('pet')->once()->andReturn($this->pet());
+        $this->portal->shouldReceive('letterhead')->once()->andReturn(null);
+        $this->portal->shouldReceive('visits')->once()->andReturn($visits);
+        $this->portal->shouldReceive('stays')->once()->andReturn([]);
+        $this->portal->shouldReceive('medications')->once()->andReturn([]);
+        $this->portal->shouldReceive('prescriptions')->once()->andReturn([]);
+        $this->portal->shouldReceive('prescriptionItems')->once()->andReturn([]);
+
+        $sheet = $this->service->history($who, 1, 'P001');
+
+        $this->assertCount($cap, $sheet['visits']);
+        $this->assertSame(['visits'], $sheet['cut']);
+        // A practice that has filled nothing in prints its name alone, empty.
+        $this->assertSame('', $sheet['practice']['name']);
+        $this->assertNull($sheet['practice']['phone']);
+    }
+
+    /** An animal that is not theirs has no history here either. */
+    public function test_a_history_of_a_pet_that_is_not_theirs_is_a_404(): void
+    {
+        $this->portal->shouldReceive('pet')->once()->andReturn(null);
+
+        $this->expectException(RecordException::class);
+        $this->service->history($this->who(), 1, 'P999');
     }
 
     public function test_a_pet_that_is_not_theirs_is_a_404(): void

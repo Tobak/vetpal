@@ -135,16 +135,20 @@ class PortalRepository
      * The reminders their pets are due — the dated occurrences, which is what
      * a reminder means to an owner, with the reminder's own title.
      *
-     * From today on: today still counts, as it does everywhere a reminder is
-     * judged (App\Support\Notifiable).
+     * Between two days, both of them counted and both handed in: today still
+     * counts, as it does everywhere a reminder is judged
+     * (App\Support\Notifiable), and how far ahead the portal looks is the
+     * portal's own rule (App\Services\PortalService::REMINDER_DAYS) rather
+     * than a question of SQL.
      *
      * @return array<int, object>
      */
-    public function dueReminders(PortalOwner $who, ?string $patientId, int $limit): array
+    public function dueReminders(PortalOwner $who, ?string $patientId, string $from, string $through, int $limit): array
     {
         return $this->ofTheirPets(DB::table('notifications as n'), 'n', $who, $patientId)
             ->join('reminders as r', fn ($j) => Tenant::on($j, 'r.reminder_id', 'n.reminder_id'))
-            ->where('n.due_date', '>=', now()->format('Y-m-d'))
+            ->where('n.due_date', '>=', $from)
+            ->where('n.due_date', '<=', $through)
             ->orderBy('n.due_date')->orderBy('p.name')->orderBy('n.id')
             ->limit($limit)
             ->select('n.user_id', 'n.id', 'n.due_date', 'n.patient_id', 'p.name as patient', 'r.title')
@@ -167,6 +171,83 @@ class PortalRepository
             ->select('h.user_id', 'h.record_id', 'h.patient_id', 'p.name as patient', 'h.visit_date',
                 'h.weight_kg', 'h.complaint', 'h.diagnosis', 'h.treatment')
             ->get()->all();
+    }
+
+    /**
+     * The times a pet of theirs was kept in, newest first — the stays, for the
+     * animal's **history sheet** (App\Services\PortalService::history). The
+     * portal's own pages do not list them: a stay is something the owner was
+     * there for, and the sheet is where it belongs, beside the visits.
+     *
+     * Three of the row's columns are not here and are not to be added. The
+     * **cage** is the room all over again (see appointments() above): an owner
+     * is told what was done and never where in the building. `instructions`
+     * are the standing orders for the ward — what to give, how often, fasting
+     * — which is the clinic writing to its own staff. `notes` is the clinic
+     * writing to itself, as everywhere else in here.
+     *
+     * `discharge_notes` **is** here, and is the one textarea of this table the
+     * portal shows: the Registry calls it the discharge summary and says what
+     * it is for — «what the owner is told at the door: how it went, what to
+     * watch for, what to give». It was written to be read by the reader of
+     * this sheet.
+     *
+     * @return array<int, object>
+     */
+    public function stays(PortalOwner $who, ?string $patientId, int $limit): array
+    {
+        return $this->ofTheirPets(DB::table('hospitalizations as y'), 'y', $who, $patientId)
+            ->leftJoin('veterinarians as v', fn ($j) => Tenant::on($j, 'v.veterinarian_id', 'y.veterinarian_id'))
+            ->orderByDesc('y.admitted_at')->orderByDesc('y.stay_id')
+            ->limit($limit)
+            ->select('y.user_id', 'y.stay_id', 'y.patient_id', 'p.name as patient',
+                'y.admitted_at', 'y.discharged_at', 'y.status', 'y.reason', 'y.discharge_notes',
+                // Who looked after it, or the name the stay kept of a vet since
+                // deleted — the same rule the prescriptions follow below.
+                DB::raw('COALESCE(v.name, y.veterinarian_name) as vet'))
+            ->get()->all();
+    }
+
+    /**
+     * Every medication of their pets, current or finished, newest first: the
+     * treatment record, which is what a history sheet is for
+     * (App\Services\PortalService::history).
+     *
+     * The columns are currentMedications()'s exactly — the same row read with
+     * a different question, so the same answer about what an owner may see of
+     * it, `notes` and `record_id` left out for the reasons given there. The
+     * portal's **pages** go on asking the narrow question: what the animal is
+     * taking this evening is a thing to do, and a page of courses that ended
+     * three years ago would bury it.
+     *
+     * @return array<int, object>
+     */
+    public function medications(PortalOwner $who, ?string $patientId, int $limit): array
+    {
+        return $this->ofTheirPets(DB::table('medications as m'), 'm', $who, $patientId)
+            ->orderByDesc('m.start_date')->orderByDesc('m.medication_id')
+            ->limit($limit)
+            ->select('m.user_id', 'm.medication_id', 'm.patient_id', 'p.name as patient',
+                'm.drug', 'm.dose', 'm.frequency', 'm.route', 'm.start_date', 'm.end_date')
+            ->get()->all();
+    }
+
+    /**
+     * The letterhead of one practice that lists this reader: what a sheet of
+     * theirs is headed with (App\Models\User::letterhead holds the clinic's
+     * own copy of these columns, and this reads the same five).
+     *
+     * Read **through the owner row**, like everything else in here, rather
+     * than by the clinic's id: a practice that does not list this address has
+     * no row to join to and so answers null, which is the same answer it gives
+     * to every other question the portal could ask about it.
+     */
+    public function letterhead(PortalOwner $who, int $clinicId): ?object
+    {
+        return $this->theirs(DB::table('owners as o'), 'o', $who->at($clinicId))
+            ->join('users as u', 'u.id', '=', 'o.user_id')
+            ->select('u.name', 'u.address', 'u.town', 'u.postal_code', 'u.phone', 'u.vat_number', 'u.email')
+            ->first();
     }
 
     /**

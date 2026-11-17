@@ -110,7 +110,10 @@ class PortalRepositoryTest extends TestCase
             'visits' => fn () => $this->portal->visits($this->nobody(), null, 50),
             'files' => fn () => $this->portal->sharedFiles($this->nobody(), null, 50),
             'file' => fn () => $this->portal->findSharedFile($this->nobody(), 3),
-            'prescriptions' => fn () => $this->portal->prescriptions($this->nobody(), null, 50)] as $what => $read) {
+            'prescriptions' => fn () => $this->portal->prescriptions($this->nobody(), null, 50),
+            'stays' => fn () => $this->portal->stays($this->nobody(), null, 50),
+            'medications' => fn () => $this->portal->medications($this->nobody(), null, 50),
+            'letterhead' => fn () => $this->portal->letterhead($this->nobody(), 1)] as $what => $read) {
             $queries = $this->captureQueries($read);
             $this->assertStringContainsString('`user_id` = ?', $this->sqlOf($queries), $what);
             $this->assertContains(-1, $this->bindingsOf($queries), "$what: an id no row can have");
@@ -163,6 +166,63 @@ class PortalRepositoryTest extends TestCase
         $this->assertStringContainsString('COALESCE(v.name, r.veterinarian_name) as vet', $sql);
     }
 
+    /**
+     * The stays on the history sheet: what was done and never where in the
+     * building, which is the room all over again — and neither the ward's
+     * standing orders nor the clinic's own notes. The discharge summary is
+     * read, being the one of the three the clinic writes for the owner.
+     */
+    public function test_a_stays_cage_instructions_and_notes_are_not_read(): void
+    {
+        $sql = $this->sqlOf($this->captureQueries(fn () => $this->portal->stays($this->who(), 'P001', 50)));
+
+        $this->assertStringContainsString('from `hospitalizations` as `y`', $sql);
+        $this->assertStringContainsString('`y`.`discharge_notes`', $sql);
+        $this->assertStringContainsString('COALESCE(v.name, y.veterinarian_name) as vet', $sql);
+        $this->assertStringNotContainsString('cage', $sql);
+        $this->assertStringNotContainsString('`y`.`instructions`', $sql);
+        $this->assertStringNotContainsString('`y`.`notes`', $sql);
+    }
+
+    /**
+     * Every medication, for the sheet, asks the same row the narrow question
+     * leaves alone — so it reads the same columns and no more: no notes, and
+     * not the visit it came off.
+     */
+    public function test_the_whole_medication_history_reads_what_todays_does(): void
+    {
+        $all = $this->sqlOf($this->captureQueries(fn () => $this->portal->medications($this->who(), 'P001', 50)));
+        $today = $this->sqlOf($this->captureQueries(
+            fn () => $this->portal->currentMedications($this->who(), 'P001', '2026-03-01', 50)));
+
+        $this->assertStringContainsString('`m`.`drug`', $all);
+        $this->assertStringNotContainsString('`m`.`notes`', $all);
+        $this->assertStringNotContainsString('`m`.`record_id`', $all);
+        // The one difference is the question itself: the dates are not asked.
+        $this->assertStringContainsString('`m`.`start_date` <= ?', $today);
+        $this->assertStringNotContainsString('`m`.`start_date` <= ?', $all);
+    }
+
+    /**
+     * A practice's letterhead is reached through its own owner row, so a
+     * clinic that does not list this reader has nothing to join to.
+     */
+    public function test_a_letterhead_is_read_through_the_owner_row(): void
+    {
+        $queries = $this->captureQueries(fn () => $this->portal->letterhead($this->who(), 7));
+
+        $sql = $this->sqlOf($queries);
+        $this->assertStringContainsString('from `owners` as `o`', $sql);
+        $this->assertStringContainsString('inner join `users` as `u` on `u`.`id` = `o`.`user_id`', $sql);
+        $this->assertStringContainsString('`u`.`vat_number`', $sql);
+        $bindings = $this->bindingsOf($queries);
+        $this->assertContains(7, $bindings);
+        $this->assertContains('O004', $bindings);
+        $this->assertNotContains('O001', $bindings, 'the other clinic heads no sheet of this one');
+        // Nothing of the clinic's account: a letterhead is five columns and a name.
+        $this->assertStringNotContainsString('password', $sql);
+    }
+
     /** A visit's notes are where a clinic writes to itself: never selected. */
     public function test_a_visits_notes_are_not_read(): void
     {
@@ -193,7 +253,9 @@ class PortalRepositoryTest extends TestCase
             'pet' => fn () => $this->portal->pet($who, 1, 'P001'),
             'appointments ahead' => fn () => $this->portal->appointments($who, null, true, 20),
             'appointments past' => fn () => $this->portal->appointments($who, 'P001', false, 20),
-            'reminders' => fn () => $this->portal->dueReminders($who, null, 20),
+            'reminders' => fn () => $this->portal->dueReminders($who, null, '2026-03-01', '2026-03-07', 20),
+            'stays' => fn () => $this->portal->stays($who, null, 20),
+            'medications' => fn () => $this->portal->medications($who, null, 20),
             'visits' => fn () => $this->portal->visits($who, null, 50),
             'shared files' => fn () => $this->portal->sharedFiles($who, null, 50),
             'one shared file' => fn () => $this->portal->findSharedFile($who, 3),

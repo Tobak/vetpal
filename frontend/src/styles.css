@@ -587,7 +587,19 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 .main-nav {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   padding-top: 16px; border-top: 1px solid var(--side-line);
+  /* Firefox (and Chrome where the pseudo-elements below are not drawn). */
+  scrollbar-width: thin; scrollbar-color: var(--side-mark) transparent;
 }
+/* And the bar itself is a thin light green line: the platform's own is a wide
+   grey trough with arrows, drawn in the system's colours and not the rail's,
+   which over a dark green rail reads as a seam down the middle of the app.
+   1px, no track and no buttons, in the mint the active item is marked with
+   (`--side-mark`, the accent itself in dark mode), so the only thing it says
+   is how far down this list we are. */
+.main-nav::-webkit-scrollbar { width: 1px; }
+.main-nav::-webkit-scrollbar-track { background: transparent; }
+.main-nav::-webkit-scrollbar-thumb { background: var(--side-mark); border-radius: 999px; }
+.main-nav::-webkit-scrollbar-button { display: none; }
 .nav-label {
   margin: 0 12px 10px; color: var(--side-label);
   font-size: .625rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase;
@@ -1298,10 +1310,10 @@ th.sorted > a { color: var(--fg); }
 .cal-tabs { display: flex; gap: .25rem; margin-bottom: .75rem; border-bottom: 1px solid var(--line); }
 .cal-tab { --tab: var(--accent); padding: .45rem .9rem; border: 1px solid transparent; border-bottom: 0;
   border-radius: var(--r-md) var(--r-md) 0 0; margin-bottom: -1px;
-  color: var(--muted); text-decoration: none; font-weight: 600; box-shadow: inset 0 3px 0 color-mix(in srgb, var(--tab) 35%, transparent); }
+  color: var(--muted); background: var(--card); text-decoration: none; font-weight: 600; box-shadow: inset 0 3px 0 color-mix(in srgb, var(--tab) 35%, transparent); }
 .cal-tab.tab-ward { --tab: var(--warn); }
-.cal-tab:hover, .cal-tab:focus-visible { color: var(--tab); background: color-mix(in srgb, var(--tab) 8%, transparent); }
-.cal-tab.active { color: var(--tab); background: var(--card); border-color: var(--line); box-shadow: inset 0 3px 0 var(--tab); }
+.cal-tab:hover, .cal-tab:focus-visible { color: var(--tab); background: color-mix(in srgb, var(--tab) 8%, var(--card)); }
+.cal-tab.active { color: var(--tab); background: var(--bg); border-color: var(--line); box-shadow: inset 0 3px 0 var(--tab); }
 
 /* A stay is a span and not an hour, so the ward's week is one row per animal
    and a bar across the days it was in — not the diary's hours down a column.
@@ -1371,7 +1383,10 @@ th.sorted > a { color: var(--fg); }
 .debtors tfoot th { border-top: 2px solid var(--line); background: var(--sunken); }
 .print-only { display: none; }
 @media print {
-  .sidebar, .sidebar-veil, .topbar, .no-print, .update-bar, .alert, .flash { display: none !important; }
+  /* `.portal-top` is the owners' portal's own bar, and is held back exactly as
+     the clinic's is: it was printing on the back of every prescription an owner
+     printed, and now on their animal's history sheet as well. */
+  .sidebar, .sidebar-veil, .topbar, .portal-top, .no-print, .update-bar, .alert, .flash { display: none !important; }
   .print-only { display: block; }
   .data-table { border: 0; }
   .data-table .d-none { display: table-cell !important; }
@@ -1636,6 +1651,9 @@ th.sorted > a { color: var(--fg); }
   .cal-hour { padding: 0 .2rem; font-size: .65rem; }
   .cal-event { padding: .1rem .2rem; font-size: .65rem; }
   .cal-event time { display: none; }
+  /* A week asked for at this width draws cards across the whole column
+     (`placed()`), so the ghost that stands for one does too. */
+  .cal:not(.one-day) .cal-ghost { width: auto; right: 3px; }
   .cal-slot span { display: none !important; }
 }
 .cal-corner, .cal-dayname { position: sticky; top: 0; z-index: 2; background: var(--sunken); border-bottom: 1px solid var(--line); }
@@ -1750,7 +1768,11 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .cal-slot:hover, .cal-slot:focus-visible { background: var(--accent-soft); outline: none; }
 .cal-slot:hover span, .cal-slot:focus-visible span { display: inline; }
 .cal-slot:hover span::before, .cal-slot:focus-visible span::before { content: "+ "; }
-.cal-event { display: block; margin: 2px 0; padding: .2rem .35rem; border-radius: var(--r-sm); border-left: 3px solid var(--accent); background: var(--tint-info); color: var(--fg); text-decoration: none; font-size: .75rem; line-height: 1.25; overflow: hidden; }
+/* A card is as tall as the appointment is long and half a column wide (the
+   lanes, `placed()`), and only its **top** corners are rounded: a block
+   hanging from its hour, square where it ends on the next line of the grid,
+   rather than a lozenge floating between two hours. */
+.cal-event { display: block; margin: 2px 0; padding: .2rem .35rem; border-radius: var(--r-sm) var(--r-sm) 0 0; border-left: 3px solid var(--accent); background: var(--tint-info); color: var(--fg); text-decoration: none; font-size: .75rem; line-height: 1.25; overflow: hidden; }
 .cal-event.placed { position: absolute; margin: 1px 0 0 1px; z-index: 1; }
 .cal-event:hover, .cal-event:focus-visible { z-index: 3; box-shadow: var(--shadow-1); }
 /* If a long name or reason still doesn't fit, hovering/focusing a block grows
@@ -1775,7 +1797,9 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .cal.moving { touch-action: none; cursor: grabbing; }
 .cal-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
 .cal-resize:hover, .cal-event:hover .cal-resize { border-bottom: 3px solid currentColor; opacity: .35; }
-.cal-ghost { position: absolute; left: 1px; right: 3px; z-index: 5; display: flex; align-items: flex-start; padding: .15rem .35rem; border: 2px dashed var(--accent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); font-size: .75rem; font-weight: 600; pointer-events: none; }
+/* Where the card will land: the shape of the card itself, so what is drawn
+   while a finger is down is the same object it will let go of. */
+.cal-ghost { position: absolute; left: 1px; width: calc(50% - 4px); z-index: 5; display: flex; align-items: flex-start; padding: .15rem .35rem; border: 2px dashed var(--accent); border-radius: var(--r-sm) var(--r-sm) 0 0; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); font-size: .75rem; font-weight: 600; pointer-events: none; }
 .cal-ghost.bad { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
 .cal-delete { position: absolute; z-index: 4; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-top: 2px; padding: 0; border: 0; border-radius: var(--r-xs); background: var(--glass-dim); color: var(--muted); cursor: pointer; }
 .cal-delete svg { width: 12px; height: 12px; }
@@ -2293,6 +2317,24 @@ a.portal-who.active { background: var(--accent-soft); color: var(--accent); }
 .statement-pick { width: auto; max-width: 22rem; }
 
 .rx-medicines { padding: .9rem 0; }
+
+/* Paper is paper, on a dark screen as on the printer: a sheet is not a page of
+   the app but the document the clinic prints, signs and hands over, so what is
+   read on the screen before it goes to the printer has to be what comes out of
+   it — the prescription, the consents and the clinical history keep the light
+   theme's ink under [data-theme="dark"] too. The values are the print block's
+   own, written once there and once here because the two are the same paper.
+   Only these three do it: the register and the two accounting reports are the
+   **page** printed, and a page follows the theme it is read in. The tokens are
+   redefined on `.sheet` itself, so every `.sheet-*` rule inside it — the rules,
+   not the colours — goes on being the single description of how a sheet looks.
+   `color-scheme: light` keeps what the browser draws itself (a scrollbar in an
+   overflowing table, a date in a filled field) in the same world as the paper. */
+:root[data-theme="dark"] .sheet {
+  color-scheme: light;
+  --card: #fff; --fg: #000; --muted: #333; --line: #999; --grid: #999; --heading: #000;
+  --list-link: var(--accent); --list-link-hover: var(--accent);
+}
 
 @media print {
   /* Ink on paper: no card, no border, no shadow, and the printer's own margin

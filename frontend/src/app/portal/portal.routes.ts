@@ -34,6 +34,14 @@ export const PORTAL_ROUTES: Routes = [
     children: [
       { path: '', component: PortalHome, data: { bare: true }, title: 'VetPal' },
       { path: 'pets/:clinic/:id', component: PortalPetPage, data: { bare: true }, title: 'VetPal' },
+      // The animal's history as the practice's own sheet, to print or to hand
+      // to another vet: a page of its own, for the reason the clinic's is one
+      // (§4 in `skills/ui.md`), and lazy — the sheet is read once in a while
+      // and has no business in the bundle every reader downloads.
+      {
+        path: 'pets/:clinic/:id/history', data: { bare: true }, title: 'VetPal',
+        loadComponent: () => import('./portal-history-page').then(m => m.PortalHistoryPage),
+      },
       { path: 'settings', component: PortalSettingsPage, data: { bare: true }, title: 'VetPal' },
       // The clinic's own DICOM viewer, reading a study the vet shared: the same
       // page, told by `portal` that the images come from the portal's API and

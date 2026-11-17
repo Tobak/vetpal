@@ -5,27 +5,12 @@ import { Api, apiErrors } from '../core/api';
 import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Section } from '../shared/section';
-import { PortalMedication, PortalMedicine, PortalPetPayload, dayAndTime, daysFromToday, longDate, petPhotoUrl } from './portal-data';
+import { PortalMedication, PortalMedicine, PortalPetPayload, ROUTE, SEX, dayAndTime, daysFromToday, longDate, petPhotoUrl } from './portal-data';
 import { PortalFiles } from './portal-files';
 import { PortalRequestDialog } from './portal-request';
 import { PortalRequests } from './portal-requests';
 import { PortalWhen } from './portal-when';
 import { watchPortalPage } from './portal-watch';
-
-/** How the clinic's codes read to an owner, who has never seen them. */
-const SEX: Record<string, string> = { Male: 'Male', Female: 'Female', Unknown: 'Unknown' };
-
-/**
- * And how a medicine is given. Written out here rather than read from the
- * table definitions, as the sexes above are: the portal is outside the
- * clinic's app and has none of its metadata — its reader is in no clinic —
- * so the codes a prescription carries are turned into words it already
- * knows (the medications' own options, in all three dictionaries).
- */
-const ROUTE: Record<string, string> = {
-  oral: 'By mouth', injection: 'Injection', topical: 'On the skin',
-  eye: 'In the eye', ear: 'In the ear', other: 'Other',
-};
 
 /**
  * /portal/pets/:clinic/:id — one animal, at one practice: who it is, what is
@@ -148,8 +133,9 @@ const ROUTE: Record<string, string> = {
               </tbody>
             </table>
           </div>
+          <p class="muted small mb-0">{{ i18n.t('The next seven days. Your clinic writes to you when one of these comes up.') }}</p>
         } @else {
-          <p class="muted mb-0">{{ i18n.t('Nothing is due at the moment.') }}</p>
+          <p class="muted mb-0">{{ i18n.t('Nothing is due in the next seven days.') }}</p>
         }
       </app-section>
 
@@ -216,6 +202,15 @@ const ROUTE: Record<string, string> = {
         } @else {
           <p class="muted mb-0">{{ i18n.t('No visit has been recorded yet.') }}</p>
         }
+        <!-- The whole of it as the practice's own sheet, to print or to hand to
+             another vet: this table is the week's reading, the sheet is the
+             animal's record — the visits, the stays, every medication and the
+             prescriptions, on the practice's letterhead. In this section
+             because the visits are what a history is mostly made of. -->
+        <a class="btn btn-sm btn-outline-secondary mt-3"
+           [routerLink]="['/portal/pets', d.pet.clinic_id, d.pet.id, 'history']">
+          {{ i18n.t('Print the clinical history') }}
+        </a>
       </app-section>
 
       <!-- The prescriptions their vet wrote: the one thing here an owner is

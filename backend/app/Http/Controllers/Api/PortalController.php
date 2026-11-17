@@ -47,6 +47,16 @@ class PortalController extends Controller
         return response()->json($portal->petPage($portal->who($auth->current()), $clinic, $id));
     }
 
+    /**
+     * One pet's clinical history as a sheet the owner prints — the same
+     * document the clinic hands over (App\Services\DocumentService::history),
+     * read the portal's way and without a word the clinic wrote to itself.
+     */
+    public function history(PortalAuthService $auth, PortalService $portal, int $clinic, string $id): JsonResponse
+    {
+        return response()->json($portal->history($portal->who($auth->current()), $clinic, $id));
+    }
+
     /** The animal's own picture — not a shared file: the tick has no say in it. */
     public function photo(PortalAuthService $auth, PortalService $portal, int $clinic, string $id): StreamedResponse
     {

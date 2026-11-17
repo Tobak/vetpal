@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Repositories;
 
+use App\Models\User;
 use App\Repositories\PortalRepository;
 use App\Support\PortalOwner;
 use App\Support\Tenant;
@@ -160,11 +161,66 @@ class PortalRepositoryTest extends TestCase
         Tenant::table('notifications')->insert(Tenant::row('notifications', ['reminder_id' => $reminder->reminder_id,
             'patient_id' => $this->mine->patient_id, 'due_date' => now()->subDay()->format('Y-m-d')]));
 
-        $due = $this->portal->dueReminders($this->who(), null, 50);
+        $due = $this->portal->dueReminders($this->who(), null, now()->format('Y-m-d'), now()->addDays(6)->format('Y-m-d'), 50);
 
         $this->assertCount(1, $due);
         $this->assertSame(now()->format('Y-m-d'), $due[0]->due_date);
         $this->assertSame('Σήμερα', $due[0]->title);
+    }
+
+    public function test_a_reminder_past_the_week_asked_for_is_not_read(): void
+    {
+        $this->travelTo(now()->startOfDay()->addHours(8));
+        $reminder = $this->create('reminders', ['patient_id' => $this->mine->patient_id, 'title' => 'Του χρόνου',
+            'start_date' => now()->format('Y-m-d'), 'every_days' => 0, 'every_months' => 0, 'every_years' => 0]);
+        foreach ([6, 7, 40] as $days) {
+            Tenant::table('notifications')->insert(Tenant::row('notifications', ['reminder_id' => $reminder->reminder_id,
+                'patient_id' => $this->mine->patient_id, 'due_date' => now()->addDays($days)->format('Y-m-d')]));
+        }
+
+        // Today and the six days after it, both ends counted: the seventh day
+        // ahead is already outside the week and the fortieth is nowhere near it.
+        $due = $this->portal->dueReminders($this->who(), null, now()->format('Y-m-d'), now()->addDays(6)->format('Y-m-d'), 50);
+
+        $this->assertSame([now()->addDays(6)->format('Y-m-d')], array_map(fn (object $r) => $r->due_date, $due));
+    }
+
+    /**
+     * The history sheet's own two reads: the stays and every medication, both
+     * of them a pet's records and so narrowed through the patient. A
+     * neighbour's animal is in neither, which is the whole of the question.
+     */
+    public function test_the_stays_and_the_medication_history_are_their_pets_alone(): void
+    {
+        $this->create('hospitalizations', ['patient_id' => $this->mine->patient_id, 'reason' => 'Παρακολούθηση',
+            'admitted_at' => '2026-11-02 10:00:00', 'status' => 'discharged', 'discharged_at' => '2026-11-04 12:00:00',
+            'discharge_notes' => 'Ξεκούραση μία εβδομάδα']);
+        $this->create('hospitalizations', ['patient_id' => $this->neighbours->patient_id, 'reason' => 'Του γείτονα',
+            'admitted_at' => '2026-11-02 10:00:00', 'status' => 'in']);
+        $this->create('medications', ['patient_id' => $this->mine->patient_id, 'drug' => 'Αμοξικιλλίνη',
+            'start_date' => '2020-01-01', 'end_date' => '2020-01-10']);
+        $this->create('medications', ['patient_id' => $this->neighbours->patient_id, 'drug' => 'Του γείτονα',
+            'start_date' => '2026-11-02']);
+
+        $stays = $this->portal->stays($this->who(), null, 50);
+        $medications = $this->portal->medications($this->who(), null, 50);
+
+        $this->assertSame(['Παρακολούθηση'], array_map(fn (object $r) => $r->reason, $stays));
+        $this->assertSame('Ξεκούραση μία εβδομάδα', $stays[0]->discharge_notes);
+        // A course that ended years ago is in the history and not in «today».
+        $this->assertSame(['Αμοξικιλλίνη'], array_map(fn (object $r) => $r->drug, $medications));
+        $this->assertSame([], $this->portal->currentMedications($this->who(), null, '2026-11-02', 50));
+    }
+
+    /** The letterhead comes through the owner row, so only a clinic of theirs has one. */
+    public function test_a_letterhead_is_only_a_clinic_that_lists_them(): void
+    {
+        $head = $this->portal->letterhead($this->who(), $this->otherId);
+
+        $this->assertNotNull($head);
+        $this->assertSame(User::find($this->otherId)?->name, $head->name);
+        // A clinic that does not list this address heads no sheet of theirs.
+        $this->assertNull($this->portal->letterhead(PortalOwner::of('nobody@example.com', []), $this->otherId));
     }
 
     public function test_a_reader_no_clinic_lists_reads_nothing_at_all(): void
@@ -174,7 +230,7 @@ class PortalRepositoryTest extends TestCase
         $this->assertSame([], $this->portal->pets($nobody));
         $this->assertSame([], $this->portal->appointments($nobody, null, true, 50));
         $this->assertSame([], $this->portal->visits($nobody, null, 50));
-        $this->assertSame([], $this->portal->dueReminders($nobody, null, 50));
+        $this->assertSame([], $this->portal->dueReminders($nobody, null, now()->format('Y-m-d'), now()->addDays(6)->format('Y-m-d'), 50));
         $this->assertSame([], $this->portal->sharedFiles($nobody, null, 50));
         $this->assertSame([], $this->portal->prescriptions($nobody, null, 50));
         $this->assertNull($this->portal->findSharedFile($nobody, 1));

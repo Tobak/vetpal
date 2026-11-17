@@ -154,6 +154,29 @@ export interface PortalRequest {
   answered_at: string | null;
 }
 
+/**
+ * A time the animal was kept in, as the **history sheet** reads it: when it
+ * came in, when it went home, why, how it ended, and the discharge summary —
+ * which the clinic writes for the owner to take away («how it went, what to
+ * watch for, what to give»).
+ *
+ * The cage is not in it, for the reason an appointment's room is not: an owner
+ * is told what was done, never where in the building. Nor are the ward's
+ * standing orders or the clinic's own notes.
+ */
+export interface PortalStay {
+  clinic_id: number;
+  id: string;
+  patient_id: string;
+  admitted_at: string;
+  discharged_at: string | null;
+  /** in | discharged | died | referred — the Registry's own options. */
+  status: string;
+  reason: string | null;
+  discharge_notes: string | null;
+  vet: string | null;
+}
+
 export interface PortalFile {
   clinic_id: number;
   id: number;
@@ -201,6 +224,62 @@ export interface PortalPetPayload {
   requests: PortalRequest[];
   kinds: Record<string, string>;
 }
+
+/**
+ * What GET /api/portal/pets/{clinic}/{id}/history hands over: the clinic's own
+ * clinical-history sheet (App\Services\DocumentService::history) read the
+ * portal's way — the animal, the practice's letterhead, and what was done,
+ * newest first, with nothing the clinic wrote to itself in any part of it.
+ *
+ * `cut` names the parts whose oldest rows are past the cap (`limit`), so the
+ * page can say on screen — never on the paper — that it is not printing all
+ * of them.
+ */
+export interface PortalHistoryPayload {
+  pet: PortalPet;
+  clinic: PortalClinic;
+  /** Whom the sheet is about, as the practice that printed it writes their name. */
+  owner: { name: string; email: string };
+  practice: {
+    name: string;
+    address: string | null;
+    town: string | null;
+    postal_code: string | null;
+    phone: string | null;
+    vat_number: string | null;
+    email: string;
+  };
+  visits: PortalVisit[];
+  stays: PortalStay[];
+  /** Every medication the animal has been on, not only today's. */
+  medications: PortalMedication[];
+  prescriptions: PortalPrescription[];
+  cut: string[];
+  limit: number;
+}
+
+/**
+ * How the clinic's codes read to an owner, who has never seen them. Written
+ * out here rather than taken from the table definitions: the portal is outside
+ * the clinic's app and has none of its metadata — its reader is in no clinic —
+ * so the codes a row carries are turned into words the dictionaries already
+ * hold (the tables' own options, in all three languages).
+ *
+ * Here and not in a page, because the pet's page and its history sheet read
+ * the same codes and a second copy is the thing that drifts.
+ */
+export const SEX: Record<string, string> = { Male: 'Male', Female: 'Female', Unknown: 'Unknown' };
+
+/** How a medicine is given (medications.route, prescription_items.route). */
+export const ROUTE: Record<string, string> = {
+  oral: 'By mouth', injection: 'Injection', topical: 'On the skin',
+  eye: 'In the eye', ear: 'In the ear', other: 'Other',
+};
+
+/** How a stay ended (hospitalizations.status). */
+export const STAY_STATUS: Record<string, string> = {
+  in: 'In hospital', discharged: 'Discharged', died: 'Died', referred: 'Referred on',
+};
 
 /** The animal's picture, served by the portal's own signed-in route (never a public address). */
 export function petPhotoUrl(pet: Pick<PortalPet, 'clinic_id' | 'id' | 'photo_id'>): string {

@@ -12,11 +12,15 @@ use Tests\TestCase;
  */
 class PortalOwnerTest extends TestCase
 {
-    /** @param array<int, array{int, string, string}> $rows [clinic id, owner code, clinic name] */
+    /**
+     * @param  array<int, array{0: int, 1: string, 2: string, 3?: string}>  $rows
+     *                                                                            [clinic id, owner code, clinic name, the name that clinic has for them]
+     */
     private function who(string $email, array $rows): PortalOwner
     {
         return PortalOwner::of($email, array_map(fn (array $r) => (object) [
             'user_id' => $r[0], 'owner_id' => $r[1], 'clinic' => $r[2], 'clinic_email' => 'clinic@example.com',
+            'name' => $r[3] ?? 'Μαρία Παπαδοπούλου',
         ], $rows));
     }
 
@@ -50,6 +54,20 @@ class PortalOwnerTest extends TestCase
         $this->assertSame('O001', $who->ownerAt(1));
         $this->assertSame('O004', $who->ownerAt(7));
         $this->assertNull($who->ownerAt(99), 'no client of a clinic that does not list them');
+    }
+
+    /**
+     * And what each clinic calls them: a sheet printed from a practice's
+     * records is headed with the name that practice holds, which is not
+     * always the one the next practice holds.
+     */
+    public function test_the_name_each_clinic_has_for_them(): void
+    {
+        $who = $this->who('maria@example.com', [[1, 'O001', 'A', 'Μαρία Παπαδοπούλου'], [7, 'O004', 'B', 'Μ. Παπαδοπούλου']]);
+
+        $this->assertSame('Μαρία Παπαδοπούλου', $who->nameAt(1));
+        $this->assertSame('Μ. Παπαδοπούλου', $who->nameAt(7));
+        $this->assertNull($who->nameAt(99), 'no client of a clinic that does not list them');
     }
 
     public function test_one_clinic_alone_for_a_page_about_one_record(): void

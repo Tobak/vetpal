@@ -83,6 +83,80 @@ class PortalControllerTest extends TestCase
         $read->assertJsonMissing(['notes' => 'Μόνο για το ιατρείο']);
     }
 
+    public function test_a_reminder_further_off_than_a_week_is_not_in_the_portal(): void
+    {
+        $this->travelTo(now()->startOfDay()->addHours(8));
+        $reminder = $this->create('reminders', ['patient_id' => $this->pet->patient_id, 'title' => 'Αντιλυσσικό',
+            'start_date' => now()->format('Y-m-d'), 'every_days' => 0, 'every_months' => 0, 'every_years' => 0]);
+        // One inside the week the portal reads (PortalService::REMINDER_DAYS,
+        // today counted) and one a month out: a clinic's reminders run years
+        // ahead, an owner's page is what there is to do about the animal now.
+        foreach ([2, 30] as $days) {
+            Tenant::table('notifications')->insert(Tenant::row('notifications', ['reminder_id' => $reminder->reminder_id,
+                'patient_id' => $this->pet->patient_id, 'due_date' => now()->addDays($days)->format('Y-m-d')]));
+        }
+
+        $this->portal()->getJson("/api/portal/pets/{$this->user->id}/{$this->pet->patient_id}")
+            ->assertOk()->assertJsonCount(1, 'reminders')
+            ->assertJsonPath('reminders.0.due_date', now()->addDays(2)->format('Y-m-d'));
+
+        // The first page reads the same week, across every pet.
+        $this->portal()->getJson('/api/portal/pets')
+            ->assertOk()->assertJsonCount(1, 'reminders')
+            ->assertJsonPath('reminders.0.due_date', now()->addDays(2)->format('Y-m-d'));
+    }
+
+    /**
+     * The history sheet an owner prints: the practice's letterhead, the animal,
+     * and what was done to it — and not a word the clinic wrote to itself.
+     */
+    public function test_the_history_sheet_is_the_record_without_the_clinics_own_notes(): void
+    {
+        $this->create('clinical_history', ['patient_id' => $this->pet->patient_id, 'visit_date' => '2026-11-02',
+            'complaint' => 'Βήχας', 'diagnosis' => 'Κρυολόγημα', 'treatment' => 'Ξεκούραση',
+            'notes' => 'Μόνο για το ιατρείο']);
+        $this->create('hospitalizations', ['patient_id' => $this->pet->patient_id, 'reason' => 'Παρακολούθηση',
+            'admitted_at' => '2026-11-02 10:00:00', 'status' => 'discharged', 'discharged_at' => '2026-11-04 12:00:00',
+            'discharge_notes' => 'Ξεκούραση μία εβδομάδα', 'instructions' => 'Νηστεία από τα μεσάνυχτα',
+            'notes' => 'Δική μας σημείωση']);
+        $this->create('medications', ['patient_id' => $this->pet->patient_id, 'drug' => 'Αμοξικιλλίνη',
+            'start_date' => '2020-01-01', 'end_date' => '2020-01-10', 'notes' => 'Δική μας σημείωση']);
+
+        $read = $this->portal()->getJson("/api/portal/pets/{$this->user->id}/{$this->pet->patient_id}/history");
+
+        $read->assertOk()
+            ->assertJsonPath('pet.name', 'Λούνα')
+            ->assertJsonPath('practice.name', $this->user->name)
+            ->assertJsonPath('owner.name', $this->owner->name)
+            ->assertJsonPath('visits.0.diagnosis', 'Κρυολόγημα')
+            ->assertJsonPath('stays.0.reason', 'Παρακολούθηση')
+            // The discharge summary is written for this reader, so it is on it.
+            ->assertJsonPath('stays.0.discharge_notes', 'Ξεκούραση μία εβδομάδα')
+            // Every medication, and not only what it is taking today.
+            ->assertJsonPath('medications.0.drug', 'Αμοξικιλλίνη')
+            ->assertJsonPath('cut', []);
+
+        // Not one of the three notes, and not the ward's standing orders.
+        $read->assertJsonMissing(['notes' => 'Μόνο για το ιατρείο']);
+        $read->assertJsonMissing(['notes' => 'Δική μας σημείωση']);
+        $read->assertJsonMissing(['instructions' => 'Νηστεία από τα μεσάνυχτα']);
+        $this->assertStringNotContainsString('Δική μας σημείωση', $read->getContent() ?: '');
+        $this->assertStringNotContainsString('Νηστεία', $read->getContent() ?: '');
+        // Nor the cage, which is the room all over again.
+        $this->assertStringNotContainsString('cage', $read->getContent() ?: '');
+    }
+
+    /** And another client's animal has no history here, as it has no page. */
+    public function test_a_history_of_a_pet_that_is_not_theirs_is_a_404(): void
+    {
+        $neighbour = $this->create('owners', ['name' => 'Γείτονας', 'email' => 'neighbour@example.com']);
+        $theirs = $this->create('patients', ['owner_id' => $neighbour->owner_id, 'name' => 'Ρεξ',
+            'species_id' => $this->speciesId('Dog')]);
+
+        $this->portal()->getJson("/api/portal/pets/{$this->user->id}/{$theirs->patient_id}/history")
+            ->assertNotFound();
+    }
+
     public function test_a_cancelled_appointment_is_not_shown(): void
     {
         $this->travelTo(now()->startOfDay()->addHours(8));

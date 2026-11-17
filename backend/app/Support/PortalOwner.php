@@ -74,6 +74,23 @@ final class PortalOwner
         return null;
     }
 
+    /**
+     * What that clinic calls this reader: the name on its own owner row, which
+     * is what a sheet printed from its records is headed with — a practice
+     * writes «Μαρία Παπαδοπούλου» and another «Μ. Παπαδοπούλου», and each
+     * prints what it holds. Null where they are not its client.
+     */
+    public function nameAt(int $clinicId): ?string
+    {
+        foreach ($this->rows as $row) {
+            if ((int) $row->user_id === $clinicId) {
+                return isset($row->name) ? (string) $row->name : null;
+            }
+        }
+
+        return null;
+    }
+
     /** One clinic's pair alone, for a page about one clinic's record; empty where it is not theirs. */
     public function at(int $clinicId): self
     {

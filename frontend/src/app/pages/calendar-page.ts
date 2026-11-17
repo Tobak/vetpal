@@ -351,7 +351,7 @@ export class CalendarPage {
       const [start, end] = span(a);
       const time = a.start_time.slice(11, 16);
       (byDay[a.start_time.slice(0, 10)] ??= []).push({
-        ...a, start, end, time, top: 0, height: 0, left: 0, width: 100, short: end - start < 20,
+        ...a, start, end, time, top: 0, height: 0, left: 0, width: 50, short: end - start < 20,
         deletable: this.meta.canDelete('appointments', { ...a }),
         movable: a.status === 'scheduled',
         smsIcon: a.reach_sms || !!a.sms_sent_at,
@@ -374,10 +374,20 @@ export class CalendarPage {
           lanes[lane] = ev.end;
           laneOf.set(ev, lane);
         }
+        // A day column is at least two lanes wide, so a card is drawn in the
+        // left half of it and never across the whole: the hour grid, the lines
+        // and the room's free half stay visible beside what is booked, and an
+        // empty slot is still there to be clicked. Two overlapping
+        // appointments already took half each, so nothing about a cluster
+        // changes — the lone card is simply the first lane of a pair. The one
+        // place it does not hold is a **week** asked for on a phone (`?view=week`
+        // on a screen that would have opened the day): fifty pixels is already
+        // too little for a name, and half of fifty is a letter a line.
+        const wide = Math.max(this.narrow && this.view() === 'week' ? 1 : 2, lanes.length);
         for (const ev of cluster) {
           ev.top = ((ev.start - first * 60) / total) * 100;
           ev.height = ((ev.end - ev.start) / total) * 100;
-          ev.width = 100 / lanes.length;
+          ev.width = 100 / wide;
           ev.left = laneOf.get(ev)! * ev.width;
         }
         cluster = [];

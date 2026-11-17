@@ -35,6 +35,15 @@ export class ListPage {
   protected m = computed(() => this.meta.table(this.table()));
   protected q = computed(() => this.query().get('q') ?? '');
   /**
+   * «+ Νέος ιδιοκτήτης», not «+ Νέα εγγραφή»: the button names the record it
+   * writes, which is the heading of the card it opens («New Owner», a key
+   * every table already has — RegistryTest). Built with a template literal, as
+   * core/record-delete.ts builds its dialog's title, so the test that reads
+   * every translated string out of the source (SetLocaleTest, quoted literals
+   * only) does not go looking for a key called «New ».
+   */
+  protected newLabel = computed(() => this.i18n.t(`New ${this.m()?.singular ?? ''}`));
+  /**
    * What the list is narrowed to: a linked record by its ID, or one of an
    * enum's own codes — the same rule the server keeps (RecordService::listOptions),
    * so «only the ones still owed» is a question a list can be asked.
