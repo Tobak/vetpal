@@ -839,6 +839,22 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
    mark itself, or the app would have no name anywhere on the screen. */
 .topbar-brand { display: flex; align-items: center; gap: 10px; color: var(--heading); font-size: 1.1rem; font-weight: 800; letter-spacing: -.02em; }
 .topbar-brand .brand-mark { width: 32px; height: 32px; }
+/* The way back to the page before (app.html, core/nav-back.ts) [246]: beside
+   the search and framed like it, so the two read as the pair of controls at
+   the left of the bar that the theme and the flag are at its right. It carries
+   the arrow alone — there is no room for a word beside a search box on a
+   phone, and a left arrow in the corner of a bar is the one mark every reader
+   of a browser already knows. Green on hover, like everything else in the bar
+   that is about to be pressed. */
+.topbar-back {
+  flex: 0 0 auto; display: grid; place-items: center;
+  width: 40px; height: 40px; padding: 0;
+  color: var(--muted); background: var(--sunken);
+  border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer;
+}
+.topbar-back:hover, .topbar-back:focus-visible {
+  color: var(--accent); background: var(--accent-soft); border-color: var(--accent-line);
+}
 .topbar-right { margin-left: auto; display: flex; align-items: center; gap: .5rem; }
 /* The paw mark (same image as the favicon) before the name. */
 .logo { display: inline-block; vertical-align: -.3em; margin-right: .4rem; }
@@ -1966,6 +1982,38 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
    that should not be. */
 .app-top { position: sticky; top: 0; z-index: 1030; background: transparent; }
 
+/* The way back to the **top** of the page (shared/scroll-top.ts) [246]: a
+   round button over its lower right corner, the arrow alone on it, drawn only
+   once the page has been read far enough down for there to be something to go
+   back to.
+   The corner and not the bar: the bar is sticky and so already on the screen,
+   which leaves it nothing to scroll to. The lower right is where a thumb is on
+   a phone and where no page of the app draws anything of its own, and it is
+   clear of the flash bar's × above and of a card's save row, which is in the
+   flow and scrolls.
+   Below the dialogs (1080), the drawer (1035) and the bar (1030), and over
+   everything a page draws: it is furniture, and it never covers an answer to a
+   question. `display: contents` on the host, so the component's own element
+   adds neither a box nor a line to the page it floats over. */
+app-scroll-top { display: contents; }
+.scroll-top {
+  position: fixed; z-index: 1020; right: 1.25rem; bottom: 1.25rem;
+  display: grid; place-items: center;
+  width: 44px; height: 44px; padding: 0;
+  color: var(--muted); background: var(--card);
+  border: 1px solid var(--line); border-radius: 50%;
+  box-shadow: var(--shadow-2); cursor: pointer;
+  animation: scroll-top-in .18s ease;
+}
+.scroll-top:hover, .scroll-top:focus-visible {
+  color: var(--accent); background: var(--accent-soft); border-color: var(--accent-line);
+}
+.scroll-top:active { transform: translateY(1px); }
+/* It arrives rather than appears: a button that pops into the corner of a page
+   being scrolled is read as something having gone wrong. */
+@keyframes scroll-top-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .scroll-top { animation: none; } }
+
 /* Installed on a phone's home screen, the app runs **edge to edge**
    (`viewport-fit=cover`, src/index.html) [205]: the notch, the rounded corners
    and the home indicator are then over the page rather than beside it, and
@@ -2015,6 +2063,11 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
   /* The rail runs to the edges of the screen, so the notch is over its top
      and the home bar over its foot. */
   .sidebar { padding-top: env(safe-area-inset-top); padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+  /* And the floating button above the home bar, for the same reason and
+     scoped for the same one: in a browser *tab* this inset moves as the
+     URL bar collapses, and a button that slides about the corner while
+     the page is scrolled is worse than one a little low. */
+  .scroll-top { bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
 }
 .flash { display: flex; align-items: center; gap: .75rem; margin: 0; padding: .5rem 1rem; border: 0; border-bottom: 1px solid; border-radius: 0; font-weight: 600; }
 /* The message itself gives way to the screen and never the other way round

@@ -2,11 +2,12 @@ import { Component, HostListener, computed, effect, inject, signal } from '@angu
 import { NavigationCancel, NavigationEnd, NavigationError, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { Auth, goToLogin } from './core/auth';
-import { Flash } from './core/flash';
+import { Flash, safeReturn } from './core/flash';
 import { I18n, Lang } from './core/i18n';
 import { Installable } from './core/installable';
 import { Loading } from './core/loading';
 import { Meta } from './core/meta';
+import { NavBack } from './core/nav-back';
 import { PET_GOV_URL } from './core/pet-gov';
 import { SLOW_POLL_MS, pollWhileVisible } from './core/poll';
 import { RequestsWaiting } from './core/requests-waiting';
@@ -18,6 +19,7 @@ import { Lightbox } from './shared/lightbox';
 import { LangSwitch } from './shared/lang-switch';
 import { ThemeSwitch } from './shared/theme-switch';
 import { GlobalSearch } from './shared/global-search';
+import { ScrollTop } from './shared/scroll-top';
 import { Icon, IconName, Spinner } from './shared/icons';
 
 /** The rail's folding groups, by name; '' is none of them open. */
@@ -44,7 +46,7 @@ interface NavGroup {
 /** Page frame [228]: the rail (a drawer on small screens), the bar over the page, the standing bars, the loading screen. */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, GlobalSearch, Spinner, ConfirmDialog, Lightbox],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, GlobalSearch, ScrollTop, Spinner, ConfirmDialog, Lightbox],
   templateUrl: './app.html',
 })
 export class App {
@@ -57,6 +59,8 @@ export class App {
   /** How many appointment requests are waiting: the badge on the menu item. */
   protected waiting = inject(RequestsWaiting);
   private scroll = inject(ScrollMemory);
+  /** Whether there is a page behind this one, and the way back to it. */
+  private navBack = inject(NavBack);
   private installable = inject(Installable);
   private router = inject(Router);
   protected readonly petGovUrl = PET_GOV_URL;
@@ -166,6 +170,13 @@ export class App {
    */
   protected rail = computed(() => !this.bare() && !!this.auth.user());
   /**
+   * A record's card is open [246]: `/records/:table/:id`, and the new one's
+   * form with it — the bar then carries the arrow back to wherever the reader
+   * came from. Two segments past the table and not one: `/records/patients` is
+   * the list, which is reached from the rail and has nothing behind it.
+   */
+  protected onCard = computed(() => /^\/records\/[^/?#]+\/[^/?#]+/.test(this.url()));
+  /**
    * The letters in the circle at the foot of the rail. Two at most, from the
    * first two words of the name — which is a first and a last name in all four
    * languages, and one letter where somebody has given only one word.
@@ -226,6 +237,7 @@ export class App {
   constructor() {
     this.updates.start(); // a new build while this tab is open
     this.scroll.start(); // coming back to a page comes back to where it was read
+    this.navBack.start(); // …and the bar's arrow knows whether there is one to come back to
     this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(e => {
       this.menuOpen.set(false); // the drawer, after choosing a page on a phone
       this.url.set(e.urlAfterRedirects);
@@ -297,6 +309,19 @@ export class App {
   /** The one that was clicked opens, and whichever was open closes with it; clicked again it closes itself. */
   protected toggleMenu(menu: NavMenu): void {
     this.openMenu.set(this.openMenu() === menu ? '' : menu);
+  }
+
+  /**
+   * Back to the page before (core/nav-back.ts). Where a card opened on its own
+   * — a bookmark, a link in a message, a reloaded tab whose trail is gone — has
+   * no page behind it, the arrow falls back to where the card itself says it
+   * belongs: its `?return=` if it was given one, and otherwise its own list.
+   */
+  protected goBack(): void {
+    const url = this.url();
+    const table = /^\/records\/([^/?#]+)\//.exec(url)?.[1] ?? '';
+    const asked = this.router.parseUrl(url).queryParams['return'];
+    this.navBack.back(safeReturn(typeof asked === 'string' ? asked : null, table ? `/records/${table}` : '/'));
   }
 
   protected async logout(): Promise<void> {

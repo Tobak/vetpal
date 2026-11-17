@@ -9,7 +9,7 @@ export type IconName = 'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'dow
   // is read at a glance by its shape before its word, which is the whole point
   // of a rail of icons; the words are still there beside them.
   | 'grid' | 'paw' | 'users' | 'file' | 'pill' | 'box' | 'card' | 'cross' | 'tag' | 'bed'
-  | 'plus' | 'chevron' | 'clock' | 'spark' | 'arrow' | 'menu' | 'upload' | 'book' | 'logout';
+  | 'plus' | 'chevron' | 'clock' | 'spark' | 'arrow' | 'arrow-left' | 'arrow-up' | 'menu' | 'upload' | 'book' | 'logout';
 
 @Component({
   selector: 'app-icon',
@@ -111,6 +111,13 @@ export type IconName = 'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'dow
         <!-- Nothing is wrong: the one mark on the page that reports no state. -->
         @case ('spark') { <path d="m12 3 1.1 3.5a6 6 0 0 0 4 4L21 12l-3.9 1.4a6 6 0 0 0-4 4L12 21l-1.3-3.6a6 6 0 0 0-4-4L3 12l3.7-1.5a6 6 0 0 0 4-4L12 3Z"/> }
         @case ('arrow') { <path d="M5 12h14M14 7l5 5-5 5"/> }
+        <!-- The two ways back [246]: to the page before (the bar, beside the
+             search) and to the top of this one (the button that floats over its
+             lower right corner). The same arrow as above, turned — a mark read
+             by its direction has to be the one mark at every angle, or the app
+             has two arrows and the reader has to learn which means what. -->
+        @case ('arrow-left') { <path d="M19 12H5M10 7l-5 5 5 5"/> }
+        @case ('arrow-up') { <path d="M12 19V5M7 10l5-5 5 5"/> }
         @case ('menu') { <path d="M4 7h16M4 12h16M4 17h16"/> }
         @case ('upload') { <path d="M12 19V8"/><path d="M7 13l5-5 5 5"/><path d="M5 4h14"/> }
         @case ('book') { <path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 0 2 2h13"/> }

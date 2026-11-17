@@ -9,6 +9,7 @@ import { Push } from '../core/push';
 import { LangSwitch } from '../shared/lang-switch';
 import { ThemeSwitch } from '../shared/theme-switch';
 import { Icon } from '../shared/icons';
+import { ScrollTop } from '../shared/scroll-top';
 
 /**
  * The owners' portal's own top, and the only `router-outlet` its pages hang
@@ -34,7 +35,7 @@ import { Icon } from '../shared/icons';
  */
 @Component({
   selector: 'app-portal-shell',
-  imports: [Icon, LangSwitch, ThemeSwitch, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [Icon, LangSwitch, ThemeSwitch, ScrollTop, RouterLink, RouterLinkActive, RouterOutlet],
   template: `
     <div class="portal-top">
       <div class="portal-bar">
@@ -102,6 +103,14 @@ import { Icon } from '../shared/icons';
     <div class="portal-page container-xxl">
       <router-outlet />
     </div>
+    <!-- The way back to the top of a long page [246], the same piece the
+         clinic's frame draws (shared/scroll-top.ts). The portal's routes are
+         bare, so app.html's copy is left off with the rest of the app's top
+         and the shell has to draw its own — and an animal's page is the
+         longest page in VetPal for the reader who scrolls it least often: a
+         pet's visits, its files and what it is due, one under the other, read
+         on a phone by somebody who opened the app for one of them. -->
+    <app-scroll-top />
   `,
 })
 export class PortalShell {

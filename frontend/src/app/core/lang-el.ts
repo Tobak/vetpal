@@ -186,6 +186,7 @@ export const LANG_EL: Record<string, string> = {
   "Appointments": "Ραντεβού",
   "Apr": "Απρ",
   "Aug": "Αυγ",
+  "Back to top": "Επιστροφή στην αρχή",
   "Breed": "Ράτσα",
   "Breed Id": "Κωδ. ράτσας",
   "Breeds": "Ράτσες",

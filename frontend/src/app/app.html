@@ -153,6 +153,20 @@
         <span>VetPal</span>
       </a>
     }
+    <!-- The way back to the page before [246], beside the search and before
+         it: a card is a place the reader was sent to — from a list, the
+         calendar, an owner's card, a search hit — and it is the one kind of
+         page in VetPal that has a «where I came from». A list has none: it is
+         reached from the rail, which is on the screen already.
+         It goes back through the browser's own history (core/nav-back.ts), so
+         it lands on the list as it was read, sort and search and position and
+         all, and not on a fresh one worked out from this address. -->
+    @if (onCard()) {
+      <button type="button" class="topbar-back" [title]="i18n.t('Back')"
+              [attr.aria-label]="i18n.t('Back')" (click)="goBack()">
+        <app-icon name="arrow-left" [size]="19" />
+      </button>
+    }
     <!-- One box for the whole clinic (shared/global-search.ts). Not for an
          administrator, who has no clinic to search. -->
     @if (auth.user() && !auth.user()!.is_admin) {
@@ -226,6 +240,12 @@
     </div>
   }
 </main>
+<!-- Over the page's lower right corner, once it has been scrolled [246].
+     Inside .page and so left off a page that draws its own screen, which has
+     its own way about it. -->
+@if (!bare()) {
+  <app-scroll-top />
+}
 </div>
 <!-- Confirmations (core/dialog.ts) -->
 <app-confirm-dialog />

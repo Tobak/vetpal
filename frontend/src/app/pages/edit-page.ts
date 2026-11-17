@@ -1121,7 +1121,16 @@ export class EditPage implements MayLeave {
       const created = this.isNew() ? String(r.data?.[this.m().pk] ?? '') : '';
       if (created) {
         const back = this.query().get('return');
-        await this.router.navigate(['/records', table, created], { queryParams: back ? { return: back } : {} });
+        // `replaceUrl` [246]: the card the record was just created on takes the
+        // **place** of the empty form in the trail instead of being pushed
+        // after it. The form is gone — what it was for has been saved, and it
+        // would open blank again (its pre-fill is in the address, not the
+        // record) — so going back from here, by the bar's arrow or by the
+        // browser's own button, is going back to where the reader *started*:
+        // the list, the calendar, the owner's card. Nothing points into an
+        // entry once it is replaced, so the one «new» page in the trail is the
+        // one that is still being typed into.
+        await this.router.navigate(['/records', table, created], { queryParams: back ? { return: back } : {}, replaceUrl: true });
         // At the card's top. The form just left was every section open and as
         // tall as the record is long, the card it lands on is folded and short,
         // and a pushState keeps the scroll it had — so without this the reader
