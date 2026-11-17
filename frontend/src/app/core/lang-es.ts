@@ -1234,6 +1234,7 @@ export const LANG_ES: Record<string, string> = {
   "Expected out": "Alta prevista",
   "What the owner is told to expect. The discharge itself is below.": "Lo que se le dice al propietario que espere. El alta se registra más abajo.",
   "In hospital": "Ingresado",
+  "Discharge": "Alta",
   "Discharged": "Alta",
   "Died": "Fallecido",
   "Referred on": "Derivado",

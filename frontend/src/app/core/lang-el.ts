@@ -1234,6 +1234,7 @@ export const LANG_EL: Record<string, string> = {
   "Expected out": "Αναμενόμενο εξιτήριο",
   "What the owner is told to expect. The discharge itself is below.": "Τι λέγεται στον ιδιοκτήτη να περιμένει. Το εξιτήριο καταγράφεται πιο κάτω.",
   "In hospital": "Νοσηλεύεται",
+  "Discharge": "Εξιτήριο",
   "Discharged": "Εξιτήριο",
   "Died": "Θάνατος",
   "Referred on": "Παραπομπή",

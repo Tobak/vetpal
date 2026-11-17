@@ -319,6 +319,14 @@ class RegistryTest extends TestCase
                 if (isset($f['hint'])) {
                     $want[$f['hint']] = $table;
                 }
+                // A 'section' is the folding headline a card draws over the
+                // fields that carry it (pages/edit-page.html: i18n.t(g.section)),
+                // so it is a string of the metadata like any label — and the one
+                // kind that was not compared here, which is how the
+                // hospitalizations' «Discharge» stood in English on a Greek card.
+                if (isset($f['section'])) {
+                    $want[$f['section']] = $table;
+                }
                 foreach ($f['options'] ?? [] as $option) {
                     $want[$option] = $table;
                 }
