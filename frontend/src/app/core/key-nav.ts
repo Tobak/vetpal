@@ -7,8 +7,9 @@
  *
  * - the **rail** on the left is the menu, and Tab walks it and nothing else —
  *   item to item, wrapping at the ends, never stepping off into the page
- *   behind it (`railRing` here, the trap itself in app.ts). An arrow is the
- *   way out of it;
+ *   behind it (`railRing` here, the trap itself in app.ts). **↑/↓ walk it
+ *   too** [257], a menu in a column being the one place those two keys mean
+ *   something without being told; → is the way out of it and ← is nothing;
  * - the **page** on the right is what the clinic is actually doing — the boxes
  *   of a card and the records of a list — and the arrows move about it as a
  *   grid: ←/→ along a row, ↑/↓ between rows, and at a row's ends ← and → carry
@@ -31,7 +32,9 @@
  * a select's options and a number box's own step, so there they are left
  * alone. Anything drawn **over** the page — a dialog, the lightbox, the
  * search's list, a dropdown, the date picker, the DICOM viewer — answers the
- * arrows for itself, and this does nothing at all while one is up.
+ * arrows for itself, and this does nothing at all while one is up. A dropdown
+ * is only ever up because the reader opened it with Enter [257], so that is no
+ * longer something an arrow can walk into by accident.
  */
 
 /** The four keys, as a direction. */
@@ -47,11 +50,38 @@ const PAGE = 'main.app-main';
 /** A card's boxes — a combobox and a date picker are inputs like any other. */
 const BOXES = 'input:not([type="hidden"]), select, textarea';
 
-/** A folded part of a card: reaching it opens it (shared/section.ts). */
-const FOLDED = '.section-head button[aria-expanded="false"]';
+/**
+ * A part of a card, by its headline (shared/section.ts). **Open or folded**
+ * [260]: only a folded one was a stop, so the arrows could open a part and
+ * never fold it again, and the headlines of a card read down by keyboard
+ * disappeared from it one by one as they were opened. Reaching a folded one
+ * still opens it and reaching an open one still does nothing (app.ts presses
+ * only what says `aria-expanded="false"`), which is what keeps walking past a
+ * part from shutting it.
+ */
+const HEADS = '.section-head button';
 
-/** A link that goes to a record's own card: `/records/{table}/{id}`. */
-const RECORD = /\/records\/[^/?#]+\/[^/?#]+/;
+/**
+ * A list's column heading [260], which sorts by itself — and takes its
+ * direction with it, `setSort` toggling when it is given none, so one stop is
+ * the whole of what the three links there do. The ▲▼ beside it are out of the
+ * keyboard's way altogether [258].
+ */
+const HEADER = 'th.sortable a';
+
+/**
+ * A link that goes to a record's own card: `/records/{table}/{id}`.
+ *
+ * **Written with or without the leading slash** [260], because the calendar
+ * and the ward write theirs relative to the base href — `router.serializeUrl`
+ * with the first character sliced off (`calendar-page.ts`) — and a pattern
+ * that insisted on the slash quietly left every appointment in the diary and
+ * every bar in the ward out of the keyboard's reach. The banding [255] was
+ * built for them from the start («the appointments standing at the same hour
+ * across a week» is one of the rows it describes); it had simply never been
+ * given one to band.
+ */
+const RECORD = /(^|\/)records\/[^/?#]+\/[^/?#]+/;
 
 /**
  * Something is drawn over the page and answers **every** arrow itself: a
@@ -63,17 +93,32 @@ const RECORD = /\/records\/[^/?#]+\/[^/?#]+/;
 const OVER = '.dialog-backdrop, .lightbox, .search-hits, .datepicker-popup, .dicom-viewer';
 
 /**
- * And one that owns the **up and down** alone: a dropdown's list, which opens
- * the moment its box has the focus (shared/combobox.ts) and moves its highlight
- * with ↑/↓. ←/→ mean nothing to it, so they go on moving about the page — by
- * the caret's own rule, which is what lets the arrows leave a box they have
- * just arrived in at all.
+ * And one that owns the **up and down** alone: a dropdown's list, which moves
+ * its highlight with ↑/↓ (shared/combobox.ts). ←/→ mean nothing to it, so they
+ * go on moving about the page — by the caret's own rule, which is what lets the
+ * arrows leave a box they have just arrived in at all.
+ *
+ * It owned them rather too well until [257], because the list opened the moment
+ * the box had the focus: ↓ down a card stepped into a dropdown and every ↓
+ * after that was the list's. It opens on Enter now, so this applies to a list
+ * the reader asked for and never to a field they were only passing.
  */
 const LIST = '.combo-list';
 
+/**
+ * Whether something drawn over the page answers **every** navigation key for
+ * itself. One copy of that rule, because there are two readers of it: the
+ * arrows here, and Backspace in `app.ts` — a way out of the page exactly as
+ * they are, and so owed the same list. Backspace kept a shorter one of its own
+ * (no date picker, no viewer) for as long as it had a handler of its own.
+ */
+export function covered(): boolean {
+  return !!document.querySelector(OVER);
+}
+
 /** Whether something drawn over the page answers this key instead. */
 export function owned(dir: Dir): boolean {
-  if (document.querySelector(OVER)) return true;
+  if (covered()) return true;
 
   return (dir === 'up' || dir === 'down') && !!document.querySelector(LIST);
 }
@@ -112,14 +157,17 @@ function measured(): Stop[] {
   const page = document.querySelector(PAGE);
   if (!page) return [];
   const out: Stop[] = [];
-  for (const el of page.querySelectorAll<HTMLElement>(`${BOXES}, ${FOLDED}, a[href]`)) {
+  for (const el of page.querySelectorAll<HTMLElement>(`${BOXES}, ${HEADS}, ${HEADER}, a[href]`)) {
     // A row's pencil and bin are actions on a record and not the record: they
     // go to the same card its name does, so taking them as stops would be the
     // same place twice in every row. A button is furniture by the same rule —
     // «+ Νέος ασθενής» opens a card and is still the toolbar, which is Tab's.
     if (el.hasAttribute('disabled') || el.tabIndex === -1 || el.closest('[hidden]')
       || el.closest('.row-actions') || el.classList.contains('btn')) continue;
-    if (el.tagName === 'A' && !RECORD.test(el.getAttribute('href') ?? '')) continue;
+    // A link is a stop where it goes to a record — the diary's appointments and
+    // the ward's bars among them — or where it is a column's own heading, which
+    // goes nowhere and sorts the list under it [260].
+    if (el.tagName === 'A' && !RECORD.test(el.getAttribute('href') ?? '') && !el.matches(HEADER)) continue;
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) continue;
     out.push({ el, top: r.top, bottom: r.bottom, middle: r.left + r.width / 2 });
@@ -195,14 +243,29 @@ export function step(from: Element | null, dir: Dir): HTMLElement | null {
  *
  * The caret is what ←/→ mean inside a value, so they are the box's until it is
  * at the end they are moving towards — and always while something is selected.
- * ↑/↓ are a textarea's lines, a select's own options and a number box's step,
- * each of which is the field being **answered** rather than the page being
- * moved about; everywhere else they move.
+ * ↑/↓ are a textarea's lines and a number box's step, each of which is the
+ * field being **answered** rather than the page being moved about; everywhere
+ * else they move — a `select`'s options among them since [260], where ↑/↓ did
+ * not open a list but silently changed the answer.
  */
 export function typing(el: HTMLElement, dir: Dir): boolean {
   if (el.isContentEditable) return true;
+  // **A box nothing can be typed into keeps no key** [261]. A date field is
+  // picked from its calendar and is `readonly` for that reason, and a readonly
+  // box still has a caret the arrows walk — so without this, ← in one moved an
+  // invisible caret through a date nobody could edit and the field had to be
+  // walked across before it could be left, which is the whole of what the
+  // caret's rule was written to avoid.
+  if ((el as HTMLInputElement | HTMLTextAreaElement).readOnly) return false;
   const vertical = dir === 'up' || dir === 'down';
-  if (el.tagName === 'SELECT') return vertical;
+  // **A `select` keeps no arrow at all** [260]. ↑/↓ on a shut one do not open
+  // it, they *change* it — and a filter changes the page: the calendar's vet
+  // and room and the dashboard's vet each navigate on `change`, so arrowing
+  // down a page through one of those filters reloaded the diary under a reader
+  // who was only on their way past, once per press. A select is answered the
+  // way every other list in the app is answered now, with Enter (app.ts's
+  // `pickerKey`), and while the browser's own list is up the browser has every
+  // key anyway — it is drawn outside the page.
   if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') return false;
   const box = el as HTMLInputElement | HTMLTextAreaElement;
   if (vertical) return el.tagName === 'TEXTAREA' || (box as HTMLInputElement).type === 'number';
@@ -210,6 +273,15 @@ export function typing(el: HTMLElement, dir: Dir): boolean {
   // null there): nothing to be at the end of, so the arrow is the page's.
   const { selectionStart: start, selectionEnd: end } = box;
   if (start === null || end === null) return false;
+  // **The whole value selected has no caret to be at an end of** [259], so
+  // both arrows are the page's. That is the state a box is *arrived in* — a
+  // dropdown selects its text when it takes the focus — and the rule that any
+  // selection keeps the key made ← at the first character of such a field do
+  // nothing a reader could see: it collapsed the selection to the start they
+  // were already at, and only a second press moved them. A selection the
+  // reader made themselves is theirs, and collapsing it is what the arrow
+  // means there.
+  if (end > start && start === 0 && end === box.value.length) return false;
   if (start !== end) return true;
 
   return dir === 'left' ? start > 0 : end < box.value.length;

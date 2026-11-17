@@ -788,6 +788,18 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 .side-profile-role { margin-top: 2px; color: var(--side-dim); font-size: .5625rem; }
 .side-out { flex: 0 0 auto; padding: 6px; border: 0; background: none; color: var(--side-dim); border-radius: var(--r-sm); }
 .side-out:hover, .side-out:focus-visible { color: #fff; background: var(--side-hover); }
+/* Where the keyboard has got to in the rail [257]: a border, in the rail's own
+   mark colour. Every item here answered `:focus-visible` with the hover's face
+   and nothing more, so walking the menu by Tab looked exactly like a mouse
+   passing over it — and against a wall this dark the page's own mark [255] (a
+   teal halo on white) cannot be seen at all. The ring is **inset**, so it is
+   drawn inside the item's own rounded shape and nothing moves when it appears;
+   a real `border` would reflow every item in the column. One rule for whatever
+   the rail holds, this item and the next one added. */
+.sidebar a:focus-visible, .sidebar button:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--side-mark);
+}
 /* How many appointment requests are waiting, on that one rail item
    (core/requests-waiting.ts). Gold and not the app's red: red means something
    is **wrong**, and a client politely asking for a Tuesday is not — on a wall
@@ -2208,7 +2220,13 @@ app-scroll-top { display: contents; }
 /* Date picker (shared/date-picker.ts): the app's own mini calendar, in the UI language */
 .datepicker { position: relative; }
 .cal-filter .datepicker, .toolbar .datepicker { width: 11rem; }
+/* The box is the calendar's way in, so it is a pointer and not a caret — and
+   it must not look **disabled** now that it is `readonly` [261]: a date can
+   still be changed, only not by typing, and `.form-control[readonly]` above
+   paints the page's own colour on a box there is no point touching. This is a
+   box there is every point touching, so it keeps a field's face. */
 .datepicker > input { cursor: pointer; }
+.datepicker > input[readonly] { background-color: var(--card); }
 .datepicker-popup { position: absolute; z-index: 1060; top: calc(100% + 4px); left: 0; width: 17.5rem; padding: .5rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-2); }
 .datepicker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .25rem; }
 .datepicker-head strong { font-size: var(--t-base); }

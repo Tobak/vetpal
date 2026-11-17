@@ -21,11 +21,19 @@
             <th class="sortable {{ meta.colClass(c.f) }}" [class.sorted]="activeSort().sort === c.name"
                 [attr.aria-sort]="activeSort().sort === c.name ? (activeSort().dir === 'asc' ? 'ascending' : 'descending') : 'none'">
               <a href="#" (click)="$event.preventDefault(); setSort(c.name)">{{ title(c) }}</a>
+              <!-- **Tab does not stop on the arrows** [258]. A sortable column was
+                   three stops — its name and both arrows — so Tab across a list of
+                   eleven columns was thirty-three presses of furniture before the
+                   first record, and thirty of them said what the first one already
+                   says. `tabindex="-1"` takes them out of the order and leaves the
+                   mouse everything it had; nothing is lost from the keyboard either,
+                   because the **name** is still a stop and sorting by it toggles the
+                   direction, so either way round is one press there. -->
               <span class="arrows">
                 <!-- ▲ largest first (Z→A, newest), ▼ smallest first (A→Z, oldest): values grow in the arrow's direction. -->
-                <a href="#" [class.on]="activeSort().sort === c.name && activeSort().dir === 'desc'" [title]="i18n.t('Sort descending')"
+                <a href="#" tabindex="-1" [class.on]="activeSort().sort === c.name && activeSort().dir === 'desc'" [title]="i18n.t('Sort descending')"
                    (click)="$event.preventDefault(); setSort(c.name, 'desc')">▲</a>
-                <a href="#" [class.on]="activeSort().sort === c.name && activeSort().dir === 'asc'" [title]="i18n.t('Sort ascending')"
+                <a href="#" tabindex="-1" [class.on]="activeSort().sort === c.name && activeSort().dir === 'asc'" [title]="i18n.t('Sort ascending')"
                    (click)="$event.preventDefault(); setSort(c.name, 'asc')">▼</a>
               </span>
             </th>

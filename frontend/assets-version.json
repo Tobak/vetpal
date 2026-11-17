@@ -1,19 +1,19 @@
 {
-  "version": 504,
-  "fingerprint": "9a01d27e8297ccd7",
+  "version": 511,
+  "fingerprint": "85cd80bf882abfa5",
   "files": [
     "chunk-3VKC2FHE.js",
+    "chunk-7KCMUWIR.js",
     "chunk-CNCNXWQG.js",
     "chunk-COS2SOX2.js",
     "chunk-GFZPYE47.js",
-    "chunk-IGW4J2FI.js",
-    "chunk-LP6W3GVC.js",
+    "chunk-IEVSFPIP.js",
     "chunk-LTOWHRHE.js",
     "chunk-RMJ3D5UB.js",
     "chunk-RNVNFIET.js",
     "chunk-UH3QLOFT.js",
-    "main-OWD2DDBZ.js",
+    "main-46NUD552.js",
     "polyfills-5CFQRCPP.js",
-    "styles-C5LMXFOZ.css"
+    "styles-6TKE3XAO.css"
   ]
 }

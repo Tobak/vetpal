@@ -16,21 +16,34 @@ import { I18n } from '../core/i18n';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="datepicker">
-      <input #box class="form-control" [class.form-control-sm]="small()" type="text" autocomplete="off"
+      <!-- **A date is picked and not typed** [261]. The box is readonly, so it is
+           the calendar's way in and its answer, and never a second way of saying
+           the same thing in a format that has to be guessed at. It is still
+           focused, still tabbed to, still a stop for the arrows and still opened
+           by Enter or by a click: readonly takes the typing and nothing else.
+           (No backticks in here — the template is one.) -->
+      <input #box class="form-control" [class.form-control-sm]="small()" type="text" autocomplete="off" readonly
              [id]="inputId()" [required]="required()" [attr.aria-label]="ariaLabel() || null" [title]="ariaLabel()"
              [placeholder]="placeholder()" [value]="shown()" aria-haspopup="dialog" [attr.aria-expanded]="open()"
-             (click)="toggle()" (keydown)="onBoxKey($event)" (change)="onTyped(box.value)">
+             (click)="toggle()" (keydown)="onBoxKey($event)">
       @if (open()) {
         <div class="datepicker-popup" role="dialog" [attr.aria-label]="heading().title" (keydown)="onGridKey($event)">
+          <!-- **Nothing in here is a tab stop** [262]. The month is driven by the
+               arrows and by nothing else, so Tab is left meaning what it means
+               outside: it closes the month and goes on to whatever follows the
+               field. Every button in the popup carries tabindex="-1" for that —
+               the days and the cells always did, and these five (‹, the title, ›,
+               Today, Clear) were the five presses that stood between a date field
+               and the next field on the card. The mouse keeps all of them. -->
           <div class="datepicker-head">
-            <button type="button" class="btn btn-sm btn-light" (click)="page(-1)" [attr.aria-label]="heading().prev" [title]="heading().prev">‹</button>
+            <button type="button" class="btn btn-sm btn-light" tabindex="-1" (click)="page(-1)" [attr.aria-label]="heading().prev" [title]="heading().prev">‹</button>
             @if (view() === 'years') {
               <strong>{{ heading().title }}</strong>
             } @else {
               <!-- Days → choose the month; months → choose the year. -->
-              <button type="button" class="btn btn-sm btn-link datepicker-title" (click)="zoomOut()" [title]="heading().zoom">{{ heading().title }}</button>
+              <button type="button" class="btn btn-sm btn-link datepicker-title" tabindex="-1" (click)="zoomOut()" [title]="heading().zoom">{{ heading().title }}</button>
             }
-            <button type="button" class="btn btn-sm btn-light" (click)="page(1)" [attr.aria-label]="heading().next" [title]="heading().next">›</button>
+            <button type="button" class="btn btn-sm btn-light" tabindex="-1" (click)="page(1)" [attr.aria-label]="heading().next" [title]="heading().next">›</button>
           </div>
           @if (view() === 'months') {
             <div class="datepicker-cells" role="grid">
@@ -68,10 +81,10 @@ import { I18n } from '../core/i18n';
           }
           <div class="datepicker-foot">
             @if (allowed(today)) {
-              <button type="button" class="btn btn-sm btn-link" (click)="pick(today)">{{ i18n.t('Today') }}</button>
+              <button type="button" class="btn btn-sm btn-link" tabindex="-1" (click)="pick(today)">{{ i18n.t('Today') }}</button>
             }
             @if (!required() && value()) {
-              <button type="button" class="btn btn-sm btn-link text-danger" (click)="pick(null)">{{ i18n.t('Clear') }}</button>
+              <button type="button" class="btn btn-sm btn-link text-danger" tabindex="-1" (click)="pick(null)">{{ i18n.t('Clear') }}</button>
             }
           </div>
         </div>
@@ -231,42 +244,24 @@ export class DatePicker {
     this.cursor.set(ymd(new Date(target.getFullYear(), target.getMonth(), day)));
   }
 
-  /** Typed into the box: accept dd/mm/yyyy, dd.mm.yyyy, dd-mm-yyyy or yyyy-mm-dd. */
-  protected onTyped(text: string): void {
-    const t = text.trim();
-    if (t === this.shown()) return;
-    if (t === '') {
-      this.value.set(null);
-      return;
-    }
-    const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
-    const dmy = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(t);
-    const [y, m, d] = iso ? [+iso[1], +iso[2], +iso[3]] : dmy ? [+dmy[3], +dmy[2], +dmy[1]] : [0, 0, 0];
-    const date = new Date(y, m - 1, d);
-    const valid = y > 0 && date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
-    const box = this.box().nativeElement;
-    if (!valid) {
-      box.setCustomValidity(this.i18n.t('Invalid date'));
-    } else if (this.min() && ymd(date) < this.min()!) {
-      box.setCustomValidity(this.i18n.t('Not before %s', this.min()!));
-    } else if (this.max() && ymd(date) > this.max()!) {
-      box.setCustomValidity(this.i18n.t('Not after %s', this.max()!));
-    } else {
-      this.value.set(ymd(date));
-      box.setCustomValidity('');
-      return;
-    }
-    box.reportValidity();
-  }
-
+  /**
+   * **Enter opens the month, and nothing else does** [260] — the dropdown's
+   * rule (shared/combobox.ts) for the other box a clinic arrows past all day.
+   * ↓ used to open it, which made a date field the same trap a dropdown was:
+   * stepping down a card sprang a calendar open over the page, and every
+   * further ↓ was that calendar's. ↑/↓ are the page's here now.
+   *
+   * Enter opens it whatever is in the box, where it used to open it only on an
+   * empty one — a date already typed is exactly what a reader wants the month
+   * drawn around, and «the key does nothing on a field that has an answer» is
+   * not a rule anybody could guess. Once it is open the grid has every key
+   * (`onGridKey`), the month being the top thing on the screen.
+   */
   protected onBoxKey(e: KeyboardEvent): void {
-    if ((e.key === 'ArrowDown' || e.key === 'Enter' && !this.open()) && !e.altKey) {
-      if (e.key === 'ArrowDown' || !this.box().nativeElement.value) {
-        e.preventDefault();
-        this.open.set(true);
-      }
-    } else if (this.open()) {
-      this.onGridKey(e);
+    if (this.open()) this.onGridKey(e);
+    else if (e.key === 'Enter' && !e.altKey) {
+      e.preventDefault(); // never the form's submit: the field is being answered
+      this.open.set(true);
     }
   }
 
@@ -275,6 +270,18 @@ export class DatePicker {
    * (with Shift ±1 year). Months and years (4 per row): arrows ±1 / ±4,
    * PageUp/Down ±1 year / ±12 years. Enter picks (and zooms in); Escape goes
    * back a level, then closes.
+   *
+   * **The month is the arrows' and Tab is the way out** [262]: nothing inside
+   * it is a tab stop any more, so Tab closes it and the focus goes on to the
+   * next field as it would from any box, and Delete or Backspace empties a
+   * field that may be empty — the one thing the foot's Clear could do that no
+   * arrow can, and Tab was the only way anybody reached it.
+   *
+   * What a reader loses with those five tab stops is the month and year
+   * **views**: the title that zooms out to them is a button and no key opens
+   * it. Nothing is out of reach by it — ←/→/↑/↓ walk the days, PageUp/Down the
+   * months and Shift+PageUp/Down the years, so any date in any year can be
+   * got to — and Escape still steps back out of a view the mouse zoomed into.
    */
   protected onGridKey(e: KeyboardEvent): void {
     const view = this.view();
@@ -305,6 +312,20 @@ export class DatePicker {
         this.open.set(false);
         this.box().nativeElement.focus();
       }
+    } else if (e.key === 'Tab') {
+      // **Tab is the way out** [262]: the month closes and the focus goes on to
+      // whatever follows the field. Deliberately **not** `handled()` — the move
+      // itself is the browser's, exactly as it is from any other box, and all
+      // this does is get the month out of the way first. Shift+Tab leaves
+      // backwards by the same rule, nothing here being worth asking about.
+      this.open.set(false);
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && !this.required()) {
+      // The one thing the foot could do that no arrow can [262]: Clear was
+      // reachable only by Tab, and Tab is now the way out, so the key every
+      // field is emptied with does it here. A required field has no Clear to
+      // offer and keeps the key for nothing.
+      handled();
+      this.pick(null);
     }
   }
 
@@ -314,6 +335,31 @@ export class DatePicker {
     if (this.open() && !this.host.nativeElement.contains(e.target as Node)) {
       this.open.set(false);
     }
+  }
+
+  /**
+   * **And so does the focus leaving the field** [259]. A click elsewhere closed
+   * it and Escape closed it, but Tab or an arrow out of the box left the month
+   * hanging over a page the reader had already moved on from — and that cost
+   * more than it looks, because `.datepicker-popup` is one of the things the
+   * keyboard stands clear of (`core/key-nav.ts`'s `OVER`): a calendar nobody
+   * could see went on answering **every arrow in the app** until something was
+   * clicked. So the one key that was meant to leave the field was also the one
+   * that stopped the arrows working at all.
+   *
+   * Asked on the frame after, not in the event: `focusout` is dispatched before
+   * the focus has landed, so `relatedTarget` is empty for everything that is
+   * not a tab stop and only `activeElement` afterwards tells the truth. Picking
+   * a day moves the focus **inside** the host (its cells are focusable, with
+   * `tabindex="-1"`), so this does nothing on the way through and `pick()` goes
+   * on closing it as it always did.
+   */
+  @HostListener('focusout')
+  protected onFocusOut(): void {
+    if (!this.open()) return;
+    requestAnimationFrame(() => {
+      if (this.open() && !this.host.nativeElement.contains(document.activeElement)) this.open.set(false);
+    });
   }
 }
 

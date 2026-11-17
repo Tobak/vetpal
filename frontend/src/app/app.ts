@@ -5,7 +5,7 @@ import { Auth, goToLogin } from './core/auth';
 import { Flash, safeReturn } from './core/flash';
 import { I18n, Lang } from './core/i18n';
 import { Installable } from './core/installable';
-import { ARROWS, owned, railRing, step, typing } from './core/key-nav';
+import { ARROWS, covered, owned, railRing, step, typing } from './core/key-nav';
 import { Loading } from './core/loading';
 import { Meta } from './core/meta';
 import { NavBack } from './core/nav-back';
@@ -25,6 +25,14 @@ import { Icon, IconName, Spinner } from './shared/icons';
 
 /** The rail's folding groups, by name; '' is none of them open. */
 type NavMenu = '' | 'kinds' | 'clinic' | 'stock' | 'books' | 'more';
+
+/**
+ * How long → out of the menu waits for the page it opened before giving up on
+ * going in (`openFromRail`). Long enough for a lazy chunk on a slow line, and
+ * short enough that a navigation which never ends is forgotten rather than
+ * spent on whatever the reader opens next.
+ */
+const ENTER_PAGE_WAIT_MS = 4000;
 
 /**
  * One of the rail's folding groups: the heading, what opens under it, and
@@ -301,6 +309,55 @@ export class App {
   }
 
   /**
+   * **One listener, and the keys share it** [256]. Angular keys a component's
+   * host listeners by the **event name**: the compiler writes
+   * `bindings.listeners['document:keydown']`, which is one slot, so a second
+   * `@HostListener('document:keydown')` on this class does not run beside the
+   * first — it quietly **replaces** it, last declaration winning. That is what
+   * cost Backspace [252] its way back the day the arrows [255] arrived: no
+   * error and no warning, the method still compiled into the class, and simply
+   * never wired to anything (`hostBindings` in the built bundle registered
+   * `keydown.escape` and `onMoveKey` and nothing else). Escape is safe beside
+   * them because `keydown.escape` is a key of its own in that map. So anything
+   * else this component wants of a key is dispatched **from here**, never from
+   * a second decorator for the same event.
+   */
+  @HostListener('document:keydown', ['$event'])
+  protected onKey(event: KeyboardEvent): void {
+    if (this.pickerKey(event) || this.backKey(event)) return;
+    this.moveKey(event);
+  }
+
+  /**
+   * **Enter opens a list the browser draws for itself** [260]: a native
+   * `select` — the calendar's vet and room, the dashboard's vet, a card's enum
+   * fields — which has no list of ours to open and so could not follow the
+   * rule the dropdown and the date picker now follow. `showPicker()` is the
+   * only way to ask for one, and it may only be asked for by the press that is
+   * asking, which this is.
+   *
+   * Where a browser has no `showPicker` for a select the key is handed back to
+   * it rather than swallowed, so Enter goes on submitting the card as it
+   * always did there and the browser's own Alt+↓ goes on opening the list.
+   * Nothing is taken from the keyboard by this: ↑/↓ no longer change a select
+   * (`core/key-nav.ts`), and that is the whole reason it needs a key of its
+   * own.
+   */
+  private pickerKey(event: KeyboardEvent): boolean {
+    if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.altKey) return false;
+    const el = event.target as HTMLElement | null;
+    if (!el || el.tagName !== 'SELECT' || !('showPicker' in el)) return false;
+    try {
+      (el as HTMLSelectElement).showPicker();
+    } catch {
+      return false; // refused (no user activation, a disabled field): the browser's
+    }
+    event.preventDefault(); // never the form's submit: the field is being answered
+
+    return true;
+  }
+
+  /**
    * **Backspace goes back** [252], the way it did in every browser until they
    * took it away — and the way a clinic's hand still expects, a card being
    * something you back out of. It is the same way out as the bar's arrow, so
@@ -311,19 +368,24 @@ export class App {
    * box the page has made editable), where Backspace is a rubber and taking
    * the page away under a half-written word would be the worst thing in the
    * app. Not with a modifier held, which belongs to the browser. Not while a
-   * dialog, the lightbox or the search's own list is open: the top thing on
-   * the screen is what a key is about, and each of those answers Escape for
-   * itself. And not on a page that draws its own screen (`bare()`), which has
-   * no arrow either.
+   * dialog, the lightbox, the date picker, the viewer or the search's own list
+   * is open: the top thing on the screen is what a key is about, and each of
+   * those answers Escape for itself — the one list of them is `covered()`,
+   * which the arrows read too. And not on a page that draws its own screen
+   * (`bare()`), which has no arrow either.
+   *
+   * Answers whether Backspace was the key **and** it was this page's to take,
+   * which is what tells `onKey` there is nothing further to do with it.
    */
-  @HostListener('document:keydown', ['$event'])
-  protected onBackKey(event: KeyboardEvent): void {
-    if (event.key !== 'Backspace' || event.ctrlKey || event.metaKey || event.altKey || this.bare() || !this.auth.user()) return;
+  private backKey(event: KeyboardEvent): boolean {
+    if (event.key !== 'Backspace' || event.ctrlKey || event.metaKey || event.altKey || this.bare() || !this.auth.user()) return false;
     const target = event.target as HTMLElement | null;
-    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
-    if (document.querySelector('.dialog-backdrop, .lightbox, .search-hits')) return;
+    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return false;
+    if (covered()) return false;
     event.preventDefault();
     this.goBack();
+
+    return true;
   }
 
   /**
@@ -333,10 +395,12 @@ export class App {
    *
    * While the focus is on the rail, Tab and Shift+Tab walk the menu and wrap
    * at its ends rather than stepping off into the page behind it: the rail is
-   * a list of places to go and that is the one thing Tab does here. An **arrow
-   * is the way out of it**, which is also the way in to the other half of the
-   * rule — the arrows move about the page as a grid, ←/→ along a row and on
-   * into the row before or after at its ends, ↑/↓ between the rows.
+   * a list of places to go and that is the one thing Tab does here. **So do
+   * ↑/↓** [257], the rail being a column and those the two keys a hand reaches
+   * for in one; **→ is the way out of it** and ← is nothing, which is the way
+   * in to the other half of the rule — the arrows move about the page as a
+   * grid, ←/→ along a row and on into the row before or after at its ends,
+   * ↑/↓ between the rows.
    *
    * The bar over the page is in neither: it keeps the browser's own plain Tab.
    * So does everything on the page that is not a box or a record — the
@@ -348,20 +412,19 @@ export class App {
    * lightbox, a dropdown, the date picker or the search's list is up (each
    * answers the arrows for itself), nothing on a page that draws its own
    * screen, and nothing a box being typed into needs (`typing`).
+   *
+   * Reached from `onKey`, which is the component's one `keydown` listener.
    */
-  @HostListener('document:keydown', ['$event'])
-  protected onMoveKey(event: KeyboardEvent): void {
+  private moveKey(event: KeyboardEvent): void {
     if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
     if (this.bare() || !this.auth.user()) return;
     const target = event.target as HTMLElement | null;
     const inRail = !!target?.closest('aside.sidebar');
 
     if (event.key === 'Tab') {
-      const ring = inRail ? railRing() : [];
-      const at = target ? ring.indexOf(target) : -1;
-      if (at < 0) return; // not the rail's Tab: the page's and the bar's are the browser's
+      // Not the rail's Tab: the page's and the bar's are the browser's.
+      if (!inRail || !this.walkRail(target, event.shiftKey ? -1 : 1)) return;
       event.preventDefault();
-      ring[(at + (event.shiftKey ? -1 : 1) + ring.length) % ring.length].focus();
 
       return;
     }
@@ -369,18 +432,128 @@ export class App {
     const dir = ARROWS[event.key];
     // The bar keeps plain Tab and nothing else, as asked.
     if (!dir || owned(dir) || target?.closest('.app-top')) return;
+    if (inRail) {
+      // **The rail is a column, so ↑/↓ walk it** [257] — the same ring Tab
+      // walks, because they are asked for the same thing: the item above and
+      // the item below. Only → is the way out of it, and ← is nothing at all,
+      // there being nothing to the left of the menu. It used to be that *any*
+      // arrow left the rail, which made the two keys a reader reaches for
+      // first in a vertical menu the two that threw them out of it.
+      if (dir === 'up' || dir === 'down') {
+        if (!this.walkRail(target, dir === 'down' ? 1 : -1)) return;
+        event.preventDefault();
+
+        return;
+      }
+      if (dir === 'left') return;
+      // **→ on a menu item opens it** [259] and goes on into the page it has
+      // drawn. Only on a menu item: the rail also holds the mark, the pet.gov
+      // card, the account and the way out, and an arrow that pressed *those*
+      // would log a clinic out of the app on the way past. → there goes on
+      // meaning what it meant, which leaves a way into the page that opens
+      // nothing.
+      if (target?.classList.contains('nav-item-link')) {
+        event.preventDefault();
+        this.openFromRail(target);
+
+        return;
+      }
+    }
     if (!inRail && target && typing(target, dir)) return;
-    // Out of the rail, the page is entered at its first stop whichever arrow
-    // was pressed: a rail is on the left of everything, so there is no «back»
-    // out of it to work out.
+    // Out of the rail, the page is entered at its first stop: → is the one
+    // arrow that leaves it, and a rail is on the left of everything, so there
+    // is no «back» out of it to work out.
     const to = step(inRail ? null : target, inRail ? 'right' : dir);
-    if (!to) return;
+    if (!to) {
+      // **← off the page's first stop goes to the menu** [259]: the rail is
+      // what is to the left of the page, so the arrow that runs out of page
+      // carries on into it rather than stopping dead. Every other edge still
+      // stops — a page is not a loop — and the one arrow that crosses back is
+      // the one that crossed out.
+      if (!inRail && dir === 'left' && this.toRail()) event.preventDefault();
+
+      return;
+    }
     event.preventDefault();
     to.focus();
     // A folded part of a card is a stop of its own, and reaching it opens it:
     // its fields are then stops of their own on the next press, which is how
     // the arrows get inside a card that opens as a list of its parts.
     if (to.matches('.section-head button[aria-expanded="false"]')) to.click();
+  }
+
+  /**
+   * One step along the rail's ring, wrapping at its ends — Tab's move and
+   * ↑/↓'s, which is why it is one method and not two [257]. Answers whether
+   * there was a step to take: the key is only taken from the browser when
+   * there was, so a rail off the side of the screen (a phone's shut drawer,
+   * where `railRing` is empty) swallows nothing.
+   */
+  private walkRail(target: HTMLElement | null, by: 1 | -1): boolean {
+    const ring = railRing();
+    const at = target ? ring.indexOf(target) : -1;
+    if (at < 0) return false;
+    ring[(at + by + ring.length) % ring.length].focus();
+
+    return true;
+  }
+
+  /**
+   * Into the rail from the page's left edge [259], landing on **the item for
+   * the page being read** — a reader crossing back into the menu is looking
+   * for somewhere else to go, and where they are is where that search starts
+   * from. The last `active` of them and not the first: a page inside a group
+   * lights the group's heading as well as its own item, and the item is the
+   * more exact of the two. Answers whether there was a rail to go to, so a
+   * phone's shut drawer keeps the key.
+   */
+  private toRail(): boolean {
+    const ring = railRing();
+    if (!ring.length) return false;
+    const active = ring.filter(el => el.classList.contains('active'));
+    (active.at(-1) ?? ring[0]).focus();
+
+    return true;
+  }
+
+  /**
+   * → on a menu item: **open it, and go on into the page** [259].
+   *
+   * A group's heading has no page of its own, so there it means what → means
+   * in any tree — it opens the group, and on one already open it steps to the
+   * first item inside, which is the next thing in the ring the group has just
+   * drawn its items into.
+   */
+  private openFromRail(item: HTMLElement): void {
+    if (item.tagName === 'BUTTON') {
+      if (item.classList.contains('open')) this.walkRail(item, 1);
+      else item.click();
+
+      return;
+    }
+    item.click();
+    // The page is drawn after the navigation ends, and its first stop with it,
+    // so going in waits for that. An item for the page already open navigates
+    // nowhere and there is nothing to wait for.
+    if (item.classList.contains('active')) {
+      this.enterPage();
+
+      return;
+    }
+    const sub = this.router.events.subscribe(e => {
+      if (!(e instanceof NavigationEnd)) return;
+      sub.unsubscribe();
+      this.enterPage();
+    });
+    // Nothing waits for a navigation that never ends — a guard that sends the
+    // reader elsewhere, or a link to the page already open that `active` did
+    // not catch — or the wait would spend itself on the next page they open.
+    setTimeout(() => sub.unsubscribe(), ENTER_PAGE_WAIT_MS);
+  }
+
+  /** The page's first stop, once the browser has drawn the page. */
+  private enterPage(): void {
+    requestAnimationFrame(() => step(null, 'right')?.focus());
   }
 
   /** The one that was clicked opens, and whichever was open closes with it; clicked again it closes itself. */

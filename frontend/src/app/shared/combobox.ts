@@ -6,7 +6,8 @@ import { greeklish } from '../core/greeklish';
 /**
  * Searchable dropdown: a text box that filters the options as you type
  * (ignoring case and accents, and taking Greek typed in Latin letters —
- * «louna» offers Λούνα), with arrow keys / Enter / Escape.
+ * «louna» offers Λούνα). **Enter opens it and Enter chooses** [257]; ↑/↓ walk
+ * the options only while it is open, and Escape shuts it.
  *
  * With `parentValue` set, only options whose `parent` matches are offered
  * (breeds of the chosen species); picking an option while no parent is
@@ -91,9 +92,18 @@ export class Combobox {
     });
   }
 
+  /**
+   * Arriving in the box **opens nothing** [257]. It used to open the list on
+   * the way in, which made the field a trap for the arrows: ↓ down a card
+   * stepped into a dropdown, the list sprang open under it, and every further
+   * ↓ moved a highlight inside that list instead of carrying on down the card
+   * — a reader on their way past a field they had no intention of answering.
+   * The list is the box's answer, so it opens when it is **asked for**: Enter,
+   * or the first letter typed. The text is still selected, so typing replaces
+   * what is there rather than adding to it.
+   */
   protected onFocus(): void {
     this.typing.set(false);
-    this.open.set(true);
     this.active.set(-1);
     this.box().nativeElement.select();
   }
@@ -106,18 +116,34 @@ export class Combobox {
     this.active.set(this.shown().length ? 0 : -1);
   }
 
+  /**
+   * **Enter opens the list and Enter chooses from it** [257] — the box's own
+   * key, and the only one that changes what is answered. Enter on a shut box
+   * opens it with the first option under the highlight; Enter again takes that
+   * option. So the value moves on a press that means «this one» and never on
+   * one that means «further down the page».
+   *
+   * An arrow is **the page's until the list is open**, and the list is only
+   * ever open because the reader opened it. Shut, ↑/↓ are not touched at all
+   * and go on down the card (app.ts's `moveKey`); open, they walk the options
+   * and move no value. Escape shuts it and gives the keys back.
+   */
   protected onKey(e: KeyboardEvent): void {
     const n = this.shown().length;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (e.key === 'Enter') {
+      // Never the form's submit: this box is being answered, not the card.
       e.preventDefault();
-      this.open.set(true);
-      if (n) {
-        this.active.set((this.active() + (e.key === 'ArrowDown' ? 1 : -1) + n) % n);
+      if (!this.open()) {
+        this.open.set(true);
+        this.active.set(n ? 0 : -1);
         this.scrollActive();
+      } else if (this.active() >= 0) {
+        this.choose(this.shown()[this.active()]);
       }
-    } else if (e.key === 'Enter' && this.open() && this.active() >= 0) {
+    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && this.open() && n) {
       e.preventDefault();
-      this.choose(this.shown()[this.active()]);
+      this.active.set((this.active() + (e.key === 'ArrowDown' ? 1 : -1) + n) % n);
+      this.scrollActive();
     } else if (e.key === 'Escape') {
       this.open.set(false);
       this.typing.set(false);

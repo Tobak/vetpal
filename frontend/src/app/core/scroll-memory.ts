@@ -24,9 +24,13 @@ const MAX_WAIT_MS = 8000;
  * it**, which is after its data has arrived; the browser's own restoring is
  * switched off (`scrollRestoration`) so the two don't fight over it.
  *
- * A page the reader has not been on keeps the scroll it has (an anchor's own
- * page too: /how-to#section scrolls to its section), and anything they do
- * themselves while we wait — a wheel, a swipe, a key — gives up at once.
+ * Every other page is **put** at its top [257] and not merely left as it was:
+ * with the browser's restoring off and no scrolling given to the router,
+ * nothing moves the window on a navigation at all, so a page opened from
+ * halfway down another one opened halfway down itself. A page with an anchor
+ * is the one exception, scrolling to its own section (/how-to#section), and
+ * anything the reader does while we wait for a tall one — a wheel, a swipe, a
+ * key — gives up at once.
  */
 @Injectable({ providedIn: 'root' })
 export class ScrollMemory {
@@ -70,11 +74,19 @@ export class ScrollMemory {
     if (url === this.leftUrl || url.includes('#')) return;
     // Only going **back** comes back to where it was read: the browser's back
     // (or forward) button, or the `?return=` the page being left goes back to.
-    // Anything opened from here is new to the reader and starts at its top,
-    // even if they have read it before.
-    if (!this.popped && !this.sameUrl(url, this.backTo)) return;
-    const top = this.tops.get(url);
-    if (top) this.restore(top);
+    const back = this.popped || this.sameUrl(url, this.backTo);
+    const top = back ? this.tops.get(url) : undefined;
+    // **Everything else opens at its top** [257], and is put there rather than
+    // merely left alone: nothing moves the window on a navigation by itself —
+    // the browser's own restoring is off (see above) and the router is given no
+    // scrolling of ours — so a card opened from two screens down a list of
+    // patients used to open two screens down, showing the middle of itself. A
+    // page come back to that nothing is remembered of goes to the top by the
+    // same rule. `undefined` and not falsy: a page left at 0 **is** remembered,
+    // and restoring it is how the window gets back there from wherever the
+    // page before it was read.
+    if (top === undefined) window.scrollTo(0, 0);
+    else this.restore(top);
   }
 
   /** A page's `?return=`, if it has one worth following. */
