@@ -39,6 +39,55 @@ class ProfileControllerTest extends TestCase
     }
 
     /**
+     * What to call the reader [236], beside the name and nothing like it: the
+     * name is the practice's as often as a person's and is what gets printed,
+     * this is a first name and only ever greets — so it rides on the same
+     * request, is trimmed the same way, and is the **signed-in** row's own.
+     *
+     * Empty is the normal state of it and is stored as nothing, so the
+     * dashboard's greeting falls back to the name; nothing sent at all (an
+     * older app in a tab left open) leaves what is stored alone, rather than
+     * clearing a name the reader never meant to clear.
+     */
+    public function test_what_to_call_the_reader_is_saved_beside_the_name(): void
+    {
+        $put = fn (array $data) => $this->putJson('/api/user/details', $data, $this->stateful);
+
+        $put(['name' => 'Κλινική Λευκός', 'nickname' => ' Μαρία '])->assertOk()->assertJsonPath('user.nickname', 'Μαρία');
+        $this->getJson('/api/user', $this->stateful)->assertJsonPath('user.nickname', 'Μαρία');
+
+        // Not sent: left as it was, with the name still saved.
+        $put(['name' => 'Lefkos Clinic'])->assertOk()->assertJsonPath('user.nickname', 'Μαρία')
+            ->assertJsonPath('user.name', 'Lefkos Clinic');
+
+        // Emptied: nothing, not '' — the greeting reads it as "they haven't said".
+        $put(['name' => 'Lefkos Clinic', 'nickname' => '  '])->assertOk()->assertJsonPath('user.nickname', null);
+        $this->assertNull($this->user->fresh()->nickname);
+
+        // 50 characters is a first name; a letterhead is the box above.
+        $put(['name' => 'Lefkos Clinic', 'nickname' => str_repeat('α', 51)])->assertUnprocessable()
+            ->assertJsonPath('user', null);
+        $put(['name' => 'Lefkos Clinic', 'nickname' => str_repeat('α', 50)])->assertOk();
+    }
+
+    /** Every colleague in the clinic has their own: it is the signed-in row and not the clinic's. */
+    public function test_what_to_call_a_colleague_is_their_own(): void
+    {
+        $this->putJson('/api/user/details', ['name' => 'Lefkos Clinic', 'nickname' => 'Maria'], $this->stateful)->assertOk();
+        $colleague = $this->subUser();
+
+        // Nothing of the owner's: not the nickname, while the clinic is still theirs.
+        // Their own payload carries nothing of the owner's but the clinic: the
+        // name beside it is the practice's, the nickname is not.
+        $this->apiAs($colleague)->putJson('/api/user/details', ['name' => $colleague->name])
+            ->assertOk()->assertJsonPath('user.nickname', null)->assertJsonPath('user.clinic', 'Lefkos Clinic');
+        $this->apiAs($colleague)->putJson('/api/user/details', ['name' => $colleague->name, 'nickname' => 'Nikos'])
+            ->assertOk()->assertJsonPath('user.nickname', 'Nikos');
+
+        $this->assertSame(['Maria', 'Nikos'], [$this->user->fresh()->nickname, $colleague->fresh()->nickname]);
+    }
+
+    /**
      * The practice's letterhead, which heads every prescription it prints: the
      * boxes are tidied the way an owner's own are (digits only in a phone, an
      * ΑΦΜ without its EL prefix), an empty one is stored as nothing, and a

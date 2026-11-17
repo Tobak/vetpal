@@ -324,15 +324,34 @@
   --glass: rgba(255, 255, 255, .92);  /* a round button over an image */
   --glass-dim: rgba(255, 255, 255, .75);
 
-  /* ── Type. One scale, so a size is chosen from a list and not invented. ─ */
-  --t-xs: .72rem;   /* a line under a figure: what it counts, in as little ink as possible */
-  --t-sm: .8rem;    /* a pill, a caption, a column title */
-  --t-md: .875rem;  /* small print that is still read: a hint, a note */
-  --t-base: 1rem;
-  --t-lg: 1.125rem;
+  /* ── Type. One scale, so a size is chosen from a list and not invented.
+     [237] brought the whole scale down to the **rail's own** 13px, because a
+     13px menu beside a 16px page is one app in two type sizes and the seam
+     between them is the first thing on the screen. It went one step too far:
+     13px is right for a menu, which is read by its shape once learnt, and a
+     shade tight for the records beside it, which are read word by word all
+     day. So the scale is the rail's plus one whole pixel at every step — near
+     enough that the seam is still not what the eye goes to, far enough that
+     the page is the thing being read. Every step stays a whole pixel at a
+     16px root, and the floor stays as high as the rail's own labels.
+     Two things are deliberately **not** on this scale and so do not move: the
+     rail and the bar over the page, which write their own sizes, and anything
+     printed (`.sheet*`), which is read on paper at a size a screen has no say
+     in. */
+  --t-xs: .6875rem;   /* 11px — a column's title, the line under a figure: as little ink as a label can carry */
+  --t-sm: .75rem;     /* 12px — a pill, a caption */
+  --t-md: .8125rem;   /* 13px — small print that is still read: a hint, a note */
+  --t-base: .875rem;  /* 14px — the page's own text, a pixel over the menu's */
+  --t-lg: 1rem;       /* 16px — the one line of a block that is read first */
 
   /* Brand colour for Bootstrap components */
   --bs-body-font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* The page's text [237]: Bootstrap draws `body` off this one variable, so
+     every cell, label, paragraph and dropdown follows from it. What Bootstrap
+     writes as a literal rem instead — the controls and the headings — is
+     pointed at the same scale further down, a 16px button beside 13px text
+     being the same two-sizes-in-one-app this change exists to end. */
+  --bs-body-font-size: var(--t-base);
   /* Bootstrap keeps a radius scale of its own, and until [227] nothing
      pointed it at the app's: a button, a field, a select and a dropdown drew
      Bootstrap's .375rem while every box the app draws itself used one of the
@@ -484,13 +503,49 @@ h1, h2, h3, .h3, .h4, .h5, .navbar-brand { letter-spacing: -.01em; }
    thing that makes a page of small cards read as designed rather than as
    Bootstrap with the colours changed — and darkens it a step below the text
    it heads (--heading). The three sizes keep the tracking they can take:
-   a 34px greeting closes further than a 13px card title, below which
+   a 28px greeting closes further than an 11px card title, below which
    negative tracking only blurs the word. Greek is why none of this goes
    further: «Ραντεβού» at -.03em runs its letters together. */
 h1, .h1, h2, .h2, h3, .h3 { color: var(--heading); font-weight: 800; }
 h1, .h1 { letter-spacing: -.028em; }
 h2, .h2, h3, .h3 { letter-spacing: -.018em; }
 h4, .h4, h5, .h5, h6, .h6 { color: var(--heading); font-weight: 700; }
+
+/* The ladder comes down with the body [237]. Bootstrap's is 40/32/28/24/20/16
+   px, set for a 16px page; over 13px text a 28px page title is a heading from
+   another app. These are the same steps at the page's own size — 32/26/23/20/
+   16/13 — and they take Bootstrap's responsive `calc()` on h1–h4 off the table
+   with them: a title that changes size with the window is a thing to measure
+   in four languages, for nothing that is wanted here. The `.hN` classes are
+   what the app actually writes (`<h1 class="h3">`), so both halves of every
+   pair are named, exactly as Bootstrap names them. */
+h1, .h1 { font-size: 2rem; }
+h2, .h2 { font-size: 1.625rem; }
+h3, .h3 { font-size: 1.4375rem; }
+h4, .h4 { font-size: 1.25rem; }
+h5, .h5 { font-size: 1rem; }
+h6, .h6 { font-size: var(--t-base); }
+.lead { font-size: var(--t-lg); }
+/* The things a clinic types into and presses. Bootstrap keeps their size as a
+   literal on the component's own rule — `--bs-btn-font-size` is set by `.btn`
+   itself, so a value inherited from `:root` would never reach it — and the
+   «small» variants take the step below the base, as they always did a step
+   below Bootstrap's. The second selector of each pair is Bootstrap's own:
+   `.btn-group-sm > .btn` outweighs a bare `.btn-sm`, and whichever of the two
+   a button matches has to come out the same size. */
+.btn { --bs-btn-font-size: var(--t-base); }
+.btn-sm, .btn-group-sm > .btn { --bs-btn-font-size: var(--t-md); }
+.btn-lg, .btn-group-lg > .btn { --bs-btn-font-size: var(--t-lg); }
+.dropdown-menu { --bs-dropdown-font-size: var(--t-base); }
+.form-control, .form-select, .input-group-text { font-size: var(--t-base); }
+.form-control-sm, .form-select-sm { font-size: var(--t-md); }
+/* A badge is Bootstrap's `.75em` — **relative**, so it needed no touching
+   while the page was 16px and would have fallen to 9.75 the moment the page
+   came down. It is the app's own status chip in every list and on the
+   dashboard, so it takes a step of the scale instead, and the step it takes
+   is `.tag`'s: the two are the same object drawn by two authors, and reading
+   them at two sizes in one row was never intended. */
+.badge { --bs-badge-font-size: var(--t-sm); }
 
 /* The small uppercase line over a headline — the date over the greeting, the
    word over a page's name. It is the design's one piece of letter-spaced
@@ -536,7 +591,7 @@ h4, .h4, h5, .h5, h6, .h6 { color: var(--heading); font-weight: 700; }
    counters) keep their own weight. */
 a { text-decoration: none; font-weight: 600; }
 .stat, .cal-event { font-weight: 400; }
-h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
+h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-md); }
 
 /* ── The rail [228] ───────────────────────────────────────────────────────
    The menu was a row across the top and is a column down the left. What
@@ -553,7 +608,12 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
    It is fixed rather than sticky: a menu that scrolls away is a menu you
    scroll back for, and at 248px the page loses less to it than the old bar
    lost to being two rows tall in Greek. */
+/* The rail's own base, said here [237] now that the page's is the same number:
+   every rule below writes its own size, so nothing in the rail reads this —
+   it is here so the next thing put on the rail cannot quietly inherit a page
+   size, the two having been one value apart until the body came down. */
 .sidebar {
+  font-size: .8125rem;
   position: fixed; inset: 0 auto 0 0; z-index: 1035;
   width: var(--side-w); display: flex; flex-direction: column;
   padding: 0 14px 18px; overflow: hidden;
@@ -593,9 +653,9 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 /* And the bar itself is a thin light green line: the platform's own is a wide
    grey trough with arrows, drawn in the system's colours and not the rail's,
    which over a dark green rail reads as a seam down the middle of the app.
-   1px, no track and no buttons, in the mint the active item is marked with
-   (`--side-mark`, the accent itself in dark mode), so the only thing it says
-   is how far down this list we are. */
+   1px, no track and no buttons, in the rail's own mint (`--side-mark`, the
+   accent itself in dark mode), so the only thing it says is how far down this
+   list we are. */
 .main-nav::-webkit-scrollbar { width: 1px; }
 .main-nav::-webkit-scrollbar-track { background: transparent; }
 .main-nav::-webkit-scrollbar-thumb { background: var(--side-mark); border-radius: 999px; }
@@ -623,12 +683,13 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
    `.active` and not after, because a group holding the page you are on wears
    both at once and the marker has to win. */
 .nav-item-link.open { color: #fff; background: var(--side-hover); }
-/* The page you are on: lifted a shade out of the wall, with a mint marker
-   down its left edge — drawn as an inset shadow so it costs no layout and
-   cannot push the label a pixel sideways on becoming current. */
+/* The page you are on: lifted a shade out of the wall, and nothing else —
+   no marker down its left edge, and square corners rather than the rounded
+   ones every other item wears, so the one item that is a **place** reads as a
+   band across the rail instead of a pill sitting on it. */
 .nav-item-link.active {
   color: var(--side-active-fg); background: var(--side-active-bg);
-  box-shadow: inset 3px 0 0 var(--side-mark);
+  border-radius: 0;
 }
 /* The chevron at the end of a group heading, turned down while it is open.
    Written as `.nav-item-link > .nav-caret` and not as `.nav-caret` [233]: the
@@ -832,11 +893,11 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 .search-hit:hover, .search-hit:focus-visible, .search-hit.active { background: var(--accent-soft); }
 .search-hit-label { overflow-wrap: anywhere; }
 .search-hit small { flex: none; font-weight: 400; }
-.search-none { padding: .5rem .6rem; font-size: .9rem; }
+.search-none { padding: .5rem .6rem; font-size: var(--t-base); }
 /* Messages — server replies, errors, warnings: a card in the app's style with a coloured
    edge and a round ✓ / ! mark (restyles Bootstrap's .alert everywhere). */
 .alert { --kind: var(--accent); position: relative; padding: .7rem 1rem .7rem 2.9rem; border: 1px solid var(--line); border-left: 4px solid var(--kind); border-radius: var(--r-md); background: var(--card); color: var(--fg); box-shadow: var(--shadow-1); }
-.alert::before { content: "✓"; position: absolute; left: .85rem; top: .72rem; display: flex; align-items: center; justify-content: center; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: var(--kind); color: var(--on-accent); font-size: .75rem; font-weight: 700; line-height: 1; }
+.alert::before { content: "✓"; position: absolute; left: .85rem; top: .72rem; display: flex; align-items: center; justify-content: center; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: var(--kind); color: var(--on-accent); font-size: var(--t-xs); font-weight: 700; line-height: 1; }
 .alert-success { --kind: var(--accent); }
 .alert-danger { --kind: var(--danger); }
 .alert-warning { --kind: var(--warn); }
@@ -883,11 +944,11 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
 .dialog-icon.danger { background: var(--danger-soft); color: var(--danger); }
 .dialog-text h2 { margin: .45rem 0 .35rem; }
 .dialog-message { margin: 0 0 .5rem; color: var(--muted); }
-.dialog-details { margin: .25rem 0 .25rem; padding: .55rem .8rem; border-radius: var(--r-md); background: var(--danger-face); border: 1px solid var(--danger-line); font-size: .9rem; }
+.dialog-details { margin: .25rem 0 .25rem; padding: .55rem .8rem; border-radius: var(--r-md); background: var(--danger-face); border: 1px solid var(--danger-line); font-size: var(--t-base); }
 .dialog-details strong { color: var(--danger); }
 .dialog-details ul { margin: .25rem 0 0; padding-left: 1.1rem; }
 /* Boxes a question carries as well: telling the owner that it is off. */
-.dialog-choices { margin: .5rem 0 .25rem; padding: .55rem .8rem; border-radius: var(--r-md); background: var(--bg); border: 1px solid var(--line); font-size: .9rem; }
+.dialog-choices { margin: .5rem 0 .25rem; padding: .55rem .8rem; border-radius: var(--r-md); background: var(--bg); border: 1px solid var(--line); font-size: var(--t-base); }
 /* A tick spends an SMS, so the box is big and its edge dark enough to be seen before it is clicked. */
 .dialog-choices .form-check { display: flex; align-items: center; margin: .45rem 0 0; padding-left: 0; }
 .dialog-choices .form-check-input { flex: none; float: none; margin: 0; width: 1.3rem; height: 1.3rem; border: 2px solid var(--muted); cursor: pointer; }
@@ -927,22 +988,22 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: .9rem; }
    exception — Bootstrap underlines .btn-link, hover included. On one line too:
    wrapped over two it reads as two things to press. */
 .quick-more, .quick-more:hover, .quick-more:focus { font-weight: 600; text-decoration: none; white-space: nowrap; }
-.update-bar { display: flex; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--accent); color: var(--on-accent); font-size: .9rem; }
+.update-bar { display: flex; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--accent); color: var(--on-accent); font-size: var(--t-base); }
 /* An administrator is viewing another account ("log in as"): a standing reminder with the way back. */
 /* Inside .app-top, which is what sticks: the bar only has to look like a bar. */
-.impersonation-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--bar-stopped); color: var(--on-bar); font-size: .9rem; }
+.impersonation-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--bar-stopped); color: var(--on-bar); font-size: var(--t-base); }
 /* The clinic has stopped, or is leaving on a day it has been told
    (core/stopped.ts): the few pages it can still open say so, with the way back.
    Amber like the impersonation bar above, because it is the same kind of thing
    — a standing state, not an error. The one it is leaving on is lighter: the
    clinic is still working, and nothing has closed yet. */
-.stopped-bar, .leaving-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--bar-stopped); color: var(--on-bar); font-size: .9rem; }
+.stopped-bar, .leaving-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--bar-stopped); color: var(--on-bar); font-size: var(--t-base); }
 .leaving-bar { background: var(--bar-leaving); }
 .lang-current { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .4rem; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-size: .8rem; font-weight: 600; cursor: pointer; }
 .lang-current:hover { border-color: var(--muted); }
 .lang-current .caret { font-size: .65rem; color: var(--muted); }
 .lang-switch .dropdown-menu { position: absolute; top: calc(100% + 4px); right: 0; min-width: 10rem; }
-.lang-switch .dropdown-item { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
+.lang-switch .dropdown-item { display: flex; align-items: center; gap: .5rem; font-size: var(--t-base); }
 .lang-switch .dropdown-item.active { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
 /* Light or dark (shared/theme-switch.ts): a bare icon and not a bordered pill
    like the flag beside it — two of those side by side read as heavier than
@@ -1040,7 +1101,7 @@ app-section { display: block; }
 .section-head > button:hover, .section-head > button:focus-visible { color: var(--accent); }
 .section-head .fold-arrow { width: .9em; color: var(--muted); font-size: .85em; }
 .section-head > button:hover .fold-arrow, .section-head > button:focus-visible .fold-arrow { color: var(--accent); }
-.section-head small { font-weight: 400; font-size: .85rem; }
+.section-head small { font-weight: 400; font-size: var(--t-md); }
 
 /* Data tables fit the page width: text wraps onto new lines inside its
    column, and long unbroken values (emails, microchips) may break anywhere,
@@ -1071,7 +1132,7 @@ app-section { display: block; }
    for per column and only below md, where the room is actually short. */
 @media (max-width: 767.98px) { .data-table th.wrap-sm { white-space: normal; } }
 /* Column titles never wrap or break: each column is at least as wide as its title. */
-.data-table th { font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: var(--sunken); white-space: nowrap; overflow-wrap: normal; hyphens: none; text-align: center; }
+.data-table th { font-size: var(--t-xs); text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: var(--sunken); white-space: nowrap; overflow-wrap: normal; hyphens: none; text-align: center; }
 /* **Every** column title is centred, whatever the cells under it do: a money
    or a quantity column still ranges its figures right (`text-end`, which is
    what lets a column of euro be read down) and a few columns range their
@@ -1125,7 +1186,7 @@ th.sorted > a { color: var(--fg); }
    this is ever changed again, in **Greek** and on the patients list, which
    is the longest set of four the app has. */
 .related a { display: inline-block; margin-right: .6rem; text-decoration: none; overflow-wrap: normal; }
-.count { display: inline-block; min-width: 1.4em; padding: 0 .35em; border-radius: var(--r-pill); background: var(--list-count-bg); color: var(--list-link); font-size: .8rem; text-align: center; }
+.count { display: inline-block; min-width: 1.4em; padding: 0 .35em; border-radius: var(--r-pill); background: var(--list-count-bg); color: var(--list-link); font-size: var(--t-sm); text-align: center; }
 .data-table .row-actions { white-space: nowrap; overflow-wrap: normal; width: 1%; text-align: right; }
 .row-actions form { display: inline; margin-left: .1rem; }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); cursor: pointer; vertical-align: middle; }
@@ -1143,7 +1204,7 @@ th.sorted > a { color: var(--fg); }
    paw in a mint tile, and a tile faded to .45 is a green square. */
 .patient-photo-empty svg { width: 64px; height: 64px; color: var(--muted); opacity: .45; }
 .patient-photo-empty.loading svg { opacity: 0; }
-.photo-credit { max-width: 180px; color: var(--muted); font-size: .7rem; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+.photo-credit { max-width: 180px; color: var(--muted); font-size: var(--t-xs); line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
 .photo-credit a { color: inherit; }
 .patient-photo figcaption { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; }
 /* Files: type and date, then a drop zone. */
@@ -1192,7 +1253,7 @@ th.sorted > a { color: var(--fg); }
 .howto-body { display: flex; flex-direction: column; gap: 1.25rem; }
 .howto-section { scroll-margin-top: 5rem; border-color: var(--line); }
 .howto-section h2 { display: flex; align-items: center; gap: .6rem; margin-bottom: .6rem; }
-.howto-num { display: inline-flex; align-items: center; justify-content: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: .9rem; }
+.howto-num { display: inline-flex; align-items: center; justify-content: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: var(--t-md); }
 .howto-intro { color: var(--muted); }
 .howto-steps { padding-left: 1.3rem; }
 .howto-steps li { margin-bottom: .45rem; }
@@ -1204,7 +1265,7 @@ th.sorted > a { color: var(--fg); }
 .howto-shot-btn { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; background: var(--bg); cursor: zoom-in; }
 .howto-shot-btn:hover, .howto-shot-btn:focus-visible { border-color: var(--accent); box-shadow: var(--ring); }
 .howto-shot img { display: block; width: 100%; height: auto; }
-.howto-shot figcaption { margin-top: .35rem; color: var(--muted); font-size: .85rem; }
+.howto-shot figcaption { margin-top: .35rem; color: var(--muted); font-size: var(--t-md); }
 /* DICOM viewer (pages/dicom-viewer-page.ts): dark, filling the page under the menu. */
 .attach-type.dicom { background: var(--dicom-badge); color: var(--on-bar); }
 .dicom-viewer { position: relative; display: flex; flex-direction: column; height: calc(100dvh - 7rem); min-height: 22rem; border-radius: var(--r-lg); overflow: hidden; background: var(--dv-bg); color: var(--dv-fg); }
@@ -1227,7 +1288,7 @@ th.sorted > a { color: var(--fg); }
 .dv-stage.tool-roi, .dv-stage.tool-ellipse, .dv-stage.tool-arrow, .dv-stage.tool-text,
 .dv-stage.tool-probe { cursor: crosshair; }
 .dv-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.dv-info { position: absolute; pointer-events: none; display: flex; flex-direction: column; gap: .1rem; padding: .5rem .7rem; font-size: .8rem; line-height: 1.35; color: var(--dv-fg);
+.dv-info { position: absolute; pointer-events: none; display: flex; flex-direction: column; gap: .1rem; padding: .5rem .7rem; font-size: var(--t-sm); line-height: 1.35; color: var(--dv-fg);
   text-shadow: 0 1px 2px var(--dv-shade); pointer-events: none; }
 .dv-info-tl { top: 0; left: 0; }
 .dv-info-tr { top: 0; right: 0; text-align: right; }
@@ -1240,7 +1301,7 @@ th.sorted > a { color: var(--fg); }
 .dv-help { max-width: 30rem; max-height: 100%; overflow-y: auto; padding: .9rem 1.1rem; border: 1px solid var(--dv-line); border-radius: var(--r-md);
   background: var(--dv-panel); box-shadow: 0 .5rem 1.5rem var(--dv-shadow); }
 .dv-help-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .6rem; }
-.dv-help dl { display: grid; grid-template-columns: auto 1fr; gap: .4rem .9rem; margin: 0; font-size: .85rem; line-height: 1.4; }
+.dv-help dl { display: grid; grid-template-columns: auto 1fr; gap: .4rem .9rem; margin: 0; font-size: var(--t-md); line-height: 1.4; }
 .dv-help dt { margin: 0; font-weight: 600; white-space: nowrap; color: var(--dv-fg); }
 .dv-help dd { margin: 0; color: var(--dv-fg-dim); }
 @media (max-width: 767.98px) {
@@ -1258,7 +1319,7 @@ th.sorted > a { color: var(--fg); }
 .material-rows { display: flex; flex-direction: column; gap: .5rem; margin-bottom: .6rem; }
 .material-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; align-items: center; }
 .material-row + .material-row { padding-top: .5rem; border-top: 1px dashed var(--line); }
-.material-head { font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+.material-head { font-size: var(--t-xs); text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
 @media (min-width: 768px) {
   .material-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 6rem 30px; gap: .5rem; }
   .material-row + .material-row { padding-top: 0; border-top: 0; }
@@ -1278,7 +1339,7 @@ th.sorted > a { color: var(--fg); }
 .money-chart { display: block; height: 240px; min-width: 100%; }
 .mc-grid { stroke: var(--line); stroke-width: 1; }
 .mc-base { stroke: var(--muted); stroke-width: 1; }
-.mc-axis { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.mc-axis { fill: var(--muted); font-size: 10px; font-family: inherit; }
 .mc-in { fill: var(--ok); }
 .mc-out { fill: var(--brand-orange); }
 .mc-key { margin-top: .4rem; }
@@ -1322,14 +1383,14 @@ th.sorted > a { color: var(--fg); }
 .ward.one-day { grid-template-columns: 10.5rem minmax(0, 1fr); min-width: 0; }
 .ward-corner { grid-column: 1; }
 .ward-who { grid-column: 1; display: flex; flex-direction: column; justify-content: center; padding: .3rem .5rem;
-  font-size: .8rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  font-size: var(--t-sm); border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .ward-cell { border-left: 1px solid var(--line); border-top: 1px solid var(--line); min-height: 2.6rem; }
 .ward-cell.today { background: var(--today-tint); }
 /* The bar sits in the same cells as the day columns it covers, drawn over
    them: it is a link to the stay, like every card on the diary beside it. */
 .ward-bar { display: flex; align-items: center; gap: .35rem; margin: .3rem .25rem; padding: .15rem .45rem;
   border-radius: var(--r-sm); border-left: 3px solid var(--warn); background: var(--warn-soft); color: var(--fg);
-  text-decoration: none; font-size: .75rem; line-height: 1.25; overflow: hidden; z-index: 1; }
+  text-decoration: none; font-size: var(--t-xs); line-height: 1.25; overflow: hidden; z-index: 1; }
 .ward-bar:hover, .ward-bar:focus-visible { box-shadow: var(--shadow-1); }
 .ward-bar strong { white-space: nowrap; }
 .ward-bar span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1415,7 +1476,7 @@ th.sorted > a { color: var(--fg); }
    `vh` at all. `svh` less the padding, and less the insets, is what is there. */
 .lightbox-frame img { display: block; max-width: min(100%, 1200px); max-height: calc(100svh - 7rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border-radius: var(--r-md); object-fit: contain; background: var(--bg); }
 .lightbox-tools { position: absolute; top: .5rem; right: .5rem; display: flex; gap: .35rem; }
-.lightbox-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--glass); color: var(--fg); box-shadow: var(--shadow-1); cursor: pointer; font-size: 1.5rem; line-height: 1; }
+.lightbox-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--glass); color: var(--fg); box-shadow: var(--shadow-1); cursor: pointer; font-size: 1.25rem; line-height: 1; }
 .lightbox-btn:hover, .lightbox-btn:focus-visible { background: var(--accent); color: var(--on-accent); }
 .lightbox-prev, .lightbox-next { position: absolute; top: 50%; transform: translateY(-50%); }
 .lightbox-prev { left: .5rem; }
@@ -1430,7 +1491,7 @@ th.sorted > a { color: var(--fg); }
    where the pencil and the bin beside it are muted until they are reached for,
    because the clinic is reading that list in order to do this one thing. */
 .icon-btn.book-row { color: var(--accent); }
-.tag { padding: .1rem .5rem; border-radius: var(--r-pill); font-size: .8rem; background: var(--tint-neutral); } /* shows on white and striped rows */
+.tag { padding: .1rem .5rem; border-radius: var(--r-pill); font-size: var(--t-sm); background: var(--tint-neutral); } /* shows on white and striped rows */
 /* The books' Έσοδο / Έξοδο ride on the same two tints as the states, in the
    same plain black letters: which way the money went is read off the colour of
    the pill at a glance and off the word in it for certain. The figures beside
@@ -1482,7 +1543,7 @@ th.sorted > a { color: var(--fg); }
 .stat:hover { background: var(--stat-bg-hover); border-color: var(--stat-line-hover); }
 /* Nothing lies behind the count: it keeps its own solid colour, a lighter
    green than the accent so it sits softly on the grey. */
-.stat strong { display: block; font-size: 2rem; line-height: 1.1; color: var(--stat-ink); opacity: 1; }
+.stat strong { display: block; font-size: 1.625rem; line-height: 1.1; color: var(--stat-ink); opacity: 1; }
 /* …unless the figure is money and says which way it went: the rule above is
    one selector more specific than .money-in/.money-out on their own, so an
    expense (and a loss) would be drawn in the income's green without this. */
@@ -1498,8 +1559,8 @@ th.sorted > a { color: var(--fg); }
    mark's room open, and the figure is larger because this is the row the page
    is opened for. The nine counter cards keep their own height below. */
 .stat-day { min-height: 0; justify-content: center; gap: .15rem; }
-.stat-day strong { font-size: 2.4rem; }
-@media (max-width: 575.98px) { .stat-day strong { font-size: 1.9rem; } }
+.stat-day strong { font-size: 2rem; }
+@media (max-width: 575.98px) { .stat-day strong { font-size: 1.5625rem; } }
 /* ── The dashboard's own shape [228] ──────────────────────────────────────
    The page a clinic opens on, read top to bottom in the order it was already
    read in: the day, the way into the records, then everything there is to do
@@ -1518,7 +1579,7 @@ th.sorted > a { color: var(--fg); }
   gap: 1rem 1.25rem; margin-bottom: 1.5rem;
 }
 .welcome-who { min-width: 0; flex: 1 1 18rem; }
-.welcome h1 { margin: 0; font-size: clamp(1.5rem, 2.2vw, 2.125rem); }
+.welcome h1 { margin: 0; font-size: clamp(1.25rem, 1.8vw, 1.75rem); }
 .welcome-sub { margin: .3rem 0 0; color: var(--muted); font-size: var(--t-md); }
 .welcome-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 
@@ -1551,7 +1612,7 @@ th.sorted > a { color: var(--fg); }
 .stat-label { display: block; margin-bottom: .25rem; color: var(--muted); font-size: var(--t-xs); font-weight: 700; }
 .stat-card strong {
   display: block; color: var(--stat-ink);
-  font-size: 1.6rem; line-height: 1.15; letter-spacing: -.02em;
+  font-size: 1.3125rem; line-height: 1.15; letter-spacing: -.02em;
   font-variant-numeric: tabular-nums;
 }
 .stat-card strong.money-in { color: var(--accent); }
@@ -1569,7 +1630,7 @@ th.sorted > a { color: var(--fg); }
 @media (max-width: 575.98px) {
   .stat-card { padding: .8rem; }
   .stat-emblem { display: none; }
-  .stat-card strong { font-size: 1.35rem; }
+  .stat-card strong { font-size: 1.125rem; }
 }
 
 /* Each block of the page as one card: its heading on a face of its own, a rule
@@ -1641,9 +1702,9 @@ th.sorted > a { color: var(--fg); }
   .cal { --slot-h: 64px; grid-template-columns: 2.5rem repeat(7, minmax(0, 1fr)); }
   .cal.one-day { grid-template-columns: 2.5rem minmax(0, 1fr); }
   /* A day has room for what a week on a phone has not: the hour and the reason. */
-  .cal.one-day .cal-event { font-size: .75rem; }
+  .cal.one-day .cal-event { font-size: var(--t-xs); }
   .cal.one-day .cal-event time { display: inline; }
-  .cal-dayname { padding: .3rem .2rem; font-size: .7rem; text-align: center; }
+  .cal-dayname { padding: .3rem .2rem; font-size: var(--t-xs); text-align: center; }
   /* On its own line here, so the gap the base rule gives it would read as an
      indent. Written with .cal in front to outweigh that rule, which comes
      later in the file and would otherwise win at equal specificity. */
@@ -1657,12 +1718,12 @@ th.sorted > a { color: var(--fg); }
   .cal-slot span { display: none !important; }
 }
 .cal-corner, .cal-dayname { position: sticky; top: 0; z-index: 2; background: var(--sunken); border-bottom: 1px solid var(--line); }
-.cal-dayname { padding: .45rem .5rem; font-size: .8rem; color: var(--muted); border-left: 1px solid var(--line); }
+.cal-dayname { padding: .45rem .5rem; font-size: var(--t-sm); color: var(--muted); border-left: 1px solid var(--line); }
 .cal-dayname strong { margin-left: .3em; color: var(--fg); font-weight: 600; }
 .cal-dayname.today { background: var(--accent-soft); }
 .cal-dayname.today strong { color: var(--accent); }
 .cal-hours { display: grid; align-content: start; }
-.cal-hour { height: calc(var(--slot-h) * 2); padding: 0 .4rem; font-size: .7rem; color: var(--muted); text-align: right; }
+.cal-hour { height: calc(var(--slot-h) * 2); padding: 0 .4rem; font-size: var(--t-xs); color: var(--muted); text-align: right; }
 .cal-day { position: relative; border-left: 1px solid var(--line); }
 .cal-day.today { background: var(--today-tint); }
 .cal-slot { display: block; width: 100%; height: var(--slot-h); padding: 0; border: 0; border-bottom: 1px dotted var(--line); border-radius: 0; background: none; text-align: left; cursor: pointer; box-sizing: border-box; }
@@ -1764,7 +1825,7 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 @keyframes spin-arrows { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin-arrows { animation-duration: 3s; } }
 .cal-slot:nth-of-type(even) { border-bottom-style: solid; }
-.cal-slot span { display: none; font-size: .7rem; padding-left: .3rem; color: var(--accent); line-height: var(--slot-h); }
+.cal-slot span { display: none; font-size: var(--t-xs); padding-left: .3rem; color: var(--accent); line-height: var(--slot-h); }
 .cal-slot:hover, .cal-slot:focus-visible { background: var(--accent-soft); outline: none; }
 .cal-slot:hover span, .cal-slot:focus-visible span { display: inline; }
 .cal-slot:hover span::before, .cal-slot:focus-visible span::before { content: "+ "; }
@@ -1913,11 +1974,11 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .datepicker > input { cursor: pointer; }
 .datepicker-popup { position: absolute; z-index: 1060; top: calc(100% + 4px); left: 0; width: 17.5rem; padding: .5rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-2); }
 .datepicker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .25rem; }
-.datepicker-head strong { font-size: .9rem; }
+.datepicker-head strong { font-size: var(--t-base); }
 .datepicker-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.datepicker-grid th { padding: .2rem 0; font-size: .7rem; font-weight: 600; color: var(--muted); text-align: center; text-transform: none; letter-spacing: 0; background: none; }
+.datepicker-grid th { padding: .2rem 0; font-size: var(--t-xs); font-weight: 600; color: var(--muted); text-align: center; text-transform: none; letter-spacing: 0; background: none; }
 .datepicker-grid td { padding: 1px; text-align: center; }
-.datepicker-day { width: 100%; height: 2rem; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--fg); font-size: .85rem; cursor: pointer; }
+.datepicker-day { width: 100%; height: 2rem; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--fg); font-size: var(--t-md); cursor: pointer; }
 .datepicker-day:hover, .datepicker-day.focus { background: var(--accent-soft); }
 .datepicker-day.other { color: var(--faint); }
 .datepicker-day.today { font-weight: 700; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -1928,10 +1989,10 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .datetime-time { width: 7.5rem; flex: 0 0 auto; }
 @media (max-width: 575.98px) { .datepicker-popup { width: min(17.5rem, calc(100vw - 2rem)); } }
 /* Month and year views: 4 per row */
-.datepicker-title { padding: .1rem .5rem; font-weight: 600; font-size: .9rem; color: var(--fg); text-decoration: none; }
+.datepicker-title { padding: .1rem .5rem; font-weight: 600; font-size: var(--t-base); color: var(--fg); text-decoration: none; }
 .datepicker-title:hover { background: var(--accent-soft); color: var(--accent); }
 .datepicker-cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: .25rem 0; }
-.datepicker-cell { height: 2.6rem; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--fg); font-size: .85rem; cursor: pointer; }
+.datepicker-cell { height: 2.6rem; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--fg); font-size: var(--t-md); cursor: pointer; }
 .datepicker-cell:hover, .datepicker-cell.focus { background: var(--accent-soft); }
 .datepicker-cell.today { font-weight: 700; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .datepicker-cell.selected, .datepicker-cell.selected:hover { background: var(--accent); color: var(--on-accent); }
@@ -1983,7 +2044,7 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
    made on the account's own page. Each cell reads top-down, so a row is a
    column of little blocks rather than one long line. */
 .admin-accounts th, .admin-accounts td { vertical-align: top; }
-.admin-accounts thead th { font-size: .72rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.admin-accounts thead th { font-size: var(--t-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 .admin-accounts thead th a { color: inherit; font-weight: inherit; }
 .admin-accounts td { padding-top: .55rem; padding-bottom: .55rem; }
 /* The content-heavy columns ask for room; the rest shrink to their content. */
@@ -2018,12 +2079,12 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
 .admin-facts dt { font-weight: 600; }
 .admin-facts dd { margin: 0; display: flex; flex-wrap: wrap; gap: .3rem; }
 /* A line under a figure or a control: what it is, in as little ink as possible. */
-.admin-meta { font-size: .72rem; line-height: 1.35; }
-.admin-rate { font-size: 1.05rem; font-weight: 600; }
+.admin-meta { font-size: var(--t-xs); line-height: 1.35; }
+.admin-rate { font-size: .875rem; font-weight: 600; }
 /* The clinic's size: number, then what it counts, lined up on the number. */
 .admin-counts { display: grid; grid-template-columns: auto auto; align-items: baseline; gap: 0 .35rem; margin: 0; }
 .admin-counts dt { justify-self: end; font-weight: 600; font-variant-numeric: tabular-nums; }
-.admin-counts dd { margin: 0; font-size: .72rem; line-height: 1.5; color: var(--muted); }
+.admin-counts dd { margin: 0; font-size: var(--t-xs); line-height: 1.5; color: var(--muted); }
 
 /* Telling the owner (shared/notify-button.ts). In a table row: a small button,
    or a tick and «Resend» once they have been told. On a calendar card: the same
@@ -2069,8 +2130,8 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
 .bill-panel { width: min(44rem, 100%); max-height: min(80svh, 36rem); overflow: clip auto; overscroll-behavior: contain; padding: 1.1rem 1.25rem; border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow-3); }
 .bill-head { display: flex; align-items: flex-start; gap: 1rem; margin-bottom: .75rem; }
 .bill-head h2 { flex: 1 1 auto; }
-.bill-total { font-size: 1.3rem; margin-right: .4rem; }
-.bill-note { font-size: .72rem; line-height: 1.3; }
+.bill-total { font-size: 1.0625rem; margin-right: .4rem; }
+.bill-note { font-size: var(--t-xs); line-height: 1.3; }
 .bill-panel tbody td { vertical-align: top; }
 
 /* The plans on offer (pages/profile-page.ts): one block each, side by side and
@@ -2095,14 +2156,14 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
 .plan-trial h3 { margin-bottom: .25rem; }
 .plan-trial .plan-features { margin-bottom: .6rem; }
 .plan-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; width: 100%; }
-.plan-head strong { font-size: 1.05rem; }
+.plan-head strong { font-size: .875rem; }
 .plan-price { white-space: nowrap; }
-.plan-features { margin: 0 0 .6rem; padding-left: 1.1rem; font-size: .82rem; color: var(--muted); }
+.plan-features { margin: 0 0 .6rem; padding-left: 1.1rem; font-size: var(--t-sm); color: var(--muted); }
 
 /* The packages of SMS on offer (pages/profile-page.ts): one button each, side by side, stacking on a phone. */
 .sms-packages { display: flex; flex-wrap: wrap; gap: .5rem; }
 .sms-packages .btn { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; min-width: 8.5rem; text-align: left; }
-.sms-packages .btn small { font-size: .78rem; }
+.sms-packages .btn small { font-size: var(--t-sm); }
 
 /* Paying for a package (pages/pay-page.ts): a stand-in for the card gateway the
    clinic is sent to, so it owns the whole window — the app's navbar and bars are
@@ -2112,16 +2173,16 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
 .pay-screen { position: fixed; inset: 0; overflow-y: auto; padding: 2rem 1rem; background: var(--pay-bg); }
 .pay-card { width: min(26rem, 100%); margin: 0 auto; padding: 1.5rem; border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow-2); }
 .pay-brand { display: flex; flex-direction: column; align-items: center; gap: .15rem; margin-bottom: 1.25rem; }
-.pay-mark { font-size: 1.1rem; font-weight: 700; letter-spacing: .22em; color: var(--pay-mark); }
-.pay-kind { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.pay-mark { font-size: var(--t-lg); font-weight: 700; letter-spacing: .22em; color: var(--pay-mark); }
+.pay-kind { font-size: var(--t-sm); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .pay-rows { margin-bottom: .35rem; border-top: 1px solid var(--line); }
-.pay-row { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
-.pay-row.pay-amount { font-size: 1rem; }
-.pay-row.pay-amount strong { font-size: 1.15rem; color: var(--accent); }
+.pay-row { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem 0; border-bottom: 1px solid var(--line); font-size: var(--t-md); }
+.pay-row.pay-amount { font-size: var(--t-base); }
+.pay-row.pay-amount strong { font-size: var(--t-lg); color: var(--accent); }
 .pay-pair { display: flex; gap: .75rem; }
 .pay-pair > div { flex: 1 1 0; }
 /* Said above the button, where it is actually read, and not in the small print. */
-.pay-note { padding: .6rem .75rem; border-left: 3px solid var(--muted); border-radius: var(--r-xs); background: var(--bg); color: var(--fg); font-size: .78rem; line-height: 1.45; }
+.pay-note { padding: .6rem .75rem; border-left: 3px solid var(--muted); border-radius: var(--r-xs); background: var(--bg); color: var(--fg); font-size: var(--t-sm); line-height: 1.45; }
 .pay-refused .alert { margin-bottom: .75rem; }
 
 /* Who can sign in to the clinic (pages/profile-page.ts): one row each, the name and
@@ -2130,7 +2191,7 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
 .people-list > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem 0; border-top: 1px solid var(--line); }
 .people-list > li:first-child { border-top: 0; }
 .people-who { display: flex; flex-direction: column; min-width: 0; }
-.people-who .muted { font-size: .82rem; overflow-wrap: anywhere; }
+.people-who .muted { font-size: var(--t-sm); overflow-wrap: anywhere; }
 .people-invite { border-top: 1px solid var(--line); padding-top: .75rem; }
 
 /* Our answer to a message (pages/admin/admin-messages.ts, pages/support-page.ts),
@@ -2182,7 +2243,7 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
 .portal-nav a { padding: .3rem .6rem; border-radius: var(--r-sm); color: var(--fg); }
 .portal-nav a:hover, .portal-nav a:focus-visible { background: var(--bg); }
 .portal-nav a.active { background: var(--accent-soft); color: var(--accent); }
-.portal-who { display: inline-flex; align-items: center; gap: .3rem; max-width: 14rem; padding: .3rem .5rem; border-radius: var(--r-sm); overflow: hidden; color: var(--muted); font-size: .9rem; white-space: nowrap; }
+.portal-who { display: inline-flex; align-items: center; gap: .3rem; max-width: 14rem; padding: .3rem .5rem; border-radius: var(--r-sm); overflow: hidden; color: var(--muted); font-size: var(--t-md); white-space: nowrap; }
 /* The name is a link to the owner's own page, so it answers to the touch like
    one; the ellipsis belongs on the text and not on the flex box around it. */
 .portal-who > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -2224,17 +2285,17 @@ a.portal-who.active { background: var(--accent-soft); color: var(--accent); }
 .portal-pet { display: flex; align-items: center; gap: .75rem; padding: .75rem; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); color: var(--fg); }
 .portal-pet:hover, .portal-pet:focus-visible { border-color: var(--accent); box-shadow: var(--shadow-1); }
 .portal-pet-what { display: flex; flex-direction: column; min-width: 0; }
-.portal-pet-what strong { font-size: 1.05rem; }
+.portal-pet-what strong { font-size: .875rem; }
 .portal-pet-what small { overflow-wrap: anywhere; }
 .portal-pet-photo { flex: none; width: 72px; height: 72px; border-radius: var(--r-md); object-fit: cover; box-shadow: 0 0 0 1px var(--line); }
 .portal-pet-photo.big { width: 120px; height: 120px; }
-.portal-pet-photo.empty { display: flex; align-items: center; justify-content: center; background: var(--bg); border: 1px dashed var(--line); font-size: 1.8rem; }
+.portal-pet-photo.empty { display: flex; align-items: center; justify-content: center; background: var(--bg); border: 1px dashed var(--line); font-size: 1.5rem; }
 .portal-pet-head { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: .5rem; }
 
 /* One animal's own facts, as a list of pairs rather than a form it cannot fill in. */
 .portal-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .5rem 1.5rem; margin: 0; }
 .portal-facts > div { min-width: 0; }
-.portal-facts dt { color: var(--muted); font-size: .78rem; font-weight: 400; text-transform: uppercase; letter-spacing: .03em; }
+.portal-facts dt { color: var(--muted); font-size: var(--t-sm); font-weight: 400; text-transform: uppercase; letter-spacing: .03em; }
 .portal-facts dd { margin: 0; overflow-wrap: anywhere; }
 
 /* What the vet has shared, and the practices themselves. */
@@ -2254,13 +2315,13 @@ a.portal-who.active { background: var(--accent-soft); color: var(--accent); }
    warnings — and a row of twelve boxes is unreadable at any width. */
 .rx-items { display: flex; flex-direction: column; gap: .75rem; }
 .rx-item { margin: 0; padding: .75rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sunken); }
-.rx-item-head { display: flex; align-items: center; gap: .5rem; width: 100%; float: none; margin: 0 0 .5rem; padding: 0; color: var(--muted); font-size: .82rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.rx-item-head { display: flex; align-items: center; gap: .5rem; width: 100%; float: none; margin: 0 0 .5rem; padding: 0; color: var(--muted); font-size: var(--t-sm); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
 .rx-item-head .icon-btn { margin-left: auto; }
 .rx-ticks { display: flex; flex-wrap: wrap; gap: .25rem 2rem; margin-top: .25rem; }
 .rx-ticks .form-check { min-width: 15rem; }
 /* A withdrawal period is for a food-producing animal: out of the way of a
    clinic that never treats one, and there the moment it does. */
-.rx-food > summary { color: var(--muted); cursor: pointer; font-size: .85rem; }
+.rx-food > summary { color: var(--muted); cursor: pointer; font-size: var(--t-md); }
 
 /* ------------------- the sheet itself: one page of A4 ---------------------
    The furniture is **one piece** for every document the app prints — the
@@ -2270,7 +2331,12 @@ a.portal-who.active { background: var(--accent-soft); color: var(--accent); }
    rules under another prefix is the thing that would drift. What belongs to
    one of them is still its own (`.rx-medicines` below). */
 
-.sheet { max-width: 21cm; margin: 0 auto; padding: 1.5cm; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); color: var(--fg); }
+/* A sheet keeps the 16px it was always set at [237]: the page around it came
+   down to the rail's 13, but a prescription or a consent form is read on paper
+   by somebody who is not at this screen, and every size inside it
+   (`.sheet-practice-name`, `.sheet-name`, `.sheet h2`, the signature line) is
+   a step from that base. So the base is written here instead of inherited. */
+.sheet { font-size: 1rem; max-width: 21cm; margin: 0 auto; padding: 1.5cm; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); color: var(--fg); }
 .sheet p { margin: 0 0 .15rem; }
 .sheet h2 { margin: 0 0 .35rem; color: var(--muted); font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
 .sheet-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding-bottom: .75rem; border-bottom: 2px solid var(--fg); }
@@ -2379,6 +2445,6 @@ a.portal-who.active { background: var(--accent-soft); color: var(--accent); }
    pickers on one line with the lists' own toolbar above them, and the way out
    of the period beside them — the same ✕ a filter chip carries. */
 .period { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin: 0 0 1rem; }
-.period .form-label { margin: 0; color: var(--muted); font-size: .85rem; }
+.period .form-label { margin: 0; color: var(--muted); font-size: var(--t-md); }
 /* The way out of the period, muted like a filter chip's: it is not part of the answer. */
 .period .clear { margin-left: .25rem; color: var(--muted); text-decoration: none; }

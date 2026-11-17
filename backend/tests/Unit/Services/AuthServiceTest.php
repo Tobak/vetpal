@@ -52,7 +52,7 @@ class AuthServiceTest extends TestCase
         $before = $request->session()->getId();
 
         $result = (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(), app(SubscriptionService::class)))->login($request, 'a@example.com', 'pw', true);
-        $this->assertSame(['id' => 5, 'name' => 'A', 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic',
+        $this->assertSame(['id' => 5, 'name' => 'A', 'nickname' => null, 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic',
             'is_admin' => false, 'is_owner' => true, 'clinic' => 'A',
             // The practice's letterhead, empty until the owner fills it in.
             'practice' => ['address' => null, 'town' => null, 'postal_code' => null, 'phone' => null, 'vat_number' => null],
@@ -82,9 +82,13 @@ class AuthServiceTest extends TestCase
 
     public function test_public_user_never_exposes_the_password(): void
     {
-        $user = new User(['name' => 'A', 'email' => 'a@example.com', 'password' => 'secret']);
+        $user = new User(['name' => 'A', 'nickname' => 'Nick', 'email' => 'a@example.com', 'password' => 'secret']);
         $user->id = 1;
-        $this->assertSame(['id' => 1, 'name' => 'A', 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic',
+        $this->assertSame(['id' => 1, 'name' => 'A',
+            // What to call the reader [236]: this row's own, where name beside it
+            // is the practice's as often as a person's and clinic below is the
+            // practice's always.
+            'nickname' => 'Nick', 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic',
             'is_admin' => false, 'is_owner' => true, 'clinic' => 'A',
             // Where the practice is and how it is reached: the clinic's own row,
             // and what a printed prescription has to carry.

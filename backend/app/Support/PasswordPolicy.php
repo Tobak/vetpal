@@ -43,12 +43,18 @@ final class PasswordPolicy
 
     /**
      * The rules for a new password. $email and $name are the account's own,
-     * when they are known, so the password can't be made out of them.
+     * when they are known, so the password can't be made out of them —
+     * $nickname with them, which is what the account is called on its own
+     * dashboard and so a word anybody looking over the reader's shoulder has
+     * already read.
      *
      * @return array<int, mixed>
      */
-    public static function rules(?string $email = null, ?string $name = null): array
+    public static function rules(?string $email = null, ?string $name = null, ?string $nickname = null): array
     {
+        // Split on whitespace by isAbout(), so the two names are one haystack.
+        $name = trim(($name ?? '').' '.($nickname ?? ''));
+
         return [
             'required', 'string',
             Password::min(self::MIN_LENGTH)->letters()->mixedCase()->numbers()->uncompromised(),

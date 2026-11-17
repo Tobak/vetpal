@@ -29,6 +29,7 @@ return [
 
     'attributes' => [
         'name' => 'nombre',
+        'nickname' => 'nombre de pila',
         'current_password' => 'contraseña actual',
         'email' => 'email',
         'password' => 'contraseña',

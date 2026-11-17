@@ -29,6 +29,7 @@ return [
 
     'attributes' => [
         'name' => 'nome',
+        'nickname' => 'nome di battesimo',
         'current_password' => 'password attuale',
         'email' => 'email',
         'password' => 'password',

@@ -799,16 +799,21 @@ export class DashboardPage {
       .format(new Date(y, m - 1, d));
   });
   /**
-   * What the page is headed. On today it greets the reader by the name on the
-   * account, which is the design's own opening and the one line on the page
-   * that is about the reader rather than about the practice; on any other day
-   * it is called what it is. «Good morning» over last Tuesday's figures would
-   * be the kind of wording that makes a reader doubt the figures (SKILLS §4:
-   * wording has to match behaviour), and this page can show any day.
+   * What the page is headed. On today it greets the reader by name, which is
+   * the design's own opening and the one line on the page that is about the
+   * reader rather than about the practice; on any other day it is called what
+   * it is. «Good morning» over last Tuesday's figures would be the kind of
+   * wording that makes a reader doubt the figures (SKILLS §4: wording has to
+   * match behaviour), and this page can show any day.
    *
-   * The **whole** name, not its first word: an account's name is as often a
-   * practice's as a person's («Δοκιμαστική Κλινική»), and the first word of
-   * one of those is a name cut in half rather than a first name.
+   * **Which** name is the reader's own answer [236]: `nickname`, the «what
+   * should we call you?» on their profile, is what they are greeted by, and
+   * every colleague in the clinic has their own. Empty — which is the normal
+   * state of it — falls back to `name`, and then to the **whole** of it and
+   * never its first word: an account's name is as often a practice's as a
+   * person's («Δοκιμαστική Κλινική»), and the first word of one of those is a
+   * name cut in half rather than a first name. Which is the whole reason the
+   * box exists.
    *
    * The three parts of the day are the clock's, not the clinic's: whoever
    * opens VetPal at seven is being greeted, not told when the practice opens.
@@ -816,7 +821,8 @@ export class DashboardPage {
   protected greeting = computed(() => {
     if (!this.onToday()) return this.i18n.t('Dashboard');
 
-    const name = (this.auth.user()?.name ?? '').trim();
+    const user = this.auth.user();
+    const name = (user?.nickname ?? '').trim() || (user?.name ?? '').trim();
     if (!name) return this.i18n.t('Dashboard');
 
     const hour = new Date().getHours();

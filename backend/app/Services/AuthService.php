@@ -81,7 +81,12 @@ class AuthService
     {
         $clinic = $user->clinicRow();
 
-        return ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'locale' => $user->locale,
+        return ['id' => $user->id, 'name' => $user->name,
+            // What to call whoever is reading: the signed-in row's own, where
+            // name is the clinic's as often as a person's and plan below is
+            // the clinic's always. Null until they have said; the dashboard's
+            // greeting falls back to name.
+            'nickname' => $user->nickname, 'email' => $user->email, 'locale' => $user->locale,
             'plan' => $clinic->plan ?? 'basic', 'is_admin' => (bool) $user->is_admin,
             'is_owner' => $user->isOwner(), 'clinic' => (string) $clinic->name,
             // The practice's letterhead, the clinic's like its name: read by the

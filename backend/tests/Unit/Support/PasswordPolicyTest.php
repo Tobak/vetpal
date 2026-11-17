@@ -22,9 +22,9 @@ class PasswordPolicyTest extends TestCase
     /**
      * @return array<int, string>
      */
-    private function errors(string $password, ?string $email = null, ?string $name = null): array
+    private function errors(string $password, ?string $email = null, ?string $name = null, ?string $nickname = null): array
     {
-        return Validator::make(['password' => $password], ['password' => PasswordPolicy::rules($email, $name)])
+        return Validator::make(['password' => $password], ['password' => PasswordPolicy::rules($email, $name, $nickname)])
             ->errors()->get('password');
     }
 
@@ -67,5 +67,11 @@ class PasswordPolicyTest extends TestCase
         $this->assertSame([$about], $this->errors('VetPal-2026-ok'));
         // A word of the account's that is too short to be a password's own is let be.
         $this->assertSame([], $this->errors('Kalimera-2026', 'leo@example.com', 'Leo'));
+        // What to call the reader counts as one of those words [236]: it is on
+        // their own dashboard in 32px type, so anybody who has stood behind them
+        // has read it — and it needn't be a word of the name beside it, the name
+        // there being the practice's as often as a person's.
+        $this->assertSame([$about], $this->errors('Despoina-2026', 'info@vet-athens.gr', 'Κλινική Λευκός', 'Despoina'));
+        $this->assertSame([], $this->errors('Despoina-2026', 'info@vet-athens.gr', 'Κλινική Λευκός'));
     }
 }

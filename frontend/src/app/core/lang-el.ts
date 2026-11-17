@@ -363,6 +363,11 @@ export const LANG_EL: Record<string, string> = {
   "Are you human? How much is %s?": "Είστε άνθρωπος; Πόσο κάνει %s;",
   "Profile": "Προφίλ",
   "Your details": "Τα στοιχεία σας",
+  // What to call the reader [236]: their own box on the profile, where the
+  // name above it is the practice’s as often as a person’s. It is what the
+  // dashboard’s greeting reads, and empty is the normal state of it.
+  "What should we call you?": "Πώς να σας λέμε;",
+  "Your first name, for the greeting on your dashboard. Left empty, we use the name above.": "Το μικρό σας όνομα, για τον χαιρετισμό στον πίνακα ελέγχου. Αν το αφήσετε κενό, χρησιμοποιούμε το όνομα πιο πάνω.",
   "Current password": "Τρέχων κωδικός",
   "The email you sign in with can’t be changed here. Write to us and we will change it for you.": "Το email με το οποίο συνδέεστε δεν αλλάζει από εδώ. Γράψτε μας και θα το αλλάξουμε εμείς.",
   "New password": "Νέος κωδικός",

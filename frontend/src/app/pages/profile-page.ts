@@ -31,7 +31,8 @@ interface Outcome { ok?: string; errors?: string[] }
 
 /**
  * /profile — the signed-in user's settings: name and email (a new email
- * needs the current password), password (other devices are signed out),
+ * needs the current password), what to call them — theirs alone, and what the
+ * dashboard greets them by — password (other devices are signed out),
  * the language, which the account keeps for every device, the plan it is on
  * and the ones it can move to, the room its files may take — the slider adds
  * blocks on top of what the plan comes with and never goes below it — and the
@@ -46,13 +47,23 @@ interface Outcome { ok?: string; errors?: string[] }
     <h1 class="h3">{{ i18n.t('Profile') }}</h1>
     <div class="profile">
       <!-- Name and email -->
-      <form class="card card-body mb-3" (submit)="saveDetails($event, name.value)">
+      <form class="card card-body mb-3" (submit)="saveDetails($event, name.value, nickname.value)">
         <h2 class="h5">{{ i18n.t('Your details') }}</h2>
         @if (details().ok) { <div class="alert alert-success">{{ i18n.t(details().ok!) }}</div> }
         @for (e of details().errors ?? []; track $index) { <div class="alert alert-danger">{{ i18n.t(e) }}</div> }
         <div class="mb-3">
           <label class="form-label" for="profile-name">{{ i18n.t('Your name or the clinic’s') }}</label>
           <input #name class="form-control" id="profile-name" autocomplete="name" maxlength="100" required [value]="auth.user()?.name ?? ''">
+        </div>
+        <!-- What to call the reader, which the box above can't be: it is the
+             practice's name as often as a person's, and prints as one. Yours
+             alone — a colleague invited into the clinic has their own — and
+             meant to be left empty, the greeting then falling back to the name. -->
+        <div class="mb-3">
+          <label class="form-label" for="profile-nickname">{{ i18n.t('What should we call you?') }}</label>
+          <input #nickname class="form-control" id="profile-nickname" autocomplete="nickname" maxlength="50"
+                 [value]="auth.user()?.nickname ?? ''">
+          <div class="form-text">{{ i18n.t('Your first name, for the greeting on your dashboard. Left empty, we use the name above.') }}</div>
         </div>
         <!-- Shown, never changed: it is what the account signs in with. -->
         <div class="mb-3">
@@ -627,11 +638,11 @@ export class ProfilePage {
     }
   }
 
-  protected async saveDetails(event: Event, name: string): Promise<void> {
+  protected async saveDetails(event: Event, name: string, nickname: string): Promise<void> {
     event.preventDefault();
     this.busy.set('details');
     try {
-      this.details.set({ ok: await this.auth.updateDetails(name) });
+      this.details.set({ ok: await this.auth.updateDetails(name, nickname) });
     } catch (e) {
       this.details.set({ errors: apiErrors(e) });
     } finally {

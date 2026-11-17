@@ -33,6 +33,9 @@ class ProfileServiceTest extends TestCase
     /** @var MockInterface&StorageService */
     private MockInterface $storage;
 
+    /** @var MockInterface&AuthService */
+    private MockInterface $auth;
+
     private ProfileService $service;
 
     private User $clinic;
@@ -44,7 +47,8 @@ class ProfileServiceTest extends TestCase
         $this->users = Mockery::mock(UserRepository::class);
         $this->events = Mockery::mock(AccountEventRepository::class);
         $this->storage = Mockery::mock(StorageService::class);
-        $this->service = new ProfileService($this->users, Mockery::mock(AuthService::class), $this->storage,
+        $this->auth = Mockery::mock(AuthService::class);
+        $this->service = new ProfileService($this->users, $this->auth, $this->storage,
             $this->events, Mockery::mock(SmsService::class), Mockery::mock(BillingService::class));
         $this->clinic = new User;
         $this->clinic->id = 7;
@@ -52,6 +56,27 @@ class ProfileServiceTest extends TestCase
         $this->clinic->paid_blocks = 0;
         $this->clinic->storage_limit = null;
         $this->storage->shouldReceive('settings')->andReturn(['blocks' => 0]);
+    }
+
+    /**
+     * The name and what to call the reader go in one write, and an empty
+     * second box is stored as **nothing** rather than as '': the dashboard's
+     * greeting falls back to the name on null, and a blank string would greet
+     * nobody by nothing (App\Services\AuthService::publicUser, [236]).
+     */
+    public function test_what_to_call_the_reader_is_written_beside_the_name_and_empty_is_nothing(): void
+    {
+        $user = new User;
+        $this->auth->shouldReceive('publicUser')->with($user)->andReturn(['id' => 1]);
+        $this->users->shouldReceive('update')->once()->with($user, ['name' => 'Lefkos Clinic', 'nickname' => 'Maria']);
+        $this->assertSame(['id' => 1], $this->service->updateDetails($user, 'Lefkos Clinic', 'Maria'));
+
+        $this->users->shouldReceive('update')->once()->with($user, ['name' => 'Lefkos Clinic', 'nickname' => null]);
+        $this->service->updateDetails($user, 'Lefkos Clinic', '');
+
+        // Nothing passed at all is the same thing: the caller says what is stored.
+        $this->users->shouldReceive('update')->once()->with($user, ['name' => 'Lefkos Clinic', 'nickname' => null]);
+        $this->service->updateDetails($user, 'Lefkos Clinic');
     }
 
     public function test_moving_plan_writes_the_plan_and_the_room_it_leaves(): void

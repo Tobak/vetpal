@@ -10,7 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 
 /**
- * A signed-in user's own settings: name, password, language, how much room
+ * A signed-in user's own settings: name, what to call them, password, language, how much room
  * its files may take, and the SMS it has left to send. Reading those two is
  * a setting; buying either is a payment, and that is
  * App\Services\OrderService — addSpace() and changePlan() below are what its
@@ -26,9 +26,15 @@ class ProfileService
     public function __construct(private UserRepository $users, private AuthService $auth, private StorageService $storage,
         private AccountEventRepository $events, private SmsService $sms, private BillingService $billing) {}
 
-    public function updateDetails(User $user, string $name): array
+    /**
+     * The account's name, and what to call whoever is reading it. The second
+     * is the signed-in row's own and the normal state of it is empty: left
+     * blank it is stored as nothing, and the greeting falls back to the name
+     * (App\Services\AuthService::publicUser is what both are read from).
+     */
+    public function updateDetails(User $user, string $name, ?string $nickname = null): array
     {
-        $this->users->update($user, ['name' => $name]);
+        $this->users->update($user, ['name' => $name, 'nickname' => ($nickname ?? '') === '' ? null : $nickname]);
 
         return $this->auth->publicUser($user);
     }

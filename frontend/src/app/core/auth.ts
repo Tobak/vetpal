@@ -7,6 +7,13 @@ import { Meta } from './meta';
 export interface User {
   id: number;
   name: string;
+  /**
+   * What to call whoever is reading: their own, where `name` is the practice's
+   * as often as a person's. Null until they have said so on their profile —
+   * which is the normal state — and the dashboard's greeting then falls back
+   * to `name`.
+   */
+  nickname: string | null;
   email: string;
   /** The language chosen for the account (the app opens in it anywhere); null: not chosen yet. */
   locale: Lang | null;
@@ -133,9 +140,13 @@ export class Auth {
     }
   }
 
-  /** Name and email; a new email needs the current password. */
-  async updateDetails(name: string): Promise<string> {
-    const r = await this.api.put<{ user: User; message: string }>('user/details', { name });
+  /**
+   * The account's name — the practice's or a person's, and what it prints —
+   * and what to call the reader, which only ever greets them and may be left
+   * empty. The email is not here: it is what the account signs in with.
+   */
+  async updateDetails(name: string, nickname: string): Promise<string> {
+    const r = await this.api.put<{ user: User; message: string }>('user/details', { name, nickname });
     this.user.set(r.user);
     return r.message;
   }

@@ -29,6 +29,7 @@ return [
 
     'attributes' => [
         'name' => 'όνομα',
+        'nickname' => 'μικρό όνομα',
         'current_password' => 'τρέχων κωδικός',
         'email' => 'email',
         'password' => 'κωδικός',

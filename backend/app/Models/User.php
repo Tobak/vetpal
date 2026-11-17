@@ -22,6 +22,10 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name',
+        // What to call whoever is reading — the signed-in row's own, where
+        // 'name' is as often the practice's as a person's. The dashboard's
+        // greeting is what reads it; empty is the normal state.
+        'nickname',
         'email',
         'locale',
         'password',

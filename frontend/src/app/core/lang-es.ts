@@ -363,6 +363,11 @@ export const LANG_ES: Record<string, string> = {
   "Are you human? How much is %s?": "¿Es usted humano? ¿Cuánto es %s?",
   "Profile": "Perfil",
   "Your details": "Sus datos",
+  // What to call the reader [236]: their own box on the profile, where the
+  // name above it is the practice’s as often as a person’s. It is what the
+  // dashboard’s greeting reads, and empty is the normal state of it.
+  "What should we call you?": "¿Cómo le llamamos?",
+  "Your first name, for the greeting on your dashboard. Left empty, we use the name above.": "Su nombre de pila, para el saludo de su panel. Si lo deja vacío, usamos el nombre de arriba.",
   "Current password": "Contraseña actual",
   "The email you sign in with can’t be changed here. Write to us and we will change it for you.": "El correo con el que inicia sesión no se puede cambiar aquí. Escríbanos y lo cambiaremos nosotros.",
   "New password": "Contraseña nueva",

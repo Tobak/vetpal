@@ -16,7 +16,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * The signed-in user's settings:
- *   PUT /user/details   {name}                                      the name only: the email it signs in with never changes
+ *   PUT /user/details   {name, nickname}                            the name and what to call the reader: the email it signs in with never changes
  *   PUT /user/practice  {address, town, postal_code, phone, vat_number}  the letterhead a prescription is printed on (the owner's)
  *   PUT /user/password  {current_password, password, password_confirmation}
  *   PUT /user/locale    {locale}                                   en | el | es | it
@@ -38,22 +38,37 @@ class ProfileController extends Controller
 {
     public function __construct(private ProfileService $profile) {}
 
-    /** The account's name. Its email is what it signs in with and is not changed here — nor anywhere else in the app. */
+    /**
+     * The account's name, and what to call whoever is reading it — the one is
+     * the practice's as often as a person's and heads what it prints, the
+     * other is a first name and only ever greets. Its email is what it signs
+     * in with and is not changed here — nor anywhere else in the app.
+     *
+     * The nickname may be left empty, which is the normal state of it, and an
+     * app that sends nothing at all (an older one in a tab left open) leaves
+     * whatever is stored alone.
+     */
     public function details(Request $request): JsonResponse
     {
         $user = $request->user();
         $request->merge(['name' => trim((string) $request->input('name'))]);
+        if ($request->has('nickname')) {
+            $request->merge(['nickname' => trim((string) $request->input('nickname'))]);
+        }
         if ($request->has('email')) {
             $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
         }
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
+            'nickname' => ['sometimes', 'nullable', 'string', 'max:50'],
             // An email sent along (an older app in a tab left open) has to be the
             // account's own: it is never a change, so it is refused, not ignored.
             'email' => ['sometimes', Rule::in([(string) $user->email])],
         ], ['email.in' => __('The email you sign in with can’t be changed here. Write to us and we will change it for you.')]);
 
-        return response()->json(['message' => __('Your details were saved.'), 'user' => $this->profile->updateDetails($user, $data['name'])]);
+        return response()->json(['message' => __('Your details were saved.'),
+            'user' => $this->profile->updateDetails($user, $data['name'],
+                $request->has('nickname') ? (string) ($data['nickname'] ?? '') : (string) $user->nickname)]);
     }
 
     /**
@@ -98,7 +113,7 @@ class ProfileController extends Controller
             'current_password' => ['required', 'string', 'current_password:sanctum'],
             // What a password has to be: App\Support\PasswordPolicy, for every
             // place one is set. 'confirmed' is the box it is typed into twice.
-            'password' => [...PasswordPolicy::rules((string) $user->email, (string) $user->name), 'confirmed'],
+            'password' => [...PasswordPolicy::rules((string) $user->email, (string) $user->name, (string) $user->nickname), 'confirmed'],
         ]);
         $this->profile->changePassword($request, $user, $data['password']);
 
