@@ -170,13 +170,6 @@ export class App {
    */
   protected rail = computed(() => !this.bare() && !!this.auth.user());
   /**
-   * A record's card is open [246]: `/records/:table/:id`, and the new one's
-   * form with it — the bar then carries the arrow back to wherever the reader
-   * came from. Two segments past the table and not one: `/records/patients` is
-   * the list, which is reached from the rail and has nothing behind it.
-   */
-  protected onCard = computed(() => /^\/records\/[^/?#]+\/[^/?#]+/.test(this.url()));
-  /**
    * The letters in the circle at the foot of the rail. Two at most, from the
    * first two words of the name — which is a first and a last name in all four
    * languages, and one letter where somebody has given only one word.
@@ -312,14 +305,17 @@ export class App {
   }
 
   /**
-   * Back to the page before (core/nav-back.ts). Where a card opened on its own
-   * — a bookmark, a link in a message, a reloaded tab whose trail is gone — has
-   * no page behind it, the arrow falls back to where the card itself says it
-   * belongs: its `?return=` if it was given one, and otherwise its own list.
+   * Back to the page before (core/nav-back.ts), from wherever the arrow is
+   * pressed [246]. Where this page opened on its own — a bookmark, a link in a
+   * message, a reloaded tab whose trail is gone — there is nothing behind it,
+   * and the arrow falls back to where the page itself says it belongs: its
+   * `?return=` if it was given one; a **card's** own list, which is the page it
+   * is a row of; and otherwise the dashboard, which is the one page every other
+   * one of them is reached from.
    */
   protected goBack(): void {
     const url = this.url();
-    const table = /^\/records\/([^/?#]+)\//.exec(url)?.[1] ?? '';
+    const table = /^\/records\/([^/?#]+)\/[^/?#]/.exec(url)?.[1] ?? '';
     const asked = this.router.parseUrl(url).queryParams['return'];
     this.navBack.back(safeReturn(typeof asked === 'string' ? asked : null, table ? `/records/${table}` : '/'));
   }

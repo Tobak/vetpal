@@ -154,14 +154,23 @@
       </a>
     }
     <!-- The way back to the page before [246], beside the search and before
-         it: a card is a place the reader was sent to — from a list, the
-         calendar, an owner's card, a search hit — and it is the one kind of
-         page in VetPal that has a «where I came from». A list has none: it is
-         reached from the rail, which is on the screen already.
+         it, on **every** page of the app. It was a card's alone at first, a
+         card being the page with the plainest «where I came from»; but a
+         trail does not stop being a trail on a list — a list is reached from
+         a card's «Σχετικά», from a search hit, from the calendar, from the
+         rail — and an arrow that comes and goes is one the hand has to look
+         for every time, while one always in the same place is one the hand
+         finds without looking.
          It goes back through the browser's own history (core/nav-back.ts), so
-         it lands on the list as it was read, sort and search and position and
-         all, and not on a fresh one worked out from this address. -->
-    @if (onCard()) {
+         it lands on the page as it was read, sort and search and position and
+         all, and not on a fresh one worked out from this address; where there
+         is no trail behind it at all — a bookmark, a link in a message, a
+         reloaded tab — it goes where this page itself says it belongs.
+         Drawn under the same condition as the menu button, for somebody
+         signed in: the login page and the public ones are reached from
+         outside VetPal and have no trail of ours to walk back down, and an
+         arrow beside a sign-in box is furniture. -->
+    @if (rail()) {
       <button type="button" class="topbar-back" [title]="i18n.t('Back')"
               [attr.aria-label]="i18n.t('Back')" (click)="goBack()">
         <app-icon name="arrow-left" [size]="19" />
