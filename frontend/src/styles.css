@@ -1669,6 +1669,16 @@ th.sorted > a { color: var(--fg); }
      over the edge of the sheet on the **screen** too and which is turned by a
      `@page` of its own name (§`.sheet-wide`); the figures here are still what
      that sheet prints at wherever named pages are not supported. */
+  /* **And the app says it is portrait, now that one sheet says it is not**
+     [272]: Chrome's print dialog remembers the layout of the last thing
+     printed, so the one landscape sheet (§`.sheet-wide`) turned the dialog's
+     switch and every report, list and sheet printed after it opened landscape
+     — the clinic's own next print, in the orientation of somebody else's
+     document. A page that declares its orientation is not asked about it, so
+     the ones fitted to portrait here say so. The keyword alone and **no paper
+     size**: which paper is in the printer is the reader's business and a
+     clinic that prints on anything but A4 should go on getting it. */
+  @page { size: portrait; }
   .data-table .table { font-size: var(--t-sm); }
   .data-table th { font-size: .625rem; white-space: normal; }
   .data-table th, .data-table td { padding: .2rem .3rem; }
@@ -2742,7 +2752,11 @@ a.portal-who.active { background: var(--accent-soft); color: var(--accent); }
      register, the reports and the three sheets a clinic hands over print
      exactly as they always have.
      The sheet's own toolbar carries `no-print`, which the rule above hides. */
-  @page wide { size: A4 landscape; }
+  /* The keyword alone, as the portrait one above it is (§the block before
+     this file's lightbox): the orientation is ours to say and the paper is
+     the reader's. `size: A4 landscape` here would have put a Greek clinic's
+     A4 on a page the size of A4 whatever was in the printer. */
+  @page wide { size: landscape; }
   /* **On the root and not on the sheet alone** [272]: a change of page name is
      a page break, and everything above the article — the app's own shell, the
      gutter `.app-main` keeps even with every bar held back — belongs to the
