@@ -178,7 +178,17 @@
   --emb-slate-bg: #e7e9ee; --emb-slate-fg: #5c6475;
 
   /* ── The rail's and the bar's measurements, read by the page as well ──── */
-  --side-w: 248px; --top-h: 76px;
+  /* The rail is **as wide as its longest row with the scrollbar out** [318].
+     248px fitted «Αιτήματα ραντεβού» and its number with about a pixel
+     to spare, so the ten the bar takes the moment the menu scrolls broke that
+     one item over two lines — the row grew, every row under it moved, and the
+     menu reflowed at the very moment a reader was scrolling it. Measured
+     against the bar: the item wants 249px of rail in Greek, 263 in English,
+     240 in Spanish. 268 clears both the first two with room for a font that
+     renders a hair wider. Italian's «Richieste di appuntamento» wants 290 and
+     still takes two lines, which is a label to shorten and not 42px of page
+     to spend. */
+  --side-w: 268px; --top-h: 76px;
   /* How long a group of the rail takes to fold open and to fold away again
      [288]. **One time for every group, whatever is in it**: a menu that opened
      at the same speed however many items it held read as faster the more there
@@ -794,6 +804,13 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 .brand {
   height: var(--top-h); flex: 0 0 auto; padding: 0 12px;
   display: flex; align-items: center; gap: 11px;
+  /* The line between the mark and the menu. It was the list's own `border-top`
+     until the list was widened to the rail's edge for the scrollbar [317]: a
+     border on it would have run on to that edge while every other line in the
+     rail stops at the gutter. Drawn here it is the same 1px in the same place
+     (the mark's box is the rail's content width, and `border-box` keeps the
+     mark the bar's own height), and it stops where the others do. */
+  border-bottom: 1px solid var(--side-line);
   color: #fff; font-size: 1.3rem; font-weight: 800; letter-spacing: -.025em;
 }
 .brand:hover, .brand:focus-visible { color: #fff; }
@@ -815,7 +832,29 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
    the list pushed the foot off the bottom instead of scrolling. */
 .main-nav {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  padding-top: 16px; border-top: 1px solid var(--side-line);
+  padding-top: 16px;
+  /* **The bar is drawn outside the menu, against the rail's own edge** [317].
+     The rail keeps a 14px gutter down each side (`.sidebar`'s padding), and a
+     list that scrolls inside that gutter draws its bar in the middle of it —
+     a line floating a finger's width in from the edge, right beside the items
+     it is not part of. The list is pulled out over the gutter instead and
+     given it back as padding, so every item stands exactly where it did and
+     only the bar moves: out to the rail's border, where a scrollbar belongs.
+     The line under the mark moved to `.brand` for it (above).
+
+     **And the room the bar takes is held for it whether it is there or not**
+     [320] (`scrollbar-gutter: stable`): a bar that appears takes its width out
+     of the list, so every item was 10px narrower the moment the menu grew long
+     enough to scroll — the number on «Αιτήματα ραντεβού», which is
+     drawn at the end of its row, moved those 10px left as a reader scrolled.
+     The gutter is reserved always, so nothing in the menu moves when the bar
+     arrives; and the padding is the 14px gutter **less** that reserved room,
+     so the items go on ending exactly where the mark, the pet.gov.gr card and
+     the account do. 4px is the one figure here that depends on the browser's
+     own bar (10px for the thin one Chrome and Firefox draw): a wider bar
+     leaves the items that much further in, which is a pixel or two of gutter
+     and never a jump. */
+  margin-right: -14px; padding-right: 4px; scrollbar-gutter: stable;
   /* **Nobody holds this list still but us** [290]. The browser's scroll
      anchoring keeps a node of its own choosing under the reader's eye when
      what is above it changes height, which is the very thing `app.ts` is
@@ -855,19 +894,21 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 .nav-item-link > app-icon { flex: 0 0 auto; }
 .nav-item-link > span { min-width: 0; flex: 1 1 auto; }
 .nav-item-link:hover, .nav-item-link:focus-visible { color: #fff; background: var(--side-hover); }
-/* A group's heading while its items are showing: open, but not the page —
-   so it takes the hover's face and never the marker. Written **before**
-   `.active` and not after, because a group holding the page you are on wears
-   both at once and the marker has to win. */
+/* A group's heading while its items are showing: open, but not the page. */
 .nav-item-link.open { color: #fff; background: var(--side-hover); }
-/* The page you are on: lifted a shade out of the wall, and nothing else —
-   no marker down its left edge, and square corners rather than the rounded
-   ones every other item wears, so the one item that is a **place** reads as a
-   band across the rail instead of a pill sitting on it. */
-.nav-item-link.active {
-  color: var(--side-active-fg); background: var(--side-active-bg);
-  border-radius: 0;
-}
+/* **The page you are on wears the hover's own face** [321], and the rail has
+   one mark on it instead of two. It was a shade lifted out of the wall
+   (`--side-active-*`) with square corners, so that the one item that is a
+   *place* read as a band across the rail rather than a pill sitting on it
+   — which made the item under the pointer and the item you are reading two
+   different colours in two different shapes, and the louder of the two was
+   the one that merely follows the mouse. The same quiet pill for both: what
+   is lit is where you are, and the pointer lights what it is over the same
+   way. Still written **after** `.open`, so a group heading that holds the
+   open page and is itself open is one face and not a pile of two.
+   `--side-active-bg` / `--side-active-fg` stay in the palette, unused by any
+   rule, for a band that may be wanted back. */
+.nav-item-link.active { color: #fff; background: var(--side-hover); }
 /* The chevron at the end of a group heading, turned down while it is open.
    Written as `.nav-item-link > .nav-caret` and not as `.nav-caret` [233]: the
    caret is a `span` and so is the label, so `.nav-item-link > span` above —
@@ -988,7 +1029,16 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
    of dark green the red also read as a wound where on the old white bar it
    read as a note. `tabular-nums` and a fixed min-width keep "3" and "12" the
    same round shape instead of the one-digit pill being an oval. */
-.nav-count {
+/* **The selector carries the parent, and that is the whole of why it is a
+   pill** [319] — the same fault as the chevron's [233], in the one other thing
+   a `.nav-item-link` holds beside its label. The number is a `span` and so is
+   the label, so `.nav-item-link > span` (a class and a type) outweighed a bare
+   `.nav-count` and handed the number `flex: 1 1 auto`: it grew with whatever
+   room the row had over, which meant it was drawn 31.6px wide in a rail with
+   no scrollbar, 26.4 with one, and changed size under a reader the moment the
+   menu became long enough to scroll. It is 21.6 — its number and its
+   padding — in both, now that the `flex` below is the one that applies. */
+.nav-item-link > .nav-count {
   flex: 0 0 auto; min-width: 20px; height: 20px; padding: 0 5px;
   display: grid; place-items: center;
   border-radius: var(--r-pill); background: var(--side-count-bg); color: var(--side-count-fg);

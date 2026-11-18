@@ -1354,3 +1354,57 @@ cross-reference uses; `[NN]` is a request in `skills/history.md`.
     Resting on the group **already open** is nothing at all, and that one line is also what makes a **tap** safe: a touch sends `mouseenter` and then the click, so a rule that toggled would have opened the group with the tap and shut it again 180 ms later. The timer asks `openMenu() !== menu` before it acts, and a tap therefore ends where the click left it.
 
     Verified in the browser at `http://localhost/vetpal/`: resting the pointer on «Κτηνιατρείο» opened it in place, «Κτηνίατροι / Αίθουσες / Κλουβιά» unfolding under it with nothing else moved; a 50 ms pass over «Περισσότερα» left it shut and left the open group alone; a tap's own sequence (hover, then click) on «Υλικά» opened it and it was still open 600 ms later, which is the toggle this could have been; and resting again on the open «Υλικά» changed nothing. The guide says it in all four languages, beside the click. `npm run build` clean. No backend change, so no tests were run.
+
+317. «menu scrollvbar outside on the right of men» **A scrollbar belongs on the edge of the thing it scrolls, not inside it.**
+
+    The rail keeps a 14px gutter down each side — `.sidebar`'s own padding, which is what holds the mark, the items, the pet.gov.gr card and the account clear of the border — and `.main-nav` scrolled **inside** it. So the bar it drew stood a finger's width in from the rail's edge, right beside the items it is no part of: a second vertical line down the menu, next to the pills.
+
+    It is drawn against the rail's border now. The list is pulled out over the gutter and given it straight back as padding (`margin-right: -14px; padding-right: 14px`), so the box that scrolls reaches the edge while everything in it stands exactly where it stood — nothing about an item, a group or a fold moves by a pixel, and only the bar is anywhere new.
+
+    One thing had to move with it: the line between the mark and the menu, which was `.main-nav`'s `border-top`. A border on a list that now reaches the edge would have run on to that edge, while every other line in the rail — the separators between the groups, the one over the account — stops at the gutter. It is `.brand`'s `border-bottom` instead: the same 1px in the same place, the mark's box being the rail's content width and `border-box` keeping the mark exactly the top bar's height, so the two tops still line up across the seam [228].
+
+    Verified in the browser at `http://localhost/vetpal/`: the list's right edge is now the rail's (247px, against the 248px border) where it was the gutter's (233px), while the mark, the items and the chevrons all still end at 233 — the bar moved 14px out and nothing else moved at all. The line under the mark is drawn where it was, stopping at the gutter on both sides. `npm run build` clean. No backend change, so no tests were run.
+
+318. «wider menu sto Αιτηματα ραντεβου does not shrink when scrollbar appears» **A menu is as wide as its longest row with the scrollbar out.**
+
+    The rail was 248px, which fitted «Αιτήματα ραντεβού» and the number beside it with about **one pixel** to spare — the one menu item with a badge on it [198], and so the one whose label has 21px less room than every other. The ten pixels the scrollbar takes the moment the menu is long enough to scroll were therefore ten it did not have: the label broke over two lines, the row grew by four, every row under it moved, and the menu reflowed under a reader in the middle of scrolling it. It is the ugliest kind of fault, because it appears only when the rail is short of room and so only when it is already being worked with.
+
+    Measured in the browser, with the bar out, the item fits on one line from **249px** of rail in Greek, **263** in English and **240** in Spanish. `--side-w` is now **268px**: both the first two with a few pixels over for a font that renders a hair wider, and nineteen over for the Greek the clinic reads. Italian's «Richieste di appuntamento» wants 290 and still takes two lines — a label to shorten one day, not 42px of every page's width to spend on one row.
+
+    One variable, three places (the rail's own `width`, `.page.has-rail`'s `margin-left` and the declaration), so the page moved with it and nothing else had to be touched.
+
+    Verified in the browser at `http://localhost/vetpal/`: with the scrollbar forced out and without it, the item is 43px tall either way — one line in both states, where at 248 it was 47 with the bar and 43 without. The rail is 268 wide, the page starts at 268, and the items still end at the 14px gutter (253) with the bar against the border at 267. `npm run build` clean. No backend change, so no tests were run.
+
+319. «count buble next to appointment request starts in the size shown when shrinked by scrollbar so it does not change when scrollbar appears» **[233] again, in the one other span an item holds.**
+
+    The number on «Αιτήματα ραντεβού» [198] was drawn **31.6px wide** in a rail with no scrollbar and **26.4** with one — a pill that changed shape the moment the menu grew long enough to scroll, and was never the round one it was written to be.
+
+    `.nav-count` says `flex: 0 0 auto` and has said it from the start. It was never applied: the badge is a `span`, the label beside it is a `span`, and `.nav-item-link > span { min-width: 0; flex: 1 1 auto }` — a class **and** a type — outweighs a bare class. So the number took the label's own growth and the two shared whatever the row had over, which is why it was wider when there was more of it to share. It is the chevron's fault of [233] exactly, in the only other thing a menu item holds, and it had been sitting beside the fix for it ever since.
+
+    One selector: `.nav-item-link > .nav-count`. The badge is 20×20 with the bar and without it — the `min-width` and the `tabular-nums` doing what they were put there for, a «2» and a «12» the same round shape — and nothing about it moves when the scrollbar appears.
+
+    The lesson is the specificity and not the badge, and this is the second time it has been paid for: **anything given a class inside `.nav-item-link` loses to that rule**, so a new thing in a menu item needs its selector to carry the parent.
+
+    Verified in the browser at `http://localhost/vetpal/`: with the scrollbar forced out and without it, the badge measures 20×20 both ways and its computed `flex` is `0 0 auto`, where before it was `1 1 auto` and 31.59 against 26.39. The row is 43px tall in both states, as [318] left it. `npm run build` clean. No backend change, so no tests were run.
+
+320. «also in the same position it should not move whne scrollbat appears» **The room a scrollbar takes is held for it whether it is there or not.**
+
+    [319] stopped the number changing **size**; this is the other half, its **place**. A scrollbar takes its width out of the list it belongs to, so every item in the rail was 10px narrower the moment the menu grew long enough to scroll — and the number, which is drawn at the end of its row, moved those 10px left. Widening the rail [318] and pinning the badge [319] both left that shift standing: it is not about how much room there is, it is about the room changing under a reader in the middle of scrolling.
+
+    `scrollbar-gutter: stable` on `.main-nav` reserves it always, so nothing in the menu moves when the bar arrives — not the number, not a label, not a chevron. The reserved room is inside the list's own padding, so the padding is the rail's 14px gutter **less** it: `padding-right: 4px` where it was 14, and the items go on ending exactly where the mark above them and the pet.gov.gr card and the account below them do.
+
+    That 4 is the one figure in the rail that depends on the browser's own scrollbar (10px for the thin one Chrome and Firefox draw, which is what [317] put against the border). A browser whose bar is wider leaves the items that much further in — a pixel or two of gutter, and never a jump, which is the thing being fixed; one with no `scrollbar-gutter` at all behaves exactly as it did before.
+
+    Verified in the browser at `http://localhost/vetpal/`: with the bar forced out and without it, the badge's right edge is **240.8px both ways** (it was 10 apart), its box 20×20, and the row's right edge 252.8 against the mark's and the account's 253.2 — the gutter kept. The reserved strip is invisible where there is nothing to scroll: the track is transparent and there is no thumb to draw. `npm run build` clean. No backend change, so no tests were run.
+
+321. «open page in main menu like when over. not current effect» **One mark on the rail, not two.**
+
+    The menu item for the page being read was drawn as its own thing: `--side-active-bg`, a shade lifted out of the wall, `--side-active-fg` for the letters, and **square** corners — the reasoning being that the one item that is a *place* should read as a band across the rail rather than as a pill sitting on it. Beside it, the item under the pointer wore `--side-hover`, a fifth of a percent of white, rounded like every other item. Two marks, two colours, two shapes; and the louder of the two belonged to the pointer, which is merely passing, rather than to the page, which is where the reader is.
+
+    The page you are on now wears the hover's own face — the same quiet pill, the same white letters, the same radius as every other item. What is lit is where you are, and the pointer lights what it is over the same way; nothing in the rail is shouting at a reader who already knows where their mouse is.
+
+    Two things that follow it. A group's heading that holds the open page carries `.active` as well as `.open`, and the two are now the same face, so it is one mark and not a pile of two — which is why `.active` is still written after `.open` even though nothing is left to win. And the **number** on «Αιτήματα ραντεβού» still turns mint on its own page [198]: that says the list is right there and has nothing to do with the item's face.
+
+    `--side-active-bg` and `--side-active-fg` are left in the palette, light and dark, used by no rule — the band is a decision and not a loss, and it costs nothing to leave the colours where they are for it.
+
+    Verified in the browser at `http://localhost/vetpal/`: the active item computes `rgba(255, 255, 255, 0.05)` on `rgb(255, 255, 255)` with a 10px radius — the hover's values and the item's own corners — and «Πίνακας ελέγχου» is drawn as the same pill the pointer draws. `npm run build` clean. No backend change, so no tests were run.
