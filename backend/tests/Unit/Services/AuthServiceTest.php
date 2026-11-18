@@ -50,8 +50,14 @@ class AuthServiceTest extends TestCase
         Auth::shouldReceive('attempt')->once()->with(['email' => 'a@example.com', 'password' => 'pw'], true)->andReturn(true);
         $request = $this->requestWithSession($user);
         $before = $request->session()->getId();
+        // The session this account is now on is written down [285]: the one
+        // «one login per account» lets through, and the **new** id, since the
+        // stamp is taken after the regeneration and not before it.
+        $users = Mockery::mock(UserRepository::class);
+        $users->shouldReceive('stampSession')->once()
+            ->with(5, Mockery::on(fn (string $id) => $id !== $before));
 
-        $result = (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(), app(SubscriptionService::class)))->login($request, 'a@example.com', 'pw', true);
+        $result = (new AuthService($users, $this->referenceData(), app(SubscriptionService::class)))->login($request, 'a@example.com', 'pw', true);
         $this->assertSame(['id' => 5, 'name' => 'A', 'nickname' => null, 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic',
             'is_admin' => false, 'is_owner' => true, 'clinic' => 'A',
             // The practice's letterhead, empty until the owner fills it in.
