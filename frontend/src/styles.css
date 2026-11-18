@@ -93,6 +93,16 @@
      longer a paler cousin of it: the ring below is the glow, and the line is
      what somebody who cannot make out a .15 glow is left with. */
   --accent-line: #28664e;
+  /* **A filled brand surface is its own token** [296], and in the light theme
+     it is the accent itself — one hex, exactly as it was. The two jobs the
+     accent does are only the same job on white: it is *ink* (a link, an icon,
+     a figure, a focused edge) and it is a *fill* (a primary button, the update
+     bar, a selected day). Dark letters on a light page can be both; on a dark
+     page they cannot — ink has to be light to be read and a fill at that
+     lightness is a lamp. So the fill is named here and re-chosen there, and
+     --on-fill is the letters that sit on it. */
+  --accent-fill: var(--accent); --accent-fill-hover: var(--accent-hover);
+  --accent-fill-strong: var(--accent-strong); --on-fill: var(--on-accent);
   /* The mark's own orange: a second *brand* colour and never a state, so it
      may stand on a brand surface and on money going out, nowhere else. */
   --brand-orange: #e67e22; --orange-deep: #d35400;
@@ -223,75 +233,127 @@
      The teal lightens, because the same teal that is legible **on** white
      is not legible **against** near-black; filled brand surfaces therefore
      take dark letters (--on-accent), while the standing bars keep white
-     ones of their own (--on-bar), their amber being dark in both themes. */
-  --d-bg: #14171c; --d-card: #1c2026; --d-sunken: #23282f;
-  --d-row-odd: #20242a; --d-row-even: #1c2026;
-  --d-line: #2f353d; --d-grid: #3a414a;
+     ones of their own (--on-bar), their amber being dark in both themes.
+     **It is read in a dark room, which is the whole of why nothing here is
+     at full strength** [295]: a dark page is looked at with the pupil wide
+     open, so what reads as crisp on a bright screen reads as a glare on
+     this one. The canvas is lifted off black and the type pulled down off
+     white — the body is ~10:1 on a card where it was 13:1, still half
+     again what AAA asks — and every hue is a step out of the signal colour
+     it was borrowed from. The greys are the light theme's **sage** ramp
+     carried over rather than a slate one, so the two themes are the same
+     room with the lamp turned down and not two different houses. */
+  --d-bg: #171b19; --d-card: #1f2522; --d-sunken: #262d29;
+  --d-row-odd: #232927; --d-row-even: #1f2522;
+  --d-line: #313835; --d-grid: #3a423e;
   /* The letters are a light yellow and not a cool near-white: the whole
      greyscale of the text goes with them — the muted line, the faint
      separator dot, the date picker's other months and the sort arrows —
-     or the half-tones read as a cold grey beside a warm heading. Each is
-     dimmed in the same steps as before (13:1, 7:1, 3.4:1 on a card), so
-     only the hue has moved. Lines, surfaces and every tint that carries
-     meaning are untouched: this is the type's colour, not the theme's. */
-  --d-fg: #f6e7b4; --d-muted: #bdae83;
-  --d-faint: #7a7158; --d-fainter: #635c47; --d-arrow: #635c47;
+     or the half-tones read as a cold grey beside a warm heading. The ramp
+     keeps its steps and has come **down** one rung whole [295] — 10.3:1,
+     5.8:1 and 3.3:1 on a card, against 13:1, 7:1 and 3.4:1 — because a
+     near-white letter on a near-black card is the one thing on a dark page
+     that is read for eight hours and the one thing that glares: the body
+     is a soft sand now rather than a lit one. Lines, surfaces and every
+     tint that carries meaning are chosen with it: this is the theme's own
+     volume and not only the type's. */
+  --d-fg: #ddd2b0; --d-muted: #a89d7d;
+  --d-faint: #7b7259; --d-fainter: #635c47; --d-arrow: #635c47;
   /* A list's links in the dark: the letters' own family, a step deeper and
-     more saturated than the text around them (9.8:1 on a card) so a link is
+     more saturated than the text around them (8.8:1 on a card) so a link is
      still told from a value by more than its weight. The counter behind the
-     figure goes with them. */
-  --d-list-link: #e6c667; --d-list-link-hover: #f3d98b; --d-list-count-bg: #3a3119;
+     figure goes with them. Both came down with the body type [295]: a link
+     is told apart by its **chroma** against a quieter sand and no longer by
+     being the brightest thing in the row. */
+  --d-list-link: #dcc078; --d-list-link-hover: #eacf92; --d-list-count-bg: #3a3422;
   /* The same two colours as a triple, which is the only form Bootstrap 5.3
      takes: its reboot draws a link as rgba(var(--bs-link-color-rgb), …), so
      the hex above would reach every link of **ours** and none of its own.
      Keep them in step with the two hexes; nothing else may use them. */
-  --d-list-link-rgb: 230, 198, 103; --d-list-link-hover-rgb: 243, 217, 139;
-  --d-on-accent: #002116;
+  --d-list-link-rgb: 220, 192, 120; --d-list-link-hover-rgb: 234, 207, 146;
+  --d-on-accent: #04231a;
 
   /* The design system's own light-on-dark teal [227] — it names one, which
      is the whole reason the dark theme moves with the light: the mint a
      filled brand surface takes in the dark is the same family as the
      teal-forest it is in the day, a shade chosen against near-black rather
-     than the day's colour turned up. */
-  --d-accent: #8cd5b7; --d-accent-soft: #163b30;
-  --d-accent-hover: #a7f2d2; --d-accent-hover-line: #a7f2d2;
-  --d-accent-strong: #a7f2d2; --d-accent-mid: #8cd5b7; --d-accent-line: #8cd5b7;
-  --d-brand-orange: #ffb783; --d-orange-deep: #fc8f34;
+     than the day's colour turned up. A step out of the mint's brightest
+     reach [295] — 7.7:1 on a card, where a filled button and a focused edge
+     are the two surfaces the eye lands on most often and neither wants to
+     be a light source. */
+  --d-accent: #82c4aa; --d-accent-soft: #1b3b31;
+  --d-accent-hover: #9bd9c0; --d-accent-hover-line: #9bd9c0;
+  --d-accent-strong: #9bd9c0; --d-accent-mid: #82c4aa; --d-accent-line: #82c4aa;
+  /* And the fill the mint cannot be [296]. A primary button in the mint above
+     stood **7.7:1 off the card it sits on** — the brightest surface in the app
+     by a distance, on the page that is read in the dark — and Bootstrap's own
+     white letters on it came to 2.0:1, so the loudest thing on the screen was
+     also the least readable. A fill on a dark page belongs *just* above the
+     card: deep green at 2.5:1 off it (3.0 hovered, where the step has to be
+     seen) with its own near-white letters at 5.5:1 on it. Found by what it is
+     for — a button has to be found at a glance and read without being looked
+     at, and neither of those asks for the brightest surface on the page. */
+  --d-accent-fill: #2f6b55; --d-accent-fill-hover: #36775f;
+  --d-accent-fill-strong: #275b4a; --d-on-fill: #e6f4ed;
+  --d-brand-orange: #e8a87f; --d-orange-deep: #e09457;
 
-  --d-danger: #f87171; --d-danger-soft: #3b1d1d; --d-danger-face: #2c1818; --d-danger-line: #5b2a2a;
-  --d-warn: #fbbf24; --d-warn-soft: #37280f; --d-warn-deep: #fcd34d;
-  --d-warn-text: #fbbf24; --d-warn-mark: #fbbf24;
-  --d-ok: #4ade80; --d-ok-soft: #14321f;
-  --d-info-soft: #0d2a3d; --d-info-line: #38bdf8;
+  /* The four states took the design's warmth in the light theme [228] and
+     had been left in the dark as the signal red, the signal amber, the
+     signal green and the signal sky they were borrowed from — which is
+     where the glare of this theme actually was: four dashboard lists each
+     ending in a column of badges, every one of them lit. They are the same
+     four hues the day wears, chosen against a dark card, and they land on
+     the **same** contrast the light theme is checked at: the terracotta
+     6.0:1 (5.9 in the day), the sand 7.9:1 (7.9), the emerald 7.4:1, the
+     sky 6.4:1. A state is still the only thing on the page wearing its
+     hue; it is simply no longer the brightest thing on it [295]. */
+  --d-danger: #e2887c; --d-danger-soft: #3a2320; --d-danger-face: #2c1f1c; --d-danger-line: #573430;
+  --d-warn: #d9b36b; --d-warn-soft: #372d1a; --d-warn-deep: #e7c483;
+  --d-warn-text: #d9b36b; --d-warn-mark: #d9b36b;
+  --d-ok: #6cc48d; --d-ok-soft: #1b2f22;
+  --d-info-soft: #1c2c33; --d-info-line: #79aec4;
 
-  --d-tint-ok: #14321f; --d-tint-info: #0e2a3a; --d-tint-bad: #3b1d1d;
-  --d-tint-partly: #3a2c10; --d-tint-neutral: #2c323a;
-  --d-tint-male: #242b45; --d-tint-female: #3d2334;
-  --d-today-tint: #1a2328;
+  /* The tints come up off the near-black and lose a third of their chroma
+     with them [295]: a pill, a calendar card and a ward bar are *fields* of
+     colour and not letters, so saturation there is read as volume. Each is
+     still told from the next, and the body sand stands at 9.9:1 on the
+     deepest of them. */
+  --d-tint-ok: #1d2f25; --d-tint-info: #1d2b31; --d-tint-bad: #342320;
+  --d-tint-partly: #332b1b; --d-tint-neutral: #2b302d;
+  --d-tint-male: #262b38; --d-tint-female: #352530;
+  --d-today-tint: #1d2420;
 
-  --d-stat-bg: #22262d; --d-stat-bg-hover: #2a2f38; --d-stat-line-hover: #3f7d62;
+  --d-stat-bg: #252b28; --d-stat-bg-hover: #2b322e; --d-stat-line-hover: #447a64;
   /* The emblem is pressed **into** the card either way, so the hollow's
      shadow goes darker than the card and the lit edge lighter — which is
      the opposite pair of greys to the light theme's. */
-  --d-emblem-a: #10141a; --d-emblem-b: #343b45; --d-emblem-c: #282d35;
+  --d-emblem-a: #131815; --d-emblem-b: #39413d; --d-emblem-c: #2c332f;
 
   --d-bar-stopped: #78350f; --d-bar-leaving: #92400e;
-  --d-flash-ok-bg: #16341f; --d-flash-ok-line: #4ade80; --d-flash-ok-fg: #bbf7d0;
-  --d-flash-bad-bg: #431d1d; --d-flash-bad-line: #f87171; --d-flash-bad-fg: #fecaca;
-  --d-flash-warn-bg: #3d2f12; --d-flash-warn-line: #fbbf24; --d-flash-warn-fg: #fde68a;
+  /* The flash bar is the biggest surface in the app wearing a state, so it
+     is the one that had to come down furthest [295]: the fill a shade off
+     the card, the edge and the ✓/! mark the state's own new hue, the
+     letters a tint of it rather than a near-white. The volume is still
+     where §4 puts it — in the edge and the mark, not in the fill. */
+  --d-flash-ok-bg: #1c3326; --d-flash-ok-line: #6cc48d; --d-flash-ok-fg: #bfd9c7;
+  --d-flash-bad-bg: #3a2521; --d-flash-bad-line: #e2887c; --d-flash-bad-fg: #e6c7c1;
+  --d-flash-warn-bg: #382e19; --d-flash-warn-line: #d9b36b; --d-flash-warn-fg: #e3d2a8;
 
-  --d-group-stock: #7e9ad6; --d-group-accounting: #b08fd0;
+  --d-group-stock: #8fa3c9; --d-group-accounting: #ab95c2;
   --d-pay-bg: #101216; --d-pay-mark: #aab3c4;
 
   /* A shadow is a darker surface, so on a dark page it has to be darker
-     still to be seen at all. */
-  --d-shadow-1: 0 2px 8px rgba(0, 0, 0, .45);
-  --d-shadow-2: 0 6px 18px rgba(0, 0, 0, .55);
-  --d-shadow-3: 0 18px 48px rgba(0, 0, 0, .65);
-  --d-ring: 0 0 0 3px rgba(140, 213, 183, .3);
-  --d-ring-danger: 0 0 0 3px rgba(248, 113, 113, .3);
-  --d-veil: rgba(0, 0, 0, .6); --d-veil-dark: rgba(0, 0, 0, .75);
-  --d-glass: rgba(28, 32, 38, .92); --d-glass-dim: rgba(28, 32, 38, .8);
+     still to be seen at all — but only as far as «seen» [295]: a card lifted
+     off the canvas by a hole of pure black is a harder edge than the light
+     theme ever draws, and the canvas is no longer near-black for it to be a
+     hole in. Each is about a third lighter and the spread does the carrying. */
+  --d-shadow-1: 0 2px 8px rgba(0, 0, 0, .3);
+  --d-shadow-2: 0 6px 18px rgba(0, 0, 0, .38);
+  --d-shadow-3: 0 18px 48px rgba(0, 0, 0, .48);
+  --d-ring: 0 0 0 3px rgba(130, 196, 170, .25);
+  --d-ring-danger: 0 0 0 3px rgba(226, 136, 124, .25);
+  --d-veil: rgba(0, 0, 0, .55); --d-veil-dark: rgba(0, 0, 0, .7);
+  --d-glass: rgba(31, 37, 34, .92); --d-glass-dim: rgba(31, 37, 34, .8);
 
   /* A heading on a dark page is the text's own colour: the light theme darkens
      a heading to separate it from the body, and darkening is the one move a
@@ -303,26 +365,26 @@
      darker than the canvas instead of a great deal darker, and the mint of
      the active item is the dark theme's own brand mint rather than the
      light theme's, so the two never disagree about what «ours» looks like. */
-  --d-side-bg: #101a16; --d-side-fg: #d7e3dd; --d-side-ink: #a2b3ab; --d-side-dim: #7d8c85;
-  --d-side-label: #6f847b;
-  --d-side-hover: rgba(255, 255, 255, .06);
-  --d-side-active-bg: #1d3a2f; --d-side-active-fg: #e8f6ef;
-  --d-side-line: rgba(255, 255, 255, .09);
-  --d-side-card-bg: rgba(140, 213, 183, .08); --d-side-card-line: rgba(140, 213, 183, .14);
-  --d-side-card-fg: #9fb6ac; --d-side-card-strong: #e2efe8;
+  --d-side-bg: #17221d; --d-side-fg: #cfdbd5; --d-side-ink: #9aaaa3; --d-side-dim: #78867f;
+  --d-side-label: #6b7f76;
+  --d-side-hover: rgba(255, 255, 255, .05);
+  --d-side-active-bg: #223c33; --d-side-active-fg: #dfeee6;
+  --d-side-line: rgba(255, 255, 255, .08);
+  --d-side-card-bg: rgba(130, 196, 170, .07); --d-side-card-line: rgba(130, 196, 170, .13);
+  --d-side-card-fg: #9ab1a7; --d-side-card-strong: #d8e7e0;
   /* The count on a rail item takes the letters' own gold here, which is what
      every other number on a dark page is drawn in. */
-  --d-side-count-bg: #e6c667; --d-side-count-fg: #241d06;
-  --d-topbar-bg: rgba(28, 32, 38, .8); --d-topbar-line: var(--d-line);
-  --d-page-glow: rgba(45, 120, 95, .14);
+  --d-side-count-bg: #dcc078; --d-side-count-fg: #2a2412;
+  --d-topbar-bg: rgba(31, 37, 34, .82); --d-topbar-line: var(--d-line);
+  --d-page-glow: rgba(45, 120, 95, .1);
 
   /* The four emblem tints against a dark card: re-chosen, not flipped, for
      the reason every tint here is. */
-  --d-emb-mint-bg: #15332a; --d-emb-mint-fg: #8cd5b7;
-  --d-emb-blue-bg: #162b33; --d-emb-blue-fg: #86c0d4;
-  --d-emb-lilac-bg: #272136; --d-emb-lilac-fg: #bcacd8;
-  --d-emb-amber-bg: #342a14; --d-emb-amber-fg: #ddb469;
-  --d-emb-slate-bg: #212630; --d-emb-slate-fg: #a7b1c4;
+  --d-emb-mint-bg: #1b332b; --d-emb-mint-fg: #82c4aa;
+  --d-emb-blue-bg: #1d2e34; --d-emb-blue-fg: #8ab6c6;
+  --d-emb-lilac-bg: #2a2636; --d-emb-lilac-fg: #b3a7c9;
+  --d-emb-amber-bg: #332c1b; --d-emb-amber-fg: #d4b078;
+  --d-emb-slate-bg: #262b2f; --d-emb-slate-fg: #a5aeb6;
 
 
   /* ── Shape, depth and focus ─────────────────────────────────────────── */
@@ -431,6 +493,8 @@
     --accent-hover: var(--d-accent-hover); --accent-hover-line: var(--d-accent-hover-line);
     --accent-strong: var(--d-accent-strong); --accent-mid: var(--d-accent-mid);
     --accent-line: var(--d-accent-line);
+    --accent-fill: var(--d-accent-fill); --accent-fill-hover: var(--d-accent-fill-hover);
+    --accent-fill-strong: var(--d-accent-fill-strong); --on-fill: var(--d-on-fill);
     --brand-orange: var(--d-brand-orange); --orange-deep: var(--d-orange-deep);
     --danger: var(--d-danger); --danger-soft: var(--d-danger-soft);
     --danger-face: var(--d-danger-face); --danger-line: var(--d-danger-line);
@@ -497,11 +561,18 @@
     --shadow-1: none; --shadow-2: none; --shadow-3: none;
   }
 }
+/* The one filled brand surface a clinic presses all day. Its letters are
+   named here too [296]: Bootstrap writes --bs-btn-color out as a literal #fff
+   in every one of the four states, so overriding the background alone left
+   white letters on whatever the background had become — which in the dark
+   theme was white on the mint, 2.0:1. */
 .btn-primary {
-  --bs-btn-bg: var(--accent); --bs-btn-border-color: var(--accent);
-  --bs-btn-hover-bg: var(--accent-hover); --bs-btn-hover-border-color: var(--accent-hover-line);
-  --bs-btn-active-bg: var(--accent-strong); --bs-btn-active-border-color: var(--accent-strong);
-  --bs-btn-disabled-bg: var(--accent); --bs-btn-disabled-border-color: var(--accent);
+  --bs-btn-color: var(--on-fill); --bs-btn-hover-color: var(--on-fill);
+  --bs-btn-active-color: var(--on-fill); --bs-btn-disabled-color: var(--on-fill);
+  --bs-btn-bg: var(--accent-fill); --bs-btn-border-color: var(--accent-fill);
+  --bs-btn-hover-bg: var(--accent-fill-hover); --bs-btn-hover-border-color: var(--accent-fill-hover);
+  --bs-btn-active-bg: var(--accent-fill-strong); --bs-btn-active-border-color: var(--accent-fill-strong);
+  --bs-btn-disabled-bg: var(--accent-fill); --bs-btn-disabled-border-color: var(--accent-fill);
 }
 /* Bootstrap writes the two outline buttons' colours out as literals instead
    of reading --bs-primary, so every «pet.gov.gr», «Tell the owners» and
@@ -511,8 +582,8 @@
    also what stops the grey one sitting at 3.5:1 on a dark page. */
 .btn-outline-primary {
   --bs-btn-color: var(--accent); --bs-btn-border-color: var(--accent);
-  --bs-btn-hover-bg: var(--accent); --bs-btn-hover-border-color: var(--accent); --bs-btn-hover-color: var(--on-accent);
-  --bs-btn-active-bg: var(--accent-strong); --bs-btn-active-border-color: var(--accent-strong); --bs-btn-active-color: var(--on-accent);
+  --bs-btn-hover-bg: var(--accent-fill); --bs-btn-hover-border-color: var(--accent-fill); --bs-btn-hover-color: var(--on-fill);
+  --bs-btn-active-bg: var(--accent-fill-strong); --bs-btn-active-border-color: var(--accent-fill-strong); --bs-btn-active-color: var(--on-fill);
   --bs-btn-disabled-color: var(--accent); --bs-btn-disabled-border-color: var(--accent);
 }
 .btn-outline-secondary {
@@ -1109,7 +1180,9 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 /* A tick spends an SMS, so the box is big and its edge dark enough to be seen before it is clicked. */
 .dialog-choices .form-check { display: flex; align-items: center; margin: .45rem 0 0; padding-left: 0; }
 .dialog-choices .form-check-input { flex: none; float: none; margin: 0; width: 1.3rem; height: 1.3rem; border: 2px solid var(--muted); cursor: pointer; }
-.dialog-choices .form-check-input:checked { border-color: var(--accent); background-color: var(--accent); }
+/* Bootstrap draws the tick inside a checked box as a white SVG, so this is a
+   fill with white letters on it like any other [296]. */
+.dialog-choices .form-check-input:checked { border-color: var(--accent-fill); background-color: var(--accent-fill); }
 .dialog-choices .form-check-label { margin-left: .55rem; cursor: pointer; }
 /* It wraps, because three answers in Greek («Ακύρωση», «Να μην ειδοποιηθεί»,
    «Διαγραφή») are wider than a phone [220], and a button whose words are
@@ -1145,7 +1218,7 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
    exception — Bootstrap underlines .btn-link, hover included. On one line too:
    wrapped over two it reads as two things to press. */
 .quick-more, .quick-more:hover, .quick-more:focus { font-weight: 600; text-decoration: none; white-space: nowrap; }
-.update-bar { display: flex; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--accent); color: var(--on-accent); font-size: var(--t-base); }
+.update-bar { display: flex; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--accent-fill); color: var(--on-fill); font-size: var(--t-base); }
 /* An administrator is viewing another account ("log in as"): a standing reminder with the way back. */
 /* Inside .app-top, which is what sticks: the bar only has to look like a bar. */
 .impersonation-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--bar-stopped); color: var(--on-bar); font-size: var(--t-base); }
@@ -1507,7 +1580,7 @@ th.sorted > a { color: var(--fg); }
 .howto-body { display: flex; flex-direction: column; gap: 1.25rem; }
 .howto-section { scroll-margin-top: 5rem; border-color: var(--line); }
 .howto-section h2 { display: flex; align-items: center; gap: .6rem; margin-bottom: .6rem; }
-.howto-num { display: inline-flex; align-items: center; justify-content: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: var(--t-md); }
+.howto-num { display: inline-flex; align-items: center; justify-content: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--accent-fill); color: var(--on-fill); font-size: var(--t-md); }
 .howto-intro { color: var(--muted); }
 .howto-steps { padding-left: 1.3rem; }
 .howto-steps li { margin-bottom: .45rem; }
@@ -1535,13 +1608,13 @@ th.sorted > a { color: var(--fg); }
 .dv-frames { border-top: 1px solid var(--dv-line); border-bottom: 0; flex-wrap: nowrap; }
 .dv-frames .form-range { flex: 1 1 auto; }
 .dv-btn { --bs-btn-color: var(--dv-fg); --bs-btn-border-color: var(--dv-btn-line); --bs-btn-hover-bg: var(--dv-btn-hover); --bs-btn-hover-color: var(--on-bar); --bs-btn-hover-border-color: var(--dv-btn-line-hover);
-  --bs-btn-active-bg: var(--accent); --bs-btn-active-border-color: var(--accent); --bs-btn-active-color: var(--on-accent); font-weight: 600; }
-.dv-btn.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  --bs-btn-active-bg: var(--accent-fill); --bs-btn-active-border-color: var(--accent-fill); --bs-btn-active-color: var(--on-fill); font-weight: 600; }
+.dv-btn.active { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-fill); }
 .dv-sep { width: 1px; align-self: stretch; background: var(--dv-line); margin: 0 .2rem; }
 .dv-body { flex: 1 1 auto; display: flex; min-height: 0; }
 .dv-list { flex: 0 0 auto; display: flex; flex-direction: column; gap: .3rem; padding: .5rem; overflow-y: auto; background: var(--dv-panel-2); border-right: 1px solid var(--dv-line); }
 .dv-thumb { width: 2.6rem; height: 2.6rem; border: 1px solid var(--dv-btn-line); border-radius: var(--r-sm); background: var(--dv-btn-bg); color: var(--dv-fg-dim); font-weight: 600; }
-.dv-thumb.active { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.dv-thumb.active { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-fill); }
 .dv-thumb.failed { color: var(--dv-failed); }
 .dv-stage { position: relative; flex: 1 1 auto; min-width: 0; touch-action: none; user-select: none; }
 .dv-stage.tool-window { cursor: ns-resize; }
@@ -1910,7 +1983,7 @@ th.sorted > a { color: var(--fg); }
 .lightbox-frame img { display: block; max-width: min(100%, 1200px); max-height: calc(100svh - 7rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border-radius: var(--r-md); object-fit: contain; background: var(--bg); }
 .lightbox-tools { position: absolute; top: .5rem; right: .5rem; display: flex; gap: .35rem; }
 .lightbox-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--glass); color: var(--fg); box-shadow: var(--shadow-1); cursor: pointer; font-size: 1.25rem; line-height: 1; }
-.lightbox-btn:hover, .lightbox-btn:focus-visible { background: var(--accent); color: var(--on-accent); }
+.lightbox-btn:hover, .lightbox-btn:focus-visible { background: var(--accent-fill); color: var(--on-fill); }
 .lightbox-prev, .lightbox-next { position: absolute; top: 50%; transform: translateY(-50%); }
 .lightbox-prev { left: .5rem; }
 .lightbox-next { right: .5rem; }
@@ -2524,7 +2597,7 @@ app-scroll-top { display: contents; }
 .datepicker-day:hover, .datepicker-day.focus { background: var(--accent-soft); }
 .datepicker-day.other { color: var(--faint); }
 .datepicker-day.today { font-weight: 700; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.datepicker-day.selected, .datepicker-day.selected:hover { background: var(--accent); color: var(--on-accent); }
+.datepicker-day.selected, .datepicker-day.selected:hover { background: var(--accent-fill); color: var(--on-fill); }
 /* Outside the field's range (a sterilization date before birth): shown, not choosable. */
 .datepicker-day:disabled, .datepicker-day:disabled:hover { background: none; color: var(--fainter); text-decoration: line-through; cursor: not-allowed; }
 .datepicker-foot { display: flex; justify-content: space-between; margin-top: .25rem; }
@@ -2537,7 +2610,7 @@ app-scroll-top { display: contents; }
 .datepicker-cell { height: 2.6rem; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--fg); font-size: var(--t-md); cursor: pointer; }
 .datepicker-cell:hover, .datepicker-cell.focus { background: var(--accent-soft); }
 .datepicker-cell.today { font-weight: 700; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.datepicker-cell.selected, .datepicker-cell.selected:hover { background: var(--accent); color: var(--on-accent); }
+.datepicker-cell.selected, .datepicker-cell.selected:hover { background: var(--accent-fill); color: var(--on-fill); }
 
 /* Login: show/hide password button at the end of the password box */
 .password-toggle { display: inline-flex; align-items: center; padding: 0 .65rem; border-color: var(--bs-border-color); color: var(--muted); background: var(--card); }
