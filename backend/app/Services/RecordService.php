@@ -379,10 +379,23 @@ class RecordService
      * The labels optionLabels gives these records of $table, read for them
      * alone (a page of patients needs 25 owners' names, not every owner's).
      */
+    /**
+     * What a table's names are cached under for this read: the clinic and the
+     * table — and **the language** [294], since a species and a breed are
+     * named in it (Registry `display_en`). One request is one language, so
+     * the language is the same for the whole of a cache's life; what it keeps
+     * out is a second one in the same process (an import, which sets the
+     * locale to the clinic's to write its report, and a test reading both).
+     */
+    private function labelKey(string $table): string
+    {
+        return Tenant::id().':'.app()->getLocale().':'.$table;
+    }
+
     public function labelsOf(string $table, array $ids): array
     {
-        if (isset($this->labelCache[Tenant::id().':'.$table])) {
-            return array_intersect_key($this->labelCache[Tenant::id().':'.$table], array_flip($ids));
+        if (isset($this->labelCache[$this->labelKey($table)])) {
+            return array_intersect_key($this->labelCache[$this->labelKey($table)], array_flip($ids));
         }
         $said = $this->described($table, $ids);
         $labels = [];
@@ -758,7 +771,7 @@ class RecordService
     public function optionLabels(string $table): array
     {
         $always = ! empty(Registry::get($table)['detail_always']);
-        $key = Tenant::id().':'.$table.($always ? ':detail' : '');
+        $key = $this->labelKey($table).($always ? ':detail' : '');
         if (isset($this->labelCache[$key])) {
             return $this->labelCache[$key];
         }

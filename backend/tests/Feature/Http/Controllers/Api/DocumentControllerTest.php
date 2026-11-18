@@ -28,7 +28,8 @@ class DocumentControllerTest extends TestCase
         $this->api()->getJson("/api/owners/{$patient->owner_id}/statements")->assertOk()
             ->assertJsonPath('owner.name', 'Μαρία Παπαδοπούλου')
             ->assertJsonPath('patients.0.name', 'Λούνα')
-            ->assertJsonPath('patients.0.species', 'Σκύλος')
+            // In the language the request asks for [294]; the tests read English.
+            ->assertJsonPath('patients.0.species', 'Dog')
             ->assertJsonPath('practice.address', 'Λ. Αλεξάνδρας 12')
             ->assertJsonPath('practice.vat_number', '094014249')
             // Nothing of the owner's row that a sheet they sign has no business

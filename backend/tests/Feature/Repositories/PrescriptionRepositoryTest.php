@@ -60,15 +60,43 @@ class PrescriptionRepositoryTest extends TestCase
         $document = $this->repo->document($this->prescription);
 
         $this->assertSame('Λούνα', $document->patient);
-        // The names as the clinic reads them, which is what the sheet prints:
-        // the species and breed lists are seeded in Greek with an English name
-        // beside them (database/data/reference_data.php).
-        $this->assertSame('Σκύλος', $document->species);
-        $this->assertSame('Λαμπραντόρ', $document->breed);
+        // **What the animal is, in the language the sheet is being read in**
+        // [294]: the species and breed lists are seeded in Greek with an
+        // English name beside them (database/data/reference_data.php), and the
+        // tests run in English. The clinic's own words are what every other
+        // name here is.
+        $this->assertSame('Dog', $document->species);
+        $this->assertSame('Labrador', $document->breed);
         $this->assertSame('900000000000001', $document->microchip);
         $this->assertSame('Μαρία Παπαδοπούλου', $document->owner);
         $this->assertSame('Ελένη Παπαδοπούλου', $document->vet);
         $this->assertSame('ΓΕΩΤΕΕ 12345', $document->vet_license_number);
+    }
+
+    public function test_the_document_names_the_animal_in_the_readers_language(): void
+    {
+        app()->setLocale('el');
+        $greek = $this->repo->document($this->prescription);
+        app()->setLocale('en');
+        $english = $this->repo->document($this->prescription);
+
+        $this->assertSame(['Σκύλος', 'Λαμπραντόρ'], [$greek->species, $greek->breed]);
+        $this->assertSame(['Dog', 'Labrador'], [$english->species, $english->breed]);
+    }
+
+    public function test_a_species_with_no_english_name_keeps_the_one_it_has(): void
+    {
+        // A species the clinic added itself: there is nothing to fall back to
+        // but the name it was given, in whatever language that was.
+        $species = app(RecordService::class)->create('species', ['name' => 'Αλπακά'])['id'];
+        $breed = app(RecordService::class)->create('breeds', ['species_id' => $species, 'name' => 'Σούρι'])['id'];
+        $patient = $this->makePatient(['species_id' => $species, 'breed_id' => $breed]);
+        $own = app(RecordService::class)->create('prescriptions',
+            ['patient_id' => $patient->patient_id, 'veterinarian_id' => $this->vet, 'issued_on' => '2026-11-15'])['id'];
+
+        $document = $this->repo->document($own);
+
+        $this->assertSame(['Αλπακά', 'Σούρι'], [$document->species, $document->breed]);
     }
 
     public function test_the_document_still_reads_once_the_pet_is_deleted(): void

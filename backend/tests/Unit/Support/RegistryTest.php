@@ -267,7 +267,7 @@ class RegistryTest extends TestCase
             // the upper by the status's: what is under a queue of asks has been
             // «Answered» and what is under a ward is «Finished», and no single
             // code of the column could stand for the three that are down there.
-            $this->assertNotSame('', trim($m['queue']['rest'] ?? ''), "queue of $table");
+            $this->assertNotSame('', trim($m['queue']['rest']), "queue of $table");
             // And the halves are ordered by a date: the lower one is read
             // newest first (pages/list-page.ts's restSort), which is a question
             // only a day can be asked.

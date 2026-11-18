@@ -259,6 +259,57 @@ class RecordServiceTest extends TestCase
         }
     }
 
+    public function test_a_species_is_named_in_the_language_the_app_is_read_in(): void
+    {
+        // [294] A clinic reading the app in English is shown «Dog» wherever a
+        // patient says what it is — a list's linked column, a dropdown, the
+        // line under a card's heading — and «Σκύλος» where it reads Greek.
+        // Both come from the same rows: the reference species and breeds ship
+        // with a name of each (database/data/reference_data.php).
+        $patient = $this->makePatient(['breed_id' => $this->breedId('Dog', 'Mixed')]);
+        $dog = $this->speciesId('Dog');
+
+        app()->setLocale('en');
+        $english = $this->service->list('patients', $this->service->listOptions('patients', []), 0, 25);
+        $this->assertSame('Dog', $english['labels']['species_id'][$dog]);
+        $this->assertSame('Mixed', $english['labels']['breed_id'][$patient->breed_id]);
+        $this->assertContains('Dog', array_column($this->service->options('species'), 'label'));
+
+        app()->setLocale('el');
+        $greek = $this->service->list('patients', $this->service->listOptions('patients', []), 0, 25);
+        $this->assertSame('Σκύλος', $greek['labels']['species_id'][$dog]);
+        $this->assertSame('Ημίαιμο', $greek['labels']['breed_id'][$patient->breed_id]);
+        $this->assertContains('Σκύλος', array_column($this->service->options('species'), 'label'));
+    }
+
+    public function test_a_species_the_clinic_added_itself_is_named_by_the_name_it_was_given(): void
+    {
+        // Nothing to fall back to but the one name there is, in whatever
+        // language it was typed in.
+        $species = $this->service->create('species', ['name' => 'Αλπακά'])['id'];
+        $patient = $this->makePatient(['species_id' => $species]);
+
+        app()->setLocale('en');
+        $page = $this->service->list('patients', $this->service->listOptions('patients', []), 0, 25);
+
+        $this->assertSame('Αλπακά', $page['labels']['species_id'][$species]);
+        $this->assertNotEmpty($patient->patient_id);
+    }
+
+    public function test_the_species_table_itself_reads_what_is_stored(): void
+    {
+        // Its own list and its own card show the clinic's columns side by side
+        // — the name and the English name — because that is what it typed and
+        // what the next save writes back [294].
+        app()->setLocale('en');
+        $page = $this->service->list('species', $this->service->listOptions('species', []), 0, 25);
+        $dog = collect($page['data'])->firstWhere('species_id', $this->speciesId('Dog'));
+
+        $this->assertSame('Σκύλος', $dog['name']);
+        $this->assertSame('Dog', $dog['name_en']);
+        $this->assertSame('Σκύλος', $this->service->show('species', $this->speciesId('Dog'))['data']['name']);
+    }
+
     public function test_options_and_next_id(): void
     {
         $patient = $this->makePatient();

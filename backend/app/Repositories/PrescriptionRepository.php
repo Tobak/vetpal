@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Repositories\Concerns\NamesSpecies;
 use App\Support\Tenant;
 
 /**
@@ -18,6 +19,8 @@ use App\Support\Tenant;
  */
 class PrescriptionRepository
 {
+    use NamesSpecies;
+
     /**
      * The medicines on a prescription, in the order they were written.
      *
@@ -59,15 +62,15 @@ class PrescriptionRepository
             ->leftJoin('breeds as b', fn ($j) => Tenant::on($j, 'b.breed_id', 'p.breed_id'))
             ->leftJoin('veterinarians as v', fn ($j) => Tenant::on($j, 'v.veterinarian_id', 'r.veterinarian_id'))
             ->where('r.prescription_id', $prescriptionId)
-            ->select(
+            ->select([
                 'r.prescription_id', 'r.issued_on', 'r.valid_until', 'r.cascade_use', 'r.state_code', 'r.notes',
                 'r.patient_id', 'r.patient_name', 'r.veterinarian_id', 'r.veterinarian_name', 'r.record_id',
                 'p.name as patient', 'p.microchip', 'p.sex', 'p.date_of_birth', 'p.color', 'p.breed_note',
-                's.name as species', 'b.name as breed',
+                ...self::speciesAndBreed(),
                 'o.owner_id', 'o.name as owner', 'o.address as owner_address', 'o.municipality as owner_municipality',
                 'o.postal_code as owner_postal_code', 'o.phone as owner_phone', 'o.vat_number as owner_vat_number',
                 'v.name as vet', 'v.license_number as vet_license_number', 'v.specialty as vet_specialty',
-            )
+            ])
             ->first();
     }
 }

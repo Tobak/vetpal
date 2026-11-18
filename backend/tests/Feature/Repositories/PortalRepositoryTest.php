@@ -111,6 +111,20 @@ class PortalRepositoryTest extends TestCase
         $this->assertSame(['Λούνα', 'Μίκα'], $names);
     }
 
+    public function test_an_owner_reads_what_the_animal_is_in_their_own_language(): void
+    {
+        // [294] The clinic's own words for everything, except that a species
+        // and a breed carry an English name beside the stored one and the
+        // portal is read by whoever the owner is.
+        app()->setLocale('en');
+        $english = $this->portal->pet($this->who(), $this->user->id, $this->mine->patient_id);
+        app()->setLocale('el');
+        $greek = $this->portal->pet($this->who(), $this->user->id, $this->mine->patient_id);
+
+        $this->assertSame('Dog', $english->species);
+        $this->assertSame('Σκύλος', $greek->species);
+    }
+
     public function test_a_pet_is_the_clinic_and_the_code_together(): void
     {
         $who = $this->who();

@@ -55,6 +55,15 @@ use LogicException;
  * warner (a class with rowWarnings(array $row): string[] — what is worth saying about a
  * row that has been saved, without ever refusing it: a room booked twice over. Asked of
  * the written row, so it has its own id, and only about a save that really happened),
+ * display_en (the column a row is named by **to a reader reading English**, where the
+ * row has one: species and breeds ship with both names (database/data/reference_data.php,
+ * where the English ones were there so that a CSV written in English could be matched on
+ * import) and a clinic reading the app in English was shown «Σκύλος» all the same. It
+ * names a row only where the row is named **on another record** — a list's linked
+ * column, a dropdown, a card's subtitle, a document, the owners' portal — and falls back
+ * to the stored name for a row that has no English one, a species the clinic added
+ * itself having none. The table's **own** list and card go on showing what is stored,
+ * because that is what the clinic typed and what a save writes back. Registry::nameSql),
  * describer (a class with descriptions(?array $ids): array — [id => what the record is
  * called], asked on every **read** of a table whose display column the app writes
  * itself: the books' entries name a visit, an appointment or a delivery, and the word
@@ -229,7 +238,7 @@ final class Registry
         ],
         'species' => [
             'label' => 'Species', 'singular' => 'Species',
-            'pk' => 'species_id', 'prefix' => 'S', 'display' => 'name', 'lookup' => true,
+            'pk' => 'species_id', 'prefix' => 'S', 'display' => 'name', 'display_en' => 'name_en', 'lookup' => true,
             'order' => ['name', 'asc'],
             'fields' => [
                 'species_id' => ['type' => 'text', 'required' => true],
@@ -239,7 +248,7 @@ final class Registry
         ],
         'breeds' => [
             'label' => 'Breeds', 'singular' => 'Breed',
-            'pk' => 'breed_id', 'prefix' => 'B', 'display' => 'name', 'lookup' => true,
+            'pk' => 'breed_id', 'prefix' => 'B', 'display' => 'name', 'display_en' => 'name_en', 'lookup' => true,
             'order' => ['name', 'asc'],
             'fields' => [
                 'breed_id' => ['type' => 'text', 'required' => true],
@@ -1241,6 +1250,46 @@ final class Registry
         $type = $column === null ? null : (self::TABLES[$table]['fields'][$column]['type'] ?? null);
 
         return in_array($type, ['date', 'datetime'], true) ? $column : null;
+    }
+
+    /**
+     * **How a row of this table is named to the reader** [294], as SQL on the
+     * alias given (none: the table's own columns): its display column, or the
+     * English one where the table keeps one (`display_en`) and English is what
+     * is being read, falling back to the stored name for a row that has no
+     * English one — a species a clinic added itself.
+     *
+     * Species and breeds ship with both names (database/data/reference_data.php;
+     * the English ones were put there so a CSV written in English could be
+     * matched on import), and a clinic reading the app in English was still
+     * shown «Σκύλος» on every patient, in every dropdown and in every document.
+     *
+     * It is the **name as another record shows it** and nothing else: the
+     * species list and the species card go on reading the stored columns, both
+     * of which they draw side by side, because that is what the clinic typed
+     * and what its next save writes back. Every identifier in it comes from
+     * this file, which is what makes it safe to hand to `selectRaw`.
+     */
+    public static function nameSql(string $table, ?string $alias = null): string
+    {
+        $m = self::get($table);
+        $at = $alias === null ? '' : '`'.$alias.'`.';
+        $display = $at.'`'.$m['display'].'`';
+        $english = self::englishName($table);
+
+        return $english === null ? $display : "coalesce(nullif($at`$english`, ''), $display)";
+    }
+
+    /**
+     * The English name column of $table, or null — which is **every** table
+     * for a reader who is not reading English, and every table but species and
+     * breeds for one who is. A query asks this first and stays exactly the
+     * query it was where the answer is null: there is no point in raw SQL for
+     * a name no language changes.
+     */
+    public static function englishName(string $table): ?string
+    {
+        return app()->getLocale() === 'en' ? (self::get($table)['display_en'] ?? null) : null;
     }
 
     /**

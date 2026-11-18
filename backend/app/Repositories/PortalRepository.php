@@ -33,6 +33,7 @@ class PortalRepository
     // The narrowing to the reader's (clinic, owner) pairs, shared with the one
     // repository of the portal's that writes (AppointmentRequestRepository):
     // one rule, in one place, for both.
+    use Concerns\NamesSpecies;
     use Concerns\NarrowsToOwner;
 
     /** The pet's own columns the portal shows (its medical record is its visits). */
@@ -70,9 +71,12 @@ class PortalRepository
     }
 
     /**
-     * Their pets, clinic by clinic: the species and breed as the clinic wrote
-     * them (names are the clinic's data and are never translated), and whether
-     * there is a photo to show.
+     * Their pets, clinic by clinic: the species and breed as the **reader**
+     * reads them [294] — the clinic's own words, except that a species and a
+     * breed carry an English name of their own (Registry `display_en`,
+     * Concerns\NamesSpecies) and an owner reading the portal in English is
+     * shown that one. Every other name here is the clinic's data and is never
+     * translated. And whether there is a photo to show.
      *
      * @return array<int, object>
      */
@@ -82,7 +86,7 @@ class PortalRepository
             ->leftJoin('species as s', fn ($j) => Tenant::on($j, 's.species_id', 'p.species_id'))
             ->leftJoin('breeds as b', fn ($j) => Tenant::on($j, 'b.breed_id', 'p.breed_id'))
             ->orderBy('p.name')->orderBy('p.patient_id')
-            ->select([...self::PET_COLUMNS, 's.name as species', 'b.name as breed'])
+            ->select([...self::PET_COLUMNS, ...self::speciesAndBreed()])
             ->selectSub(fn (Builder $q) => $q->from('attachments as a')->selectRaw('max(a.id)')
                 ->whereColumn('a.user_id', 'p.user_id')->whereColumn('a.patient_id', 'p.patient_id')
                 ->where('a.kind', 'photo'), 'photo_id')
@@ -96,7 +100,7 @@ class PortalRepository
             ->leftJoin('species as s', fn ($j) => Tenant::on($j, 's.species_id', 'p.species_id'))
             ->leftJoin('breeds as b', fn ($j) => Tenant::on($j, 'b.breed_id', 'p.breed_id'))
             ->where('p.patient_id', $patientId)
-            ->select([...self::PET_COLUMNS, 's.name as species', 'b.name as breed',
+            ->select([...self::PET_COLUMNS, ...self::speciesAndBreed(),
                 'p.breed_note', 'p.hereditary_conditions'])
             ->selectSub(fn (Builder $q) => $q->from('attachments as a')->selectRaw('max(a.id)')
                 ->whereColumn('a.user_id', 'p.user_id')->whereColumn('a.patient_id', 'p.patient_id')

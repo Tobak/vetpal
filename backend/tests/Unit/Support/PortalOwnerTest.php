@@ -14,7 +14,7 @@ class PortalOwnerTest extends TestCase
 {
     /**
      * @param  array<int, array{0: int, 1: string, 2: string, 3?: string}>  $rows
-     *                                                                            [clinic id, owner code, clinic name, the name that clinic has for them]
+     *                                                                             [clinic id, owner code, clinic name, the name that clinic has for them]
      */
     private function who(string $email, array $rows): PortalOwner
     {

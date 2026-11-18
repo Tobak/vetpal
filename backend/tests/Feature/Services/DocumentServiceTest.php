@@ -42,8 +42,12 @@ class DocumentServiceTest extends TestCase
         $this->assertSame(['Λούνα', 'Μίλο'], array_column($sheet['patients'], 'name'));
         $pet = $sheet['patients'][0];
         $this->assertSame($dog->patient_id, $pet['patient_id']);
-        $this->assertSame('Σκύλος', $pet['species']);
-        $this->assertSame('Λαμπραντόρ', $pet['breed']);
+        // **What the animal is, in the language the sheet is read in** [294]:
+        // species and breeds ship with a name of their own in English
+        // (database/data/reference_data.php) and the tests read English. Every
+        // other name on these sheets is the clinic's and is never translated.
+        $this->assertSame('Dog', $pet['species']);
+        $this->assertSame('Labrador', $pet['breed']);
         $this->assertSame('941000012345678', $pet['microchip']);
         // The letterhead is the clinic's own row, and nothing of the owner's
         // row that a sheet they sign has no business carrying.
@@ -94,7 +98,7 @@ class DocumentServiceTest extends TestCase
 
         $this->assertSame('Λούνα', $sheet['patient']['name']);
         $this->assertSame('Μαρία Παπαδοπούλου', $sheet['patient']['owner']);
-        $this->assertSame('Σκύλος', $sheet['patient']['species']);
+        $this->assertSame('Dog', $sheet['patient']['species']);
         $this->assertSame('2026-01-10', substr((string) $sheet['patient']['rabies_vaccinated_on'], 0, 10));
         // Newest first, in every part: that is the order the animal's own card
         // and lists read them in.
@@ -172,7 +176,7 @@ class DocumentServiceTest extends TestCase
         // The animal's own head, read exactly as the history sheet reads it.
         $this->assertSame('Λούνα', $report['patient']['name']);
         $this->assertSame('Μαρία Παπαδοπούλου', $report['patient']['owner']);
-        $this->assertSame('Σκύλος', $report['patient']['species']);
+        $this->assertSame('Dog', $report['patient']['species']);
         // Oldest first — a sheet on paper is read down its own hours — and this
         // stay's lines alone.
         $this->assertSame([$first->sheet_id, $second->sheet_id], array_column($report['checks'], 'sheet_id'));

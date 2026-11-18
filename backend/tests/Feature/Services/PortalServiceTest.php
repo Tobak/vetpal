@@ -59,10 +59,17 @@ class PortalServiceTest extends TestCase
         $home = $this->portal->home($this->who());
 
         $this->assertSame('Λούνα', $home['pets'][0]['name']);
-        // The species and breed as the clinic wrote them — data, never translated,
-        // whatever language the owner is reading the portal in.
-        $this->assertSame('Σκύλος', $home['pets'][0]['species']);
-        $this->assertSame('Ημίαιμο', $home['pets'][0]['breed']);
+        // What the animal is, in the owner's own language [294]: the reference
+        // species and breeds carry an English name beside the stored one, and
+        // these tests read English. Everything else here is the clinic's word.
+        $this->assertSame('Dog', $home['pets'][0]['species']);
+        $this->assertSame('Mixed', $home['pets'][0]['breed']);
+
+        app()->setLocale('el');
+        $greek = $this->portal->home($this->who());
+        $this->assertSame('Σκύλος', $greek['pets'][0]['species']);
+        $this->assertSame('Ημίαιμο', $greek['pets'][0]['breed']);
+        app()->setLocale('en');
         $this->assertSame('2021-04-12', $home['pets'][0]['date_of_birth']);
         $this->assertNull($home['pets'][0]['photo_id']);
         $this->assertSame([['id' => (int) $this->user->id, 'name' => $this->user->name,

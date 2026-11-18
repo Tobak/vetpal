@@ -113,7 +113,13 @@ class RecordRepository
         if (isset($order['linked'])) {
             // By the name shown (owner's name), not the hidden ID (O001); the collation orders Greek correctly.
             $ref = Registry::get($order['linked']);
-            $query->orderBy(DB::table($order['linked'])->select($ref['display'])
+            // By the name **shown** [294] — which for a species or a breed is
+            // the English one where the reader is reading English — and never
+            // the hidden ID (O001); the collation orders Greek correctly.
+            $linked = DB::table($order['linked']);
+            $query->orderBy((Registry::englishName($order['linked']) === null
+                ? $linked->select($ref['display'])
+                : $linked->selectRaw(Registry::nameSql($order['linked'])))
                 ->whereColumn($order['linked'].'.'.$ref['pk'], "$table.$column")->whereColumn($order['linked'].'.user_id', "$table.user_id"), $dir);
         } elseif (! empty($order['codes'])) {
             // Option codes in the order of their labels: FIELD() gives each code its position.
@@ -147,6 +153,14 @@ class RecordRepository
         $w->where($display, 'like', $search['pattern']);
         if (isset($search['regexp']) && in_array($meta['fields'][$display]['type'] ?? '', ['text', 'textarea'], true)) {
             $w->orWhereRaw('`'.$display.'` regexp ?', [$search['regexp']['pattern']]);
+        }
+        // **Either name finds it** [294]: a species and a breed keep an English
+        // name beside the stored one (Registry 'display_en'), and whichever of
+        // the two the reader is being shown, the other is still what somebody
+        // might type. Asked whatever the language is, so a Greek clinic typing
+        // «labrador» finds it too.
+        if (isset($meta['display_en'])) {
+            $w->orWhere($meta['display_en'], 'like', $search['pattern']);
         }
     }
 
@@ -350,12 +364,18 @@ class RecordRepository
     public function labelRows(string $table): array
     {
         $m = Registry::get($table);
-        $cols = [$m['pk'].' as id', $m['display'].' as label'];
+        // The name this reader is shown, which is also what the dropdown is
+        // **sorted** by [294]: a list of species read in English and ordered by
+        // their Greek names would be in no order the reader can see.
+        $english = Registry::englishName($table) !== null;
+        $name = Registry::nameSql($table);
+        $cols = [$m['pk'].' as id', $english ? DB::raw("$name as `label`") : $m['display'].' as label'];
         if (isset($m['detail'])) {
             $cols[] = $m['detail'].' as detail';
         }
+        $query = Tenant::table($table)->select($cols);
 
-        return Tenant::table($table)->select($cols)->orderBy($m['display'])->orderBy($m['pk'])->get()->all();
+        return ($english ? $query->orderByRaw("$name asc") : $query->orderBy($m['display']))->orderBy($m['pk'])->get()->all();
     }
 
     /**
@@ -366,7 +386,9 @@ class RecordRepository
     public function labelRowsFor(string $table, array $ids): array
     {
         $m = Registry::get($table);
-        $cols = ['r.'.$m['pk'].' as id', 'r.'.$m['display'].' as label'];
+        $english = Registry::englishName($table) !== null;
+        $cols = ['r.'.$m['pk'].' as id',
+            $english ? DB::raw(Registry::nameSql($table, 'r').' as `label`') : 'r.'.$m['display'].' as label'];
         if (isset($m['detail'])) {
             $cols[] = 'r.'.$m['detail'].' as detail';
         }

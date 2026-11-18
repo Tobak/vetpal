@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Repositories\Concerns\NamesSpecies;
 use App\Support\Tenant;
 
 /**
@@ -26,6 +27,8 @@ use App\Support\Tenant;
  */
 class DocumentRepository
 {
+    use NamesSpecies;
+
     /**
      * The animals this owner has, oldest record first, with what each one is
      * named by on paper: its species, its breed and its microchip.
@@ -40,7 +43,7 @@ class DocumentRepository
             ->where('p.owner_id', $ownerId)
             ->orderBy('p.name')
             ->select('p.patient_id', 'p.name', 'p.sex', 'p.date_of_birth', 'p.died_on', 'p.microchip',
-                'p.breed_note', 'p.sterilized', 's.name as species', 'b.name as breed')
+                'p.breed_note', 'p.sterilized', ...self::speciesAndBreed())
             ->get()->all());
     }
 
@@ -57,16 +60,16 @@ class DocumentRepository
             ->leftJoin('species as s', fn ($j) => Tenant::on($j, 's.species_id', 'p.species_id'))
             ->leftJoin('breeds as b', fn ($j) => Tenant::on($j, 'b.breed_id', 'p.breed_id'))
             ->where('p.patient_id', $patientId)
-            ->select(
+            ->select([
                 'p.patient_id', 'p.name', 'p.sex', 'p.date_of_birth', 'p.died_on', 'p.color', 'p.microchip',
                 'p.breed_note', 'p.sterilized', 'p.sterilized_on', 'p.passport_number', 'p.rabies_vaccinated_on',
                 'p.serious_disease', 'p.serious_disease_other', 'p.disease_tested_on', 'p.antibody_titer',
                 'p.hereditary_conditions', 'p.special_features', 'p.special_role',
-                's.name as species', 'b.name as breed',
+                ...self::speciesAndBreed(),
                 'o.owner_id', 'o.name as owner', 'o.address as owner_address', 'o.municipality as owner_municipality',
                 'o.postal_code as owner_postal_code', 'o.phone as owner_phone', 'o.email as owner_email',
                 'o.vat_number as owner_vat_number',
-            )
+            ])
             ->first();
     }
 

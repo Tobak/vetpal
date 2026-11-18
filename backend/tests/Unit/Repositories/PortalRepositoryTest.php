@@ -91,6 +91,16 @@ class PortalRepositoryTest extends TestCase
     }
 
     /** A table hanging off a patient is narrowed through the join to patients, on both halves of the link. */
+    public function test_an_animals_species_is_read_in_the_readers_language(): void
+    {
+        // [294] (the NamesSpecies concern): the English name where there is
+        // one, the stored name where there is not — and the tests read English.
+        $sql = $this->sqlOf($this->captureQueries(fn () => $this->portal->pets($this->who())));
+
+        $this->assertStringContainsString("coalesce(nullif(`s`.`name_en`, ''), `s`.`name`) as `species`", $sql);
+        $this->assertStringContainsString("coalesce(nullif(`b`.`name_en`, ''), `b`.`name`) as `breed`", $sql);
+    }
+
     public function test_a_pets_records_are_reached_through_the_patient(): void
     {
         $sql = $this->sqlOf($this->captureQueries(fn () => $this->portal->visits($this->who(), 'P001', 50)));

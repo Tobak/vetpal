@@ -255,6 +255,54 @@ class RecordRepositoryTest extends TestCase
         $this->assertStringContainsString('select `owner_id` as `id`, `name` as `label`, `phone` as `detail` from `owners` where `owners`.`user_id` = ? order by `name` asc, `owner_id` asc', $sql);
     }
 
+    public function test_label_rows_of_a_species_are_the_english_name_falling_back_to_the_stored_one(): void
+    {
+        // [294]: the tests read English, which is the one language a species
+        // and a breed have a name of their own in (Registry 'display_en').
+        $sql = $this->sqlOf($this->captureQueries(fn () => $this->repo->labelRows('species')));
+        $this->assertStringContainsString("coalesce(nullif(`name_en`, ''), `name`) as `label`", $sql);
+        // And the dropdown is in the order of the names it shows, not of the
+        // ones it does not.
+        $this->assertStringContainsString("order by coalesce(nullif(`name_en`, ''), `name`) asc, `species_id` asc", $sql);
+    }
+
+    public function test_label_rows_of_a_species_for_some_ids_name_them_the_same_way(): void
+    {
+        $q = $this->captureQueries(fn () => $this->repo->labelRowsFor('breeds', ['B001']));
+        $this->assertStringContainsString("coalesce(nullif(`r`.`name_en`, ''), `r`.`name`) as `label`", $this->sqlOf($q));
+        $this->assertSame([self::TENANT, 'B001'], $this->bindingsOf($q));
+    }
+
+    public function test_a_table_with_one_name_is_asked_for_exactly_what_it_was_before(): void
+    {
+        // Nothing but species and breeds has a second name, so nothing else
+        // pays a raw expression for one: owners are read as they always were.
+        $sql = $this->sqlOf($this->captureQueries(fn () => $this->repo->labelRows('owners')));
+        $this->assertStringNotContainsString('coalesce', $sql);
+    }
+
+    public function test_a_list_sorted_by_a_species_is_sorted_by_the_name_shown(): void
+    {
+        $sql = $this->sqlOf($this->captureQueries(fn () => $this->repo->paginate('patients', [], null,
+            ['column' => 'species_id', 'dir' => 'asc', 'linked' => 'species'], 0, 25)));
+        $this->assertStringContainsString("order by (select coalesce(nullif(`name_en`, ''), `name`) from `species`", $sql);
+    }
+
+    public function test_a_patient_is_found_by_either_name_of_its_species(): void
+    {
+        // Searching a list by the name of a record it links to [294]: «dog»
+        // finds the animals of a species whose stored name is «Σκύλος», and
+        // «σκύλος» goes on finding them too — whichever of the two names the
+        // reader is being shown, the other is still one somebody may type.
+        $q = $this->captureQueries(fn () => $this->repo->paginate('patients', [],
+            ['pattern' => '%dog%', 'like' => ['name'], 'in' => [], 'linked' => ['species_id' => 'species']],
+            ['column' => 'name', 'dir' => 'asc'], 0, 25));
+        $sql = $this->sqlOf($q);
+        $this->assertStringContainsString('select `species_id` from `species` where `user_id` = ? and (`name` like ?', $sql);
+        $this->assertStringContainsString('`name_en` like ?', $sql);
+        $this->assertContains('%dog%', $this->bindingsOf($q));
+    }
+
     public function test_label_rows_for_some_ids_count_namesakes_in_the_whole_table(): void
     {
         $q = $this->captureQueries(fn () => $this->repo->labelRowsFor('owners', ['O001', "O2' OR 1=1"]));
