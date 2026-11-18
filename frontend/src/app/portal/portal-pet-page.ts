@@ -55,7 +55,18 @@ import { watchPortalPage } from './portal-watch';
         </div>
       </div>
 
-      <app-section [heading]="i18n.t('About %s', d.pet.name)" [open]="true">
+      <!-- **The page is a list of its parts, folded** [293], exactly as a
+           record's card is: eight headlines with what is behind each of them
+           counted, and the reader opens what they came for instead of
+           scrolling past everything to find it. Each of them unfolds and
+           brings itself into view the way a card's parts do — the same
+           component, so by construction.
+           **This** one stays open: it is four lines and it is what the page
+           is about, as Details is on a card that holds little else.
+           The key is the animal: the router keeps one component for the whole
+           portal, so without it a part left unfolded on one animal would be
+           unfolded on the next, with the next animal's rows in it. -->
+      <app-section [heading]="i18n.t('About %s', d.pet.name)" [key]="petKey()" [open]="true">
         <dl class="portal-facts">
           @if (d.pet.sex) { <div><dt>{{ i18n.t('Sex') }}</dt><dd>{{ i18n.t(sexOf(d.pet.sex)) }}</dd></div> }
           @if (d.pet.date_of_birth) { <div><dt>{{ i18n.t('Date of birth') }}</dt><dd>{{ longDate(d.pet.date_of_birth, i18n.lang()) }}</dd></div> }
@@ -69,7 +80,7 @@ import { watchPortalPage } from './portal-watch';
         </dl>
       </app-section>
 
-      <app-section [heading]="i18n.t('Next appointments')" [count]="d.appointments.length" [open]="true">
+      <app-section [heading]="i18n.t('Next appointments')" [count]="d.appointments.length" [key]="petKey()">
         @if (d.appointments.length) {
           <div class="data-table table-responsive">
             <table class="table table-sm align-middle">
@@ -108,14 +119,14 @@ import { watchPortalPage } from './portal-watch';
 
       <!-- What has been asked for this animal and not yet been given. -->
       @if (d.requests.length) {
-        <app-section [heading]="i18n.t('Your requests')" [count]="d.requests.length" [open]="true">
+        <app-section [heading]="i18n.t('Your requests')" [count]="d.requests.length" [key]="petKey()">
           <app-portal-requests [requests]="d.requests" (withdrawn)="reload()" />
         </app-section>
       }
 
       <!-- One animal's page, so the plural of the first page («What your animals
            are due») would be wrong here: the clinic's own word for them. -->
-      <app-section [heading]="i18n.t('Reminders')" [count]="d.reminders.length" [open]="true">
+      <app-section [heading]="i18n.t('Reminders')" [count]="d.reminders.length" [key]="petKey()">
         @if (d.reminders.length) {
           <div class="data-table table-responsive">
             <table class="table table-sm align-middle">
@@ -146,7 +157,7 @@ import { watchPortalPage } from './portal-watch';
            own card asks the same question of the same rows (shared/
            current-medications.ts) — started by today, and no end or an end
            still to come. -->
-      <app-section [heading]="i18n.t('Current medications')" [count]="d.medications.length" [open]="true">
+      <app-section [heading]="i18n.t('Current medications')" [count]="d.medications.length" [key]="petKey()">
         @if (d.medications.length) {
           <div class="data-table table-responsive">
             <table class="table table-sm align-middle">
@@ -175,7 +186,7 @@ import { watchPortalPage } from './portal-watch';
           <p class="muted mb-0">{{ i18n.t('No current medications.') }}</p>
         }
       </app-section>
-      <app-section [heading]="i18n.t('Visits')" [count]="d.visits.length" [open]="true">
+      <app-section [heading]="i18n.t('Visits')" [count]="d.visits.length" [key]="petKey()">
         @if (d.visits.length) {
           <div class="data-table table-responsive">
             <table class="table table-sm align-middle">
@@ -216,7 +227,7 @@ import { watchPortalPage } from './portal-watch';
       <!-- The prescriptions their vet wrote: the one thing here an owner is
            not merely shown but entitled to hold, so each is read in full and
            can be printed on its own (printOne() below). -->
-      <app-section class="rx-section" [heading]="i18n.t('Prescriptions')" [count]="d.prescriptions.length" [open]="true">
+      <app-section class="rx-section" [heading]="i18n.t('Prescriptions')" [count]="d.prescriptions.length" [key]="petKey()">
         @if (d.prescriptions.length) {
           <ul class="portal-rx-list">
             @for (p of d.prescriptions; track p.id) {
@@ -262,14 +273,14 @@ import { watchPortalPage } from './portal-watch';
       <!-- No count beside the headline: a DICOM study is one line and many
            images, so a number of files would say 162 of a list of two — and
            the clinic's own Files part carries no count either. -->
-      <app-section [heading]="i18n.t('Shared with you')" [open]="true">
+      <app-section [heading]="i18n.t('Shared with you')" [key]="petKey()">
         <!-- Read the way the clinic reads its own: a picture over the page, a
              DICOM study in the viewer, anything else in a new tab. -->
         <app-portal-files [files]="d.files" [kinds]="d.kinds"
                           [empty]="i18n.t('Your vet has not shared any document about this animal.')" />
       </app-section>
 
-      <app-section [heading]="i18n.t('Appointments that have been')" [count]="d.past_appointments.length">
+      <app-section [heading]="i18n.t('Appointments that have been')" [count]="d.past_appointments.length" [key]="petKey()">
         @if (d.past_appointments.length) {
           <div class="data-table table-responsive">
             <table class="table table-sm align-middle">
@@ -311,6 +322,8 @@ export class PortalPetPage {
   private params = toSignal(this.route.paramMap, { requireSync: true });
   protected clinicId = computed(() => Number(this.params().get('clinic') ?? 0));
   protected petId = computed(() => this.params().get('id') ?? '');
+  /** Which animal's page this is: what folds every part back when it changes. */
+  protected petKey = computed(() => `${this.clinicId()}|${this.petId()}`);
 
   protected data = signal<PortalPetPayload | null>(null);
   protected errors = signal<string[]>([]);
