@@ -105,9 +105,11 @@ interface Report {
  *
  * On paper it is the one page of the app printed **landscape** [272], the
  * monitoring table being eleven columns (`.print-wide`, a named `@page` of its
- * own so it is this page's orientation and not the app's), and that table
- * **begins a page of its own** [274] (`.print-break`): the diagrams close the
- * first one and the columns get whole turned pages after it.
+ * own so it is this page's orientation and not the app's), and it prints
+ * **without gaps** [278]: the table follows the diagrams straight on, where
+ * [274] had given it a page of its own and so printed three pages of which
+ * two were half white. Nothing here is held back from a page break but what
+ * would be misread across one — a row of the ward's table.
  */
 @Component({
   selector: 'app-hospital-report-page',
@@ -205,12 +207,12 @@ interface Report {
             <app-vitals-chart [checks]="d.checks" />
             <!-- Eleven columns: on a narrow window the box scrolls them inside
                  its own edges as every list does, and the print rules open it
-                 again. On paper the box **begins a page of its own** [274] and
-                 takes the heading with it (print-only, the same label as
-                 above), so the page read second says what it is, as its own
-                 repeating head says what each column is. -->
-            <div class="data-table table-responsive ward-checks print-break mt-3">
-              <h2 class="h5 print-only">{{ meta.tableLabel('hospital_entries') }}</h2>
+                 again. On paper it follows the diagrams straight on [278]: it
+                 began a page of its own between [274] and here, which cost a
+                 page and left most of one empty — a report of three pages, two
+                 of them half white. Its own repeating head says what each
+                 column is wherever it carries on. -->
+            <div class="data-table table-responsive ward-checks mt-3">
               <table class="table table-sm align-middle mb-0">
                 <thead><tr>
                   <th>{{ label('checked_at') }}</th>

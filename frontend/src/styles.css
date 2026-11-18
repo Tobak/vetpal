@@ -1741,14 +1741,16 @@ th.sorted > a { color: var(--fg); }
     .ward-checks .table { font-size: .68rem; }
     .ward-checks th, .ward-checks td { padding: .2rem .25rem; }
   }
-  /* A part of a page that **starts a page of its own** [274], which so far is
-     that same monitoring table: the diagrams above it left it a hand's breadth
-     of the first sheet to begin in, so it began there, ran over the edge and
-     carried on for two more. It is the document on any real stay — a round
-     every two hours for three days is thirty-six lines — and a document gets
-     whole pages. Only on paper: the screen is one scroll and has no pages to
-     begin. */
-  .print-break { break-before: page; }
+  /* **Nothing here starts a page of its own** [278]. `.print-break`
+     (`break-before: page`) stood here from [274] and was worn by that table:
+     it was given whole pages so that it would not begin in the hand's breadth
+     the diagrams left at the foot of the first one. What it actually bought
+     was a **third page** and two half-empty ones — the diagrams ending a page
+     early, the table starting another — and a report read at the door is read
+     down its pages, not filed. A forced break is paid for in paper by
+     everybody, to fix a ragged foot that nobody had complained about. What is
+     kept is only what would be **misread** if it broke: a row, a line of
+     ticks, a dosage. */
   /* And a round of the ward is one row: that table runs over two pages on any
      real stay, and a row cut through the middle by the edge puts the hour on
      one page and the dose on the next. The head repeats on each one by the
@@ -1991,7 +1993,30 @@ th.sorted > a { color: var(--fg); }
 .combo-list li.empty { color: var(--muted); cursor: default; }
 
 /* Weekly calendar */
-.cal-scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); transition: transform .6s cubic-bezier(.33, .9, .35, 1); }
+/* **Sideways only** [279]: `overflow-x: auto` alone left the vertical axis
+   computing to `auto` as well — the pair is one property and a box that
+   scrolls on one axis cannot be `visible` on the other — and the week is a
+   grid of half-hour rows whose height lands on a fraction of a pixel. The box
+   was therefore **one pixel** taller inside than out, which Chrome answers
+   with a full-height scrollbar down the right-hand side of the calendar: a
+   track beside every week, with nothing to scroll to. `clip` says the same
+   thing `visible` meant here — there is nothing below the last row — without
+   making the axis scrollable. It is the mirror of what `.dialog` does for the
+   same reason (§[221] above), and the drag's own `overflow: hidden` while the
+   calendar is held (§`.zoomed` below) covers both axes as it always did.
+   Measured: the grid is 1185.2px tall, so the box reports 1185 to scroll
+   inside 1186 — a fifth of a pixel of the day-name row, and a scrollbar the
+   height of the week for it. */
+.cal-scroll { overflow-x: auto; overflow-y: clip; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); transition: transform .6s cubic-bezier(.33, .9, .35, 1); }
+/* **Except where the week really is wider than its box**, which is a window
+   under about 430px: seven columns and the hours' gutter stop shrinking there
+   and the grid runs 5–11px over. A horizontal scrollbar takes its height out
+   of the box, so a clipped vertical axis would cut the foot of the last hour
+   off with no way to reach it — on a phone that costs nothing (the scrollbars
+   are drawn over the content, not in it), on a small desktop window it costs
+   a row. So down there the axis is scrollable again, where a scrollbar is
+   expected anyway because the week itself scrolls sideways. */
+@media (max-width: 575.98px) { .cal-scroll { overflow-y: auto; } }
 /* Carrying a card between weeks: the calendar pulls back around the point it
    is held at (the origin is set there), the weeks slide through it and it is
    let back out when the card is dropped. `overflow: hidden` is what clips the
