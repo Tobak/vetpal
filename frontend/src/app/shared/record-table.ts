@@ -1,9 +1,10 @@
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
 import { Flash } from '../core/flash';
 import { RecordDelete } from '../core/record-delete';
 import { I18n } from '../core/i18n';
+import { covered, editing } from '../core/key-nav';
 import { ComputedMeta, FieldMeta, Meta } from '../core/meta';
 import { CONFIRM_POLL_MS, pollWhileVisible } from '../core/poll';
 import { InView, TopScroll } from './directives';
@@ -24,6 +25,9 @@ interface Column {
 
 /** The name a column of that kind is kept under, which no field can have. */
 const OCCUPANT_COL = '@occupant';
+
+/** What the keyboard can stand on inside a row: a link, or a button that is not refusing. */
+const STOP = 'a[href], button:not([disabled])';
 
 /**
  * What writes a computed column (Registry: a table's 'computed', by its 'kind').
@@ -106,6 +110,17 @@ export class RecordTable {
   private router = inject(Router);
   private deleter = inject(RecordDelete);
   private flash = inject(Flash);
+  /** This table's own element: the rows the keyboard stands in are read off it. */
+  private host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  /** For `afterNextRender` outside the constructor: where the keyboard lands after a row has gone. */
+  private injector = inject(Injector);
+  /**
+   * Where the keyboard is to land once the row it is standing in has gone
+   * [280]: its place in the table and the column the hand was in, written by
+   * the press that asked for the delete (`deleteOnKey`) and read by `remove`.
+   * Null for a delete asked for with the mouse, which moved no focus of ours.
+   */
+  private landAfter: { row: number; cell: number } | null = null;
 
   readonly table = input.required<string>();
   /** Fixed filters, e.g. {patient_id: 'P001'}; their columns are hidden. */
@@ -628,6 +643,11 @@ export class RecordTable {
   /** Ask (naming it and what goes with it) and delete; the row leaves the list. */
   protected async remove(row: Row): Promise<void> {
     const id = this.id(row);
+    // Where the keyboard is to land once this row has gone, set by the press
+    // that asked (`deleteOnKey`) and read **here**, before the first `await`:
+    // a click says nothing, and leaves the mouse's focus alone.
+    const land = this.landAfter;
+    this.landAfter = null;
     this.errors.set([]);
     try {
       if (!(await this.deleter.confirmAndDelete(this.table(), id, this.describe(row)))) return;
@@ -635,9 +655,75 @@ export class RecordTable {
       this.total.update(t => t - 1);
       this.totalChange.emit({ shown: this.rows().length, total: this.total() });
       this.deleted.emit(id);
+      if (land) this.land(land);
     } catch (e) {
       this.errors.set(apiErrors(e));
     }
+  }
+
+  /**
+   * **Delete deletes the row the keyboard is standing on** [314] — the key the
+   * thing is named after, on a list where every line is a record. It is the
+   * card's own key [310] asked of the other place a record is read from: a
+   * clinic clearing a few rows out of a list had to reach for the mouse, or
+   * open each card to use the key there.
+   *
+   * It presses that row's **own** bin (`.row-actions button.danger`, matched
+   * `:not([disabled])`) rather than calling `remove()`, exactly as the card's
+   * key presses the card's Delete button and Ctrl+Enter presses Save [303]:
+   * the question is then the mouse's question — what goes with the record,
+   * named, confirmed, and nothing happening at all until it is answered — and
+   * a row that may not be deleted refuses the key exactly as its button
+   * refuses a click, carrying the reason as its title.
+   *
+   * The listener is **this component's own** and not the document's, so a
+   * press is answered by the table it was made in: a card draws several lists
+   * and each hears only its own rows. That is also how the card itself stands
+   * aside — `EditPage.deleteOnKey` is on the document and reads
+   * `defaultPrevented`, so Delete on a child row deletes that row and not the
+   * record the card is about: the innermost thing a key is about owns it.
+   *
+   * Everything a key must stand clear of is here, as on the card: nothing
+   * drawn **over** the page (`covered()`, a dropdown's list, the open drawer),
+   * and nothing a box is using — anything being typed into (`editing()`, the
+   * one copy of that question) and a date field, where Delete is the date's
+   * own [262].
+   */
+  @HostListener('keydown.delete', ['$event'])
+  protected deleteOnKey(event: Event): void {
+    const target = event.target as HTMLElement | null;
+    if (covered() || document.querySelector('.combo-list, .sidebar-veil')) return;
+    if (!target || editing(target) || target.closest('app-date-picker')) return;
+    const row = target.closest('tr');
+    const bin = row?.querySelector<HTMLButtonElement>('.row-actions button.danger:not([disabled])');
+    if (!row?.parentElement || !bin) return;
+    event.preventDefault();
+    // **Nothing may take the focus away by vanishing** [280], and this press
+    // removes the very line the keyboard is standing in: where it is to land
+    // is written down before the question is asked — the line that takes this
+    // one's place, in the column the hand was reading.
+    this.landAfter = {
+      row: [...row.parentElement.children].indexOf(row),
+      cell: [...row.children].indexOf(target.closest('td') ?? row),
+    };
+    bin.click();
+  }
+
+  /**
+   * The keyboard put back on the list a row has just left: the line now at
+   * that place — the last one where the deleted row was the last — and in it
+   * the same column, or its first stop where that column has nothing to stand
+   * on (a date, an amount). Asked **after the render**, as every measuring of
+   * a drawn page is (`shared/section.ts`, `core/fold.ts`): a frame earlier the
+   * row is still in the table.
+   */
+  private land(where: { row: number; cell: number }): void {
+    afterNextRender(() => {
+      const rows = [...(this.host.querySelector('tbody')?.children ?? [])] as HTMLElement[];
+      const row = rows[where.row] ?? rows.at(-1);
+      const cell = row?.children[where.cell] as HTMLElement | undefined;
+      (cell?.querySelector<HTMLElement>(STOP) ?? row?.querySelector<HTMLElement>(STOP))?.focus();
+    }, { injector: this.injector });
   }
 }
 

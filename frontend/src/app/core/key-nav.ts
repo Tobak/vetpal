@@ -9,7 +9,8 @@
  *   item to item, wrapping at the ends, never stepping off into the page
  *   behind it (`railRing` here, the trap itself in app.ts). **↑/↓ walk it
  *   too** [257], a menu in a column being the one place those two keys mean
- *   something without being told; → is the way out of it and ← is nothing;
+ *   something without being told; → is the way out of it, opening the item it
+ *   is on, and ← is the way back into the page, opening nothing [312];
  * - the **page** on the right is what the clinic is actually doing — the boxes
  *   of a card and the records of a list — and the arrows move about it as a
  *   grid: ←/→ along a row, ↑/↓ between rows, and at a row's ends ← and → carry
@@ -31,17 +32,21 @@
  * value (and never while something is selected) — and a **dropdown**, which
  * arrives with its whole text selected, is given a caret by the first ←/→
  * rather than left by it [273], a box that is typed into being a box that can
- * be edited by keyboard; ↑/↓ are a textarea's lines,
- * a number box's own step and **a list's options — a `select`'s and a
- * dropdown's alike** [263], those being the two keys every program on a
- * clinic's desk changes a list with, so there they are left alone. Nothing is
- * shut out by it: ←/→ carry on into the row before and the row after at a
- * row's ends, so a field that keeps ↑/↓ is still a field the whole page can be
- * walked past. Anything drawn **over** the page — a dialog, the lightbox, the
- * search's list, a dropdown, the date picker, the DICOM viewer — answers the
- * arrows for itself, and this does nothing at all while one is up. A dropdown
- * is only ever up because the reader opened it with Enter [257], so that is no
- * longer something an arrow can walk into by accident.
+ * be edited by keyboard; ↑/↓ are a textarea's lines and a number box's own
+ * step, and **nothing else** [308] — **a list is not changed by them**,
+ * neither a `select`'s nor a dropdown's: those two keys move about the page
+ * there like anywhere else, and the options are reached by **opening** the
+ * list (Enter) rather than stepped through blind. It was the other way round
+ * between [263] and [308], which made every dropdown on a card a field that
+ * answered itself under a reader walking down it. Nothing is shut out by it:
+ * ←/→ carry on into the row before and the row after at a row's ends, so a
+ * field that does keep ↑/↓ — a textarea, a number box — is still a field the
+ * whole page can be walked past. Anything drawn **over** the page — a dialog,
+ * the lightbox, the search's list, a dropdown, the date picker, the DICOM
+ * viewer — answers the arrows for itself, and this does nothing at all while
+ * one is up. A dropdown is only ever up because the reader opened it with
+ * Enter [257], so that is no longer something an arrow can walk into by
+ * accident.
  *
  * **And a box nothing can be typed into keeps no key at all** [261][263]: a
  * date field is readonly, being picked from its calendar, and nothing is typed
@@ -120,15 +125,15 @@ const LIST = '.combo-list';
 
 /**
  * A dropdown of ours (`shared/combobox.ts`), by the role it already carries
- * for a screen reader — nothing else in the app is a `combobox`. **↑/↓ are
- * its own** [263], the option above and the option below, exactly as they are
- * a `select`'s: it stands in for one all over the app and a hand reaching for
- * those two keys is answering the field, not leaving it.
+ * for a screen reader — nothing else in the app is a `combobox`.
  *
- * **And ←/→ put the caret in it** [273] rather than leaving at once: unlike a
+ * **←/→ put the caret in it** [273] rather than leaving at once: unlike a
  * `select` this box is *typed into*, and it arrives with its text selected,
  * so the press a reader makes to edit what is there has to be the press that
- * gives them somewhere to edit from.
+ * gives them somewhere to edit from. That is the whole of what this is read
+ * for now: ↑/↓ were its own between [263] and [308] and are the page's again,
+ * a shut list being something a reader walks past and not something they are
+ * answering.
  */
 const COMBO = '[role="combobox"]';
 
@@ -313,8 +318,9 @@ export function editing(target: EventTarget | null): boolean {
  * at the end they are moving towards — and always while something is selected.
  * ↑/↓ are a textarea's lines and a number box's step, each of which is the
  * field being **answered** rather than the page being moved about; everywhere
- * else they move — a `select`'s options among them since [260], where ↑/↓ did
- * not open a list but silently changed the answer.
+ * else they move — a `select`'s and a dropdown's options among them [308], as
+ * they were at [260], where ↑/↓ did not open a list but silently changed the
+ * answer.
  */
 export function typing(el: HTMLElement, dir: Dir): boolean {
   if (el.isContentEditable) return true;
@@ -325,27 +331,30 @@ export function typing(el: HTMLElement, dir: Dir): boolean {
   // walked across before it could be left, which is the whole of what the
   // caret's rule was written to avoid.
   if ((el as HTMLInputElement | HTMLTextAreaElement).readOnly) return false;
-  const vertical = dir === 'up' || dir === 'down';
-  // **↑/↓ answer a `select` and ←/→ leave it** [263]. They are the two keys a
-  // list is changed with in every program a clinic has ever used, so a filter
-  // and an enum field are changed with them here too — the calendar's vet and
-  // room, the dashboard's vet, a card's «Κατάσταση». It was the other way
-  // round for a commit [260], the arrows being the page's everywhere, because
-  // a filter that navigates on `change` reloaded the diary under a reader who
-  // was only on their way past; what that missed is that **←/→ already go on
-  // into the row before and the row after** at a row's ends, so a field that
-  // keeps ↑/↓ is still a field the whole page can be walked past — exactly as
-  // a textarea and a number box have always been. Enter still opens the
-  // browser's own list (app.ts's `pickerKey`) for a reader who wants to see
-  // the options before choosing, and while that list is up the browser has
-  // every key anyway, it being drawn outside the page.
-  if (el.tagName === 'SELECT') return vertical;
+  // **A `select` keeps no arrow at all** [308], and so falls out here with
+  // every other tag nothing is typed into — there is no caret for ←/→ to be at
+  // an end of, and ↑/↓ on a shut one do not open a list, they *change the
+  // answer*, silently, on a field a reader is only walking down a card past.
+  // That was the rule at [260], was turned round at [263] («the two keys every
+  // program changes a list with») and is asked for again here: a value is not
+  // to be moved by a key nobody meant to answer the field with, and a filter
+  // moves the page under them as well, the calendar's vet and room and the
+  // dashboard's vet each navigating on `change`. The options are still reached
+  // from the keyboard by **opening** the list: Enter asks the browser for its
+  // own (`app.ts`'s `pickerKey`), and while that is up the browser has every
+  // key anyway, it being drawn outside the page. The browser's own stepping is
+  // taken by `app.ts`'s `selectKey` [309], for all four arrows and wherever
+  // the field is standing, because this question is only asked where the
+  // arrows are the page's: a select on a card's last row, or one inside a
+  // dialog, has no move to be taken by and was stepping its answer still.
   if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') return false;
   const box = el as HTMLInputElement | HTMLTextAreaElement;
+  const vertical = dir === 'up' || dir === 'down';
   // A dropdown of ours is a `select` in every way that matters to a hand, so
-  // it keeps the same two keys [263] — `shared/combobox.ts` steps its value
-  // with them while the list is shut and walks the highlight while it is open.
-  if (vertical) return el.tagName === 'TEXTAREA' || (box as HTMLInputElement).type === 'number' || el.matches(COMBO);
+  // it keeps no ↑/↓ either [308] — `shared/combobox.ts` lets both keys through
+  // while the list is shut, and owns them (`owned()`, `LIST`) while it is open,
+  // where they walk the highlight and move no value.
+  if (vertical) return el.tagName === 'TEXTAREA' || (box as HTMLInputElement).type === 'number';
   // A number, date or colour box has no caret to read (`selectionStart` is
   // null there): nothing to be at the end of, so the arrow is the page's.
   const { selectionStart: start, selectionEnd: end } = box;

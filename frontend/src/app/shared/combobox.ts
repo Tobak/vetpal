@@ -7,9 +7,9 @@ import { greeklish } from '../core/greeklish';
  * Searchable dropdown: a text box that filters the options as you type
  * (ignoring case and accents, and taking Greek typed in Latin letters —
  * «louna» offers Λούνα). **A click opens it, and so does Enter** [281]; Enter
- * then chooses [257]; ↑/↓ walk
- * the options while it is open and **step the answer while it is shut** [263],
- * as they do a native `select`'s; Escape shuts it.
+ * then chooses [257]; ↑/↓ walk the options while it is open and **move about
+ * the page while it is shut** [308], as they do from a native `select` —
+ * nothing answers this field but a press meaning «this one»; Escape shuts it.
  *
  * With `parentValue` set, only options whose `parent` matches are offered
  * (breeds of the chosen species); picking an option while no parent is
@@ -150,14 +150,16 @@ export class Combobox {
    * walk that highlight and move no value, so it is still the press meaning
    * «this one» that answers the field.
    *
-   * **Shut, ↑/↓ step the answer** [263] — the option above and the option
-   * below, `stepValue`, with no list drawn: the two keys a list is changed
-   * with in every program on a clinic's desk, and this box is a `select` in
-   * every way that matters to a hand. They were the page's until then
-   * (app.ts's `moveKey`), which a reader reaching for them to change a vet
-   * found hard to credit. ←/→ are still the way out of the field and still
-   * carry on into the row before and the row after at a row's ends, so nothing
-   * on the page is any further away for it. Escape shuts the list.
+   * **Shut, ↑/↓ are the page's** [308] and this box takes neither: they are
+   * handed back to `app.ts`'s `moveKey`, which walks the card with them. They
+   * stepped the value itself between [263] and `stepValue`'s removal here,
+   * which made a field a reader was walking **past** a field that answered
+   * itself — a vet, a species, a status changed by a press meant for the row
+   * below. The options are still reached from the keyboard, by opening the
+   * list with Enter, which is the press that says «I am answering this» and
+   * the one place a highlight may move. ←/→ are still the way out of the field
+   * and still carry on into the row before and the row after at a row's ends.
+   * Escape shuts the list.
    */
   protected onKey(e: KeyboardEvent): void {
     const n = this.shown().length;
@@ -169,54 +171,24 @@ export class Combobox {
       } else if (this.active() >= 0) {
         this.choose(this.shown()[this.active()]);
       }
-    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      // **Both keys are the box's, open or shut** [263]: open they walk the
-      // highlight as they always did, shut they step the answer itself. They
-      // are taken even where there is nothing to step to — an empty list of
-      // breeds — because what a key *means* here cannot depend on how many
-      // options a species happens to have, and a shut native select with no
-      // options does nothing by them either.
+    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && this.open()) {
+      // **The keys are the box's only while the list is up** [308], where they
+      // walk the highlight and move no value; shut, they fall through to the
+      // page and walk the card (`app.ts`'s `moveKey`, which sees no
+      // `defaultPrevented` and no `.combo-list` to stand aside for). They are
+      // still taken here where the list is open and **empty** — a species with
+      // no breeds — because what a key means cannot depend on how many options
+      // there happen to be, and nothing of the page may move while a list of
+      // ours is drawn over it.
       e.preventDefault();
-      const by = e.key === 'ArrowDown' ? 1 : -1;
-      if (!this.open()) {
-        this.stepValue(by);
-      } else if (n) {
-        this.active.set((this.active() + by + n) % n);
+      if (n) {
+        this.active.set((this.active() + (e.key === 'ArrowDown' ? 1 : -1) + n) % n);
         this.scrollActive();
       }
     } else if (e.key === 'Escape') {
       this.open.set(false);
       this.typing.set(false);
     }
-  }
-
-  /**
-   * The option above or below the one answered, **without opening the list**
-   * [263] — what ↑/↓ do to a shut dropdown, a native `select` being changed
-   * that way everywhere and this box standing in for one all over the app (a
-   * species, a vet, a material). From nothing answered at all, ↓ takes the
-   * first option and ↑ the last, as a select does.
-   *
-   * It **stops** at the ends instead of wrapping, which the open list's own
-   * highlight goes on doing: a reader holding ↓ down a list of four hundred
-   * medicines would otherwise come round to the top of it and have no way of
-   * telling that it had happened, and a value is not a highlight — it is the
-   * answer, and the answer is not to be put back where it started by a key
-   * nobody meant to hold.
-   *
-   * The options stepped are the ones the field **allows** (a species' breeds,
-   * never every breed) and never the ones a typed word filtered: the list is
-   * shut, so there is no filtering anybody can see, and stepping through what
-   * cannot be seen is a value arriving from nowhere.
-   */
-  private stepValue(by: number): void {
-    const list = this.allowed();
-    if (!list.length) return;
-    const at = list.findIndex(o => o.id === this.value());
-    const next = at < 0
-      ? (by > 0 ? list[0] : list[list.length - 1])
-      : list[Math.min(Math.max(at + by, 0), list.length - 1)];
-    if (next.id !== this.value()) this.choose(next);
   }
 
   protected onBlur(): void {

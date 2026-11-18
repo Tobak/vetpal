@@ -36,6 +36,30 @@ type NavMenu = '' | 'kinds' | 'clinic' | 'stock' | 'books' | 'more';
 const ENTER_PAGE_WAIT_MS = 4000;
 
 /**
+ * And how long it then waits for that page to have **a stop to land on**
+ * [313], asking again every `LOOK_EVERY_MS`. A page drawn from its template
+ * has one in the frame it arrives — a list's search box, a card's first field
+ * — but the **dashboard** has no box at all: every stop on it is a link to a
+ * record, and those come with the data. Looking once, on the next frame, was
+ * therefore looking at an empty page, and → on «Πίνακας ελέγχου» (and on the
+ * mark, which is the same page) left the keyboard standing in the menu.
+ */
+const ENTER_STOP_WAIT_MS = 1500;
+const LOOK_EVERY_MS = 100;
+
+/**
+ * How long the mouse rests on a group's heading before it opens [316].
+ *
+ * Long enough that a pointer **crossing** the rail — on its way to the account
+ * at the foot, or out into the page — passes the five headings without
+ * unfolding any of them, and short enough that a pointer which has stopped on
+ * one has not had time to reach for the button. The rail's groups open **in
+ * place** and push everything under them down, so an open nobody asked for
+ * moves the very rows the hand is travelling towards.
+ */
+const HOVER_OPEN_MS = 180;
+
+/**
  * One of the rail's folding groups: the heading, what opens under it, and
  * whether the page now being read is one of them. `tables` is a function and
  * not a list because the Registry arrives from the server after the app has
@@ -93,6 +117,8 @@ export class App {
    */
   protected shuttingMenu = signal<NavMenu>('');
   private shutTimer?: ReturnType<typeof setTimeout>;
+  /** The rest on a group's heading that is about to open it [316]. */
+  private hoverTimer?: ReturnType<typeof setTimeout>;
   /** For `afterNextRender` outside the constructor: the rail's own scrolling [286]. */
   private injector = inject(Injector);
   protected url = signal('');
@@ -347,6 +373,35 @@ export class App {
   protected onKey(event: KeyboardEvent): void {
     if (this.saveKey(event) || this.pickerKey(event) || this.backKey(event)) return;
     this.moveKey(event);
+    this.selectKey(event);
+  }
+
+  /**
+   * **No arrow ever moves a `select`'s answer** [309] — all four of them, and
+   * wherever the field is standing.
+   *
+   * [308] put ↑/↓ back on the page and left the browser's own stepping to
+   * `moveKey`, which only swallowed it where the arrows are the page's: so a
+   * `select` on the **last** row of a card still changed its answer to → or
+   * ↓, there being nowhere for the keyboard to go and so no press to take,
+   * and so did one inside a dialog, where everything drawn over the page owns
+   * the keys and `moveKey` stands aside. ←/→ step a shut select in Chrome
+   * exactly as ↑/↓ do, which is the half of it the move could never have
+   * covered: a card's last field answered itself every time a reader tried to
+   * walk off the end of it.
+   *
+   * It runs **after** `moveKey` and not before, because `moveKey` stands
+   * aside for a key something else has taken (`defaultPrevented`) and would
+   * then refuse to move the keyboard at all. Taking the key a second time
+   * where the move already took it costs nothing.
+   *
+   * A modifier is somebody else's, as everywhere here: Alt+↓ is the browser's
+   * own way of opening the list and goes on opening it.
+   */
+  private selectKey(event: KeyboardEvent): void {
+    if (!ARROWS[event.key] || event.ctrlKey || event.metaKey || event.altKey) return;
+    if ((event.target as HTMLElement | null)?.tagName !== 'SELECT') return;
+    event.preventDefault();
   }
 
   /**
@@ -394,10 +449,11 @@ export class App {
    * Where a browser has no `showPicker` for a select the key is handed back to
    * it rather than swallowed, so Enter goes on submitting the card as it
    * always did there and the browser's own Alt+↓ goes on opening the list.
-   * Nothing is taken from the keyboard by this, and nothing is **needed** of
-   * it either since [263], ↑/↓ changing a select again (`core/key-nav.ts`): it
-   * is the way to **see** the options before answering, which is the one thing
-   * stepping blind through them cannot do, and so it stays.
+   * It is the **only** way into a select from the keyboard again since [308],
+   * ↑/↓ having gone back to moving about the page (`core/key-nav.ts`): the
+   * list is opened, read and answered, which is the one thing stepping blind
+   * through the options could never do and the reason the key was kept when
+   * they did step them [263].
    */
   private pickerKey(event: KeyboardEvent): boolean {
     if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.altKey) return false;
@@ -455,10 +511,13 @@ export class App {
    * at its ends rather than stepping off into the page behind it: the rail is
    * a list of places to go and that is the one thing Tab does here. **So do
    * ↑/↓** [257], the rail being a column and those the two keys a hand reaches
-   * for in one; **→ is the way out of it** and ← is nothing, which is the way
-   * in to the other half of the rule — the arrows move about the page as a
-   * grid, ←/→ along a row and on into the row before or after at its ends,
-   * ↑/↓ between the rows.
+   * for in one; **both of the other two leave it for the page** — → opening a
+   * menu item on its way [259] and ← opening nothing at all [312], which is
+   * the way back for a reader who stepped into the menu and thought better of
+   * it. That is the way in to the other half of the rule — the arrows move
+   * about the page as a grid, ←/→ along a row and on into the row before or
+   * after at its ends, ↑/↓ between the rows, and the page's two side edges
+   * cross back into the rail [259][311].
    *
    * The bar over the page is in neither: it keeps the browser's own plain Tab.
    * So does everything on the page that is not a box or a record — the
@@ -493,24 +552,45 @@ export class App {
     if (inRail) {
       // **The rail is a column, so ↑/↓ walk it** [257] — the same ring Tab
       // walks, because they are asked for the same thing: the item above and
-      // the item below. Only → is the way out of it, and ← is nothing at all,
-      // there being nothing to the left of the menu. It used to be that *any*
-      // arrow left the rail, which made the two keys a reader reaches for
-      // first in a vertical menu the two that threw them out of it.
+      // the item below. It used to be that *any* arrow left the rail, which
+      // made the two keys a reader reaches for first in a vertical menu the
+      // two that threw them out of it.
+      //
+      // **And they walk into a folded group on the way** [315] — the `true`
+      // here, and the one thing these two keys do that Tab does not: a group's
+      // items are part of the column to the keys that read a column, and are
+      // something to be got past to the key that gets past things.
       if (dir === 'up' || dir === 'down') {
-        if (!this.walkRail(target, dir === 'down' ? 1 : -1)) return;
+        if (!this.walkRail(target, dir === 'down' ? 1 : -1, true)) return;
         event.preventDefault();
 
         return;
       }
-      if (dir === 'left') return;
+      // **← is the way back into the page, and changes nothing** [312]: the
+      // reader is already reading something, and a menu they have stepped into
+      // and thought better of must have a way out that is not a page they did
+      // not ask for. It was nothing at all until now, «there being nothing to
+      // the left of the menu» — but what is to the left of the menu is the
+      // page it is drawn over, and that is exactly what [311] made true at the
+      // other end: ← off the page's first stop crosses into the rail, so ← in
+      // the rail crosses back, and the two presses undo each other. Nothing is
+      // opened and nothing is navigated: it falls through to the entry below,
+      // which is the page's own first stop.
+      //
       // **→ on a menu item opens it** [259] and goes on into the page it has
-      // drawn. Only on a menu item: the rail also holds the mark, the pet.gov
-      // card, the account and the way out, and an arrow that pressed *those*
-      // would log a clinic out of the app on the way past. → there goes on
-      // meaning what it meant, which leaves a way into the page that opens
+      // drawn — **and the mark is one of them** [313]. It is a link to the
+      // dashboard and the mouse has always had it, so a keyboard that could
+      // stand on it (Tab, ↑/↓, the ring is drawn round it) and not open it was
+      // the one place in the rail where the two hands were offered different
+      // things. Enter did work there, being the browser's own on a link; this
+      // is about the key *this menu* is opened with.
+      //
+      // Still only those two: the rail also holds the pet.gov card, the
+      // account and the way out, and an arrow that pressed *those* would open
+      // another tab or log a clinic out of the app on the way past. → there
+      // goes on meaning what it meant, which is a second way in that opens
       // nothing.
-      if (target?.classList.contains('nav-item-link')) {
+      if (dir === 'right' && target?.matches('.nav-item-link, .brand')) {
         event.preventDefault();
         this.openFromRail(target);
 
@@ -518,17 +598,23 @@ export class App {
       }
     }
     if (!inRail && target && typing(target, dir)) return;
-    // Out of the rail, the page is entered at its first stop: → is the one
-    // arrow that leaves it, and a rail is on the left of everything, so there
-    // is no «back» out of it to work out.
+    // Out of the rail, the page is entered at its **first stop** by either
+    // key — → where it opens nothing, ← as the way back out of the menu
+    // [312] — which is why the direction is read as «right» here whatever was
+    // pressed: a rail is to the left of everything, so there is no «back» into
+    // the page to work out, only its beginning.
     const to = step(inRail ? null : target, inRail ? 'right' : dir);
     if (!to) {
-      // **← off the page's first stop goes to the menu** [259]: the rail is
-      // what is to the left of the page, so the arrow that runs out of page
-      // carries on into it rather than stopping dead. Every other edge still
-      // stops — a page is not a loop — and the one arrow that crosses back is
-      // the one that crossed out.
-      if (!inRail && dir === 'left' && this.toRail()) event.preventDefault();
+      // **Both ends of the page are the menu** [259][311]: the rail is what is
+      // to the left of the page, so ← off the first stop carries on into it
+      // rather than stopping dead — and → off the **last** stop does the same,
+      // the page being read as one line and the menu being what comes after
+      // the end of it as well as before the beginning. So the two keys that
+      // walk a page walk it round: a reader at the last field reaches the menu
+      // by going on, rather than by going all the way back. ↑/↓ still stop at
+      // the top and the bottom, those being the two edges a reader lands on by
+      // accident, where a loop would hide that there is no more page.
+      if (!inRail && dir !== 'up' && dir !== 'down' && this.toRail()) event.preventDefault();
 
       return;
     }
@@ -546,14 +632,61 @@ export class App {
    * there was a step to take: the key is only taken from the browser when
    * there was, so a rail off the side of the screen (a phone's shut drawer,
    * where `railRing` is empty) swallows nothing.
+   *
+   * `into` is the one difference between its two callers [315]: ↑/↓ **walk
+   * into** a folded group they land on (`intoGroup`), Tab walks past it.
    */
-  private walkRail(target: HTMLElement | null, by: 1 | -1): boolean {
+  private walkRail(target: HTMLElement | null, by: 1 | -1, into = false): boolean {
     const ring = railRing();
     const at = target ? ring.indexOf(target) : -1;
     if (at < 0) return false;
-    ring[(at + by + ring.length) % ring.length].focus();
+    const to = ring[(at + by + ring.length) % ring.length];
+    to.focus();
+    if (into && to.matches('[data-menu][aria-expanded="false"]')) this.intoGroup(to, by);
 
     return true;
+  }
+
+  /**
+   * **A folded group is walked into, and from the end the press came from**
+   * [315]: ↓ onto one of the five headings opens it and goes on to the
+   * **first** item inside, ↑ onto one opens it and goes on to the **last** —
+   * which in both cases is the item the reader would have reached next had the
+   * group already been open. So ↑/↓ read the rail as what it looks like, one
+   * column of rows, and a group's items are in that column rather than behind
+   * a press of their own: walking down the menu now walks the whole menu.
+   *
+   * It is the rail's half of what the arrows have always done to a **card's**
+   * folded parts (`moveKey`'s `.section-head button[aria-expanded="false"]`,
+   * [260]) — reaching a folded thing opens it — and goes one step further
+   * because a group is a *list of places to go* and not a part of the record
+   * being read: there is nothing to stop on in a heading whose own page does
+   * not exist, so the press that opens it may as well arrive inside.
+   *
+   * Only a **folded** one, so nothing is opened that the reader shut: a
+   * heading they have just closed with Enter is an ordinary stop, and an open
+   * one is a stop as it always was (walking up out of the first item lands on
+   * it). And Tab is untouched — it is the way **past** a group, which is the
+   * thing auto-opening would otherwise take away from the keyboard.
+   *
+   * The items are written by `toggleMenu`'s own render, so the landing waits
+   * for it (`afterNextRender`, as `foldRail` does) and gives up if the focus
+   * has moved itself since, exactly as `enterPage` does: a reader who pressed
+   * again in the meantime has asked for something else and their key wins.
+   * `railRing` is what is filtered for the items rather than a selector of our
+   * own, so «what can be walked to in the rail» stays one question with one
+   * answer — the group folding away above may still be drawn, and is nobody's
+   * stop while it goes.
+   */
+  private intoGroup(head: HTMLElement, by: 1 | -1): void {
+    const menu = head.getAttribute('data-menu') as NavMenu;
+    this.toggleMenu(menu);
+    afterNextRender(() => {
+      if (document.activeElement !== head) return;
+      const items = this.foldParts(menu)?.items;
+      const inside = items ? railRing().filter(el => items.contains(el)) : [];
+      (by === 1 ? inside[0] : inside.at(-1))?.focus();
+    }, { injector: this.injector });
   }
 
   /**
@@ -575,7 +708,9 @@ export class App {
   }
 
   /**
-   * → on a menu item: **open it, and go on into the page** [259].
+   * → on a menu item: **open it, and go on into the page** [259] — and on the
+   * **mark** [313], which is the dashboard's link and so an item like any
+   * other to a hand that cannot click it.
    *
    * A group's heading has no page of its own, so there it means what → means
    * in any tree — it opens the group, and on one already open it steps to the
@@ -592,26 +727,104 @@ export class App {
     item.click();
     // The page is drawn after the navigation ends, and its first stop with it,
     // so going in waits for that. An item for the page already open navigates
-    // nowhere and there is nothing to wait for.
-    if (item.classList.contains('active')) {
+    // nowhere and there is nothing to wait for — by its `active` mark, or, for
+    // the **mark** [313], which carries none, by the address itself: the
+    // router ignores a navigation to the page already open, so without this
+    // the wait below would run out and the keyboard would sit on the logo
+    // having been told to go in.
+    if (item.classList.contains('active') || (item as HTMLAnchorElement).pathname === location.pathname) {
       this.enterPage();
 
       return;
     }
+    this.whenArrived(() => this.enterPage());
+  }
+
+  /**
+   * Do something once the page asked for has actually arrived — the shape both
+   * ways across the seam need: going **in** from the rail (`enterPage`) and
+   * coming **back** to it (`goBack`), neither of which can act until the page
+   * landed on has been drawn and its rail item marked active.
+   *
+   * Nothing waits for a navigation that never ends — a guard that sends the
+   * reader elsewhere, or a link to the page already open that `active` did not
+   * catch — or the wait would spend itself on the next page they open.
+   */
+  private whenArrived(run: () => void): void {
     const sub = this.router.events.subscribe(e => {
       if (!(e instanceof NavigationEnd)) return;
       sub.unsubscribe();
-      this.enterPage();
+      run();
     });
-    // Nothing waits for a navigation that never ends — a guard that sends the
-    // reader elsewhere, or a link to the page already open that `active` did
-    // not catch — or the wait would spend itself on the next page they open.
     setTimeout(() => sub.unsubscribe(), ENTER_PAGE_WAIT_MS);
   }
 
-  /** The page's first stop, once the browser has drawn the page. */
+  /**
+   * The page's first stop, once the browser has drawn the page — and once
+   * there **is** one [313]: a page whose stops arrive with its data (the
+   * dashboard, whose every stop is a record's link) has none in the frame it
+   * is drawn in, so this asks again until one appears or `ENTER_STOP_WAIT_MS`
+   * is up. The whole page is measured by each ask, which is why it asks a few
+   * times a second and not every frame, and why it stops at the first answer.
+   *
+   * **And only while the keyboard has not moved itself.** The reader asked for
+   * the page and then went on using the menu — ↑/↓ to another item, Escape,
+   * anything — and a focus of ours arriving a moment later would take the page
+   * away from under a press they made since. Their key wins: this one simply
+   * gives up.
+   */
   private enterPage(): void {
-    requestAnimationFrame(() => step(null, 'right')?.focus());
+    const from = document.activeElement;
+    const until = Date.now() + ENTER_STOP_WAIT_MS;
+    const look = (): void => {
+      if (document.activeElement !== from) return;
+      const to = step(null, 'right');
+      if (to) {
+        to.focus();
+
+        return;
+      }
+      if (Date.now() < until) setTimeout(look, LOOK_EVERY_MS);
+    };
+    requestAnimationFrame(look);
+  }
+
+  /**
+   * **A group opens under the mouse that rests on it** [316], after
+   * `HOVER_OPEN_MS` — the pointer's half of what ↑/↓ were given in [315],
+   * and the same idea: the five headings are the one place in the rail where
+   * what you want is a press away from what you are on, and a menu should
+   * open where the hand already is.
+   *
+   * The wait is what makes it a *rest* and not a *crossing*: a pointer on its
+   * way to the account at the foot of the rail, or out into the page, goes by
+   * five headings and must unfold none of them — these groups open in place
+   * and push everything under them down, so an open nobody asked for moves
+   * the rows the hand is travelling towards. Leaving the heading cancels it,
+   * so nothing opens behind a pointer that has gone.
+   *
+   * It opens and never closes: leaving a group does not fold it away, because
+   * the one thing worse than a menu that will not open is one that shuts while
+   * you are reading it, and a reader whose mouse has left the rail is reading
+   * the page with the menu as they left it. Whichever group is open closes
+   * when the next one opens, as it always has — one signal, one open group.
+   *
+   * **Opening what is already open is nothing**, which is also what makes a
+   * tap safe: a touch sends `mouseenter` and then the click, and without that
+   * check the timer would arrive after the click had opened the group and
+   * toggle it shut again.
+   */
+  protected hoverMenu(menu: NavMenu): void {
+    clearTimeout(this.hoverTimer);
+    if (this.openMenu() === menu) return;
+    this.hoverTimer = setTimeout(() => {
+      if (this.openMenu() !== menu) this.toggleMenu(menu);
+    }, HOVER_OPEN_MS);
+  }
+
+  /** The pointer has gone before the rest was long enough: nothing opens. */
+  protected unhoverMenu(): void {
+    clearTimeout(this.hoverTimer);
   }
 
   /** The one that was clicked opens, and whichever was open closes with it; clicked again it closes itself. */
@@ -699,12 +912,28 @@ export class App {
    * `?return=` if it was given one; a **card's** own list, which is the page it
    * is a row of; and otherwise the dashboard, which is the one page every other
    * one of them is reached from.
+   *
+   * **And the keyboard lands on the menu** [311], on the item for the page
+   * arrived at. Going back is the one move that leaves the keyboard nowhere:
+   * whatever it was standing on is a box of a page that no longer exists, so
+   * it fell to the body and the next arrow started the page again from the
+   * top. The rail is where the reader is now — it says which page this is —
+   * and it is one press from the page itself (→ on the active item enters it
+   * at its first stop), so it is the way back **to** somewhere rather than the
+   * way out of the last thing. It is the same landing `toRail` gives ←/→ off
+   * the ends of a page, and the same for the key and for the arrow in the bar,
+   * which is the same move by another hand.
+   *
+   * After the navigation and not with it: the page landed on has to be drawn
+   * before its rail item is the active one, and a frame later still before the
+   * focus can be put on it.
    */
   protected goBack(): void {
     const url = this.url();
     const table = /^\/records\/([^/?#]+)\/[^/?#]/.exec(url)?.[1] ?? '';
     const asked = this.router.parseUrl(url).queryParams['return'];
     this.navBack.back(safeReturn(typeof asked === 'string' ? asked : null, table ? `/records/${table}` : '/'));
+    this.whenArrived(() => requestAnimationFrame(() => this.toRail()));
   }
 
   protected async logout(): Promise<void> {

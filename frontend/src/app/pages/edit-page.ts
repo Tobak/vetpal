@@ -8,7 +8,7 @@ import { MayLeave } from '../core/unsaved';
 import { RecordDelete } from '../core/record-delete';
 import { RequestsWaiting } from '../core/requests-waiting';
 import { I18n } from '../core/i18n';
-import { covered } from '../core/key-nav';
+import { covered, editing } from '../core/key-nav';
 import { ageText } from '../shared/age-text';
 import { FieldMeta, Meta, Option } from '../core/meta';
 import { NotifyOff } from '../core/notify-off';
@@ -555,6 +555,54 @@ export class EditPage implements MayLeave {
     }))) return;
 
     await this.load(this.table(), this.id(), true);
+  }
+
+  /**
+   * **Delete deletes the record** [310] — the key the thing is named after,
+   * on the card of the thing. It is the third of the card's keys and sits
+   * beside the other two: Ctrl+Enter is «keep this» [303], Escape is «forget
+   * what I typed» [304], and this is «this record should not exist».
+   *
+   * It presses the card's **own** Delete button (`[data-delete]`) rather than
+   * calling `remove()`, which is how Ctrl+Enter reaches Save and is what keeps
+   * the key from being a looser way in: the question is asked exactly as it is
+   * asked of the mouse — what goes with the record, named, confirmed — and a
+   * **disabled** button refuses the key exactly as it refuses a click, whether
+   * it is disabled because a save is in flight or because the record may not
+   * be deleted at all (a past appointment, whose button carries the reason as
+   * its title). A **new** card has no such button and so no such key.
+   *
+   * Everything a key must stand clear of is here, as for Escape above:
+   * nothing drawn **over** the page (`covered()`, a dropdown's list, the open
+   * drawer), nothing from the rail or the bar, and nothing a box is using. A
+   * box **typing** uses it as a forward rubber (`editing()`, the one copy of
+   * that question), and a **date** box uses it for its own value [262] — a
+   * reader pressing Delete on a date means the date and not the card, so the
+   * field keeps the key whether its month is open or shut.
+   *
+   * **A row of a list on the card keeps the key for its own record** [314]:
+   * the child lists hear the press first (`RecordTable.deleteOnKey`, a
+   * listener on the table's own element rather than the document's) and take
+   * it, so this stands aside for a key already taken — `defaultPrevented`, as
+   * `App.moveKey` stands aside for the same reason. Otherwise Delete on a
+   * visit in the patient's list would have asked twice: once about the visit
+   * and once about the patient.
+   *
+   * A `@HostListener` of its own is safe here for the reason the Escape one
+   * is: Angular keys them by event name, and `keydown.delete` is a key of its
+   * own in that map (see `App.onKey`, where a second listener for one event
+   * cost Backspace its way back).
+   */
+  @HostListener('document:keydown.delete', ['$event'])
+  protected deleteOnKey(event: Event): void {
+    const target = event.target as HTMLElement | null;
+    if (event.defaultPrevented) return;
+    if (this.isNew() || this.saving() || covered() || document.querySelector('.combo-list, .sidebar-veil')) return;
+    if (editing(target) || target?.closest('aside.sidebar') || target?.closest('.app-top') || target?.closest('app-date-picker')) return;
+    const button = document.querySelector<HTMLButtonElement>('button[data-delete]:not([disabled])');
+    if (!button) return;
+    event.preventDefault();
+    button.click();
   }
 
   /**

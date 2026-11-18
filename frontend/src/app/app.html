@@ -68,10 +68,14 @@
            heading stays where it is and its items push the rest of the rail
            down, which is the one thing a column can do that the old row's
            floating dropdowns could not. `openMenu` is still one signal and not
-           five booleans, so they go on closing one another by construction. -->
+           five booleans, so they go on closing one another by construction.
+           A **rest** of the mouse on a heading opens it as a click does [316]
+           (`hoverMenu`, after `HOVER_OPEN_MS`); leaving before that cancels
+           it, so a pointer merely crossing the rail unfolds nothing. -->
       @for (g of groups(); track g.key) {
         <button type="button" class="nav-item-link" [class.open]="openMenu() === g.key" [class.active]="g.here()"
-                [attr.data-menu]="g.key" [attr.aria-expanded]="openMenu() === g.key" (click)="toggleMenu(g.key)">
+                [attr.data-menu]="g.key" [attr.aria-expanded]="openMenu() === g.key" (click)="toggleMenu(g.key)"
+                (mouseenter)="hoverMenu(g.key)" (mouseleave)="unhoverMenu()">
           <app-icon [name]="g.icon" [size]="19" /><span>{{ i18n.t(g.label) }}</span>
           <span class="nav-caret" aria-hidden="true"><app-icon name="chevron" [size]="15" /></span>
         </button>
