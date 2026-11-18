@@ -468,7 +468,6 @@ export const LANG_EL: Record<string, string> = {
   "Vet": "Κτηνίατρος",
   "Veterinarian Id": "Κωδ. κτηνιάτρου",
   "Vets": "Κτηνίατροι",
-  "View all %d": "Προβολή όλων (%d)",
   "Visit Date": "Ημερομηνία επίσκεψης",
   "Warnings": "Προειδοποιήσεις",
   "Wed": "Τετ",

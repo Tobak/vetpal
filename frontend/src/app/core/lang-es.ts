@@ -468,7 +468,6 @@ export const LANG_ES: Record<string, string> = {
   "Vet": "Veterinario",
   "Veterinarian Id": "Cód. veterinario",
   "Vets": "Veterinarios",
-  "View all %d": "Ver los %d",
   "Visit Date": "Fecha de visita",
   "Warnings": "Avisos",
   "Wed": "mié",

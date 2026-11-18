@@ -417,20 +417,33 @@
        headline comes with the record instead (`?children=1`), so a folded part
        still says how much is in it; once open, the list keeps that number up
        to date itself. Opening it again later costs nothing — what is drawn
-       stays drawn (openedSections). -->
+       stays drawn (openedSections).
+
+       **And the rest of the rows are loaded here** [277]: the list carries its
+       own «Load more» and loads the next page as the reader scrolls into it,
+       exactly as a list page does (`lazy`, which this used to turn off). It
+       drew one page and stopped: a patient with 32 visits showed 25 of them
+       and nothing said the other 7 existed, «Όλα (32) →» beside the headline
+       being a link to another page and not an answer here. The link stays —
+       the full list sorts and searches, which a card's list does not — but
+       reading one more row no longer costs leaving the card. -->
   @for (ch of children(); track ch.table) {
     <app-section class="card-section" [heading]="meta.tableLabel(ch.table)" [key]="id() ?? ''"
                  [count]="childTotals()[ch.table] ?? 0" (opened)="openSection(ch.table)">
       @if (sectionOpen(ch.table)) {
       <div class="toolbar">
+        <!-- **The list, not «all of them»** [277]: the link used to read «Όλα
+             (32)» wherever a part held more than one page, which was the way
+             to the rows the card had stopped short of. The card goes on
+             loading now, so that promise is kept here and the link is what it
+             always really was — the same records on their own list, where
+             they can be sorted, searched and narrowed by date. -->
         @if ((childTotals()[ch.table] ?? 0) > 0) {
-          <a [routerLink]="['/records', ch.table]" [queryParams]="viewAllParams(ch.fk)">
-            {{ (childTotals()[ch.table] ?? 0) > meta.pageSize ? i18n.t('View all %d', childTotals()[ch.table] ?? 0) : i18n.t('Open list') }} →
-          </a>
+          <a [routerLink]="['/records', ch.table]" [queryParams]="viewAllParams(ch.fk)">{{ i18n.t('Open list') }} →</a>
         }
         <a class="btn btn-primary btn-sm ms-auto" [routerLink]="['/records', ch.table, 'new']" [queryParams]="childParams(ch.table, ch.fk)">+ {{ i18n.t('Add') }}</a>
       </div>
-      <app-record-table [table]="ch.table" [filters]="childFilters()[ch.table]" [sortable]="false" [lazy]="false"
+      <app-record-table [table]="ch.table" [filters]="childFilters()[ch.table]" [sortable]="false"
                         (totalChange)="setChildTotal(ch.table, $event.total)"
                         (deleted)="childRowDeleted(ch.table)" />
       }
