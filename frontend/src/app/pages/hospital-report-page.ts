@@ -26,7 +26,7 @@ interface Stay {
   visit: string | null;
 }
 
-/** One line of the monitoring sheet, oldest first on the paper. */
+/** One line of the monitoring sheet, oldest first on the page. */
 interface Check extends VitalsRow {
   sheet_id: string;
   checked_at: string;
@@ -38,7 +38,13 @@ interface Check extends VitalsRow {
   vet: string | null;
 }
 
-/** What GET /api/hospitalizations/{id}/report hands over. */
+/**
+ * What GET /api/hospitalizations/{id}/report hands over.
+ *
+ * The endpoint also sends the practice's own `letterhead()`, as it does to
+ * every document — this page is the one reader of it that does not **draw**
+ * one [275], so the key is not read and is not described here.
+ */
 interface Report {
   stay: Stay;
   /** Null for a stay whose animal has since been deleted: the stay kept its name. */
@@ -53,50 +59,43 @@ interface Report {
     species: string | null;
     breed: string | null;
     owner: string | null;
-    owner_address: string | null;
-    owner_municipality: string | null;
-    owner_postal_code: string | null;
-    owner_phone: string | null;
-    owner_email: string | null;
   } | null;
   checks: Check[];
   cut: string[];
   limit: number;
-  practice: {
-    name: string;
-    address: string | null;
-    town: string | null;
-    postal_code: string | null;
-    phone: string | null;
-    vat_number: string | null;
-    email: string;
-  };
 }
 
 /**
- * /hospitalizations/:stayId — one stay as the clinic hands it over: to the
- * owner at the door, and to the colleague an animal is referred on to.
+ * /hospitalizations/:stayId — one stay read whole: what it was for, what was
+ * measured round by round, and what the animal goes home with.
  *
- * A page of its own and not the stay's card, for the reason the prescription,
- * the statements and the clinical history are (§4 in `skills/ui.md`): a card
- * is where a clinic works — the stay's card is a form with the monitoring
- * sheet's own writing row under it — and this is one document, read in the
- * order the ward wrote it, with a line for the signature and the stamp.
+ * **An ordinary page of the app, not a sheet of paper drawn on a screen**
+ * [275]. It began as the fourth of the printed documents, with the practice's
+ * letterhead, the owner's address, «Εκτυπώθηκε» and a signature line on 29.7cm
+ * of forced white — a print preview, in other words, which is not what a ward
+ * reads. So it is now built like the books' two reports (`pages/accounting-page.ts`,
+ * `pages/debtors-page.ts`): the app's own toolbar, sections, cards and tables,
+ * the full width of the window, the reader's own theme, and Print is CSS over
+ * the same page. What went is the paper furniture and only that — every figure
+ * the report carried, it still carries.
  *
  * It is **read-only and stores nothing** (`GET /api/hospitalizations/{id}/report`,
- * one request).
+ * one request). It is a page of its own and not the stay's card because a card
+ * is where a clinic **works** — the stay's card is a form with the monitoring
+ * sheet's writing row under it — and this is the stay read in one go, the
+ * diagrams included.
  *
  * Three decisions are worth knowing.
  *
- * The sheet is printed **oldest first**, where the stay's own card lists it
+ * The checks are listed **oldest first**, where the stay's own card lists them
  * newest first. A card is read between rounds, where what matters is the last
- * check; a report is read as a story — came in at this, settled by that — and
- * the diagrams above it read left to right.
+ * check; this is read as a story — came in at this, settled by that — and the
+ * diagrams above it read left to right.
  *
  * The practice's own **notes** are off by default and are a tick in the
  * toolbar, exactly as on the clinical history: the ward's standing orders, the
  * stay's notes and each line's own notes are where a vet writes to themselves,
- * and a report printed for somebody to take away should not carry them by
+ * and a page printed for somebody to take away should not carry them by
  * accident. The **discharge summary** is not behind that tick — it is written
  * to be handed over.
  *
@@ -104,28 +103,29 @@ interface Report {
  * bill belong to the stay's visit — one episode, one bill — and are read and
  * printed there.
  *
- * The paper is **landscape** and this is the one sheet of the four that is
- * [272]: the monitoring table is eleven columns and ran over the right-hand
- * edge of a 21cm sheet on the screen as well as on the printer. The other
- * three are prose and stay portrait; this one is a ward chart, and the turning
- * is `.sheet-wide` with a named `@page` of its own, so it is this sheet's
- * orientation and not the app's (§`.sheet` in `styles.css`).
+ * On paper it is the one page of the app printed **landscape** [272], the
+ * monitoring table being eleven columns (`.print-wide`, a named `@page` of its
+ * own so it is this page's orientation and not the app's), and that table
+ * **begins a page of its own** [274] (`.print-break`): the diagrams close the
+ * first one and the columns get whole turned pages after it.
  */
 @Component({
   selector: 'app-hospital-report-page',
   imports: [RouterLink, VitalsChart],
   template: `
-    <div class="toolbar no-print">
+    <div class="toolbar">
       <h1 class="h3 page-group group-clinic">{{ i18n.t('Hospitalization report') }}</h1>
-      <div class="d-flex flex-wrap gap-2 align-items-center ms-auto">
-        <div class="form-check mb-0">
-          <input class="form-check-input" type="checkbox" id="with-notes" [checked]="withNotes()"
-                 (change)="withNotes.set($any($event.target).checked)">
-          <label class="form-check-label" for="with-notes">{{ i18n.t('With the practice’s own notes') }}</label>
+      @if (data()) {
+        <div class="d-flex flex-wrap gap-2 align-items-center ms-auto no-print">
+          <div class="form-check mb-0">
+            <input class="form-check-input" type="checkbox" id="with-notes" [checked]="withNotes()"
+                   (change)="withNotes.set($any($event.target).checked)">
+            <label class="form-check-label" for="with-notes">{{ i18n.t('With the practice’s own notes') }}</label>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" (click)="print()">{{ i18n.t('Print') }}</button>
+          <a class="btn btn-outline-secondary btn-sm" [routerLink]="['/records/hospitalizations', id()]">{{ i18n.t('Edit') }}</a>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" [disabled]="!data()" (click)="print()">{{ i18n.t('Print') }}</button>
-        <a class="btn btn-outline-secondary btn-sm" [routerLink]="['/records/hospitalizations', id()]">{{ i18n.t('Edit') }}</a>
-      </div>
+      }
     </div>
 
     @if (errors().length) {
@@ -145,44 +145,31 @@ interface Report {
         </div>
       }
 
-      <article class="sheet sheet-wide">
-        <header class="sheet-head">
-          <div class="sheet-practice">
-            <p class="sheet-practice-name">{{ d.practice.name }}</p>
-            @if (practiceWhere(); as where) { <p>{{ where }}</p> }
-            @if (practiceReach(); as reach) { <p>{{ reach }}</p> }
-          </div>
-          <div class="sheet-ref">
-            <p class="sheet-title">{{ i18n.t('HOSPITALIZATION REPORT') }}</p>
-            <p>{{ i18n.t('Printed on') }}: <strong>{{ longDate(today) }}</strong></p>
-          </div>
-        </header>
-
-        <section class="sheet-who">
-          <div>
-            <h2>{{ meta.singular('patients') }}</h2>
-            <p class="sheet-name">{{ d.patient?.name ?? d.stay.patient_name ?? '—' }}</p>
-            @if (animal(); as line) { <p>{{ line }}</p> }
-            @if (d.patient?.microchip; as chip) {
-              <p>{{ meta.fieldLabel('patients', 'microchip') }}: {{ chip }}</p>
-            }
-          </div>
-          <div>
-            <h2>{{ meta.singular('owners') }}</h2>
-            <p class="sheet-name">{{ d.patient?.owner ?? '—' }}</p>
-            @if (ownerWhere(); as where) { <p>{{ where }}</p> }
-            @if (d.patient?.owner_phone; as phone) { <p>{{ phone }}</p> }
-            @if (d.patient?.owner_email; as email) { <p>{{ email }}</p> }
-          </div>
-        </section>
+      <!-- The page carries the class that turns the paper under it; nothing of
+           it is a screen rule (§.print-wide in styles.css). -->
+      <div class="print-wide">
+        <!-- Whose stay it is, said the way a card's own heading says it: the
+             animal, what it is and whose. The practice is not named here and
+             the owner is named and not addressed — this is the clinic's page
+             about its own patient, not a letter to anybody. -->
+        <p class="h5 mb-1">
+          {{ d.patient?.name ?? d.stay.patient_name ?? '—' }}
+          @if (d.patient?.owner; as owner) { <span class="muted">— {{ owner }}</span> }
+        </p>
+        @if (animal(); as line) { <p class="muted mb-0">{{ line }}</p> }
+        @if (d.patient?.microchip; as chip) {
+          <p class="muted mb-0">{{ meta.fieldLabel('patients', 'microchip') }}: {{ chip }}</p>
+        }
 
         <!-- The stay itself: when it was, how it stands, and where and with
              whom the animal was. Every label from the table definitions. -->
-        <section class="sheet-part">
-          <h2>{{ meta.singular('hospitalizations') }}</h2>
-          <p class="sheet-name">{{ stayWhen(d.stay) }}</p>
-          @if (nights(d.stay); as nights) { <p class="sheet-muted">{{ nights }}</p> }
-          <dl class="sheet-pairs">
+        <div class="section">
+          <h2 class="h5">{{ meta.singular('hospitalizations') }}</h2>
+          <p class="mb-2">
+            {{ stayWhen(d.stay) }}
+            @if (nights(d.stay); as nights) { <span class="muted">· {{ nights }}</span> }
+          </p>
+          <dl class="facts">
             <div>
               <dt>{{ meta.fieldLabel('hospitalizations', 'status') }}</dt>
               <dd>{{ status(d.stay.status) }}</dd>
@@ -204,96 +191,93 @@ interface Report {
                 <dd>{{ longDate(d.stay.expected_discharge) }}</dd></div>
             }
           </dl>
-        </section>
+        </div>
 
         <!-- What was measured: drawn, then said in numbers. The table is the
              version that is read aloud and what is left if the drawing ever
              isn't, exactly as on the books' own report. -->
-        <section class="sheet-part">
-          <h2>{{ meta.tableLabel('hospital_entries') }}</h2>
+        <div class="section">
+          <h2 class="h5">
+            {{ meta.tableLabel('hospital_entries') }}
+            @if (d.checks.length) { <small class="muted">({{ d.checks.length }})</small> }
+          </h2>
           @if (d.checks.length) {
             <app-vitals-chart [checks]="d.checks" />
-            <!-- The one table of the app that is wider than the sheet it is on
-                 even in landscape when the window is small: it scrolls inside
-                 its own edges there, exactly as the charts above it do, and
-                 the print rules take that box off again. -->
-            <div class="sheet-scroll">
-              <table class="sheet-table sheet-checks">
+            <!-- Eleven columns: on a narrow window the box scrolls them inside
+                 its own edges as every list does, and the print rules open it
+                 again. On paper the box **begins a page of its own** [274] and
+                 takes the heading with it (print-only, the same label as
+                 above), so the page read second says what it is, as its own
+                 repeating head says what each column is. -->
+            <div class="data-table table-responsive ward-checks print-break mt-3">
+              <h2 class="h5 print-only">{{ meta.tableLabel('hospital_entries') }}</h2>
+              <table class="table table-sm align-middle mb-0">
                 <thead><tr>
                   <th>{{ label('checked_at') }}</th>
                   <th>{{ label('temperature_c') }}</th>
                   <th>{{ label('pulse_bpm') }}</th>
-                  <th>{{ label('respiration_bpm') }}</th>
-                  <th>{{ label('spo2_pct') }}</th>
-                  <th>{{ label('weight_kg') }}</th>
-                  <th>{{ label('food') }}</th>
-                  <th>{{ label('urine') }}</th>
-                  <th>{{ label('faeces') }}</th>
+                  <th class="d-none d-md-table-cell">{{ label('respiration_bpm') }}</th>
+                  <th class="d-none d-md-table-cell">{{ label('spo2_pct') }}</th>
+                  <th class="d-none d-lg-table-cell">{{ label('weight_kg') }}</th>
+                  <th class="d-none d-lg-table-cell">{{ label('food') }}</th>
+                  <th class="d-none d-xl-table-cell">{{ label('urine') }}</th>
+                  <th class="d-none d-xl-table-cell">{{ label('faeces') }}</th>
                   <th>{{ label('given') }}</th>
-                  <th>{{ label('veterinarian_id') }}</th>
+                  <th class="d-none d-lg-table-cell">{{ label('veterinarian_id') }}</th>
                 </tr></thead>
                 <tbody>
                   @for (c of d.checks; track c.sheet_id) {
                     <tr>
-                      <td class="nowrap">{{ checkWhen(c.checked_at) }}</td>
+                      <td class="text-nowrap">{{ checkWhen(c.checked_at) }}</td>
                       <td>{{ c.temperature_c }}</td>
                       <td>{{ c.pulse_bpm }}</td>
-                      <td>{{ c.respiration_bpm }}</td>
-                      <td>{{ c.spo2_pct }}</td>
-                      <td>{{ c.weight_kg }}</td>
-                      <td>{{ option('food', c.food) }}</td>
-                      <td>{{ option('urine', c.urine) }}</td>
-                      <td>{{ option('faeces', c.faeces) }}</td>
+                      <td class="d-none d-md-table-cell">{{ c.respiration_bpm }}</td>
+                      <td class="d-none d-md-table-cell">{{ c.spo2_pct }}</td>
+                      <td class="d-none d-lg-table-cell">{{ c.weight_kg }}</td>
+                      <td class="d-none d-lg-table-cell">{{ option('food', c.food) }}</td>
+                      <td class="d-none d-xl-table-cell">{{ option('urine', c.urine) }}</td>
+                      <td class="d-none d-xl-table-cell">{{ option('faeces', c.faeces) }}</td>
                       <td>{{ c.given }}</td>
-                      <td>{{ c.vet }}</td>
+                      <td class="d-none d-lg-table-cell">{{ c.vet }}</td>
                     </tr>
                     <!-- A line's own notes are the ward writing to itself, so they
                          are behind the tick — and under their line rather than in
                          a twelfth column, a sentence being wider than a figure. -->
                     @if (withNotes() && c.notes) {
-                      <tr><td colspan="11"><span class="sheet-muted">{{ label('notes') }}:</span> {{ c.notes }}</td></tr>
+                      <tr><td colspan="11"><span class="muted">{{ label('notes') }}:</span> {{ c.notes }}</td></tr>
                     }
                   }
                 </tbody>
               </table>
             </div>
           } @else {
-            <p class="sheet-muted">{{ i18n.t('Nothing on the sheet yet.') }}</p>
+            <p class="muted mb-0">{{ i18n.t('Nothing on the sheet yet.') }}</p>
           }
-        </section>
+        </div>
 
         <!-- What the owner is told at the door: written to be handed over, so
              never behind the tick. -->
         @if (d.stay.discharge_notes) {
-          <section class="sheet-part">
-            <h2>{{ meta.fieldLabel('hospitalizations', 'discharge_notes') }}</h2>
-            <p class="sheet-free">{{ d.stay.discharge_notes }}</p>
-          </section>
+          <div class="section">
+            <h2 class="h5">{{ meta.fieldLabel('hospitalizations', 'discharge_notes') }}</h2>
+            <p class="free-text">{{ d.stay.discharge_notes }}</p>
+          </div>
         }
 
         @if (withNotes() && d.stay.instructions) {
-          <section class="sheet-part">
-            <h2>{{ meta.fieldLabel('hospitalizations', 'instructions') }}</h2>
-            <p class="sheet-free">{{ d.stay.instructions }}</p>
-          </section>
+          <div class="section">
+            <h2 class="h5">{{ meta.fieldLabel('hospitalizations', 'instructions') }}</h2>
+            <p class="free-text">{{ d.stay.instructions }}</p>
+          </div>
         }
 
         @if (withNotes() && d.stay.notes) {
-          <section class="sheet-part">
-            <h2>{{ meta.fieldLabel('hospitalizations', 'notes') }}</h2>
-            <p class="sheet-free">{{ d.stay.notes }}</p>
-          </section>
+          <div class="section">
+            <h2 class="h5">{{ meta.fieldLabel('hospitalizations', 'notes') }}</h2>
+            <p class="free-text">{{ d.stay.notes }}</p>
+          </div>
         }
-
-        <footer class="sheet-sign">
-          <div>
-            <p class="sheet-muted">{{ i18n.t('This report is what the practice has recorded about this stay, up to the day it was printed.') }}</p>
-          </div>
-          <div class="sheet-signature">
-            <span>{{ i18n.t('the veterinarian: name and signature') }}</span>
-          </div>
-        </footer>
-      </article>
+      </div>
     }
   `,
 })
@@ -310,9 +294,6 @@ export class HospitalReportPage {
 
   /** The practice's own notes: the clinic's decision, and off until it makes it. */
   protected withNotes = signal(false);
-
-  /** The day the sheet says it is true to. */
-  protected readonly today = new Date().toISOString().slice(0, 10);
 
   constructor() {
     effect(() => {
@@ -374,35 +355,11 @@ export class HospitalReportPage {
    * How many nights it has been in — counted in the browser and in the
    * reader's own clock (shared/nights-text.ts), as the dashboard's board
    * counts them. Empty for a stay with no midnight in it: the two hours are
-   * printed directly above, and «0 νύχτες» would only be in their way.
+   * written directly above, and «0 νύχτες» would only be in their way.
    */
   protected nights(s: Stay): string {
     return nightsText(this.i18n, s.admitted_at, s.discharged_at);
   }
-
-  /** Where the practice is, in one line: «Λ. Αλεξάνδρας 12, 11473 Αθήνα». */
-  protected practiceWhere = computed(() => {
-    const p = this.data()?.practice;
-
-    return p ? [p.address, [p.postal_code, p.town].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '';
-  });
-
-  /** And how it is reached: «Τηλ. 2106543210 · ΑΦΜ 123456789 · vet@…». */
-  protected practiceReach = computed(() => {
-    const p = this.data()?.practice;
-    if (!p) return '';
-    const vat = this.meta.fieldLabel('owners', 'vat_number');
-
-    return [p.phone ? `${this.i18n.t('Tel.')} ${p.phone}` : null,
-      p.vat_number ? `${vat} ${p.vat_number}` : null, p.email].filter(Boolean).join(' · ');
-  });
-
-  protected ownerWhere = computed(() => {
-    const p = this.data()?.patient;
-
-    return p ? [p.owner_address, [p.owner_postal_code, p.owner_municipality].filter(Boolean).join(' ')]
-      .filter(Boolean).join(', ') : '';
-  });
 
   /**
    * The hour of a check, for its row of the table: «10 Νοε 20:00». Short on

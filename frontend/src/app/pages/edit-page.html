@@ -280,12 +280,15 @@
         <a class="btn btn-outline-secondary" [routerLink]="['/history', patient]">{{ i18n.t('Print the clinical history') }}</a>
         <app-weight-chart [patientId]="patient" [patientName]="stored()?.['name'] ?? ''" />
       }
-      <!-- A saved stay: the report of it, laid out for paper — the sheet drawn
-           as diagrams and said in numbers, for the owner at the door and for
-           the colleague an animal is referred on to. The same `savedStay()`
-           the monitoring sheet below the card hangs on. -->
+      <!-- A saved stay: the report of it — the whole stay on one page, the
+           sheet drawn as diagrams and said in numbers, for the owner at the
+           door and for the colleague an animal is referred on to. The same
+           `savedStay()` the monitoring sheet below the card hangs on. It is
+           named and not «Print the…» like the three documents beside it,
+           because since [275] it is a page the clinic reads and prints from,
+           not a sheet of paper this button hands to a printer. -->
       @if (savedStay(); as stay) {
-        <a class="btn btn-outline-secondary" [routerLink]="['/hospitalizations', stay]">{{ i18n.t('Print the hospitalization report') }}</a>
+        <a class="btn btn-outline-secondary" [routerLink]="['/hospitalizations', stay]">{{ i18n.t('Hospitalization report') }}</a>
       }
       <!-- A saved medication: the next prescription for it, with this medicine
            on it already. The other end of «Add to the medications». -->

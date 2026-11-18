@@ -1175,6 +1175,18 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 /* The dashboard's vet filter: as wide as the names need, not the whole row. */
 .dash-vet { width: auto; min-width: 9rem; max-width: 16rem; }
 .section { margin-top: 2rem; margin-bottom: .5rem; }
+/* Field and value down a page that **reads** a record instead of filling one
+   in [275] (the hospitalization report's stay block): the label in the muted
+   grey a form's label has, the value beside it, and the pair kept together
+   whatever either is as wide as. A sheet has `.sheet-pairs` for the same
+   shape and keeps it — that one is paper furniture, sized in the sheet's own
+   steps, and this is the page's. */
+.facts { display: grid; grid-template-columns: auto 1fr; gap: .15rem .75rem; margin: 0; }
+.facts > div { display: contents; }
+.facts dt { color: var(--muted); font-weight: 400; }
+/* pre-line: what was typed into a textarea keeps its own lines when it is
+   read back — in a pair, or on its own as a block of prose. */
+.facts dd, .free-text { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 
 /* The folding parts of a record's card (shared/section.ts): the headline is a
    button with a ▾ / ▸ arrow, and what it holds is hidden while folded. */
@@ -1456,7 +1468,7 @@ th.sorted > a { color: var(--fg); }
 .mc-swatch-out { background: var(--brand-orange); }
 /* A stay's vitals (shared/vitals-chart.ts): one panel per vital, each on the
    same hours. SVG and not a canvas for the same reason the money chart is —
-   this one is on a sheet that is **printed** — so every colour here is a
+   this one is on a page that is **printed** — so every colour here is a
    token and follows the theme and the print reset above, and nothing in the
    component carries a `style` attribute the CSP would refuse.
    A panel is as wide as its box but never narrower than can be read: on a
@@ -1475,12 +1487,17 @@ th.sorted > a { color: var(--fg); }
 .vc-ring { fill: var(--card); }
 .vc-dot { fill: var(--accent); }
 .vc-value { fill: var(--fg); font-size: 9px; font-weight: 600; font-family: inherit; }
-/* The same figures said in numbers, under the drawing: a hundred rows of a
-   long stay, so a step down from the sheet's own size — and the hour of a
-   check on one line, as it is on the stay's own card. */
-.sheet-checks { font-size: .8rem; }
-.sheet-checks td.nowrap { white-space: nowrap; }
-.sheet-free { margin: .15rem 0 0; overflow-wrap: anywhere; white-space: pre-line; }
+/* The same figures said in numbers, under the drawing (pages/hospital-report-page.ts):
+   an ordinary `.data-table` since [275], where it used to be a sheet's own
+   table set at .8rem. The class is left for what is still its own — the
+   orientation and the page break it asks a printer for (§the print block),
+   and this: **its words are not broken through the middle**. A list's cells
+   may break anywhere, which is what lets a microchip or an address shrink a
+   column, and eleven columns of ward round are narrow enough that the rule
+   caught «Κανονικά» and a dose and split them — «Κανονικ / ά». A choice and a
+   dose are read, not scanned: the column takes the width of its longest word
+   instead, which [271] said of this same table when it was a sheet's. */
+.ward-checks th, .ward-checks td { overflow-wrap: normal; hyphens: manual; }
 /* Adding a billed line on a visit's or an appointment's card. */
 .charge-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; align-items: center; }
 /* The bill block's rule belongs to where it sits, not to the block: under a
@@ -1667,11 +1684,11 @@ th.sorted > a { color: var(--fg); }
      beside the sheets, and an unnamed `@page` would be the whole app's. The
      exception is the hospitalization report [272], whose eleven columns ran
      over the edge of the sheet on the **screen** too and which is turned by a
-     `@page` of its own name (§`.sheet-wide`); the figures here are still what
-     that sheet prints at wherever named pages are not supported. */
+     `@page` of its own name (§`.print-wide` just below); the figures here are
+     still what that table prints at wherever named pages are not supported. */
   /* **And the app says it is portrait, now that one sheet says it is not**
      [272]: Chrome's print dialog remembers the layout of the last thing
-     printed, so the one landscape sheet (§`.sheet-wide`) turned the dialog's
+     printed, so the one landscape page (§`.print-wide`) turned the dialog's
      switch and every report, list and sheet printed after it opened landscape
      — the clinic's own next print, in the orientation of somebody else's
      document. A page that declares its orientation is not asked about it, so
@@ -1682,8 +1699,44 @@ th.sorted > a { color: var(--fg); }
   .data-table .table { font-size: var(--t-sm); }
   .data-table th { font-size: .625rem; white-space: normal; }
   .data-table th, .data-table td { padding: .2rem .3rem; }
-  .sheet-checks { font-size: .68rem; }
-  .sheet-checks th, .sheet-checks td { padding: .2rem .25rem; }
+  /* **And one page of the app is turned** [272][275]: the hospitalization
+     report, whose monitoring table is eleven columns and ran off the right of
+     everything it was ever put on. A named `@page` is what keeps that to the
+     one page that asks for it by `page:` — the objection against turning the
+     paper at all was that an unnamed `@page` in one stylesheet is the whole
+     app's, and it stands for the portrait one above. The keyword alone and no
+     paper size, for the same reason it is alone up there.
+     **The name goes on the root** and not on the block that wears the class: a
+     change of page name is a page break, everything above that block belongs
+     to the document's unnamed page, and naming it there printed the app's own
+     shell as a blank first sheet with the report starting on page two. The
+     whole document takes the name instead, and `:has()` keeps that to the one
+     page drawing such a report. The rule on the block itself is left in as the
+     same name: a no-op where the first applies, the orientation where `:has()`
+     is not read. */
+  @page wide { size: landscape; }
+  :root:has(.print-wide) { page: wide; }
+  .print-wide { page: wide; }
+  /* That table at the printer's own portrait width where named pages are not
+     read: .68rem is the figure [271] measured for these eleven columns in
+     667px. Turned, they have 1009 and are read at the page's own size. */
+  @supports not (page: wide) {
+    .ward-checks .table { font-size: .68rem; }
+    .ward-checks th, .ward-checks td { padding: .2rem .25rem; }
+  }
+  /* A part of a page that **starts a page of its own** [274], which so far is
+     that same monitoring table: the diagrams above it left it a hand's breadth
+     of the first sheet to begin in, so it began there, ran over the edge and
+     carried on for two more. It is the document on any real stay — a round
+     every two hours for three days is thirty-six lines — and a document gets
+     whole pages. Only on paper: the screen is one scroll and has no pages to
+     begin. */
+  .print-break { break-before: page; }
+  /* And a round of the ward is one row: that table runs over two pages on any
+     real stay, and a row cut through the middle by the edge puts the hour on
+     one page and the dose on the next. The head repeats on each one by the
+     browser's own doing, `thead` being a `thead`. */
+  .ward-checks tr { break-inside: avoid; }
   /* And neither of the two boxes that hold a wide table in on a screen holds
      it in here, since paper cannot be scrolled: the scroll box round every
      list, and `.app-main`'s sideways clip (§`overflow-x: clip`). Nothing
@@ -2659,20 +2712,12 @@ a.portal-who.active { background: var(--accent-soft); color: var(--accent); }
    (`.sheet-practice-name`, `.sheet-name`, `.sheet h2`, the signature line) is
    a step from that base. So the base is written here instead of inherited. */
 .sheet { font-size: 1rem; max-width: 21cm; margin: 0 auto; padding: 1.5cm; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); color: var(--fg); }
-/* **One sheet is landscape** [272]: the hospitalization report, whose monitoring
-   table is eleven columns and ran out over the right-hand edge of the paper it
-   is drawn on — on the screen, where the sheet is 21cm wide whatever the window
-   is, as well as on the printer. The three sheets a clinic hands over are prose
-   and stay portrait; this one is a **table**, and a table that wants more width
-   than A4 has is turned, which is what a ward chart has always been. The sheet
-   is the other side of the same paper: 29.7cm by 21, so what is read on the
-   screen is the page that comes out (§`.sheet`'s print block for the `@page`). */
-.sheet-wide { max-width: 29.7cm; }
-/* And the one table still wider than its sheet when the window is small — a
-   laptop, a phone — scrolls inside its own edges rather than over the edge of
-   the paper, exactly as the vitals panels above it do. Paper cannot scroll, so
-   the print block opens it again. */
-.sheet-scroll { overflow-x: auto; }
+/* There were four sheets and there are **three** [275]: the hospitalization
+   report left this furniture to be an ordinary page of the app, so the one
+   sheet that was landscape (`.sheet-wide`, 29.7cm) and the scroll box its
+   eleven columns kept on a narrow window are gone from here. What that page
+   still asks of a printer is in the print block at the top of this file,
+   §`.print-wide`, with the rest of the app's paper rules. */
 .sheet p { margin: 0 0 .15rem; }
 .sheet h2 { margin: 0 0 .35rem; color: var(--muted); font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
 .sheet-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding-bottom: .75rem; border-bottom: 2px solid var(--fg); }
@@ -2747,42 +2792,11 @@ a.portal-who.active { background: var(--accent-soft); color: var(--accent); }
 @media print {
   /* Ink on paper: no card, no border, no shadow, and the printer's own margin
      does the spacing — a printed border round a prescription reads as a
-     screenshot of one. The one @page here is a **named** one and so is nobody
-     else's: only the sheet that asks for it by `page:` is turned, and the
-     register, the reports and the three sheets a clinic hands over print
-     exactly as they always have.
+     screenshot of one. Every sheet here is portrait and says so with the rest
+     of the app (§`@page { size: portrait }` at the top of this file); the one
+     document that is turned stopped being a sheet in [275] and asks for its
+     own named page there, §`.print-wide`.
      The sheet's own toolbar carries `no-print`, which the rule above hides. */
-  /* The keyword alone, as the portrait one above it is (§the block before
-     this file's lightbox): the orientation is ours to say and the paper is
-     the reader's. `size: A4 landscape` here would have put a Greek clinic's
-     A4 on a page the size of A4 whatever was in the printer. */
-  @page wide { size: landscape; }
-  /* **On the root and not on the sheet alone** [272]: a change of page name is
-     a page break, and everything above the article — the app's own shell, the
-     gutter `.app-main` keeps even with every bar held back — belongs to the
-     document's unnamed page. Naming the page on the article therefore printed
-     that shell as a **blank first sheet**, in the printer's default size, and
-     the report began on page two. The whole document takes the name instead,
-     so there is no change of name anywhere in it and no break to go with it;
-     `:has()` is what keeps that to the one page that draws such a sheet, the
-     app being one document whose every page is this same root. The rule on
-     the article itself is left in as the same name, which is a no-op where
-     the first one applies and the orientation where `:has()` is not read. */
-  :root:has(.sheet-wide) { page: wide; }
-  .sheet-wide { page: wide; }
-  /* Paper cannot be scrolled, so the box that holds the monitoring table in on
-     a small window is opened here, as `.table-responsive` and `.vitals-box`
-     are (§the block above). */
-  .sheet-scroll { overflow: visible; }
-  /* And where the turning actually happened, the table is read at the sheet's
-     own size again: the .68rem of [271] was the figure that made eleven
-     columns fit **667px of portrait**, and landscape gives a report 1009px.
-     Behind `@supports` and not assumed: a browser without named pages prints
-     this sheet portrait, where that figure is still the one that fits. */
-  @supports (page: wide) {
-    .sheet-wide .sheet-checks { font-size: .8rem; }
-    .sheet-wide .sheet-checks th, .sheet-wide .sheet-checks td { padding: .25rem .4rem; }
-  }
   .sheet { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #fff; color: #000;
     /* …and on the paper itself, which is where a reader on a dark screen was
        sending the dark theme's accent: the block at the top of this file
@@ -2796,10 +2810,9 @@ a.portal-who.active { background: var(--accent-soft); color: var(--accent); }
   .sheet-tick, .sheet-fill { border-color: #000; }
   /* A line of ticks is one question: it is not broken over two sheets. */
   .sheet p.sheet-choice { break-inside: avoid; }
-  /* And a round of the ward is one row: the monitoring table runs over two
-     sheets on any real stay, and a row cut through the middle by the page's
-     edge puts the hour on one sheet and the dose on the next — the same
-     reason `.sheet-entry` is kept whole. The head repeats on each sheet by
+  /* And a row of a sheet's table is never cut through by the edge of the
+     page, the same reason `.sheet-entry` is kept whole: half a line of a
+     document is worse than a short page. The head repeats on each sheet by
      the browser's own doing, `thead` being a `thead`. */
   .sheet-table tr { break-inside: avoid; }
 }

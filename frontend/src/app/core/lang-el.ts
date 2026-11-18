@@ -1410,9 +1410,6 @@ export const LANG_EL: Record<string, string> = {
   "Print the statements": "Εκτύπωση δηλώσεων",
   "Print the clinical history": "Εκτύπωση ιστορικού",
   // The report of one stay: the sheet drawn as diagrams and said in numbers.
-  "Print the hospitalization report": "Εκτύπωση αναφοράς νοσηλείας",
   "Hospitalization report": "Αναφορά νοσηλείας",
-  "HOSPITALIZATION REPORT": "ΑΝΑΦΟΡΑ ΝΟΣΗΛΕΙΑΣ",
   "This stay has more checks than one sheet prints: only the %d most recent are on it, and the oldest are left off.": "Η νοσηλεία αυτή έχει περισσότερους ελέγχους από όσους τυπώνει ένα φύλλο: τυπώνονται μόνο οι %d πιο πρόσφατοι, και οι παλαιότεροι μένουν έξω.",
-  "This report is what the practice has recorded about this stay, up to the day it was printed.": "Η αναφορά αυτή είναι ό,τι έχει καταγράψει το ιατρείο για τη νοσηλεία αυτή μέχρι την ημέρα της εκτύπωσης.",
 };
