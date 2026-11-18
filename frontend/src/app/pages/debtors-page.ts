@@ -113,7 +113,7 @@ interface Debtors {
             <span class="muted">{{ i18n.t('on %d entries with no owner on them.', d.unassigned_entries) }}</span>
             <a class="ms-2 no-print" [routerLink]="['/records', 'ledger_entries']"
                [queryParams]="{ kind: 'income', sort: 'entry_date', dir: 'desc', return: returnUrl() }">{{
-               i18n.t('Open list') }} →</a>
+               i18n.t('Show List') }} →</a>
           </p>
         </div>
       }

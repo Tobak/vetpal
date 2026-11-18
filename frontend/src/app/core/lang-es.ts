@@ -301,7 +301,7 @@ export const LANG_ES: Record<string, string> = {
   "Oct": "oct",
   "Open calendar": "Abrir calendario",
   "Open in Calendar": "Abrir en el calendario",
-  "Open list": "Abrir lista",
+  "Show List": "Mostrar lista",
   "Owner": "Propietario",
   "Owner Id": "Cód. propietario",
   "Owners": "Propietarios",

@@ -122,7 +122,7 @@ class Item {
             <strong>{{ item.a.file }}</strong>
             <span class="muted">→ {{ tableLabel(item) }}</span>
             @if (item.result()) {
-              <a class="ms-auto" [routerLink]="['/records', item.table()]">{{ i18n.t('Open list') }} →</a>
+              <a class="ms-auto" [routerLink]="['/records', item.table()]">{{ i18n.t('Show List') }} →</a>
             }
           </div>
           @if (item.result(); as r) {

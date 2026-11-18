@@ -439,7 +439,7 @@
              always really was — the same records on their own list, where
              they can be sorted, searched and narrowed by date. -->
         @if ((childTotals()[ch.table] ?? 0) > 0) {
-          <a [routerLink]="['/records', ch.table]" [queryParams]="viewAllParams(ch.fk)">{{ i18n.t('Open list') }} →</a>
+          <a [routerLink]="['/records', ch.table]" [queryParams]="viewAllParams(ch.fk)">{{ i18n.t('Show List') }} →</a>
         }
         <a class="btn btn-primary btn-sm ms-auto" [routerLink]="['/records', ch.table, 'new']" [queryParams]="childParams(ch.table, ch.fk)">+ {{ i18n.t('Add') }}</a>
       </div>
