@@ -28,7 +28,10 @@
  *
  * **A box being typed into keeps the key it needs.** The caret is what ←/→
  * mean inside a word, so they move about the page only from an end of the
- * value (and never while something is selected); ↑/↓ are a textarea's lines,
+ * value (and never while something is selected) — and a **dropdown**, which
+ * arrives with its whole text selected, is given a caret by the first ←/→
+ * rather than left by it [273], a box that is typed into being a box that can
+ * be edited by keyboard; ↑/↓ are a textarea's lines,
  * a number box's own step and **a list's options — a `select`'s and a
  * dropdown's alike** [263], those being the two keys every program on a
  * clinic's desk changes a list with, so there they are left alone. Nothing is
@@ -121,6 +124,11 @@ const LIST = '.combo-list';
  * its own** [263], the option above and the option below, exactly as they are
  * a `select`'s: it stands in for one all over the app and a hand reaching for
  * those two keys is answering the field, not leaving it.
+ *
+ * **And ←/→ put the caret in it** [273] rather than leaving at once: unlike a
+ * `select` this box is *typed into*, and it arrives with its text selected,
+ * so the press a reader makes to edit what is there has to be the press that
+ * gives them somewhere to edit from.
  */
 const COMBO = '[role="combobox"]';
 
@@ -336,14 +344,21 @@ export function typing(el: HTMLElement, dir: Dir): boolean {
   const { selectionStart: start, selectionEnd: end } = box;
   if (start === null || end === null) return false;
   // **The whole value selected has no caret to be at an end of** [259], so
-  // both arrows are the page's. That is the state a box is *arrived in* — a
-  // dropdown selects its text when it takes the focus — and the rule that any
-  // selection keeps the key made ← at the first character of such a field do
-  // nothing a reader could see: it collapsed the selection to the start they
-  // were already at, and only a second press moved them. A selection the
-  // reader made themselves is theirs, and collapsing it is what the arrow
-  // means there.
-  if (end > start && start === 0 && end === box.value.length) return false;
+  // both arrows are the page's — **except in a dropdown, where the press is
+  // what puts the caret in** [273]. That selection is the state a dropdown is
+  // *arrived in*, it selecting its text on the way in so that typing replaces
+  // the answer; [259] read it as «no caret, so nothing to walk» and had ←/→
+  // leave the field at once, which left a reader who wanted to *edit* what
+  // was in the box — a name half typed, a letter to correct — with no way of
+  // putting a caret in it by keyboard at all: every press jumped to the next
+  // field. Taking the key here collapses the selection to the end it was
+  // pressed towards, which is a caret where the reader asked for one, and the
+  // ordinary rule below has the field from then on: the next press at that
+  // end still leaves it. So a dropbox costs one press more to walk past
+  // horizontally, and ↑/↓ [263] — the two keys that answer it — cost none.
+  // Everywhere else [259] stands: a plain box is not arrived in selected, and
+  // a selection the reader made themselves is theirs.
+  if (end > start && start === 0 && end === box.value.length) return el.matches(COMBO);
   if (start !== end) return true;
 
   return dir === 'left' ? start > 0 : end < box.value.length;
