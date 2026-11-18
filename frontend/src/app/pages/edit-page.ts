@@ -314,10 +314,27 @@ export class EditPage implements MayLeave {
     products: ['prescription_items'],
   };
 
-  /** Related lists, less the ones this card shows better itself. */
-  protected children = computed(() => (this.isNew() ? [] : Object.entries(this.m().children)
-    .filter(([table]) => !(this.hiddenChildren[this.table()] ?? []).includes(table))
-    .map(([table, fk]) => ({ table, fk }))));
+  /**
+   * The related lists a card draws before the rest, in this order, where the
+   * Registry's own order of the tables is not the order they are read in: an
+   * animal's reminders are what is still owed to it — the vaccination due, the
+   * next dose — and are looked at before the appointments already in the book.
+   * Everything a table does not name keeps the order it has.
+   */
+  private readonly firstChildren: Record<string, string[]> = {
+    patients: ['reminders'],
+  };
+
+  /** Related lists, less the ones this card shows better itself, in the order it reads them. */
+  protected children = computed(() => {
+    const first = this.firstChildren[this.table()] ?? [];
+    // Array.prototype.sort is stable, so everything it does not name stays put.
+    const rank = (table: string) => (first.includes(table) ? first.indexOf(table) : first.length);
+    return this.isNew() ? [] : Object.entries(this.m().children)
+      .filter(([table]) => !(this.hiddenChildren[this.table()] ?? []).includes(table))
+      .map(([table, fk]) => ({ table, fk }))
+      .sort((a, b) => rank(a.table) - rank(b.table));
+  });
   /** Filter per related table, e.g. appointments → {patient_id: 'P001'} (one stable object each). */
   protected childFilters = computed(() => Object.fromEntries(this.children().map(ch => [ch.table, { [ch.fk]: this.id()! }])));
   /** A saved patient: their photo on the card. */
