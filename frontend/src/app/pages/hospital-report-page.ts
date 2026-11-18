@@ -103,6 +103,13 @@ interface Report {
  * And there is **no money on it**. The charges, the materials used and the
  * bill belong to the stay's visit — one episode, one bill — and are read and
  * printed there.
+ *
+ * The paper is **landscape** and this is the one sheet of the four that is
+ * [272]: the monitoring table is eleven columns and ran over the right-hand
+ * edge of a 21cm sheet on the screen as well as on the printer. The other
+ * three are prose and stay portrait; this one is a ward chart, and the turning
+ * is `.sheet-wide` with a named `@page` of its own, so it is this sheet's
+ * orientation and not the app's (§`.sheet` in `styles.css`).
  */
 @Component({
   selector: 'app-hospital-report-page',
@@ -138,7 +145,7 @@ interface Report {
         </div>
       }
 
-      <article class="sheet">
+      <article class="sheet sheet-wide">
         <header class="sheet-head">
           <div class="sheet-practice">
             <p class="sheet-practice-name">{{ d.practice.name }}</p>
@@ -206,44 +213,50 @@ interface Report {
           <h2>{{ meta.tableLabel('hospital_entries') }}</h2>
           @if (d.checks.length) {
             <app-vitals-chart [checks]="d.checks" />
-            <table class="sheet-table sheet-checks">
-              <thead><tr>
-                <th>{{ label('checked_at') }}</th>
-                <th>{{ label('temperature_c') }}</th>
-                <th>{{ label('pulse_bpm') }}</th>
-                <th>{{ label('respiration_bpm') }}</th>
-                <th>{{ label('spo2_pct') }}</th>
-                <th>{{ label('weight_kg') }}</th>
-                <th>{{ label('food') }}</th>
-                <th>{{ label('urine') }}</th>
-                <th>{{ label('faeces') }}</th>
-                <th>{{ label('given') }}</th>
-                <th>{{ label('veterinarian_id') }}</th>
-              </tr></thead>
-              <tbody>
-                @for (c of d.checks; track c.sheet_id) {
-                  <tr>
-                    <td class="nowrap">{{ checkWhen(c.checked_at) }}</td>
-                    <td>{{ c.temperature_c }}</td>
-                    <td>{{ c.pulse_bpm }}</td>
-                    <td>{{ c.respiration_bpm }}</td>
-                    <td>{{ c.spo2_pct }}</td>
-                    <td>{{ c.weight_kg }}</td>
-                    <td>{{ option('food', c.food) }}</td>
-                    <td>{{ option('urine', c.urine) }}</td>
-                    <td>{{ option('faeces', c.faeces) }}</td>
-                    <td>{{ c.given }}</td>
-                    <td>{{ c.vet }}</td>
-                  </tr>
-                  <!-- A line's own notes are the ward writing to itself, so they
-                       are behind the tick — and under their line rather than in
-                       a twelfth column, a sentence being wider than a figure. -->
-                  @if (withNotes() && c.notes) {
-                    <tr><td colspan="11"><span class="sheet-muted">{{ label('notes') }}:</span> {{ c.notes }}</td></tr>
+            <!-- The one table of the app that is wider than the sheet it is on
+                 even in landscape when the window is small: it scrolls inside
+                 its own edges there, exactly as the charts above it do, and
+                 the print rules take that box off again. -->
+            <div class="sheet-scroll">
+              <table class="sheet-table sheet-checks">
+                <thead><tr>
+                  <th>{{ label('checked_at') }}</th>
+                  <th>{{ label('temperature_c') }}</th>
+                  <th>{{ label('pulse_bpm') }}</th>
+                  <th>{{ label('respiration_bpm') }}</th>
+                  <th>{{ label('spo2_pct') }}</th>
+                  <th>{{ label('weight_kg') }}</th>
+                  <th>{{ label('food') }}</th>
+                  <th>{{ label('urine') }}</th>
+                  <th>{{ label('faeces') }}</th>
+                  <th>{{ label('given') }}</th>
+                  <th>{{ label('veterinarian_id') }}</th>
+                </tr></thead>
+                <tbody>
+                  @for (c of d.checks; track c.sheet_id) {
+                    <tr>
+                      <td class="nowrap">{{ checkWhen(c.checked_at) }}</td>
+                      <td>{{ c.temperature_c }}</td>
+                      <td>{{ c.pulse_bpm }}</td>
+                      <td>{{ c.respiration_bpm }}</td>
+                      <td>{{ c.spo2_pct }}</td>
+                      <td>{{ c.weight_kg }}</td>
+                      <td>{{ option('food', c.food) }}</td>
+                      <td>{{ option('urine', c.urine) }}</td>
+                      <td>{{ option('faeces', c.faeces) }}</td>
+                      <td>{{ c.given }}</td>
+                      <td>{{ c.vet }}</td>
+                    </tr>
+                    <!-- A line's own notes are the ward writing to itself, so they
+                         are behind the tick — and under their line rather than in
+                         a twelfth column, a sentence being wider than a figure. -->
+                    @if (withNotes() && c.notes) {
+                      <tr><td colspan="11"><span class="sheet-muted">{{ label('notes') }}:</span> {{ c.notes }}</td></tr>
+                    }
                   }
-                }
-              </tbody>
-            </table>
+                </tbody>
+              </table>
+            </div>
           } @else {
             <p class="sheet-muted">{{ i18n.t('Nothing on the sheet yet.') }}</p>
           }
