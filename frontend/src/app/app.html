@@ -71,11 +71,25 @@
            five booleans, so they go on closing one another by construction. -->
       @for (g of groups(); track g.key) {
         <button type="button" class="nav-item-link" [class.open]="openMenu() === g.key" [class.active]="g.here()"
-                [attr.aria-expanded]="openMenu() === g.key" (click)="toggleMenu(g.key)">
+                [attr.data-menu]="g.key" [attr.aria-expanded]="openMenu() === g.key" (click)="toggleMenu(g.key)">
           <app-icon [name]="g.icon" [size]="19" /><span>{{ i18n.t(g.label) }}</span>
           <span class="nav-caret" aria-hidden="true"><app-icon name="chevron" [size]="15" /></span>
         </button>
-        @if (openMenu() === g.key) {
+        @if (openMenu() === g.key || shuttingMenu() === g.key) {
+          <!-- **The items unfold, and fold away again** [286][288]: one grid
+               row growing from `0fr` to `1fr` and back (`.nav-fold` in
+               styles.css), which is the one way a box of unknown height can be
+               animated open without being measured first.
+               A group on its way out stays in the rail for exactly as long as
+               that takes (`shuttingMenu`, cleared by `app.ts` when the fold has
+               run) — and is `inert` while it does, so that the items a reader
+               has just dismissed are a tab stop for nobody and are read by no
+               screen reader on their way out. It is the one state in which the
+               rail holds something that is not part of the menu, which is why
+               `core/key-nav.ts`'s `railRing` skips anything inert: a ring is
+               what can be walked to, and these are leaving. -->
+          <div class="nav-fold" [class.shutting]="shuttingMenu() === g.key"
+               [attr.inert]="shuttingMenu() === g.key ? '' : null">
           <!-- A mark on every row of the rail and not only on the headings
                [252]: an item inside an open group is read at a glance by its
                shape exactly as one outside it is, and a column where half the
@@ -97,6 +111,7 @@
               </a></li>
             }
           </ul>
+          </div>
         }
       }
     }

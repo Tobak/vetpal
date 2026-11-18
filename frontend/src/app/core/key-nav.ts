@@ -164,8 +164,12 @@ export function railRing(): HTMLElement[] {
   const rail = document.querySelector<HTMLElement>('aside.sidebar');
   if (!rail || rail.getBoundingClientRect().right <= 0) return [];
 
+  // `[inert]` is a group of the rail **folding away** [288]: it is drawn for as
+  // long as that takes and is part of the menu for none of it, so it is no more
+  // a stop than a group that has already gone. The browser refuses it the focus
+  // anyway; this is what keeps the ring's own count honest while it does.
   return [...rail.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')]
-    .filter(el => el.tabIndex !== -1 && el.getBoundingClientRect().height > 0);
+    .filter(el => el.tabIndex !== -1 && el.getBoundingClientRect().height > 0 && !el.closest('[inert]'));
 }
 
 /** A stop and where it is drawn: measured once per press, never per comparison. */
