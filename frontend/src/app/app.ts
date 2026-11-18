@@ -345,8 +345,42 @@ export class App {
    */
   @HostListener('document:keydown', ['$event'])
   protected onKey(event: KeyboardEvent): void {
-    if (this.pickerKey(event) || this.backKey(event)) return;
+    if (this.saveKey(event) || this.pickerKey(event) || this.backKey(event)) return;
     this.moveKey(event);
+  }
+
+  /**
+   * **Ctrl+Enter saves the form** [303], from wherever in it the hand happens
+   * to be. Plain Enter in a box already does it — the browser's own implicit
+   * submit — and there is one field where it cannot and must not: a
+   * `textarea`, where Enter is a new line, so the long note of a visit is the
+   * one place a card could be filled in and not saved without reaching for
+   * the mouse. This is the key every program with a note in it uses for that,
+   * and it is free everywhere else: the browser has no meaning of its own for
+   * Ctrl+Enter, and nothing of ours had taken it.
+   *
+   * It presses the form's **own Save button** rather than submitting the form
+   * (`requestSubmit(save)`), which is what keeps the key from being a second,
+   * looser way in: a `disabled` button — mid-save, which is what `saving()`
+   * draws — refuses it exactly as it refuses the mouse, and a form with no
+   * submit button at all (a list's search box, whose Enter is already
+   * swallowed) is not a form this key means anything in. ⌘+Enter is the same
+   * key on a Mac; with Alt or Shift held it is somebody else's.
+   *
+   * Reached from `onKey` and first in it, because a field keeps every key it
+   * needs *unmodified*: `pickerKey` already stands aside for a modifier, and
+   * so a `select` answered with Ctrl+Enter saves the card instead of opening
+   * its list.
+   */
+  private saveKey(event: KeyboardEvent): boolean {
+    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return false;
+    const form = (event.target as HTMLElement | null)?.closest<HTMLFormElement>('form');
+    const save = form?.querySelector<HTMLButtonElement>('button[type="submit"]:not([disabled])');
+    if (!form || !save) return false;
+    event.preventDefault();
+    form.requestSubmit(save);
+
+    return true;
   }
 
   /**

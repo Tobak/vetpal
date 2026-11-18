@@ -19,6 +19,8 @@ export const LANG_EL: Record<string, string> = {
   "Leave without saving?": "Έξοδος χωρίς αποθήκευση;",
   "What you typed will be lost.": "Όσα γράψατε θα χαθούν.",
   "Leave": "Έξοδος",
+  // Escape on a card: back to the record as it is stored.
+  "Reload the saved record?": "Ανανέωση της αποθηκευμένης εγγραφής;",
   "Check «%s».": "Ελέγξτε το «%s».",
   "%d fields need your attention.": "%d πεδία χρειάζονται προσοχή.",
   "This field needs filling in.": "Το πεδίο είναι υποχρεωτικό.",

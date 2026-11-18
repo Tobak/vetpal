@@ -19,6 +19,8 @@ export const LANG_ES: Record<string, string> = {
   "Leave without saving?": "¿Salir sin guardar?",
   "What you typed will be lost.": "Lo que ha escrito se perderá.",
   "Leave": "Salir",
+  // Escape on a card: back to the record as it is stored.
+  "Reload the saved record?": "¿Recargar el registro guardado?",
   "Check «%s».": "Revise «%s».",
   "%d fields need your attention.": "%d campos necesitan su atención.",
   "This field needs filling in.": "Este campo es obligatorio.",

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
@@ -8,6 +8,7 @@ import { MayLeave } from '../core/unsaved';
 import { RecordDelete } from '../core/record-delete';
 import { RequestsWaiting } from '../core/requests-waiting';
 import { I18n } from '../core/i18n';
+import { covered } from '../core/key-nav';
 import { ageText } from '../shared/age-text';
 import { FieldMeta, Meta, Option } from '../core/meta';
 import { NotifyOff } from '../core/notify-off';
@@ -515,6 +516,48 @@ export class EditPage implements MayLeave {
   }
 
   /**
+   * **Escape puts the card back the way it is stored** [304] — the card read
+   * again from the server, so the boxes hold what is actually saved and a
+   * colleague's edit arrives with it. It is the other half of [303]: Ctrl+Enter
+   * is «keep this» and Escape is «forget it», which is what the key means
+   * everywhere else in the app (a dialog, a dropdown, the search, the drawer
+   * all step back out of something on it).
+   *
+   * **It asks before throwing typed work away**, exactly as leaving the card
+   * does (`mayLeave`) and for the same reason: the boxes are written from a
+   * signal, so a value put back is not something the browser's own undo can
+   * return, and a stray Escape on a half-written visit would otherwise be the
+   * worst keystroke in the app. With nothing typed it reloads at once, there
+   * being nothing to lose.
+   *
+   * Everything a key must stand clear of is here, as it is for Backspace in
+   * `app.ts`: nothing drawn **over** the page, which answers Escape for itself
+   * (`covered()`, the one copy of that list) and a dropdown's own list beside
+   * it (`.combo-list`, which Escape shuts), nothing while the drawer is open
+   * (`.sidebar-veil`, drawn only then — Escape closes it), and nothing from the
+   * rail or the bar, whose keys are their own. A **new** card is left alone:
+   * there is no stored record to go back to, and Cancel is the way out of it.
+   *
+   * A `@HostListener` of its own is safe here — Angular keys them by event
+   * name and `keydown.escape` is this component's only one (see `App.onKey`,
+   * where a second listener for one event cost Backspace its way back).
+   */
+  @HostListener('document:keydown.escape', ['$event'])
+  protected async reloadOnEscape(event: Event): Promise<void> {
+    const target = event.target as HTMLElement | null;
+    if (this.isNew() || this.saving() || covered() || document.querySelector('.combo-list, .sidebar-veil')) return;
+    if (target?.closest('aside.sidebar') || target?.closest('.app-top')) return;
+    if (this.dirty() && !(await this.dialog.confirm({
+      title: this.i18n.t('Reload the saved record?'),
+      message: this.i18n.t('What you typed will be lost.'),
+      confirm: this.i18n.t('Reload'),
+      danger: true,
+    }))) return;
+
+    await this.load(this.table(), this.id(), true);
+  }
+
+  /**
    * The other half, for a closed tab, a reload or an address typed over the
    * one in the bar — where the router never hears about it. The browser words
    * the question itself and ignores anything we would put in it; `preventDefault`
@@ -593,11 +636,19 @@ export class EditPage implements MayLeave {
     }
   }
 
-  private async load(table: string, id: string | null): Promise<void> {
+  /**
+   * `again` is the **same** record being read a second time (Escape, [304]):
+   * the parts the reader has opened stay open and their counts stay drawn.
+   * `openedSections` is only «what has been unfolded, and so is drawn at all»
+   * — the headline's own open/shut is the section component's, keyed by the
+   * record's id — so clearing it under a card that has not moved would leave
+   * an open part with nothing in it.
+   */
+  private async load(table: string, id: string | null, again = false): Promise<void> {
     this.errors.set([]);
     this.stored.set(null);
-    this.childTotals.set({});
-    this.openedSections.set(new Set());
+    if (!again) this.childTotals.set({});
+    if (!again) this.openedSections.set(new Set());
     this.storedLabels.set({});
     this.badFields.set(new Map());
     this.unmatchedFields.set(new Set());
