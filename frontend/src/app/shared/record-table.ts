@@ -159,23 +159,36 @@ export class RecordTable {
    * the column saying what is in the record **now** (the metadata's
    * `occupant`: the animals in a cage) follows the **name**, because «who is
    * in it» is a question about the thing the name has just said.
+   *
+   * **And the name is the first column of every list** [283], wherever its
+   * field happens to sit in the table. The lists of *things* always opened on
+   * it, a name being the first field of those tables, but the lists of
+   * **events** opened on the pet and said what the row was second — «Λούνα,
+   * 17/11 09:26» — so the one cell that opens the record was never in the same
+   * place twice, and the column a reader's eye starts at led away from the list
+   * it was reading and onto the animal's card. The two companions above travel
+   * with it, being about it and not about the place it stood in.
    */
   protected columns = computed<Column[]>(() => {
     const m = this.m();
     const extra = Object.entries(m.computed ?? {});
-    const out: Column[] = [];
+    const name0 = this.nameCol();
+    const head: Column[] = [];
+    const rest: Column[] = [];
     for (const [name, f] of Object.entries(m.fields)) {
       if (this.pinned(name) || f.list === false || name === m.pk) {
         continue;
       }
-      out.push({ name, f });
-      if (m.occupant && name === this.nameCol()) {
-        out.push({ name: OCCUPANT_COL, f: { type: 'text' }, occupant: true });
+      const into = name === name0 ? head : rest;
+      into.push({ name, f });
+      if (m.occupant && name === name0) {
+        into.push({ name: OCCUPANT_COL, f: { type: 'text' }, occupant: true });
       }
       for (const [key, c] of extra.filter(([, c]) => c.after === name)) {
-        out.push({ name: key, f: { type: 'text' }, computed: c });
+        into.push({ name: key, f: { type: 'text' }, computed: c });
       }
     }
+    const out = [...head, ...rest];
     // One whose field is hidden or filtered away still has its say, at the end.
     for (const [key, c] of extra.filter(([, c]) => !out.some(col => col.computed === c))) {
       out.push({ name: key, f: { type: 'text' }, computed: c });

@@ -341,6 +341,7 @@ export const LANG_EL: Record<string, string> = {
   "Unread": "Αδιάβαστα",
   "Read": "Διαβασμένα",
   "Answered": "Απαντημένα",
+  "Finished": "Ολοκληρωμένες",
   "Sent": "Στάλθηκε",
   "Suggestion": "Πρόταση",
   "Problem": "Πρόβλημα",

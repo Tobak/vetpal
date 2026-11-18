@@ -113,18 +113,26 @@ export class ListPage {
     return s && this.m()?.fields[s] ? { sort: s, dir: this.query().get('dir') === 'desc' ? 'desc' : 'asc' } : null;
   });
   /**
-   * What the lower list is read by while the URL asks for no sort: the table's
-   * own order **the other way round**. A queue is soonest first because it is
-   * work still to do; what has been answered is newest first because it is
-   * what happened — the same rule every other list in the app is ordered by,
-   * applied to the two halves separately. Asked for a sort, both take it: the
-   * arrows live in the URL, and two lists of the same records disagreeing
-   * about their order would be the page arguing with itself.
+   * What the lower list is read by while the URL asks for no sort: its table's
+   * order column, **newest first**. The upper half keeps the table's own order,
+   * which is how that list wants to be read as work — the asks soonest first,
+   * the ward's animals by their admission — and the lower half is not work but
+   * what happened, which every other list in the app reads newest first.
+   *
+   * It was the order **reversed** until the ward was drawn in two [282], which
+   * is the same thing for a queue ordered the other way (the requests, soonest
+   * first) and the wrong way round for one ordered as the rest of the app is:
+   * the stays that had ended would have come up oldest first, a ward's list
+   * opening on an animal discharged two years ago. The column is a date in
+   * both — a queue is a list of things with a day to them — so «newest first»
+   * is a question that can be asked of it. Asked for a sort, both halves take
+   * it: the arrows live in the URL, and two lists of the same records
+   * disagreeing about their order would be the page arguing with itself.
    */
   protected restSort = computed<SortState | null>(() => {
     const order = this.m()?.order;
 
-    return this.sort() ?? (order ? { sort: order[0], dir: order[1] === 'asc' ? 'desc' : 'asc' } : null);
+    return this.sort() ?? (order ? { sort: order[0], dir: 'desc' } : null);
   });
   /** Names of the filtered-on records, for the filter chips. */
   protected filterLabels = signal<Partial<Record<string, string>>>({});

@@ -6,7 +6,8 @@ import { greeklish } from '../core/greeklish';
 /**
  * Searchable dropdown: a text box that filters the options as you type
  * (ignoring case and accents, and taking Greek typed in Latin letters —
- * «louna» offers Λούνα). **Enter opens it and Enter chooses** [257]; ↑/↓ walk
+ * «louna» offers Λούνα). **A click opens it, and so does Enter** [281]; Enter
+ * then chooses [257]; ↑/↓ walk
  * the options while it is open and **step the answer while it is shut** [263],
  * as they do a native `select`'s; Escape shuts it.
  *
@@ -21,7 +22,8 @@ import { greeklish } from '../core/greeklish';
       <input #box class="form-control" type="text" autocomplete="off" role="combobox"
              [id]="inputId()" [required]="required()" [attr.aria-expanded]="open()"
              [attr.aria-controls]="inputId() + '-list'" [placeholder]="i18n.t('Type to search…')"
-             [value]="text()" (focus)="onFocus()" (input)="onInput(box.value)" (keydown)="onKey($event)" (blur)="onBlur()">
+             [value]="text()" (focus)="onFocus()" (click)="onPress()" (input)="onInput(box.value)"
+             (keydown)="onKey($event)" (blur)="onBlur()">
       @if (open()) {
         <ul class="combo-list" role="listbox" [id]="inputId() + '-list'">
           @for (o of shown(); track o.id; let i = $index) {
@@ -99,14 +101,37 @@ export class Combobox {
    * stepped into a dropdown, the list sprang open under it, and every further
    * ↓ moved a highlight inside that list instead of carrying on down the card
    * — a reader on their way past a field they had no intention of answering.
-   * The list is the box's answer, so it opens when it is **asked for**: Enter,
-   * or the first letter typed. The text is still selected, so typing replaces
-   * what is there rather than adding to it.
+   * The list is the box's answer, so it opens when it is **asked for**: a
+   * click [281], Enter, or the first letter typed. The text is still selected,
+   * so typing replaces what is there rather than adding to it.
    */
   protected onFocus(): void {
     this.typing.set(false);
     this.active.set(-1);
     this.box().nativeElement.select();
+  }
+
+  /**
+   * **A press on the box opens the list** [281], and a second one shuts it, as
+   * a native `select` does. Since [257] arriving in the box opens nothing —
+   * rightly, because an arrow stepping down a card must not spring a list open
+   * on a field nobody meant to answer — but Enter and the first letter typed
+   * were then the *only* ways in, and a reader with a mouse alone had no way
+   * of seeing the options at all. The press is what the focus could not be: it
+   * is asked by a hand and never by a key on its way past, so the arrows go on
+   * finding the list shut.
+   *
+   * `click` and not `mousedown`, because the focus arrives between the two and
+   * `onFocus` takes the highlight back off (`active` -1): opened here, the list
+   * comes up exactly as Enter brings it up, with the first option under the
+   * highlight, so a click and then ↓ walk on from it. A press on an **option**
+   * is that `li`'s own `mousedown` and never reaches this: it shuts the list,
+   * which removes the `li`, and the click is then made on `.combo` rather than
+   * on the box.
+   */
+  protected onPress(): void {
+    if (this.open()) this.open.set(false);
+    else this.openList();
   }
 
   protected onInput(text: string): void {
@@ -140,9 +165,7 @@ export class Combobox {
       // Never the form's submit: this box is being answered, not the card.
       e.preventDefault();
       if (!this.open()) {
-        this.open.set(true);
-        this.active.set(n ? 0 : -1);
-        this.scrollActive();
+        this.openList();
       } else if (this.active() >= 0) {
         this.choose(this.shown()[this.active()]);
       }
@@ -222,6 +245,13 @@ export class Combobox {
     if (this.parentValue() === null && o.parent) {
       this.parentPick.emit(o.parent); // picking a breed first fills in its species
     }
+  }
+
+  /** Up with the first option under the highlight — Enter's way in and a click's. */
+  private openList(): void {
+    this.open.set(true);
+    this.active.set(this.shown().length ? 0 : -1);
+    this.scrollActive();
   }
 
   private scrollActive(): void {

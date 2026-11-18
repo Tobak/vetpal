@@ -246,8 +246,10 @@ class RegistryTest extends TestCase
     {
         $queued = array_filter(Registry::TABLES, fn (array $m) => isset($m['queue']));
         // A request from an owner is the one record somebody outside the clinic
-        // writes, which is what makes its list a queue as well as a record.
-        $this->assertSame(['appointment_requests'], array_keys($queued));
+        // writes, which is what makes its list a queue as well as a record; a
+        // ward is the other kind [282] — work in hand above, what happened
+        // below — and the two are the only lists in the app read in halves.
+        $this->assertSame(['appointment_requests', 'hospitalizations'], array_keys($queued));
         foreach ($queued as $table => $m) {
             $column = $m['queue']['column'];
             $this->assertArrayHasKey($column, $m['fields'], "queue of $table");
@@ -261,6 +263,15 @@ class RegistryTest extends TestCase
             $options = $m['fields'][$column]['options'];
             $this->assertArrayHasKey($m['queue']['value'], $options, "queue of $table");
             $this->assertGreaterThan(1, count($options), "queue of $table has nothing to put below it");
+            // The lower half is headed by a word of the table's own ('rest'),
+            // the upper by the status's: what is under a queue of asks has been
+            // «Answered» and what is under a ward is «Finished», and no single
+            // code of the column could stand for the three that are down there.
+            $this->assertNotSame('', trim($m['queue']['rest'] ?? ''), "queue of $table");
+            // And the halves are ordered by a date: the lower one is read
+            // newest first (pages/list-page.ts's restSort), which is a question
+            // only a day can be asked.
+            $this->assertContains($m['fields'][$m['order'][0]]['type'], ['date', 'datetime'], "queue of $table");
         }
     }
 
@@ -370,6 +381,13 @@ class RegistryTest extends TestCase
             // way, and in no 'fields' either.
             if (isset($m['occupant'])) {
                 $want[$m['occupant']['label']] = $table;
+            }
+            // The heading over the lower half of a list drawn in two (the
+            // 'queue' 'rest'): the upper one is an option of the column and so
+            // is compared with the rest of them below, this one is the table's
+            // own word and is in no 'fields' either.
+            if (isset($m['queue'])) {
+                $want[$m['queue']['rest']] = $table;
             }
             foreach ($m['fields'] as $col => $f) {
                 $want[Registry::fieldLabel($table, $col)] = $table;

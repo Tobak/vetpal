@@ -514,7 +514,7 @@ final class Registry
             // column is the list under it, which is why a filter may name
             // several codes (RecordService::listOptions). Drawn by
             // pages/list-page.html, which is the only reader of this key.
-            'queue' => ['column' => 'status', 'value' => 'pending'],
+            'queue' => ['column' => 'status', 'value' => 'pending', 'rest' => 'Answered'],
             // The pet and its owner follow the date, a bare day naming a request
             // no better than an hour names an appointment.
             'option_names' => 'patient_id',
@@ -633,6 +633,19 @@ final class Registry
             // An event: the sheet is a folding part of its own card, which the
             // row's own name opens (section 4).
             'related' => false,
+            // **The list is in two** [282], as the owners' asks are [244]: the
+            // animals in the ward **now** above, the stays that have ended
+            // below. A ward is a thing to be looked after and a record of what
+            // was looked after, and the question it is opened with is almost
+            // always the first of the two — which an animal admitted last March
+            // has no business standing between. The halves are one set of
+            // records: the same search, the same days and the same arrows
+            // narrow both, and a stay discharged on its card is in the lower
+            // one on the way back. 'rest' is what that lower half is called,
+            // the upper being the status's own word («Νοσηλεύεται»): «Answered»
+            // says nothing about a stay, and neither «Discharged» nor any other
+            // single code would, three of them being down there.
+            'queue' => ['column' => 'status', 'value' => 'in', 'rest' => 'Finished'],
             // Under the card's heading: which animal, where it is, how it stands.
             'subtitle' => ['patient_id', 'cage_id', 'status'],
             // An animal is in hospital once, and a stay that has ended needs the

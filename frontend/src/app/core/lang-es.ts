@@ -341,6 +341,7 @@ export const LANG_ES: Record<string, string> = {
   "Unread": "Sin leer",
   "Read": "Leídos",
   "Answered": "Respondidos",
+  "Finished": "Finalizadas",
   "Sent": "Enviado",
   "Suggestion": "Sugerencia",
   "Problem": "Problema",
