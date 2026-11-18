@@ -2,11 +2,13 @@
 
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
+use App\Http\Middleware\StatefulApi;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -18,8 +20,12 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         // Cookie/session authentication for the Angular app (same origin),
-        // including CSRF protection via the XSRF-TOKEN cookie.
+        // including CSRF protection via the XSRF-TOKEN cookie. Sanctum's own
+        // middleware is swapped, in its own place in the group, for the one
+        // that also reads the session of a request carrying our cookie and no
+        // referrer — a shared file opened in a new tab (App\Http\Middleware\StatefulApi).
         $middleware->statefulApi();
+        $middleware->replaceInGroup('api', EnsureFrontendRequestsAreStateful::class, StatefulApi::class);
         // There is no login page here (the Angular app has it): a request without a session
         // gets 401 JSON — also a file opened in a new tab, which doesn't ask for JSON.
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : (string) config('app.base'));

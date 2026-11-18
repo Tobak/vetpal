@@ -7,6 +7,7 @@ use App\Repositories\RecordRepository;
 use App\Services\PortalPushService;
 use App\Support\PortalNews;
 use App\Support\Tenant;
+use Illuminate\Support\Facades\Log;
 use Mockery;
 use Mockery\MockInterface;
 use Tests\TestCase;
@@ -189,6 +190,7 @@ class PortalPushServiceTest extends TestCase
         $this->pushes->gone['https://push.example.test/a'] = true;
         $this->devices->shouldReceive('drop')->once()->with(5);
         $this->devices->shouldReceive('stampSent')->once()->with([]);
+        $this->itSays('5: gone');
 
         $this->push->aboutPet('P001', PortalNews::BOOKED, '2026-12-03 11:00:00', 'appointments:A001');
     }
@@ -201,11 +203,38 @@ class PortalPushServiceTest extends TestCase
         $this->pushes->failed['https://push.example.test/a'] = true;
         $this->devices->shouldNotReceive('drop');
         $this->devices->shouldReceive('stampSent')->once()->with([]);
+        $this->itSays('5: test');
+
+        $this->push->aboutPet('P001', PortalNews::BOOKED, '2026-12-03 11:00:00', 'appointments:A001');
+    }
+
+    /**
+     * A push that arrives says nothing anywhere: this runs inside every save a
+     * clinic makes, and a line per notification would be a log nobody reads.
+     */
+    public function test_a_push_that_got_there_is_not_written_down(): void
+    {
+        $this->pushIsOn();
+        $this->thePet();
+        $this->theDevices([$this->device(id: 5)]);
+        $this->devices->shouldReceive('stampSent')->once()->with([5]);
+        Log::shouldReceive('warning')->never();
 
         $this->push->aboutPet('P001', PortalNews::BOOKED, '2026-12-03 11:00:00', 'appointments:A001');
     }
 
     /* ----------------------------------------------------------------- bits */
+
+    /**
+     * What the log is told about a device that was not reached — the row's id
+     * and the push service's own word for it, which is the whole of what makes
+     * «no notifications arrive» a question with somewhere to look.
+     */
+    private function itSays(string $about): void
+    {
+        Log::shouldReceive('warning')->once()
+            ->withArgs(fn (string $line) => str_contains($line, $about));
+    }
 
     private function thePet(): void
     {

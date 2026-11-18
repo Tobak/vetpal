@@ -60,6 +60,7 @@ them, in whichever file they now live.
 - SQL: bindings only; identifiers whitelisted via the Registry.
 - XSS: Angular interpolation only (no `innerHTML` with data); strict CSP; security headers on every response.
 - CSRF: Sanctum XSRF cookie + `X-XSRF-TOKEN` header.
+- What makes a request **ours**, and so gets a session read at all: a `Referer`/`Origin` of ours **or** our session cookie (`App\Http\Middleware\StatefulApi` [270]). Sanctum reads the headers alone, and a file opened in a new tab sends neither — while still being the signed-in reader's own tab. The cookie is `SameSite=Lax`, so it reaches us only from our own pages or a navigation the reader made; a write is still a write and `ValidateCsrfToken` is in front of it.
 - Mass assignment: input filtered to Registry fields; client-sent IDs ignored on create; IDs immutable on update.
 - Uploads: patient files only (PDF, JPEG, PNG, WebP), type checked by content.
 - Redirects: only internal `return` paths.

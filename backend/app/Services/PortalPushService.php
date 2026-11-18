@@ -142,14 +142,29 @@ class PortalPushService
     {
         try {
             $sent = [];
+            $not = [];
             foreach ($this->transport->send($messages) as $result) {
                 if ($result->gone) {
                     $this->devices->drop($result->id);
+                    $not[] = $result->id.': gone';
                 } elseif ($result->sent) {
                     $sent[] = $result->id;
+                } else {
+                    $not[] = $result->id.': '.($result->reason !== '' ? $result->reason : 'no reason given');
                 }
             }
             $this->devices->stampSent($sent);
+            if ($not !== []) {
+                // The one thing this feature could not say about itself. A push
+                // that fails throws nothing — the push service answers 403 for
+                // a key pair that no longer matches what the device subscribed
+                // with, 410 for a subscription it has dropped — and every one
+                // of those was swallowed here, so «no notifications arrive»
+                // was a question with nowhere to look. The device's row id and
+                // the service's own word for it, and nothing else: not the
+                // address, not the endpoint, not a word of what was being sent.
+                logger()->warning('VetPal push not delivered — '.implode(', ', $not));
+            }
         } catch (Throwable $e) {
             // After the response: there is nobody left to tell.
             report($e);
