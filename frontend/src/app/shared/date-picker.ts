@@ -212,17 +212,40 @@ export class DatePicker {
 
   /** The heading: from days to months, from months to years. */
   protected zoomOut(): void {
-    this.view.update(v => (v === 'days' ? 'months' : 'years'));
+    this.setView(this.view() === 'days' ? 'months' : 'years');
   }
 
   protected chooseYear(year: number): void {
     this.shiftMonth((year - this.cursorYear()) * 12);
-    this.view.set('months');
+    this.setView('months');
   }
 
   protected chooseMonth(month: number): void {
     this.shiftMonth(month - this.cursorMonth());
-    this.view.set('days');
+    this.setView('days');
+  }
+
+  /**
+   * **Changing the view puts the focus back on the box first** [280]. Every
+   * view is drawn by an `@if` of its own, so the button that was clicked to
+   * leave a view — the heading, a month, a year — is **destroyed** by the
+   * change it asked for. A click focuses a button in Chrome (`tabindex="-1"`
+   * takes it out of the tab order, not out of the mouse's reach), and the
+   * focus of a removed element falls to the body: `onFocusOut` [259] then
+   * reads that, rightly, as the reader having left the field, and closes the
+   * calendar. So choosing a year closed it instead of showing that year's
+   * months, and choosing a month closed it instead of showing that month —
+   * the two presses the year view exists for were the two that shut it.
+   *
+   * The box is where the focus belongs while the calendar is open anyway: it
+   * is what the reader opened, it is what `onBoxKey` hands every key to, and
+   * it is inside the host, so nothing is read as leaving. `preventScroll`
+   * because the calendar hangs off the box and moving the page under it would
+   * be a second thing nobody asked for.
+   */
+  private setView(view: 'days' | 'months' | 'years'): void {
+    this.box().nativeElement.focus({ preventScroll: true });
+    this.view.set(view);
   }
 
   protected toggle(): void {
@@ -306,8 +329,8 @@ export class DatePicker {
       else this.pick(this.cursor());
     } else if (e.key === 'Escape') {
       handled();
-      if (view === 'years') this.view.set('months');
-      else if (view === 'months') this.view.set('days');
+      if (view === 'years') this.setView('months');
+      else if (view === 'months') this.setView('days');
       else {
         this.open.set(false);
         this.box().nativeElement.focus();
