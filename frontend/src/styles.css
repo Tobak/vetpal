@@ -406,6 +406,20 @@
      are already square against the page below them, and the mark's own tile,
      whose one squared corner is what makes it a mark. */
   --r-btn: 0;
+  /* **And a field is square too** [298]: everything a clinic types into or
+     chooses from. A second token and not the same one, because they are two
+     decisions — a button is pressed and a field is filled in, and either may
+     be asked for on its own again. Unlike a button, a field has no `--bs-*`
+     indirection of its own: Bootstrap reads `--bs-border-radius` straight,
+     the same token a card and a dropdown read, so the rule has to name the
+     controls instead of pointing a variable somewhere else. What is a field:
+     a text box, a select, an input group's addon, a checkbox and the zone a
+     file is dropped on. What is **not**, and keeps a round shape because the
+     shape is the *meaning* and not the decoration: a radio and a switch,
+     which is how either is told from a checkbox at a glance, and a slider's
+     track. A popup under a field — the combo's list, the date picker — is a
+     panel like any other and keeps its own rung. */
+  --r-field: 0;
   /* Two shadows and not one blur [227]: a close, nearly opaque one for the
      edge and a wider, fainter one for the fall, which is how a card lifts a
      millimetre off the page instead of floating a centimetre over it — the
@@ -657,6 +671,13 @@ h6, .h6 { font-size: var(--t-base); }
 .dropdown-menu { --bs-dropdown-font-size: var(--t-base); }
 .form-control, .form-select, .input-group-text { font-size: var(--t-base); }
 .form-control-sm, .form-select-sm { font-size: var(--t-md); }
+/* Square corners on everything filled in [298]. The sized variants are named
+   because each writes a rung of its own out, and the checkbox because its
+   .25em is a literal in Bootstrap; the radio's 50% and the switch's 2em are
+   left alone on purpose — see --r-field. */
+.form-control, .form-select, .input-group-text,
+.form-control-sm, .form-select-sm, .form-control-lg, .form-select-lg,
+.form-check-input[type="checkbox"] { border-radius: var(--r-field); }
 /* A badge is Bootstrap's `.75em` — **relative**, so it needed no touching
    while the page was 16px and would have fallen to 9.75 the moment the page
    came down. It is the app's own status chip in every list and on the
@@ -1085,7 +1106,7 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
   position: relative; display: flex; align-items: center; gap: .625rem;
   height: 40px; padding: 0 .75rem;
   color: var(--muted); background: var(--sunken);
-  border: 1px solid var(--line); border-radius: var(--r-md);
+  border: 1px solid var(--line); border-radius: var(--r-field);
 }
 .search-box:hover { color: var(--fg); background: var(--card); }
 .search-box:focus-within { color: var(--fg); background: var(--card); border-color: var(--accent-line); box-shadow: var(--ring); }
@@ -1549,7 +1570,7 @@ th.sorted > a { color: var(--fg); }
 /* Files: type and date, then a drop zone. */
 .attach-add { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 10rem) minmax(0, 1fr); gap: .5rem; align-items: stretch; }
 @media (max-width: 767.98px) { .attach-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .attach-add .drop-zone { grid-column: 1 / -1; } }
-.drop-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; min-height: 3.2rem; padding: .4rem .8rem; margin: 0; border: 2px dashed var(--line); border-radius: var(--r-md); background: var(--card); text-align: center; cursor: pointer; }
+.drop-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; min-height: 3.2rem; padding: .4rem .8rem; margin: 0; border: 2px dashed var(--line); border-radius: var(--r-field); background: var(--card); text-align: center; cursor: pointer; }
 .drop-zone:hover, .drop-zone.over, .drop-zone:focus-within { border-color: var(--accent); background: var(--accent-soft); }
 .drop-zone.busy { cursor: progress; opacity: .7; }
 .attach-progress { display: flex; align-items: center; gap: .5rem; margin-top: .5rem; }
