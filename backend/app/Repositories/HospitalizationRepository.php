@@ -69,9 +69,12 @@ class HospitalizationRepository
      * the week it started in: an animal admitted in October and still in is on
      * every week's board until it goes home. That is the whole of the test —
      * it began before the week ended, and it had not ended before the week
-     * began — and it is why the generic list's «από … έως …» could not answer
-     * this: that narrows by `admitted_at` alone and would lose exactly the
-     * animals that have been in longest.
+     * began. The generic list's «από … έως …» narrows the same way since [284]
+     * (the Registry's `period_end`, `RecordRepository::paginate`), this having
+     * been the reason it could not: it asked `admitted_at` alone and lost
+     * exactly the animals that have been in longest. What is left here is the
+     * board's own shape — the pet, the owner, the cage and the vet joined on,
+     * ordered and capped for one week's drawing.
      *
      * An open stay has no end, so `discharged_at IS NULL` passes the second
      * half by itself.

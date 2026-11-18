@@ -166,4 +166,40 @@ class RecordRepositoryTest extends TestCase
         $this->assertSame($active->veterinarian_id, $this->repo->firstId('veterinarians', true));
         $this->assertSame('V001', $this->repo->firstId('veterinarians', false));
     }
+
+    /**
+     * **«Από … έως …» on a ward asks the whole stay** [284], not the day it
+     * began: the four rows below are the four a reader means by «November» —
+     * one that began in it, one that ended in it, one that covered the whole of
+     * it without beginning or ending in it (which narrowing by `admitted_at`
+     * lost, and which is the animal that has been in longest), and one still in
+     * the ward from before it. What is left out is what has nothing to do with
+     * the month: a stay that ended before it began, and one admitted after it.
+     */
+    public function test_a_ward_narrowed_to_a_month_holds_every_stay_that_was_in_it(): void
+    {
+        $patient = $this->makePatient();
+        $stay = function (string $name, string $in, ?string $out) use ($patient) {
+            $this->create('hospitalizations', ['patient_id' => $patient->patient_id, 'reason' => $name,
+                'admitted_at' => $in, 'discharged_at' => $out, 'status' => $out === null ? 'in' : 'discharged']);
+        };
+        $stay('began in it', '2026-11-20 09:00:00', '2026-12-02 10:00:00');
+        $stay('ended in it', '2026-10-25 09:00:00', '2026-11-03 10:00:00');
+        $stay('over all of it', '2026-10-01 09:00:00', '2026-12-20 10:00:00');
+        $stay('still in', '2026-09-15 09:00:00', null);
+        $stay('before it', '2026-10-01 09:00:00', '2026-10-31 23:00:00');
+        $stay('after it', '2026-12-01 09:00:00', null);
+
+        $period = ['column' => 'admitted_at', 'from' => '2026-11-01', 'to' => '2026-11-30', 'until' => 'discharged_at'];
+        $page = $this->repo->paginate('hospitalizations', [], null, ['column' => 'admitted_at', 'dir' => 'asc'], 0, 25, $period);
+
+        $this->assertSame(['still in', 'over all of it', 'ended in it', 'began in it'], array_column($page['rows'], 'reason'));
+        $this->assertSame(4, $page['total']);
+
+        // The day it was discharged is a day it was in: a stay that ended on the
+        // first of the month is in that month, hour and all.
+        $edge = $this->repo->paginate('hospitalizations', [], null, ['column' => 'admitted_at', 'dir' => 'asc'], 0, 25,
+            ['column' => 'admitted_at', 'from' => '2026-11-03', 'to' => '2026-11-03', 'until' => 'discharged_at']);
+        $this->assertContains('ended in it', array_column($edge['rows'], 'reason'));
+    }
 }

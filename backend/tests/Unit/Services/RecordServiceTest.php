@@ -99,12 +99,17 @@ class RecordServiceTest extends TestCase
     {
         $period = fn (string $table, array $params) => $this->service->listOptions($table, $params)['period'];
 
-        $this->assertSame(['column' => 'start_time', 'from' => '2026-11-01', 'to' => '2026-11-30'],
+        $this->assertSame(['column' => 'start_time', 'from' => '2026-11-01', 'to' => '2026-11-30', 'until' => null],
             $period('appointments', ['from' => '2026-11-01', 'to' => '2026-11-30']));
-        $this->assertSame(['column' => 'visit_date', 'from' => '2026-11-01', 'to' => null],
+        $this->assertSame(['column' => 'visit_date', 'from' => '2026-11-01', 'to' => null, 'until' => null],
             $period('clinical_history', ['from' => '2026-11-01']));
-        $this->assertSame(['column' => 'issued_on', 'from' => null, 'to' => '2026-11-30'],
+        $this->assertSame(['column' => 'issued_on', 'from' => null, 'to' => '2026-11-30', 'until' => null],
             $period('prescriptions', ['to' => '2026-11-30']));
+        // A table whose rows **last** hands its far end over too (the Registry's
+        // 'period_end'), which is what makes the period an overlap [284]: a stay
+        // is in last week if it was in the ward at any point of it.
+        $this->assertSame(['column' => 'admitted_at', 'from' => '2026-11-01', 'to' => '2026-11-30', 'until' => 'discharged_at'],
+            $period('hospitalizations', ['from' => '2026-11-01', 'to' => '2026-11-30']));
 
         $this->assertNull($period('appointments', []));
         $this->assertNull($period('appointments', ['from' => '', 'to' => null]));

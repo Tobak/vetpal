@@ -132,6 +132,38 @@ class RecordRepositoryTest extends TestCase
         $this->assertStringNotContainsString('`start_time` >=', $this->sqlOf($none));
     }
 
+    /**
+     * **A row that lasts is in the period if it overlaps it** [284]: where the
+     * table says where its rows stop (the Registry's `period_end`), «από» is
+     * asked of the day the row **ended** and «έως» of the day it began — and a
+     * row that has not ended passes the first by itself, which is how an animal
+     * admitted in October and still in is in every month since. Asked of
+     * `admitted_at` alone, a ward narrowed to last month lost exactly the
+     * animals that had been in longest.
+     */
+    public function test_paginate_narrows_a_row_that_lasts_by_its_whole_span(): void
+    {
+        $stays = $this->captureQueries(fn () => $this->repo->paginate('hospitalizations', [], null,
+            ['column' => 'admitted_at', 'dir' => 'desc'], 0, 25,
+            ['column' => 'admitted_at', 'from' => '2026-11-01', 'to' => '2026-11-30', 'until' => 'discharged_at']));
+
+        $sql = $this->sqlOf($stays);
+        // It began before the period ended…
+        $this->assertStringContainsString('`admitted_at` < ?', $sql);
+        // …and had not ended before it began.
+        $this->assertStringContainsString('(`discharged_at` is null or `discharged_at` >= ?)', $sql);
+        $this->assertStringNotContainsString('`admitted_at` >=', $sql);
+        $this->assertSame([self::TENANT, '2026-11-01 00:00:00', '2026-12-01 00:00:00'], array_slice($this->bindingsOf($stays), 0, 3));
+
+        // The far end alone is still the day it began: a list asked only «έως»
+        // is asked what had started by then.
+        $to = $this->sqlOf($this->captureQueries(fn () => $this->repo->paginate('hospitalizations', [], null,
+            ['column' => 'admitted_at', 'dir' => 'desc'], 0, 25,
+            ['column' => 'admitted_at', 'from' => null, 'to' => '2026-11-30', 'until' => 'discharged_at'])));
+        $this->assertStringContainsString('`admitted_at` < ?', $to);
+        $this->assertStringNotContainsString('discharged_at', $to);
+    }
+
     public function test_paginate_orders_linked_columns_by_name_and_options_by_label_order(): void
     {
         $linked = $this->sqlOf($this->captureQueries(fn () => $this->repo->paginate('patients', [], null,

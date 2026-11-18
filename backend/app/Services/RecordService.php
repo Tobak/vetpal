@@ -102,8 +102,14 @@ class RecordService
      * `Y-m-d` — anything else is no period rather than an error, as a filter
      * naming no record is.
      *
+     * `until` is the column a row of this table **stops** at where its rows
+     * last rather than happen (Registry::periodEnd — a stay's discharge): the
+     * period is then read as an overlap [284] and not as «which day did it
+     * start on». Null for every other table, and the repository is what works
+     * one end or two into SQL.
+     *
      * @param  array<string, mixed>  $params
-     * @return array{column: string, from: ?string, to: ?string}|null
+     * @return array{column: string, from: ?string, to: ?string, until: ?string}|null
      */
     private static function period(string $table, array $params): ?array
     {
@@ -121,7 +127,9 @@ class RecordService
         };
         [$from, $to] = [$day($params['from'] ?? null), $day($params['to'] ?? null)];
 
-        return $from === null && $to === null ? null : ['column' => $column, 'from' => $from, 'to' => $to];
+        return $from === null && $to === null
+            ? null
+            : ['column' => $column, 'from' => $from, 'to' => $to, 'until' => Registry::periodEnd($table)];
     }
 
     /** One page of a list: rows, total, linked-record labels and child counts. */

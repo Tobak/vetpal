@@ -34,8 +34,9 @@ class RecordRepository
      * @param  array{column: string, dir: string, linked?: string, codes?: string[]}  $order
      *                                                                                        sort by the column; with 'linked' (a table) by the linked record's name instead of its ID;
      *                                                                                        with 'codes' in that order (option codes listed by their translated label)
-     * @param  array{column: string, from: ?string, to: ?string}|null  $period
-     *                                                                          the days the list is narrowed to (`Y-m-d`), either bound on its own
+     * @param  array{column: string, from: ?string, to: ?string, until?: ?string}|null  $period
+     *                                                                                           the days the list is narrowed to (`Y-m-d`), either bound on its own;
+     *                                                                                           with 'until' (a column) the row lasts and the period is an overlap
      * @return array{rows: array<int, array<string, mixed>>, total: int}
      */
     public function paginate(string $table, array $filters, ?array $search, array $order, int $offset, int $limit, ?array $period = null): array
@@ -48,8 +49,22 @@ class RecordRepository
             // **moments** that bound them — `>= from 00:00:00` and `< the day
             // after to` — rather than DATE(column), which no index can help
             // with: an appointment at 18:30 belongs to its own day.
-            $datetime = Registry::get($table)['fields'][$period['column']]['type'] === 'datetime';
-            if ($period['from'] !== null) {
+            $fields = Registry::get($table)['fields'];
+            $datetime = $fields[$period['column']]['type'] === 'datetime';
+            // **A row that lasts is in the period if it overlaps it** [284]:
+            // «από» is then asked of the column the row **stops** at (the
+            // Registry's `period_end`: a stay's discharge) rather than of the
+            // one it starts at — it had not ended before the period began — and
+            // a row that has **not** stopped passes that by itself, which is
+            // how an animal admitted in October and still in is in every month
+            // since. Without it a ward asked for last month lost exactly the
+            // animals that had been in longest. «έως» is the same question
+            // either way: whatever lasts, it had to have begun by then.
+            $until = $period['until'] ?? null;
+            if ($period['from'] !== null && $until !== null) {
+                $ended = $fields[$until]['type'] === 'datetime' ? $period['from'].' 00:00:00' : $period['from'];
+                $query->where(fn (Builder $w) => $w->whereNull($until)->orWhere($until, '>=', $ended));
+            } elseif ($period['from'] !== null) {
                 $query->where($period['column'], '>=', $datetime ? $period['from'].' 00:00:00' : $period['from']);
             }
             if ($period['to'] !== null && $datetime) {

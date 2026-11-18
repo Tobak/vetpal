@@ -627,6 +627,16 @@ final class Registry
             // Newest first — and, being a date, what the list's «από … έως …»
             // narrows by (Registry::periodColumn): a ward is also read by month.
             'order' => ['admitted_at', 'desc'],
+            // **A stay is not a moment but a span** [284], so «από … έως …» asks
+            // whether it **overlaps** those days and not whether it began in
+            // them: it began before the period ended and had not ended before
+            // it began. Without this, asking the ward for last week lost exactly
+            // the animals that had been in longest — the one admitted in October
+            // and still in is the one a reader is most sure to be looking for.
+            // An open stay has no end, so a null `discharged_at` passes the far
+            // half by itself. Registry::periodEnd, the same test the calendar's
+            // ward tab is drawn by (HospitalizationRepository::overlapping).
+            'period_end' => 'discharged_at',
             // Dropdowns: the pet and its owner follow the hour, as a visit's date
             // and an appointment's hour carry theirs.
             'option_names' => 'patient_id',
@@ -1228,6 +1238,23 @@ final class Registry
     public static function periodColumn(string $table): ?string
     {
         $column = self::TABLES[$table]['order'][0] ?? null;
+        $type = $column === null ? null : (self::TABLES[$table]['fields'][$column]['type'] ?? null);
+
+        return in_array($type, ['date', 'datetime'], true) ? $column : null;
+    }
+
+    /**
+     * Where a row of this table **stops**, for a table whose rows last — the
+     * Registry's `period_end` [284]. A period then narrows by the whole span
+     * (RecordRepository::paginate): the row began before the period ended and
+     * had not ended before it began, an empty end meaning it is still going.
+     *
+     * Null for every other table, where a row is a moment and the one column
+     * answers both bounds: a visit happened on its day.
+     */
+    public static function periodEnd(string $table): ?string
+    {
+        $column = self::TABLES[$table]['period_end'] ?? null;
         $type = $column === null ? null : (self::TABLES[$table]['fields'][$column]['type'] ?? null);
 
         return in_array($type, ['date', 'datetime'], true) ? $column : null;
