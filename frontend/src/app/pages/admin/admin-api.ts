@@ -77,6 +77,7 @@ export interface Bootstrap {
   message_sources: string[];
   grace_days: number;
   maintenance: boolean;
+  single_session: boolean;
   unread: { app: number; landing: number };
 }
 
@@ -86,7 +87,7 @@ const WAITING: Bootstrap = {
   block_gb: 50, self_serve_blocks: 20, block_price_eur: 4, max_paid_blocks: 197,
   sms_packages: [], max_sms: 1000000, sorts: [], page_size: 25,
   message_categories: [], message_sources: ['app', 'landing'], grace_days: 60,
-  maintenance: false, unread: { app: 0, landing: 0 },
+  maintenance: false, single_session: false, unread: { app: 0, landing: 0 },
 };
 
 @Injectable({ providedIn: 'root' })
@@ -112,6 +113,10 @@ export class AdminApi {
 
   setMaintenance(on: boolean): void {
     this.bootstrap.update(b => ({ ...b, maintenance: on }));
+  }
+
+  setSingleSession(on: boolean): void {
+    this.bootstrap.update(b => ({ ...b, single_session: on }));
   }
 
   accounts(params: Params): Promise<{ data: Account[]; total: number }> {
@@ -142,5 +147,10 @@ export class AdminApi {
 
   maintenance(on: boolean): Promise<{ maintenance: boolean; message: string }> {
     return this.api.patch('admin/maintenance', { on });
+  }
+
+  /** One login per account [285]: signing in anywhere ends the session before it. */
+  singleSession(on: boolean): Promise<{ single_session: boolean; message: string }> {
+    return this.api.patch('admin/single-session', { on });
   }
 }

@@ -6,9 +6,10 @@ import { AdminApi } from './admin-api';
 /**
  * /admin/system — the site itself rather than any one account.
  *
- * Maintenance lives here: it is the one switch that is about VetPal and not
- * about a clinic, and it sat on top of the accounts table because there was
- * nowhere else to put it.
+ * The two switches live here: they are what is about VetPal rather than about
+ * any one clinic — maintenance, which sat on top of the accounts table because
+ * there was nowhere else to put it, and **one login per account** [285], which
+ * decides whether signing in somewhere ends the session before it.
  *
  * The rest of the system picture — which disk the attachments are on, whether
  * every outgoing message is still being redirected to one address, the table
@@ -36,6 +37,27 @@ import { AdminApi } from './admin-api';
         While it is on, every clinic and every owner in the portal gets a 503 and is held at the maintenance
         page. Administrators keep working — otherwise nobody could switch it off again. Signing in stays open,
         and a clinic that signs in lands on that page.
+      </small>
+    </div>
+
+    <div class="card card-body mb-3">
+      <div class="form-check form-switch mb-0">
+        <input class="form-check-input" type="checkbox" role="switch" id="single-session-switch"
+               [checked]="single()" [disabled]="switchingSingle()"
+               (change)="setSingleSession($any($event.target).checked)">
+        <label class="form-check-label" for="single-session-switch">
+          <strong>One login per account</strong>
+          <span class="muted ms-2">
+            {{ single() ? 'Signing in anywhere ends the session before it.' : 'An account may be signed in on several devices.' }}
+          </span>
+        </label>
+      </div>
+      <small class="muted mt-1">
+        While it is on, each account works on one device at a time: the newest sign-in wins and the device
+        signed in before is told why at its next request. Nobody is ever refused at the door, so a clinic can
+        always get back in from wherever they are. Administrators are outside it, as they are outside
+        maintenance, and so is an admin viewing an account (&ldquo;log in as&rdquo;). Switching it on puts
+        nobody out by itself.
       </small>
     </div>
 
@@ -69,9 +91,24 @@ export class AdminSystem {
   private maintenance = inject(Maintenance);
 
   protected switching = signal(false);
+  protected switchingSingle = signal(false);
   protected errors = signal<string[]>([]);
+  /** One login per account: the panel's own copy, as every other constant of the bootstrap is. */
+  protected single = computed(() => this.admin.bootstrap().single_session);
   /** The app's own answer, so the navbar's bar and this switch can never disagree. */
   protected on = computed(() => this.maintenance.on());
+
+  protected async setSingleSession(on: boolean): Promise<void> {
+    this.switchingSingle.set(true);
+    try {
+      this.admin.setSingleSession((await this.admin.singleSession(on)).single_session);
+      this.errors.set([]);
+    } catch (e) {
+      this.errors.set(apiErrors(e));
+    } finally {
+      this.switchingSingle.set(false);
+    }
+  }
 
   protected async setMaintenance(on: boolean): Promise<void> {
     this.switching.set(true);

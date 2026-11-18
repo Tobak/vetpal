@@ -475,6 +475,7 @@ export const LANG_EL: Record<string, string> = {
   "Week": "Εβδομάδα",
   "When": "Πότε",
   "Your session has ended. Please sign in again.": "Η σύνδεσή σας έληξε. Συνδεθείτε ξανά.",
+  "Your account was signed in on another device, so this session was ended.": "Ο λογαριασμός σας συνδέθηκε σε άλλη συσκευή, γι’ αυτό η σύνδεση αυτή τερματίστηκε.",
   "Animal types": "Είδη ζώων",
   "Clinic": "Κτηνιατρείο",
   "Materials": "Υλικά",

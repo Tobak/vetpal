@@ -8,7 +8,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesClinicRecords;
 use Tests\TestCase;
 
-/** Maintenance: GET /status, PATCH /admin/maintenance, and who the clinic API still answers. */
+/**
+ * Maintenance: GET /status, PATCH /admin/maintenance, and who the clinic API
+ * still answers — and beside it the panel's other switch, **one login per
+ * account** [285] (PATCH /admin/single-session), which is the same kind of
+ * thing: a row of `settings` that only an administrator may write, read by a
+ * middleware of its own (Tests\Feature\Http\Middleware\EnsureSingleSessionTest).
+ */
 class MaintenanceTest extends TestCase
 {
     use CreatesClinicRecords, RefreshDatabase;
@@ -28,6 +34,28 @@ class MaintenanceTest extends TestCase
     private function admin(): static
     {
         return $this->actingAs($this->admin, 'sanctum');
+    }
+
+    /**
+     * One login per account is switched the same way and by the same people,
+     * and the panel reads it back out of its own bootstrap — which is the one
+     * place it is said, there being no public `/status` for it: it is about
+     * being signed in, and the login page says nothing about it beforehand.
+     */
+    public function test_only_an_administrator_can_switch_one_login_per_account(): void
+    {
+        $this->patchJson('/api/admin/single-session', ['on' => true])->assertUnauthorized();
+        $this->api()->patchJson('/api/admin/single-session', ['on' => true])->assertForbidden();
+        $this->assertFalse(app(SettingService::class)->singleSession());
+
+        $this->admin()->patchJson('/api/admin/single-session', ['on' => true])
+            ->assertOk()->assertJsonPath('single_session', true)
+            ->assertJsonPath('message', 'One login per account: signing in anywhere ends the session before it.');
+        $this->admin()->getJson('/api/admin/bootstrap')->assertOk()->assertJsonPath('single_session', true);
+
+        $this->admin()->patchJson('/api/admin/single-session', ['on' => false])
+            ->assertOk()->assertJsonPath('single_session', false);
+        $this->admin()->getJson('/api/admin/bootstrap')->assertOk()->assertJsonPath('single_session', false);
     }
 
     public function test_status_is_public_and_says_whether_the_site_is_in_maintenance(): void

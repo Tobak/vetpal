@@ -18,9 +18,11 @@ use Illuminate\Http\Request;
  * App\Http\Middleware\EnsureAdmin):
  *   GET   /admin/bootstrap        everything the panel needs once: the plans, the
  *                                 sizes and prices, the limits, the SMS packages,
- *                                 whether the site is in maintenance and how many
- *                                 messages are unread
+ *                                 the site's two switches and how many messages
+ *                                 are unread
  *   PATCH /admin/maintenance  {on}  close the site to everyone but administrators
+ *   PATCH /admin/single-session {on}  one login per account [285]: signing in
+ *                                 anywhere puts the device signed in before out
  *
  * The accounts, the messages, the overview, the orders and the system picture
  * are controllers of their own (AdminAccountController and the rest): this one
@@ -57,6 +59,7 @@ class AdminController extends Controller
             // How long an ended clinic's records are kept before they may be deleted.
             'grace_days' => SubscriptionService::GRACE_DAYS,
             'maintenance' => $settings->maintenance(),
+            'single_session' => $settings->singleSession(),
             'unread' => $messages->unreadBySource(),
         ]);
     }
@@ -69,6 +72,25 @@ class AdminController extends Controller
         return response()->json([
             'maintenance' => $on,
             'message' => $on ? __('The site is now in maintenance.') : __('The site is open again.'),
+        ]);
+    }
+
+    /**
+     * One login per account on or off [285]. Switching it **on** puts nobody
+     * out by itself: it is read at the next request of each session, and a
+     * session is only ever the wrong one once somebody has signed in somewhere
+     * else since. Administrators are outside it, as they are outside
+     * maintenance (App\Http\Middleware\EnsureSingleSession).
+     */
+    public function singleSession(Request $request, SettingService $settings): JsonResponse
+    {
+        $on = $settings->setSingleSession($request->boolean('on'));
+
+        return response()->json([
+            'single_session' => $on,
+            'message' => $on
+                ? __('One login per account: signing in anywhere ends the session before it.')
+                : __('An account may now be signed in on several devices.'),
         ]);
     }
 }

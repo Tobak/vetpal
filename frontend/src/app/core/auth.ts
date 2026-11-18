@@ -67,11 +67,21 @@ export class Auth {
   /** undefined: not checked yet; null: signed out. */
   readonly user = signal<User | null | undefined>(undefined);
 
+  /**
+   * Why the server last said there was nobody signed in, where it said why
+   * [285]: «elsewhere» — this account was signed in on another device and the
+   * site allows one login each. Kept here because `check()` is the one call
+   * the interceptor stays quiet about, so the guard behind it is what has to
+   * carry the word to the login page.
+   */
+  readonly signedOut = signal<string | null>(null);
+
   async check(): Promise<boolean> {
     if (this.user() === undefined) {
       try {
         this.useLocaleOf((await this.api.get<{ user: User }>('user')).user);
-      } catch {
+      } catch (e) {
+        this.signedOut.set(signedOutReason(e));
         this.user.set(null);
       }
     }
@@ -219,6 +229,18 @@ export const clinicGuard: CanActivateFn = async () => {
  * password manager fills in — and offers to save — only a login form that was
  * in the page it parsed, not one a route change put there afterwards.
  */
+/**
+ * What a 401 says it was about, where it says anything [285]: the server puts
+ * a `reason` on the body of the ones it can explain, and the login page turns
+ * it into a sentence. Null for every other error, and for the plain «your
+ * session ran out», which has nothing to add.
+ */
+export function signedOutReason(e: unknown): string | null {
+  const reason = (e as { error?: { reason?: unknown } } | null)?.error?.reason;
+
+  return typeof reason === 'string' && reason !== '' ? reason : null;
+}
+
 export function goToLogin(params: Record<string, string> = {}): void {
   const query = new URLSearchParams(params).toString();
   location.assign(new URL(`login${query ? '?' + query : ''}`, document.baseURI).href);
@@ -226,10 +248,12 @@ export function goToLogin(params: Record<string, string> = {}): void {
 
 /** Pages behind login: otherwise go to the login page, then come back. */
 export const authGuard: CanActivateFn = async (_route, state) => {
-  if (await inject(Auth).check()) {
+  const auth = inject(Auth);
+  if (await auth.check()) {
     return true;
   }
-  goToLogin({ return: state.url });
+  const reason = auth.signedOut();
+  goToLogin({ return: state.url, ...(reason ? { expired: reason } : {}) });
 
   return false;
 };

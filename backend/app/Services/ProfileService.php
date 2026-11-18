@@ -64,12 +64,17 @@ class ProfileService
     /**
      * A new password: this session goes on (with a new ID), every other one —
      * other browsers, other devices, someone who knew the old password — ends.
+     *
+     * The new id is stamped on the row as well [285], or «one login per
+     * account» would put this very reader out at their next request: the id it
+     * compares against would still be the one this regenerate just replaced.
      */
     public function changePassword(Request $request, User $user, string $password): void
     {
         $this->users->update($user, ['password' => $password]);
         $request->session()->regenerate();
         $this->users->endOtherSessions($user->id, $request->session()->getId());
+        $this->auth->markSession($request, $user);
     }
 
     public function setLocale(User $user, string $locale): array

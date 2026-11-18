@@ -475,6 +475,7 @@ export const LANG_IT: Record<string, string> = {
   "Week": "Settimana",
   "When": "Quando",
   "Your session has ended. Please sign in again.": "La sessione è scaduta. Acceda di nuovo.",
+  "Your account was signed in on another device, so this session was ended.": "Il suo account ha effettuato l’accesso su un altro dispositivo, perciò questa sessione è terminata.",
   "Animal types": "Tipi di animale",
   "Clinic": "Clinica",
   "Materials": "Materiali",

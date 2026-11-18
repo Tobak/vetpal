@@ -36,6 +36,7 @@ use App\Http\Middleware\EnsureClinicOpen;
 use App\Http\Middleware\EnsureClinicOwner;
 use App\Http\Middleware\EnsureNotInMaintenance;
 use App\Http\Middleware\EnsurePortalSession;
+use App\Http\Middleware\EnsureSingleSession;
 use App\Http\Middleware\UseTenant;
 use App\Services\MergeService;
 use App\Support\Registry;
@@ -131,8 +132,13 @@ Route::prefix('portal')->group(function () {
 // A clinic whose cancelled subscription has run out keeps its records and works
 // in none of this: EnsureClinicOpen answers 403 to everything but the few routes
 // that let it sign in, see what it pays and come back on a plan.
-Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMaintenance::class, EnsureClinicOpen::class, UseTenant::class])->group(function () {
-    Route::post('/logout', [AuthController::class, 'logout'])->withoutMiddleware(EnsureActiveAccount::class);
+// EnsureSingleSession is the site's «one login per account» [285], where that is
+// switched on: the session that signed in last is the one that works, and this
+// is where an older one is told so. Signing **out** is left to it, as being
+// deactivated is: a session on its way out needs no second reason to go.
+Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSession::class, EnsureNotInMaintenance::class, EnsureClinicOpen::class, UseTenant::class])->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout'])
+        ->withoutMiddleware([EnsureActiveAccount::class, EnsureSingleSession::class]);
     Route::get('/user', [AuthController::class, 'user']);
 
     // Admin "log in as account": spend a one-time token to open an account (admin only), and return to one's own.
@@ -226,9 +232,10 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureNotInMainte
     // by what it is about rather than held in one controller — the panel is a
     // section of the app now, not a page of it.
     Route::prefix('admin')->middleware(EnsureAdmin::class)->group(function () {
-        // What the panel reads once, for every page of it, and the site's own switch.
+        // What the panel reads once, for every page of it, and the site's own two switches.
         Route::get('/bootstrap', [AdminController::class, 'bootstrap']);
         Route::patch('/maintenance', [AdminController::class, 'maintenance']);
+        Route::patch('/single-session', [AdminController::class, 'singleSession']);
 
         Route::controller(AdminAccountController::class)->group(function () {
             Route::get('/accounts', 'index');

@@ -213,6 +213,7 @@ class ClinicUserService
         if ($request->hasSession()) {
             Auth::guard('web')->login($user);
             $request->session()->regenerate();
+            $this->auth->markSession($request, $user); // the session «one login per account» lets through [285]
         }
 
         return $this->auth->publicUser($user);

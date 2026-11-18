@@ -34,8 +34,16 @@ const FAILED: Record<string, string> = {
       @if (maintenance.on()) {
         <div class="alert alert-warning">{{ i18n.t('VetPal is being maintained right now. Only administrators can sign in.') }}</div>
       }
-      @if (expired) {
-        <div class="alert alert-warning">{{ i18n.t('Your session has ended. Please sign in again.') }}</div>
+      <!-- Why they are back here, where the server said why [285]: an account
+           signed in somewhere else while the site allows one login each. Every
+           other ending is «your session has ended», which is all there is to
+           say about a session that simply ran out. -->
+      @if (expired()) {
+        <div class="alert alert-warning">
+          {{ expired() === 'elsewhere'
+            ? i18n.t('Your account was signed in on another device, so this session was ended.')
+            : i18n.t('Your session has ended. Please sign in again.') }}
+        </div>
       }
       @if (error()) {
         <div class="alert alert-danger">{{ i18n.t(error()!) }}</div>
@@ -85,7 +93,8 @@ export class LoginPage {
   private route = inject(ActivatedRoute);
   protected busy = signal(false);
   protected error = signal<string | null>(null);
-  protected expired = this.route.snapshot.queryParamMap.has('expired');
+  /** '1' for a session that ran out, 'elsewhere' for one another device ended [285], null for neither. */
+  protected expired = signal(this.route.snapshot.queryParamMap.get('expired'));
   protected showPassword = signal(false);
   /** Where the form posts: the backend's own login, same origin as this page. */
   protected readonly action = `${BACKEND}/login`;

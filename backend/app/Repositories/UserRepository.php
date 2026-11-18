@@ -143,6 +143,20 @@ class UserRepository
         return DB::table('sessions')->where('user_id', $userId)->where('id', '!=', $keep)->delete();
     }
 
+    /**
+     * Write down the session this person has just signed in on [285] — the one
+     * «one login per account» lets through
+     * (App\Http\Middleware\EnsureSingleSession).
+     *
+     * A column written straight, without the model: it is bookkeeping about a
+     * browser and not a change to the account, so it goes through no fillable
+     * list, touches no timestamp, fires no event and is in no account log.
+     */
+    public function stampSession(int $userId, string $sessionId): void
+    {
+        DB::table('users')->where('id', $userId)->update(['session_id' => $sessionId]);
+    }
+
     /** The user with this email, or with no email the first user (the one VetPal was set up with). */
     public function byEmailOrFirst(?string $email): ?User
     {

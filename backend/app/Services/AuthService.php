@@ -32,6 +32,7 @@ class AuthService
             throw new RecordException([__('This account is deactivated. Contact us to activate it.')], 403);
         }
         $request->session()->regenerate(); // new session ID after login (session fixation)
+        $this->markSession($request, $request->user());
 
         return $this->publicUser($request->user());
     }
@@ -56,8 +57,37 @@ class AuthService
         }
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
+        $this->markSession($request, $user);
 
         return $this->publicUser($user);
+    }
+
+    /**
+     * Write down the session this person is now on [285]: the one «one login
+     * per account» lets through (App\Http\Middleware\EnsureSingleSession),
+     * and so the one that puts any other out.
+     *
+     * Called wherever a clinic session **begins or is renewed** and nowhere
+     * else — a sign-in, a new account, an invited colleague's first moment
+     * (App\Services\ClinicUserService) and a password change
+     * (App\Services\ProfileService), all four of which regenerate the id and
+     * would otherwise leave the row pointing at a session that no longer
+     * exists: the reader would be put out by their own last act.
+     *
+     * It is written whether the setting is on or not. Stamping is bookkeeping
+     * and the setting is a **rule about** it, so switching the rule on has to
+     * be something that takes effect at once rather than a day later; and a
+     * stamp nobody reads costs one UPDATE at a sign-in.
+     *
+     * Not an impersonation, which is an administrator looking at an account
+     * and never that account signing in: nothing stamps there, and the
+     * middleware lets such a session by for that very reason.
+     */
+    public function markSession(Request $request, User $user): void
+    {
+        if ($request->hasSession()) {
+            $this->users->stampSession($user->id, $request->session()->getId());
+        }
     }
 
     public function logout(Request $request): void
