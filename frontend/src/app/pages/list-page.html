@@ -25,7 +25,9 @@
       <app-date-picker [inputId]="'to-' + table()" [small]="true" [value]="period().to"
                        [ariaLabel]="i18n.t('To date')" (valueChange)="onPeriod('to', $event)" />
       @if (period().from || period().to) {
-        <a class="clear" [routerLink]="[]" [queryParams]="{ from: null, to: null }" queryParamsHandling="merge"
+        <!-- `replaceUrl`, as every other narrowing of this list is written
+             (`core/same-page.ts` [292]): clearing the days is not a page. -->
+        <a class="clear" [routerLink]="[]" [queryParams]="{ from: null, to: null }" queryParamsHandling="merge" [replaceUrl]="true"
            [title]="i18n.t('Clear filter')">✕ {{ i18n.t('All dates') }}</a>
       }
     </div>
@@ -40,7 +42,10 @@
       } @else {
         <strong>{{ filterLabels()[f.key] ?? f.value }}</strong>
       }
-      <a class="clear" [routerLink]="['/records', table()]" [title]="i18n.t('Clear filter')">✕ {{ i18n.t('show all') }}</a>
+      <!-- The same list without the filter, so `replaceUrl` again [292]: Back
+           from «show all» is the card this list was opened from. -->
+      <a class="clear" [routerLink]="['/records', table()]" [replaceUrl]="true"
+         [title]="i18n.t('Clear filter')">✕ {{ i18n.t('show all') }}</a>
     </p>
   }
 

@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
+import { samePage } from '../core/same-page';
 import { DatePicker } from '../shared/date-picker';
 
 interface Register {
@@ -126,10 +127,11 @@ export class RegisterPage {
     });
   }
 
+  /** The period read, into the address and not onto the history [292]. */
   protected setRange(end: 'from' | 'to', date: string | null): void {
     const d = this.data();
     if (!date || !d) return; // cleared or half-typed
-    this.router.navigate([], { relativeTo: this.route, queryParams: { from: d.from, to: d.to, [end]: date } });
+    samePage(this.router, this.route, { from: d.from, to: d.to, [end]: date }, false);
   }
 
   protected print(): void {

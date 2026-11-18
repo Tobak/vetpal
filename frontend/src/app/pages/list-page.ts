@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { I18n } from '../core/i18n';
 import { Meta } from '../core/meta';
+import { samePage } from '../core/same-page';
 import { DatePicker } from '../shared/date-picker';
 import { RecordTable, SortState } from '../shared/record-table';
 
@@ -215,7 +216,15 @@ export class ListPage {
     return { ...this.filters(), return: this.router.url };
   }
 
+  /**
+   * The search, the sort and the period: how this list is being read, written
+   * into its address and not onto the history [292] (`core/same-page.ts`). The
+   * search had its own reason for that from the start — a letter at a time is
+   * not a trail — and the sort and the days are the same thing said slower:
+   * Back from a list sorted and narrowed is the card or the menu it was opened
+   * from, not the sort before this one.
+   */
   private navigate(params: Record<string, string | null>): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: params, queryParamsHandling: 'merge', replaceUrl: 'q' in params });
+    samePage(this.router, this.route, params);
   }
 }

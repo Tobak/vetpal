@@ -1,4 +1,4 @@
-import { Component, HostListener, computed, effect, inject, signal } from '@angular/core';
+import { Component, HostListener, Injector, afterNextRender, computed, effect, inject, signal } from '@angular/core';
 import { NavigationCancel, NavigationEnd, NavigationError, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { Auth, goToLogin } from './core/auth';
@@ -33,6 +33,36 @@ type NavMenu = '' | 'kinds' | 'clinic' | 'stock' | 'books' | 'more';
  * spent on whatever the reader opens next.
  */
 const ENTER_PAGE_WAIT_MS = 4000;
+
+/**
+ * How long a group of the rail takes to fold open or away — **the stylesheet's
+ * own figure** (`--fold-ms`), read once, so the two halves of one movement
+ * cannot drift apart [288]: the fold is the CSS animation's, the scrolling
+ * that rides along with it and the moment the items are taken out of the rail
+ * are this file's, and all three are the same length by construction. Read
+ * lazily because the first call happens long after the stylesheet is there,
+ * and kept, because it cannot change under a running app.
+ */
+let foldMs: number | undefined;
+
+function FOLD_MS(): number {
+  if (foldMs === undefined) {
+    // In seconds or in milliseconds: the stylesheet is written in `ms` and the
+    // build's minifier rewrites it to `.3s`, which read as a figure alone is
+    // a third of a millisecond — the items would be taken out of the rail
+    // before the first frame of the fold.
+    const token = getComputedStyle(document.documentElement).getPropertyValue('--fold-ms').trim();
+    const figure = parseFloat(token);
+    foldMs = figure > 0 ? (token.endsWith('ms') ? figure : figure * 1000) : 300;
+  }
+
+  return foldMs;
+}
+
+/** The space an element keeps under it, which is part of what it takes up and is in no height. */
+function below(el: HTMLElement): number {
+  return parseFloat(getComputedStyle(el).marginBottom) || 0;
+}
 
 /**
  * One of the rail's folding groups: the heading, what opens under it, and
@@ -81,6 +111,19 @@ export class App {
    * lines per button and five places to forget the fifth.
    */
   protected openMenu = signal<NavMenu>('');
+  /**
+   * The group **folding away**, for as long as that takes [288]: it is no
+   * longer the open one and is still drawn, because a box cannot be animated
+   * shut after it has been taken out of the page. Cleared by `foldRail` when
+   * its fold has reached nothing — the same effect that is scrolling the
+   * opening one, so the two halves end together and not merely after the same
+   * number of milliseconds [290] — with the timer below as the backstop;
+   * cleared at once if the reader presses again on the way down.
+   */
+  protected shuttingMenu = signal<NavMenu>('');
+  private shutTimer?: ReturnType<typeof setTimeout>;
+  /** For `afterNextRender` outside the constructor: the rail's own scrolling [286]. */
+  private injector = inject(Injector);
   protected url = signal('');
   /**
    * Read beside the calendar rather than among the records: what a pet is due is
@@ -248,10 +291,17 @@ export class App {
       // opened unfolds, and whichever was open before folds with it. On the
       // old bar this line read `set('')` — a dropdown over the page had to be
       // got rid of, and that is all it could do. A column has room to answer
-      // the better question, which is «where am I», and the answer costs one
-      // find: an address that belongs to no group closes them all exactly as
-      // before.
-      this.openMenu.set(this.groups().find(g => g.here())?.key ?? '');
+      // the better question, which is «where am I».
+      //
+      // **And where the page is in no group at all, the answer is to say
+      // nothing** [291]: the group that was open stays open. A rail is not a
+      // dropdown — it is read as well as pressed, and «Ραντεβού» is a page of
+      // the menu's own first level, so going to it is no statement about the
+      // list of tables a reader had unfolded to work from. Closing it there
+      // was the dropdown's reflex outliving the dropdown: the reader came back
+      // from one appointment to a rail that had forgotten where they were
+      // working, and opened «Είδη ζώων» again by hand every time.
+      this.openMenu.set(this.groups().find(g => g.here())?.key ?? this.openMenu());
       // Installable where the portal is read and nowhere else [226].
       this.installable.forUrl(e.urlAfterRedirects);
     });
@@ -561,7 +611,194 @@ export class App {
 
   /** The one that was clicked opens, and whichever was open closes with it; clicked again it closes itself. */
   protected toggleMenu(menu: NavMenu): void {
-    this.openMenu.set(this.openMenu() === menu ? '' : menu);
+    const leaving = this.openMenu();
+    const opening: NavMenu = leaving === menu ? '' : menu;
+    this.openMenu.set(opening);
+    // **Whichever was open folds away** [288], and is kept in the rail while it
+    // does: the same movement as the opening, backwards, so the rail settles
+    // instead of jumping. The scroll a shorter list cannot hold comes up with
+    // it, frame by frame, which is what [287] could only let the browser do in
+    // one step. Opening a group while another is open runs both at once, and
+    // they are the same length, so the two ends of the rail meet.
+    clearTimeout(this.shutTimer);
+    this.shuttingMenu.set(leaving);
+    // The **backstop**, and the whole of it for a reader who asks for no
+    // motion: `foldRail` takes the leaving group out when its fold has
+    // actually reached nothing, which is a thing only a fold that moves can
+    // say. With the animations off there is nothing to watch and nothing to be
+    // told of, so the clock does it, exactly as it did before [290].
+    if (leaving) {
+      this.shutTimer = setTimeout(() => this.shuttingMenu.set(''), FOLD_MS());
+    }
+    this.foldRail(opening, leaving);
+  }
+
+  /** A group's heading, the box that folds under it, and the list inside that. */
+  private foldParts(menu: NavMenu): { head: HTMLElement; fold: HTMLElement; items: HTMLElement } | null {
+    if (!menu) return null;
+    const head = document.querySelector<HTMLElement>(`.main-nav [data-menu="${menu}"]`);
+    const fold = head?.nextElementSibling as HTMLElement | null;
+    const items = fold?.querySelector<HTMLElement>('.nav-group');
+    return head && fold?.classList.contains('nav-fold') && items ? { head, fold, items } : null;
+  }
+
+  /**
+   * **One effect for both halves of the movement** [290]: the group opening
+   * and the group folding away are watched together, scrolled together and
+   * ended together, because they are one thing happening to one rail and not
+   * two things that happen to take the same time. What was two — a
+   * `ResizeObserver` on the opening and a timer on the closing — stopped at
+   * the opening's own end, so the last frames of the fold above went
+   * uncorrected; and the leaving group left the rail by the clock rather than
+   * when it had actually gone. Now a single observer watches whichever of the
+   * two is there, the scroll is worked out again on any frame in which
+   * **either** moves, the leaving group is taken out the moment its fold is
+   * worth nothing, and the watching ends when the one has grown and the other
+   * has gone. The timer in `toggleMenu` is what is left of the old half: a
+   * backstop for a reader with no animations to watch.
+   *
+   * **An opened group is scrolled into the rail** [286]. The groups are at the
+   * foot of the menu and each opens **in place**, pushing everything under it
+   * down — so the lower ones opened largely or entirely below the fold, and a
+   * reader who pressed «Περισσότερα» on a laptop was shown a chevron turning
+   * and nothing else. What is scrolled is the **rail's own list** (`.main-nav`)
+   * and never the page: a menu that moved the records behind it would be
+   * answering one press with two things at once.
+   *
+   * It scrolls as **little** as it can — down only until the last item is in,
+   * and never past the heading itself, so a group taller than the rail is read
+   * from its top and not from its middle. A group already whole in the rail
+   * moves nothing at all.
+   *
+   * It **follows the fold down** rather than jumping to where the group will
+   * be: a `ResizeObserver` on the folding box scrolls the rail by what has
+   * grown, on each frame of the growth, so the motion the reader sees is the
+   * unfolding itself and the last item is in view the moment there is one.
+   * Each nudge is `instant` for exactly that reason — the easing is the
+   * fold's, and a smooth scroll retargeted every frame would be a second
+   * animation chasing the first [246].
+   *
+   * **What is held still is the heading's place on the screen**, and never a
+   * figure in the rail's own scroll [289]. A group opened while another is
+   * folding away has that other one's height disappearing above it, so the
+   * same heading stands at a different place in the list on every frame — and
+   * a target worked out from the list therefore drifted upwards by exactly the
+   * leaving group's height while the fold pushed the other way. Measured at
+   * the foot of a rail already scrolled to its end, «Περισσότερα» opened over
+   * a closing «Είδη ζώων»: asked for 262, then 195, then 188, then 178, of a
+   * rail that could give 150 and then 178 — so the scroll went down to 183
+   * and came back up to 177, and that little shudder at the end is what a
+   * reader saw. Read as a **seat** instead, the sum comes out the same on
+   * every frame however much has gone from above it: the group being left
+   * folds away over the top of the rail, the heading that was pressed does not
+   * move under the pointer, and the clamp the rail's end puts on a scroll is
+   * agreed with rather than argued with, because it is holding the very same
+   * thing. It is also why a nudge is a `scrollBy` of the difference and not a
+   * `scrollTo` of a figure: the difference is measured again every frame, so
+   * whatever the rail's end did to the last one is already in it.
+   *
+   * **But the seat is a band and not a place** [290], and the group folding
+   * away counts as already gone. Holding the pressed heading at the one place
+   * it was pressed means pushing it back **down** when the group above it
+   * folds away — the rise it was going to make anyway, paid for by scrolling
+   * the whole rail up, and paid back a few frames later when the arriving
+   * items want the room. That is the jitter a reader saw on opening a group
+   * below an open one, and it is loudest where the opened group is taller
+   * than the rail: «Έσοδα/Έξοδα» opened over a closing «Κτηνιατρείο» at the
+   * foot of a 183px rail asked for −14.6, −20.9, **+8.5**, −2.9 — up 35,
+   * down 8, up 3. So the rail is asked for nothing at all while the heading
+   * is somewhere between **down to where the items arriving under it need the
+   * room** and **up to the top edge**, and what counts as the top edge is the
+   * fold still to go above it: the heading rides that down for free, the two
+   * folds being one movement rather than one movement and a thing happening
+   * to it. The same case now asks for some thirty pixels in thirty-eight
+   * nudges and **every one of them the same way**.
+   *
+   * Three things about the measurement, each of them learned the hard way:
+   *
+   * - `afterNextRender` and not a `requestAnimationFrame` of our own, which
+   *   runs **before** the `@if` has written the items: the first version
+   *   measured a group that did not exist yet and moved nothing.
+   * - The room asked for is the one the fold takes up **now** and not the one
+   *   the items will add up to: the two end in the same place, and the one
+   *   that reads the fold is the one that arrives there with it.
+   * - And it cannot be asked **once**, however late, because a scroll is
+   *   clamped to what there is to scroll **at the moment it is asked for**:
+   *   while the items are folded the rail is shorter than it is about to be,
+   *   so an early ask is cut short (measured: 20.7px of the last item left
+   *   under the edge) and a late one depends on knowing when late is. Two
+   *   things were tried and thrown away — waiting for the fold's own
+   *   animation (`getAnimations()` is empty on a list the browser has not
+   *   styled yet, and in a throttled tab its `finished` never settles: the
+   *   first group opened after a page load scrolled nowhere) and a timer of
+   *   `FOLD_MS`, which in that same throttled tab fired while the fold was
+   *   still 10px tall. What the fold is actually doing is a thing the browser
+   *   will tell us, so it is asked.
+   *
+   * Everything stops the moment the reader presses again, and the observer
+   * gives up by itself after the folds have had many times their own time to
+   * finish.
+   */
+  private foldRail(opening: NavMenu, leaving: NavMenu): void {
+    if (!opening && !leaving) return;
+    afterNextRender(() => {
+      const open = this.foldParts(opening);
+      const shut = this.foldParts(leaving);
+      const nav = (open ?? shut)?.head.closest<HTMLElement>('.main-nav');
+      if (!nav) return;
+      /** Where a heading is **on the screen**: its top edge, down from the rail's own. */
+      const seat = (el: HTMLElement): number => el.getBoundingClientRect().top - nav.getBoundingClientRect().top - nav.clientTop;
+      // What is still above the pressed heading and is **certainly going**:
+      // the fold on its way out, when it is above this one. The heading rides
+      // it down for nothing, so the rail is not asked to pay for that rise.
+      const over = !!open && !!shut && !!(open.head.compareDocumentPosition(shut.fold) & Node.DOCUMENT_POSITION_PRECEDING);
+      const going = (): number => (over && shut ? shut.fold.getBoundingClientRect().height + below(shut.items) : 0);
+      // The share of it the heading may ride down: all of it where that still
+      // leaves the heading in the rail, and exactly as much as lands it on the
+      // top edge where it does not — so a heading the leaving group would
+      // carry over the top comes down with the fold instead of being pulled
+      // back in one step the moment it is pressed.
+      const went = going();
+      const share = went > 0 && open ? Math.max(Math.min(seat(open.head) / went, 1), 0) : 0;
+      const show = (): void => {
+        if (!open) return;
+        const takes = open.head.offsetHeight + below(open.head) + open.fold.getBoundingClientRect().height;
+        // The band the heading is kept inside, and nowhere in particular
+        // within it: down to make room for the items arriving under it, up to
+        // keep it off the top edge, and not at all between the two.
+        const low = going() * share;
+        const high = Math.max(nav.clientHeight - takes, low);
+        const at = seat(open.head);
+        const off = at - Math.min(Math.max(at, low), high);
+        if (Math.abs(off) >= 0.5) nav.scrollBy({ top: off, behavior: 'instant' });
+      };
+      // **Nothing here asks whether the fold has finished** [290], because a
+      // box is told to measure itself only when it has changed: the last frame
+      // of the growth is the last callback, and after it there is nothing to
+      // correct and nothing arrives to correct it. What was asked before —
+      // whether the box is as tall as the list inside it — was a figure the
+      // list's own padding is now part of (`nav-pad`), so it came true some
+      // six pixels early and left the last of the fold uncorrected. The cap is
+      // what ends the watching: a fold that never finishes at all (a tab put
+      // in the background mid-animation, where a frame can be a second apart)
+      // leaves nothing behind watching a rail nobody is folding.
+      let out = !shut;
+      const folding = new ResizeObserver(() => {
+        // Pressed again: the rail is the next press's effect to hold, not ours.
+        if (this.openMenu() !== opening) return folding.disconnect();
+        show();
+        // And the leaving group is out of the rail the moment its fold is
+        // worth nothing — the same effect, on the same frame, rather than a
+        // clock of its own.
+        if (!out && shut && shut.fold.getBoundingClientRect().height < 1) {
+          out = true;
+          if (this.shuttingMenu() === leaving) this.shuttingMenu.set('');
+        }
+      });
+      if (open) folding.observe(open.fold);
+      if (shut) folding.observe(shut.fold);
+      setTimeout(() => folding.disconnect(), FOLD_MS() * 25);
+    }, { injector: this.injector });
   }
 
   /**

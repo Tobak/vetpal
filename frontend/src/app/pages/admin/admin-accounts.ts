@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { apiErrors } from '../../core/api';
 import { Auth } from '../../core/auth';
 import { Dialog } from '../../core/dialog';
+import { samePage } from '../../core/same-page';
 import { Spinner } from '../../shared/icons';
 import { PLAN_NAMES } from '../../shared/plans';
 import { fileSize, gigabytes } from '../../shared/sizes';
@@ -248,12 +249,12 @@ export class AdminAccounts {
 
   /** The search is typed into, so it replaces the address rather than filling the history with letters. */
   protected search(value: string): void {
-    this.router.navigate([], { relativeTo: this.route, queryParamsHandling: 'merge', replaceUrl: true,
-      queryParams: { q: value || null, offset: null } });
+    samePage(this.router, this.route, { q: value || null, offset: null });
   }
 
+  /** The sort and the page: the same rule as the search, for the same reason [292]. */
   protected set(params: Record<string, string | number | null>): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: params, queryParamsHandling: 'merge' });
+    samePage(this.router, this.route, params);
   }
 
   /** A page forward or back; never before the first. */

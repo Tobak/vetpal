@@ -9,6 +9,7 @@ import { I18n } from '../core/i18n';
 import { Meta, Option } from '../core/meta';
 import { SLOW_POLL_MS, pollWhileVisible } from '../core/poll';
 import { RequestsWaiting } from '../core/requests-waiting';
+import { samePage } from '../core/same-page';
 import { PART_WORDS, URGENCY_WORDS, urgencyCss, wordFor } from '../shared/request-words';
 import { DatePicker } from '../shared/date-picker';
 import { Icon } from '../shared/icons';
@@ -1146,14 +1147,15 @@ export class DashboardPage {
     return table === DashboardPage.CONTROLLED ? this.i18n.t('Controlled drugs') : this.meta.tableLabel(table);
   }
 
+  /** The day read, into the address and not onto the history [292]. */
   protected setDate(date: string): void {
     if (!date) return; // cleared or half-typed
-    this.router.navigate([], { relativeTo: this.route, queryParams: { date: date === this.today ? null : date }, queryParamsHandling: 'merge' });
+    samePage(this.router, this.route, { date: date === this.today ? null : date });
   }
 
   /** Both lists to one vet, or back to the whole clinic's («All vets»: no vet at all). */
   protected setVet(id: string): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: { vet: id || null }, queryParamsHandling: 'merge' });
+    samePage(this.router, this.route, { vet: id || null });
   }
 }
 

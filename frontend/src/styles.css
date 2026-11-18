@@ -169,6 +169,15 @@
 
   /* ── The rail's and the bar's measurements, read by the page as well ──── */
   --side-w: 248px; --top-h: 76px;
+  /* How long a group of the rail takes to fold open and to fold away again
+     [288]. **One time for every group, whatever is in it**: a menu that opened
+     at the same speed however many items it held read as faster the more there
+     were, because the same 0.2s covered more ground — so it is the *time* that
+     is fixed and the pace that follows from it, a little slower than the
+     shortest group used to feel. `app.ts` reads this very token (`foldMs()`),
+     so the scrolling that rides along with the fold cannot drift out of step
+     with it. */
+  --fold-ms: 300ms;
 
   /* ── Standing bars: a state, not an error ───────────────────────────── */
   --bar-stopped: #92400e; --bar-leaving: #b45309;
@@ -692,6 +701,14 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 .main-nav {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   padding-top: 16px; border-top: 1px solid var(--side-line);
+  /* **Nobody holds this list still but us** [290]. The browser's scroll
+     anchoring keeps a node of its own choosing under the reader's eye when
+     what is above it changes height, which is the very thing `app.ts` is
+     doing to the rail while a group folds — and it picks its own node, so
+     with a group folding away above the one being opened the two pulled
+     against each other and the rail shifted some nine pixels down and back up
+     in the first frames. One hand on it: the heading that was pressed. */
+  overflow-anchor: none;
   /* Firefox (and Chrome where the pseudo-elements below are not drawn). */
   scrollbar-width: thin; scrollbar-color: var(--side-mark) transparent;
 }
@@ -748,6 +765,56 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 .nav-item-link > .nav-caret { flex: 0 0 auto; margin-left: auto; color: var(--side-dim); transition: transform .18s ease; }
 .nav-item-link.open .nav-caret { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { .nav-caret { transition: none; } }
+/* **A group unfolds** [286]: one grid row from `0fr` to its content's height,
+   which is how a box whose height nobody knows is animated open — no max-height
+   guessed at and nothing measured in JavaScript. The child is the clipped one
+   (`overflow: hidden`, `min-height: 0`, without which a grid item refuses to
+   be shorter than its content), and the wrapper is what the animation is on.
+   The list's **own** padding and the space under it come in with it
+   (`nav-pad`), which is the mirror of the `nav-unpad` that takes them away
+   again [290]: a fold is then worth nothing at all at `0fr` instead of
+   bottoming out on them, and the two directions are one movement — see there
+   for what the floor cost. */
+.nav-fold { display: grid; grid-template-rows: 1fr; animation: nav-fold var(--fold-ms) ease; }
+.nav-fold > .nav-group { min-height: 0; overflow: hidden; animation: nav-pad var(--fold-ms) ease; }
+/* And **the same thing backwards on the way out** [288]: the items are kept in
+   the rail for exactly as long as it takes them to fold away, and `app.ts`
+   takes them out when they have. `forwards` so the shut box stays shut for the
+   frame or two between the end of the animation and the removal, and `inert`
+   on the element (app.html) so that nothing on its way out is a tab stop or a
+   thing a screen reader reads. */
+.nav-fold.shutting { animation: nav-unfold var(--fold-ms) ease forwards; }
+/* And the group's **own** padding and margin fold away with it [289]. A grid
+   track will not go below what is in it is worth at its narrowest, and a
+   clipped list is still worth its padding and the space under it — so `0fr`
+   bottomed out at 10px, which then disappeared in one step when `app.ts` took
+   the items out of the rail. Ten pixels is little and a step is a step: it
+   was the last jolt left in a group closing at the foot of a scrolled rail.
+   Animated away over the same `--fold-ms`, the box reaches nothing at all and
+   the removal moves no part of the rail.
+   **And the same ten pixels on the way in** [290], which is why `nav-pad` is
+   the mirror of this and not an ornament. A fold left to bottom out sits on
+   that floor for the first twelfth of the movement, so a group opening while
+   another folds away above it had the rail **shrinking** before it grew: the
+   scroll was clamped down with it and the next nudge pushed it back up, and
+   that disagreement was the jitter. Mirrored, the two folds are one
+   movement — what one loses the other gains, from the first frame. */
+.nav-fold.shutting > .nav-group { animation: nav-unpad var(--fold-ms) ease forwards; }
+@keyframes nav-pad {
+  from { padding-top: 0; padding-bottom: 0; margin-bottom: 0; }
+}
+@keyframes nav-unpad {
+  to { padding-top: 0; padding-bottom: 0; margin-bottom: 0; }
+}
+@keyframes nav-fold {
+  from { grid-template-rows: 0fr; opacity: 0; }
+  to { grid-template-rows: 1fr; opacity: 1; }
+}
+@keyframes nav-unfold {
+  from { grid-template-rows: 1fr; opacity: 1; }
+  to { grid-template-rows: 0fr; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .nav-fold, .nav-fold > .nav-group, .nav-fold.shutting, .nav-fold.shutting > .nav-group { animation: none; } }
 /* A group's items, indented under their heading: the rail's own second level,
    which is what the five floating dropdowns have become. The line down the
    left is what says "these belong to that" without a box around them. */

@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
 import { I18n } from '../core/i18n';
 import { Meta } from '../core/meta';
+import { samePage } from '../core/same-page';
 import { ageText } from '../shared/age-text';
 
 /** One of the owner's animals, as a statement names it. */
@@ -537,11 +538,10 @@ export class StatementsPage {
   }
 
   private write(params: Record<string, string | null>): void {
-    // replaceUrl: choosing a sheet is not somewhere the reader went, so Back
-    // goes to the owner's card rather than through four statements.
-    void this.router.navigate([], {
-      relativeTo: this.route, queryParams: params, queryParamsHandling: 'merge', replaceUrl: true,
-    });
+    // Choosing a sheet is not somewhere the reader went, so Back goes to the
+    // owner's card rather than through four statements: `core/same-page.ts`,
+    // which this page wrote the rule for before it was one [292].
+    samePage(this.router, this.route, params);
   }
 
   protected print(): void {

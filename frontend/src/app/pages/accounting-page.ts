@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
 import { Meta } from '../core/meta';
+import { samePage } from '../core/same-page';
 import { DatePicker } from '../shared/date-picker';
 import { money } from '../shared/money';
 import { MoneyChart, MoneyMonth } from '../shared/money-chart';
@@ -315,10 +316,11 @@ export class AccountingPage {
     return this.router.url;
   });
 
+  /** The period read, into the address and not onto the history [292]. */
   protected setRange(end: 'from' | 'to', date: string | null): void {
     const d = this.data();
     if (!date || !d) return; // cleared, or still being typed
-    this.router.navigate([], { relativeTo: this.route, queryParams: { from: d.from, to: d.to, [end]: date } });
+    samePage(this.router, this.route, { from: d.from, to: d.to, [end]: date }, false);
   }
 
   protected print(): void {

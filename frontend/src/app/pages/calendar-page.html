@@ -2,22 +2,27 @@
      what it draws — the clinic's own teal for the appointments, the amber a
      cage warning and «in hospital» already use — so which one is open is read
      before the words are. The address carries it (?tab=ward), so a ward week
-     is a link somebody can be sent, and ‹ › and «Today» keep it. -->
+     is a link somebody can be sent, and ‹ › and «Today» keep it.
+
+     Every link on this page that only writes the calendar's own parameters —
+     the two tabs, ‹ «Today» ›, Week/Day — carries `replaceUrl`, which is what
+     `go()` does for the pickers: how the page is being read is not a place the
+     reader went to, so Back leaves the calendar (`core/same-page.ts` [292]). -->
 <nav class="cal-tabs" [attr.aria-label]="i18n.t('Calendar')">
   <a class="cal-tab tab-diary" [class.active]="tab() === 'appointments'"
      [attr.aria-current]="tab() === 'appointments' ? 'page' : null"
-     [routerLink]="[]" [queryParams]="{ tab: null }" queryParamsHandling="merge">{{ meta.tableLabel('appointments') }}</a>
+     [routerLink]="[]" [queryParams]="{ tab: null }" queryParamsHandling="merge" [replaceUrl]="true">{{ meta.tableLabel('appointments') }}</a>
   <a class="cal-tab tab-ward" [class.active]="tab() === 'ward'"
      [attr.aria-current]="tab() === 'ward' ? 'page' : null"
-     [routerLink]="[]" [queryParams]="{ tab: 'ward' }" queryParamsHandling="merge">{{ meta.tableLabel('hospitalizations') }}</a>
+     [routerLink]="[]" [queryParams]="{ tab: 'ward' }" queryParamsHandling="merge" [replaceUrl]="true">{{ meta.tableLabel('hospitalizations') }}</a>
 </nav>
 <div class="toolbar">
   <h1 class="h3">{{ i18n.t('Calendar') }} <small>{{ title() }}</small></h1>
   <nav class="btn-group" [attr.aria-label]="i18n.t('Week')">
-    <a class="btn btn-outline-secondary btn-sm" [routerLink]="[]" [queryParams]="nav().prev"
+    <a class="btn btn-outline-secondary btn-sm" [routerLink]="[]" [queryParams]="nav().prev" [replaceUrl]="true"
        [title]="i18n.t('Previous week')" [attr.aria-label]="i18n.t('Previous week')">‹</a>
-    <a class="btn btn-outline-secondary btn-sm" [routerLink]="[]" [queryParams]="nav().today">{{ i18n.t('Today') }}</a>
-    <a class="btn btn-outline-secondary btn-sm" [routerLink]="[]" [queryParams]="nav().next"
+    <a class="btn btn-outline-secondary btn-sm" [routerLink]="[]" [queryParams]="nav().today" [replaceUrl]="true">{{ i18n.t('Today') }}</a>
+    <a class="btn btn-outline-secondary btn-sm" [routerLink]="[]" [queryParams]="nav().next" [replaceUrl]="true"
        [title]="i18n.t('Next week')" [attr.aria-label]="i18n.t('Next week')">›</a>
   </nav>
   <!-- The whole week, or the one day. Seven columns on a phone leave about
@@ -25,9 +30,9 @@
        screen opens on the day by itself until this says otherwise. -->
   <nav class="btn-group" [attr.aria-label]="i18n.t('Week')">
     <a class="btn btn-outline-secondary btn-sm" [class.active]="view() === 'week'" [attr.aria-current]="view() === 'week' ? 'true' : null"
-       [routerLink]="[]" [queryParams]="{ view: 'week' }" queryParamsHandling="merge">{{ i18n.t('Week') }}</a>
+       [routerLink]="[]" [queryParams]="{ view: 'week' }" queryParamsHandling="merge" [replaceUrl]="true">{{ i18n.t('Week') }}</a>
     <a class="btn btn-outline-secondary btn-sm" [class.active]="view() === 'day'" [attr.aria-current]="view() === 'day' ? 'true' : null"
-       [routerLink]="[]" [queryParams]="{ view: 'day' }" queryParamsHandling="merge">{{ i18n.t('Day') }}</a>
+       [routerLink]="[]" [queryParams]="{ view: 'day' }" queryParamsHandling="merge" [replaceUrl]="true">{{ i18n.t('Day') }}</a>
     <!-- The same appointments as a list, which is what a grid cannot be read as:
          sorted, searched, and asked for a period longer than a week. It carries
          what the calendar is narrowed to — the days on screen, the vet, the

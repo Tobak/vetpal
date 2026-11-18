@@ -10,6 +10,7 @@ import { Meta, Option } from '../core/meta';
 import { NotifyOff } from '../core/notify-off';
 import { SLOW_POLL_MS, pollWhileVisible } from '../core/poll';
 import { RequestsWaiting } from '../core/requests-waiting';
+import { samePage } from '../core/same-page';
 import { DatePicker } from '../shared/date-picker';
 import { TopScroll } from '../shared/directives';
 import { Icon } from '../shared/icons';
@@ -666,9 +667,15 @@ export class CalendarPage {
     return p;
   }
 
-  protected go(params: { week?: string | null; vet?: string | null; room?: string | null; view?: string | null; tab?: string | null }, replace = false): void {
+  /**
+   * The week, the vet, the room, the view, the tab: how this page is being
+   * read, into its address and never onto the history — `core/same-page.ts`
+   * [292] is the whole of why, and Back from here is the page the calendar was
+   * opened from rather than the room before this one.
+   */
+  protected go(params: { week?: string | null; vet?: string | null; room?: string | null; view?: string | null; tab?: string | null }): void {
     if (params.week === '') return; // half-typed date
-    this.router.navigate([], { relativeTo: this.route, queryParams: params, queryParamsHandling: 'merge', replaceUrl: replace });
+    samePage(this.router, this.route, params);
   }
 
   /* --------------------------------------------- drag to another time */
@@ -918,13 +925,14 @@ export class CalendarPage {
 
   /**
    * One step of that: the week shown and the landing day move together. The
-   * weeks crossed on the way are **replaced** in the history rather than
-   * pushed — a card held at the edge for a few seconds would otherwise leave a
-   * dozen entries behind it, and none of them is somewhere the reader went.
+   * weeks crossed on the way leave nothing in the history, as nothing `go`
+   * writes does [292] — a card held at the edge for a few seconds would
+   * otherwise push a dozen entries, and none of them is somewhere the reader
+   * went.
    */
   private stepDrag(dir: 1 | -1): void {
     const days = this.days() * dir;
-    this.go({ week: ymd(addDays(parseYmd(this.from()), days)) }, true);
+    this.go({ week: ymd(addDays(parseYmd(this.from()), days)) });
     const g = this.drag();
     if (g) {
       const date = ymd(addDays(parseYmd(g.date), days));
@@ -1284,7 +1292,7 @@ export class CalendarPage {
       // Not while the next week is still being fetched, as the diary's stepping
       // waits: a second step over the same wait would cross a week unseen.
       if (this.wardReady()) {
-        this.go({ week: ymd(addDays(parseYmd(this.from()), this.days() * dir)) }, true);
+        this.go({ week: ymd(addDays(parseYmd(this.from()), this.days() * dir)) });
         this.slide(dir, '.ward');
         this.placeStay();
       }
@@ -1505,8 +1513,7 @@ export class CalendarPage {
     if (!request) {
       return [];
     }
-    this.router.navigate([], { relativeTo: this.route, replaceUrl: true,
-      queryParams: { request: null, patient_id: null, reason: null }, queryParamsHandling: 'merge' });
+    samePage(this.router, this.route, { request: null, patient_id: null, reason: null });
     try {
       const answer = await this.api.post<{ message: string }>(`appointment-requests/${request}/booked`,
         { appointment_id: appointmentId });

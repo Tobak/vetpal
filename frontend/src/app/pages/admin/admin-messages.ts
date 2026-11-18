@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { apiErrors } from '../../core/api';
+import { samePage } from '../../core/same-page';
 import { Spinner } from '../../shared/icons';
 import { PLAN_NAMES } from '../../shared/plans';
 import { AdminApi, Message } from './admin-api';
@@ -192,12 +193,12 @@ export class AdminMessages {
 
   /** Typed into, so it replaces the address rather than filling the history with letters. */
   protected search(value: string): void {
-    this.router.navigate([], { relativeTo: this.route, queryParamsHandling: 'merge', replaceUrl: true,
-      queryParams: { q: value || null, offset: null } });
+    samePage(this.router, this.route, { q: value || null, offset: null });
   }
 
+  /** The sort and the page: the same rule as the search, for the same reason [292]. */
   protected set(params: Record<string, string | number | null>): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: params, queryParamsHandling: 'merge' });
+    samePage(this.router, this.route, params);
   }
 
   protected step(by: number): void {
