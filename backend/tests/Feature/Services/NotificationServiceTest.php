@@ -42,6 +42,12 @@ class NotificationServiceTest extends TestCase
         $this->assertSame(0, DB::table('notifications')->count()); // deleted with their reminder
     }
 
+    /**
+     * The list's own week [306], which is longer than what a day's sending
+     * reaches (NotifyService::DAYS, five): a reminder shows from seven days
+     * before its date until the day itself, whatever the buttons over the list
+     * will write about.
+     */
     public function test_each_notification_shows_from_a_week_before_until_its_day(): void
     {
         $this->seedClinic();
@@ -52,6 +58,9 @@ class NotificationServiceTest extends TestCase
 
         $this->assertSame([], $shown('2026-03-02'));
         $this->assertSame([7], $shown('2026-03-03'));
+        // Shown on the days a sending from them does not reach it either, which is
+        // the whole point of the week being the list's own.
+        $this->assertSame([5], $shown('2026-03-05'));
         $this->assertSame([0], $shown('2026-03-10'));
         $this->assertSame([], $shown('2026-03-11')); // expired, but still in the database
         $this->assertSame(1, DB::table('notifications')->count());

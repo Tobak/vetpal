@@ -51,18 +51,27 @@ class AppointmentRepository
     }
 
     /**
-     * The next scheduled appointments from $from on, optionally for one vet.
+     * **All** the scheduled appointments of [$from, $to], optionally for one
+     * vet: the dashboard's Upcoming appointments, which is a window and not a
+     * count [305] — the days «tell the owners» writes about
+     * (App\Services\NotifyService::windows), both ends inclusive because the
+     * caller names the last moment of the last day and not the midnight after
+     * it.
+     *
+     * Uncapped, like the notifications beside it: a list that is bounded by
+     * days can say how many it holds, and a clinic may not be told a message
+     * will go to an owner whose row it cannot see.
      *
      * @return Collection<int, Appointment>
      */
-    public function upcoming(DateTimeInterface $from, int $limit, ?string $vetId = null): Collection
+    public function upcoming(DateTimeInterface $from, DateTimeInterface $to, ?string $vetId = null): Collection
     {
         return $this->withNames()
             ->where('status', 'scheduled')
             ->where('start_time', '>=', $from->format('Y-m-d H:i:s'))
+            ->where('start_time', '<=', $to->format('Y-m-d H:i:s'))
             ->when($vetId !== null, fn ($q) => $q->where('veterinarian_id', $vetId))
             ->orderBy('start_time')
-            ->limit($limit)
             ->get();
     }
 

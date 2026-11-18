@@ -127,6 +127,8 @@ class NotificationServiceTest extends TestCase
                 'sms_sent_at' => null, 'email_sent_at' => null],
         ]);
 
+        // The week ahead, which is this list's own window [306] and not the
+        // sending's five days: the 28th is the last day it reads.
         $shown = $this->service->shownOn(CarbonImmutable::parse('2026-10-21'));
         $this->assertSame([0, 7], array_column($shown, 'days_left'));
         // With what the owner has been told about this occurrence, to the minute, and

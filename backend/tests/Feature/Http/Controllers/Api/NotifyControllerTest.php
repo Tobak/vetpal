@@ -576,16 +576,17 @@ class NotifyControllerTest extends TestCase
         // A cancelled one is not reminded of, however near it is.
         $cancelled = $this->create('appointments', ['patient_id' => $this->patient->patient_id,
             'start_time' => "$today 12:00:00", 'status' => 'cancelled'])->appointment_id;
-        // A reminder on the last of the five days, and one the day after them.
+        // A reminder on the last day of the week the sending reaches [307], and one
+        // the day after it.
         $this->api()->postJson('/api/records/reminders', ['patient_id' => $this->patient->patient_id,
-            'title' => 'Εμβόλιο', 'start_date' => now()->addDays(4)->format('Y-m-d')])->assertCreated();
+            'title' => 'Εμβόλιο', 'start_date' => now()->addDays(7)->format('Y-m-d')])->assertCreated();
         $this->api()->postJson('/api/records/reminders', ['patient_id' => $this->patient->patient_id,
-            'title' => 'Αποπαρασίτωση', 'start_date' => now()->addDays(5)->format('Y-m-d')])->assertCreated();
+            'title' => 'Αποπαρασίτωση', 'start_date' => now()->addDays(8)->format('Y-m-d')])->assertCreated();
 
         // Three appointments — two of today's and tomorrow's — and one reminder,
         // and this owner is reachable either way.
         $this->assertSame(['date' => $today, 'appointments_until' => now()->addDay()->format('Y-m-d'),
-            'until' => now()->addDays(4)->format('Y-m-d'), 'days' => 5,
+            'until' => now()->addDays(7)->format('Y-m-d'), 'appointment_days' => 2,
             'sms' => ['messages' => 4, 'fallback' => 0], 'email' => ['messages' => 4, 'fallback' => 0]], $this->pending($today));
 
         $this->sendAll('sms', ['date' => $today])->assertOk()
@@ -609,15 +610,15 @@ class NotifyControllerTest extends TestCase
             ->assertJsonPath('email', 4)->assertJsonPath('sms_left', null);
         $this->assertSame(4, (int) $this->user->fresh()->sms_used);
 
-        // What the two days don't cover is untouched: the day after tomorrow's
-        // appointment, the cancelled one, and the reminder a day past the five.
+        // What the windows don't cover is untouched: the day after tomorrow's
+        // appointment, the cancelled one, and the reminder a day past the week.
         foreach ([$later, $cancelled] as $untouched) {
             $this->assertSame([null, null], [
                 Tenant::table('appointments')->where('appointment_id', $untouched)->value('sms_sent_at'),
                 Tenant::table('appointments')->where('appointment_id', $untouched)->value('email_sent_at'),
             ]);
         }
-        $this->assertNull(Tenant::table('notifications')->where('due_date', now()->addDays(5)->format('Y-m-d'))->value('sms_sent_at'));
+        $this->assertNull(Tenant::table('notifications')->where('due_date', now()->addDays(8)->format('Y-m-d'))->value('sms_sent_at'));
     }
 
     /**

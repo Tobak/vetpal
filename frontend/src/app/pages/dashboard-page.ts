@@ -32,7 +32,13 @@ interface Dashboard {
   /** The vet both lists are filtered to, as the server read it; null: all of them. */
   vet: string | null;
   counts: Partial<Record<string, number>>;
-  /** `sms_sent_at` / `email_sent_at`: when the owner was last told about it ('Y-m-d H:i'), null until then. */
+  /**
+   * The scheduled appointments of `notify.date` to `notify.appointments_until`
+   * — all of them [305], that being the window the two buttons send over.
+   *
+   * `sms_sent_at` / `email_sent_at`: when the owner was last told about it
+   * ('Y-m-d H:i'), null until then.
+   */
   upcoming: { id: string; start_time: string; patient_id: string | null; patient: string | null; reason: string | null; vet: string | null; room: string | null;
     sms_sent_at: string | null; email_sent_at: string | null; can_sms: boolean; can_email: boolean;
     /** Whether either reaches the owner whatever the time (an email, a Greek or Cypriot mobile). */
@@ -46,12 +52,28 @@ interface Dashboard {
    * channel would add for the owners it can't reach.
    */
   notify: {
-    /** `appointments_until` is the last day of appointments it reaches, `until` the last day of reminders: two windows of different lengths. */
-    date: string; appointments_until: string; until: string; days: number;
+    /**
+     * `appointments_until` is the last day of appointments it reaches, `until`
+     * the last day of reminders: two windows of different lengths, and the
+     * caption under the buttons names both.
+     *
+     * `appointment_days` is how long the first of them is, which the
+     * appointments list heads itself with, being that window exactly [305].
+     * The second has no length here: it is the week `notification_days` gives,
+     * which the Notifications list is drawn over and the sending now reaches
+     * whole [307] — one number, so the heading and the button cannot part.
+     */
+    date: string; appointments_until: string; until: string; appointment_days: number;
     sms: { messages: number; fallback: number };
     email: { messages: number; fallback: number };
   };
-  /** Reminders' notifications due from the date to a week later. */
+  /**
+   * How far the notifications below read — a week [306] — and, since [307],
+   * how far «tell the owners» writes about them: one number, which the
+   * heading and the empty line under the list both read.
+   */
+  notification_days: number;
+  /** Reminders' notifications due over `notification_days` from the date: the week the buttons above send over as well [307]. */
   notifications: {
     /** number of total: its place in the reminder's series (2/3). */
     id: number; due_date: string; days_left: number; number: number; total: number; reminder_id: string; title: string; notes: string | null;
@@ -107,11 +129,20 @@ interface Dashboard {
 type Channel = 'sms' | 'email';
 
 /**
- * / and /?date=YYYY-MM-DD — record counts and the next scheduled appointments
- * from the chosen date, today's from the current hour on (today if none or
- * invalid; the backend decides), and
- * the reminders' notifications: each shows from a week before its date until
- * that day, so an earlier date shows what was due then.
+ * / and /?date=YYYY-MM-DD — record counts, the scheduled appointments of the
+ * chosen date and the day after it (today's from the current hour on; today if
+ * none or invalid, the backend deciding), and the reminders' notifications due
+ * from that date to four days later, so an earlier date shows what was due
+ * then.
+ *
+ * **Both lists are the windows «tell the owners» sends over**: the
+ * appointments of the day and the next [305], whole, where the list used to be
+ * the next ten whenever they fell; and the reminders of the week ahead — the
+ * list's own window [306], which the sending was widened to reach [307]. So
+ * nothing either button will write about is left off the page and nothing on
+ * the page is outside it. Both lengths come down in the answer
+ * (`notify.appointment_days`, `notification_days`), so each heading and each
+ * empty line says the window the server actually read.
  *
  * Read in the order a clinic reads it: the **day's own four figures** — how
  * many are coming, how many have been seen, what came in and what is still
@@ -425,7 +456,11 @@ type Channel = 'sms' | 'email';
         </section>
       }
       <!-- Telling everyone at once, about both lists below: the appointments of
-           the day and the next, and the reminders of the days ahead. The buttons say how many messages
+           the day and the next, and the reminders of the week ahead. Which is
+           all either list holds [305][307] — the windows are read once, on the
+           server, and the lists and the buttons are drawn from the one answer,
+           so «send 25 messages» is 25 rows a clinic can scroll through and
+           check. The buttons say how many messages
            that is before they are pressed, and the box adds the owners that
            channel can't reach through the other one, number and all. -->
       <section class="dash-block">
@@ -474,8 +509,12 @@ type Channel = 'sms' | 'email';
       <section class="dash-block">
       <div class="toolbar">
         <!-- How many, and over how long: a heading that says whether to scroll.
-             The count is the whole set, these notifications being uncapped. -->
-        <h2 class="h5">{{ i18n.t('Notifications') }} <small class="muted">({{ d.notifications.length }} · {{ i18n.t('%d days', notificationDays) }})</small></h2>
+             The count is the whole set, these notifications being uncapped —
+             and the days are this list's own week [306], which the server sends
+             down beside the rows, so the heading cannot say one window while
+             the rows are another — and which the buttons above now send over
+             whole [307], so it is the sending's week too. -->
+        <h2 class="h5">{{ i18n.t('Notifications') }} <small class="muted">({{ d.notifications.length }} · {{ i18n.t('%d days', d.notification_days) }})</small></h2>
       </div>
       <div class="data-table table-responsive">
         <table class="table table-sm table-hover align-middle">
@@ -534,7 +573,10 @@ type Channel = 'sms' | 'email';
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="7" class="muted">{{ i18n.t('Nothing due in the next 7 days.') }}</td></tr>
+              <!-- The window in the sentence, not a seven written into it: the
+                   wording has to match the behaviour (SKILLS §4), and the
+                   number is now one the server hands down. -->
+              <tr><td colspan="7" class="muted">{{ i18n.t('Nothing due in the next %d days.', d.notification_days) }}</td></tr>
             }
           </tbody>
         </table>
@@ -543,7 +585,11 @@ type Channel = 'sms' | 'email';
 
       <section class="dash-block">
       <div class="toolbar">
-        <h2 class="h5">{{ i18n.t('Upcoming appointments') }}</h2>
+        <!-- And this one says how many as well, now that it can [305]: the list
+             was the next ten whenever they fell, so «(10)» over twenty-five
+             would have been a wrong number; it is the sending's two days
+             whole, so the count is the set and the days say which days. -->
+        <h2 class="h5">{{ i18n.t('Upcoming appointments') }} <small class="muted">({{ d.upcoming.length }} · {{ i18n.t('%d days', d.notify.appointment_days) }})</small></h2>
         <!-- The list first, as the other sections link to theirs; the calendar beside it, on the week shown. -->
         <a routerLink="/records/appointments" [queryParams]="{ sort: 'start_time', dir: 'desc' }">{{ i18n.t('Appointments') }} →</a>
         <a [routerLink]="['/calendar']" [queryParams]="calendarParams()">{{ i18n.t('Open calendar') }} →</a>
@@ -595,7 +641,9 @@ type Channel = 'sms' | 'email';
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="6" class="muted">{{ i18n.t('Nothing scheduled.') }}</td></tr>
+              <!-- «Nothing scheduled» was true of a list with no end to it;
+                   this one has two days, and says so. -->
+              <tr><td colspan="6" class="muted">{{ i18n.t('Nothing scheduled in the next %d days.', d.notify.appointment_days) }}</td></tr>
             }
           </tbody>
         </table>
@@ -852,8 +900,6 @@ export class DashboardPage {
   protected size = fileSize;
   /** The day's two money figures, in the separators of the language being read. */
   protected euro = (eur: number): string => money(eur, this.i18n.lang());
-  /** How far ahead notifications show (the backend's NotificationService::SHOW_DAYS_BEFORE). */
-  protected readonly notificationDays = 7;
   /** How far ahead expiring batches show (the backend's StockService::EXPIRY_DAYS). */
   protected readonly expiryDays = 60;
   private date = computed(() => this.query().get('date') ?? '');

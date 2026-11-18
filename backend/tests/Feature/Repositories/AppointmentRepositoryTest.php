@@ -28,9 +28,14 @@ class AppointmentRepositoryTest extends TestCase
         $this->assertSame('Δρ. Τεστ', $week[0]->veterinarian->name);
         $this->assertCount(0, $repo->between(new DateTimeImmutable('2026-10-19'), new DateTimeImmutable('2026-10-26'), 'V999'));
 
-        $upcoming = $repo->upcoming(new DateTimeImmutable('2026-10-19'), 10);
+        // A window with both ends on it [305], the cancelled one left out of it
+        // as it is left out of `between`.
+        $upcoming = $repo->upcoming(new DateTimeImmutable('2026-10-19'), new DateTimeImmutable('2026-10-26 23:59:59'));
         $this->assertSame(['2026-10-19 00:00:00', '2026-10-26 00:00:00'], $upcoming->map(fn ($a) => $a->start_time->format('Y-m-d H:i:s'))->all());
-        $this->assertCount(1, $repo->upcoming(new DateTimeImmutable('2026-10-19'), 1));
+        $this->assertSame('Λούνα', $upcoming[0]->patient->name);
+        // The last moment of a day is the day's; the day after it is not.
+        $this->assertCount(1, $repo->upcoming(new DateTimeImmutable('2026-10-19'), new DateTimeImmutable('2026-10-19 23:59:59')));
+        $this->assertCount(0, $repo->upcoming(new DateTimeImmutable('2026-10-20'), new DateTimeImmutable('2026-10-25 23:59:59')));
     }
 
     public function test_between_names_the_room_and_narrows_to_one(): void

@@ -35,6 +35,14 @@ class DashboardServiceTest extends TestCase
      * A service whose repositories expect the notifications of $from (Y-m-d, start of day) and `upcoming`
      * from $listFrom (Y-m-d H:i:s), the current hour when $from is today and its midnight otherwise.
      * $vet is the doctor all three of them are expected to be asked for (null: every vet).
+     *
+     * **The appointments are expected over the window a sending from $from
+     * reaches** [305] — to the last moment of $from + 1
+     * (App\Services\NotifyService::windows, which is static and so answers
+     * here as it does in the app) — and the mock refuses any other end, which
+     * is what keeps that list and the two buttons over it from drifting apart.
+     * The notifications are asked for $from and the vet alone: their week is
+     * the service's own [306].
      */
     private function serviceListingFrom(string $from, array $appointments = [], string $listFrom = '', ?string $vet = null): DashboardService
     {
@@ -52,13 +60,18 @@ class DashboardServiceTest extends TestCase
         // hour the list below it starts from.
         $next = (new DateTimeImmutable($from))->modify('+1 day')->format('Y-m-d');
         $repo->shouldReceive('countBetween')->once()->with("$from 00:00:00", "$next 00:00:00")->andReturn(self::DAY['appointments']);
+        // The appointments of the day and the next, to that day's last moment, and
+        // no limit to take: the list is a window now and not a count.
+        $lastHour = (new DateTimeImmutable($from))->modify('+1 day')->format('Y-m-d 23:59:59');
         $repo->shouldReceive('upcoming')->once()
-            ->withArgs(fn (DateTimeInterface $f, int $limit, ?string $v) => $f->format('Y-m-d H:i:s') === $listFrom && $limit === 10 && $v === $vet)
+            ->withArgs(fn (DateTimeInterface $f, DateTimeInterface $t, ?string $v) => $f->format('Y-m-d H:i:s') === $listFrom
+                && $t->format('Y-m-d H:i:s') === $lastHour && $v === $vet)
             ->andReturn(new Collection($appointments));
 
         $notifications = Mockery::mock(NotificationService::class);
         $notifications->shouldReceive('shownOn')->once()
-            ->withArgs(fn (CarbonImmutable $d, ?string $v) => $d->format('Y-m-d H:i:s') === "$from 00:00:00" && $v === $vet)->andReturn([['id' => 1]]);
+            ->withArgs(fn (CarbonImmutable $d, ?string $v) => $d->format('Y-m-d H:i:s') === "$from 00:00:00"
+                && $v === $vet)->andReturn([['id' => 1]]);
 
         $stock = Mockery::mock(StockService::class);
         $stock->shouldReceive('alerts')->once()
@@ -66,7 +79,7 @@ class DashboardServiceTest extends TestCase
 
         // What the two «tell everyone» buttons would send from the same day.
         $notify = Mockery::mock(NotifyService::class);
-        $notify->shouldReceive('pending')->once()->with($from, $vet)->andReturn(['date' => $from, 'days' => 5]);
+        $notify->shouldReceive('pending')->once()->with($from, $vet)->andReturn(['date' => $from, 'appointment_days' => 2]);
 
         // The two money figures of the same day, which the books answer for.
         $accounting = Mockery::mock(AccountingService::class);
@@ -93,7 +106,7 @@ class DashboardServiceTest extends TestCase
             $notify, $accounting, $requests, $ward);
     }
 
-    public function test_counts_every_table_and_lists_the_next_ten_from_today_by_default(): void
+    public function test_counts_every_table_and_lists_the_sending_window_from_today_by_default(): void
     {
         $a = new Appointment(['appointment_id' => 'A001', 'start_time' => '2026-10-22 10:15:00', 'reason' => 'Έλεγχος',
             'email_sent_at' => '2026-10-21 08:30:00']);
@@ -114,7 +127,10 @@ class DashboardServiceTest extends TestCase
         // and what is still owed — in that order, which is the order they are read.
         $this->assertSame(self::DAY, $summary['day']);
         $this->assertSame([['id' => 1]], $summary['notifications']);
-        $this->assertSame(['date' => now()->format('Y-m-d'), 'days' => 5], $summary['notify']);
+        // How far that list reads is the service's own week, and it travels beside
+        // the rows so the heading can say it [306].
+        $this->assertSame(NotificationService::SHOW_DAYS_BEFORE, $summary['notification_days']);
+        $this->assertSame(['date' => now()->format('Y-m-d'), 'appointment_days' => 2], $summary['notify']);
         $this->assertSame(['low' => [], 'expiring' => [['batch_id' => 'L001']]], $summary['stock']);
         // No vet asked for: every doctor's, and the payload says so.
         $this->assertNull($summary['vet']);

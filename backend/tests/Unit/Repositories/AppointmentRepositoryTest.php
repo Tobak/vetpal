@@ -63,15 +63,24 @@ class AppointmentRepositoryTest extends TestCase
         $this->assertSame(['cancelled', '2026-11-02 00:00:00', '2026-11-03 00:00:00', self::TENANT], $this->bindingsOf($q));
     }
 
-    public function test_upcoming_lists_scheduled_appointments_from_a_date(): void
+    /**
+     * The dashboard's own window [305]: both ends bound, both inclusive, and
+     * **no limit** — the list is the days «tell the owners» sends over, so a
+     * row of it may not be left off the page by a count.
+     */
+    public function test_upcoming_lists_every_scheduled_appointment_of_a_window(): void
     {
-        $q = $this->captureQueries(fn () => (new AppointmentRepository)->upcoming(new DateTimeImmutable('2026-10-21'), 10));
+        $q = $this->captureQueries(fn () => (new AppointmentRepository)
+            ->upcoming(new DateTimeImmutable('2026-10-21'), new DateTimeImmutable('2026-10-22 23:59:59')));
         $sql = $this->sqlOf($q);
-        $this->assertStringContainsString('where `status` = ? and `start_time` >= ? and `appointments`.`user_id` = ? order by `start_time` asc limit 10', $sql);
-        $this->assertSame(['scheduled', '2026-10-21 00:00:00', self::TENANT], $this->bindingsOf($q));
+        $this->assertStringContainsString('where `status` = ? and `start_time` >= ? and `start_time` <= ? '
+            .'and `appointments`.`user_id` = ? order by `start_time` asc', $sql);
+        $this->assertStringNotContainsString('limit', $sql);
+        $this->assertSame(['scheduled', '2026-10-21 00:00:00', '2026-10-22 23:59:59', self::TENANT], $this->bindingsOf($q));
 
         // The dashboard filtered to one doctor: their scheduled ones only.
-        $oneVet = $this->captureQueries(fn () => (new AppointmentRepository)->upcoming(new DateTimeImmutable('2026-10-21'), 10, "V001' OR '1'='1"));
+        $oneVet = $this->captureQueries(fn () => (new AppointmentRepository)
+            ->upcoming(new DateTimeImmutable('2026-10-21'), new DateTimeImmutable('2026-10-22 23:59:59'), "V001' OR '1'='1"));
         $this->assertStringContainsString('and `veterinarian_id` = ?', $this->sqlOf($oneVet));
         $this->assertContains("V001' OR '1'='1", $this->bindingsOf($oneVet));
     }

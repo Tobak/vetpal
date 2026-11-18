@@ -20,6 +20,11 @@ use Carbon\CarbonImmutable;
  *
  * A notification is shown on the dashboard from a week before its date until
  * that day; rows stay in the database, so past days can still be looked at.
+ *
+ * That week is the list's, and since [307] the **sending's** as well: «tell
+ * the owners» writes about every reminder the dashboard shows, so the week is
+ * one rule with one constant under it — read by the list through shownOn() and
+ * by the buttons through App\Services\NotifyService::REMINDER_DAYS_AHEAD.
  */
 class NotificationService
 {
@@ -29,7 +34,18 @@ class NotificationService
 
     public const MAX_DAYS = 18262; // 50 years
 
-    /** How many days before its date a notification starts to show. */
+    /**
+     * How many days before its date a notification starts to show: how far
+     * ahead the dashboard's Notifications list reads, **and** how far a day's
+     * sending reaches into the reminders — NotifyService::REMINDER_DAYS_AHEAD
+     * is this const and nothing else.
+     *
+     * One number for both, as of [307]. It took three turns to settle there:
+     * the list was made the sending's five days [305], the week was asked
+     * back for the list [306], and then for the sending too — so an owner
+     * hears about every reminder the clinic can see, and a day added here
+     * moves the page and the messages together.
+     */
     public const SHOW_DAYS_BEFORE = 7;
 
     /** The most times a reminder can repeat: daily for 50 years. */
@@ -120,9 +136,16 @@ class NotificationService
 
     /**
      * Notifications shown on the dashboard for $date: due from that day up to
-     * a week later, each with how many days are left and its place in its
-     * reminder's series (number of total: 2/3). With $vetId only the
-     * reminders that name that vet, for a dashboard filtered to one doctor.
+     * a week later (SHOW_DAYS_BEFORE), each with how many days are left and
+     * its place in its reminder's series (number of total: 2/3). With $vetId
+     * only the reminders that name that vet, for a dashboard filtered to one
+     * doctor.
+     *
+     * The week is this list's own and is read nowhere else [306], so it is
+     * worked out here rather than handed in: the dashboard draws the days it
+     * is given, and the number of them travels in the payload beside the rows
+     * (`notification_days`) so the heading cannot say one window while the
+     * rows are another.
      */
     public function shownOn(CarbonImmutable $date, ?string $vetId = null): array
     {

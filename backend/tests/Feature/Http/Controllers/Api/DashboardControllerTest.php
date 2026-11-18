@@ -56,15 +56,23 @@ class DashboardControllerTest extends TestCase
             $this->create('appointments', ['patient_id' => $patient->patient_id, 'start_time' => $t, 'status' => 'scheduled']);
         }
 
+        // That day and the next, which is what the two buttons send over [305]:
+        // the 1st is behind it and the 5th past its end, and the answer says
+        // where the end is.
         $this->api()->getJson('/api/dashboard?date=2026-11-02')->assertOk()
             ->assertJsonPath('date', '2026-11-02')
-            ->assertJsonCount(2, 'upcoming')
-            ->assertJsonPath('upcoming.0.start_time', '2026-11-02 00:00')
-            ->assertJsonPath('upcoming.1.start_time', '2026-11-05 10:00');
+            ->assertJsonPath('notify.appointments_until', '2026-11-03')
+            ->assertJsonCount(1, 'upcoming')
+            ->assertJsonPath('upcoming.0.start_time', '2026-11-02 00:00');
+        // The 5th is read from the 4th, the first day whose window holds it.
+        $this->api()->getJson('/api/dashboard?date=2026-11-04')->assertOk()
+            ->assertJsonCount(1, 'upcoming')
+            ->assertJsonPath('upcoming.0.start_time', '2026-11-05 10:00');
         // Counts don't depend on the date.
         $this->api()->getJson('/api/dashboard?date=2030-01-01')->assertJsonPath('counts.appointments', 3)->assertJsonCount(0, 'upcoming');
     }
 
+    /** The reminders of the list's own week [306], which the payload says the length of. */
     public function test_notifications_due_within_a_week_of_the_date(): void
     {
         $patient = $this->makePatient();
@@ -74,6 +82,9 @@ class DashboardControllerTest extends TestCase
 
         $this->api()->getJson('/api/dashboard?date=2026-11-02')->assertJsonCount(0, 'notifications');
         $this->api()->getJson('/api/dashboard?date=2026-11-03')->assertJsonCount(1, 'notifications')
+            // The week the list reads, and the day the sending reaches: the same day
+            // [307], so the row drawn here is a row the button writes about.
+            ->assertJsonPath('notification_days', 7)->assertJsonPath('notify.until', '2026-11-10')
             ->assertJsonPath('notifications.0.due_date', '2026-11-10')->assertJsonPath('notifications.0.days_left', 7)
             ->assertJsonPath('notifications.0.title', 'Εμβόλιο')->assertJsonPath('notifications.0.patient', 'Λούνα')
             ->assertJsonPath('notifications.0.owner_phone', '306900000001')

@@ -40,13 +40,66 @@ class DashboardServiceTest extends TestCase
             'owed_eur' => 0.0, 'owed_entries' => 0], $summary['day']);
         // Tomorrow's dashboard counts tomorrow's one appointment.
         $this->assertSame(1, $service->summary(now()->addDay()->format('Y-m-d'))['day']['appointments']);
-        $this->assertCount(10, $summary['upcoming']);
-        $this->assertSame(now()->addDay()->format('Y-m-d 09:00'), $summary['upcoming'][0]['start_time']);
+        // The list is the window «tell the owners» sends over and nothing else
+        // [305]: today and tomorrow. Today holds none of the twelve, so
+        // tomorrow's is the whole list — the other eleven are the calendar's,
+        // and no button on the page is about them.
+        $this->assertSame([now()->addDay()->format('Y-m-d 09:00')], array_column($summary['upcoming'], 'start_time'));
 
-        // From a chosen date: only appointments on or after it.
+        // From a chosen date: that day's own window, both days of it.
         $fromDay5 = $service->summary(now()->addDays(5)->format('Y-m-d'));
-        $this->assertCount(8, $fromDay5['upcoming']); // days 5..12
-        $this->assertSame(now()->addDays(5)->format('Y-m-d 09:00'), $fromDay5['upcoming'][0]['start_time']);
+        $this->assertSame([now()->addDays(5)->format('Y-m-d 09:00'), now()->addDays(6)->format('Y-m-d 09:00')],
+            array_column($fromDay5['upcoming'], 'start_time'));
+    }
+
+    /**
+     * Both lists are the windows «tell the owners» sends over: **every**
+     * appointment of the day and the next [305], however many there are, and
+     * every reminder of the week the Notifications list shows [306][307]. So
+     * the number on a button is the number of rows under it — a clinic told
+     * «send 15» can scroll through the fifteen and check them, which a list
+     * capped at ten could not promise and a sending five days deep could not
+     * either.
+     */
+    public function test_both_lists_are_the_windows_the_sending_reaches(): void
+    {
+        $this->travelTo(now()->startOfDay()->addHours(8)); // today's are only listed while still ahead
+        $this->seedClinic();
+        $patient = $this->makePatient();
+        $day = now()->format('Y-m-d');
+        // Twelve tomorrow — two more than the old list could hold — and one the
+        // day after, which no button on the page is about.
+        foreach (range(8, 19) as $hour) {
+            $this->create('appointments', ['patient_id' => $patient->patient_id,
+                'start_time' => now()->addDay()->format('Y-m-d').sprintf(' %02d:00:00', $hour), 'status' => 'scheduled']);
+        }
+        $this->create('appointments', ['patient_id' => $patient->patient_id,
+            'start_time' => now()->addDays(2)->format('Y-m-d 09:00:00'), 'status' => 'scheduled']);
+        // A reminder due today, one mid-week, one on the last day of the week —
+        // all three read on the page and all three written about — and one the day
+        // after the week ends, which is in neither half.
+        foreach ([0, 4, 7, 8] as $days) {
+            $reminder = $this->create('reminders', ['patient_id' => $patient->patient_id, 'title' => 'Εμβόλιο',
+                'start_date' => now()->addDays($days)->format('Y-m-d')]);
+            app(NotificationService::class)->regenerate($reminder->reminder_id);
+        }
+
+        $summary = app(DashboardService::class)->summary($day);
+
+        // Both windows are said in the answer: the sending's two ends, the days of
+        // the first, and the week both halves of the second share.
+        $this->assertSame([$day, now()->addDay()->format('Y-m-d'), now()->addDays(7)->format('Y-m-d'), 2, 7],
+            [$summary['notify']['date'], $summary['notify']['appointments_until'], $summary['notify']['until'],
+                $summary['notify']['appointment_days'], $summary['notification_days']]);
+        $this->assertCount(12, $summary['upcoming']);
+        $this->assertSame(now()->addDay()->format('Y-m-d 08:00'), $summary['upcoming'][0]['start_time']);
+        $this->assertSame(now()->addDay()->format('Y-m-d 19:00'), $summary['upcoming'][11]['start_time']);
+        // Three of the four occurrences: the week ends on the seventh day, so the
+        // eighth is past it.
+        $this->assertSame([0, 4, 7], array_column($summary['notifications'], 'days_left'));
+        // And the buttons are those same rows counted: twelve appointments and the
+        // three occurrences the page shows, this owner being one we can write to.
+        $this->assertSame(15, $summary['notify']['email']['messages']);
     }
 
     /**
