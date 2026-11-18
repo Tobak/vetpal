@@ -1229,9 +1229,10 @@ export const LANG_IT: Record<string, string> = {
   "Decline this request?": "Rifiutare questa richiesta?",
   "The owner is not told: answer them in your own way.": "Il proprietario non viene avvisato: rispondetegli come preferite.",
   "No requests are waiting.": "Non ci sono richieste in attesa.",
-  // The badge on the menu item, for a screen reader: sighted readers have the
-  // item's own label right beside the number.
+  // The numbers on the menu items, for a screen reader: sighted readers have
+  // the item's own label right beside the figure (core/nav-counts.ts).
   "%s waiting": "%s in attesa",
+  "%s in hospital": "%s ricoverati",
   // An animal kept in the clinic: the stay, the cages it happens in and
   // the sheet written during it. The table definitions first (/api/meta
   // hands them over in English), the ward's own pieces after them.

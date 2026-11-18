@@ -241,6 +241,35 @@ class HospitalizationServiceTest extends TestCase
         $this->assertSame([], $board['rows']);
     }
 
+    /**
+     * The number on the menu's badge: how many are in **now**, which is a
+     * state and not an event — a stay discharged leaves it and the same stay
+     * put back in joins it again.
+     */
+    public function test_the_ward_count_follows_what_is_in_now(): void
+    {
+        $ward = app(HospitalizationService::class);
+        $this->assertSame(0, $ward->inWard());
+
+        $stay = $this->admit();
+        $this->assertSame(1, $ward->inWard());
+
+        $this->save($stay['id'], ['status' => 'discharged', 'discharged_at' => '2026-11-16 18:00']);
+        $this->assertSame(0, $ward->inWard());
+
+        $this->save($stay['id'], ['status' => 'in']);
+        $this->assertSame(1, $ward->inWard());
+    }
+
+    /** And it is one practice's own, as the board is. */
+    public function test_another_clinics_ward_is_not_counted_in_this_ones(): void
+    {
+        $this->admit();
+        $other = $this->otherClinic();
+
+        $this->assertSame(0, Tenant::act($other->id, fn () => app(HospitalizationService::class)->inWard()));
+    }
+
     public function test_another_clinics_ward_is_not_in_this_ones(): void
     {
         $this->admit();

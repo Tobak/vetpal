@@ -182,6 +182,23 @@ class HospitalizationService
     }
 
     /**
+     * How many animals are in the ward **now** — the number on the navbar's
+     * own menu item (App\Http\Controllers\Api\NavCountController).
+     *
+     * Apart from board() above on purpose, exactly as the requests' count is
+     * apart from their queue: that one is a page's worth of rows with the pet,
+     * the owner, the cage and the vet joined on and capped at BOARD, and this
+     * is asked by **every** page the clinic has open on a slow timer. It is
+     * one indexed COUNT over (user_id, status), which is what makes asking it
+     * that often honest. The dashboard, having board() already, hands its own
+     * figure to the badge rather than asking this twice.
+     */
+    public function inWard(): int
+    {
+        return $this->stays->openCount();
+    }
+
+    /**
      * How many animals the ward held on one day [242] — the dashboard's fifth
      * figure, beside the visits written on that day.
      *

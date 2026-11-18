@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\ImportController;
 use App\Http\Controllers\Api\MergeController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\MetaController;
+use App\Http\Controllers\Api\NavCountController;
 use App\Http\Controllers\Api\NotifyController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\OwnerEmailController;
@@ -255,6 +256,11 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSessi
     // of each table (App\Services\SearchService).
     Route::get('/search', SearchController::class);
     Route::get('/dashboard', DashboardController::class);
+    // Just the numbers on the menu's badges — the asks waiting and the animals
+    // in the ward. Asked by every open page on a slow timer, so it is two
+    // indexed COUNTs in one answer and never either of the lists behind them
+    // (App\Http\Controllers\Api\NavCountController).
+    Route::get('/nav-counts', NavCountController::class);
     Route::get('/calendar', CalendarController::class);
     // The calendar's other tab: the same week read as the ward (who was in).
     Route::get('/calendar/ward', [CalendarController::class, 'ward']);
@@ -267,9 +273,6 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSessi
     // Reading and editing a request as a record is the generic API's work; only
     // the answers are here, each exactly-once (App\Services\AppointmentRequestService).
     Route::get('/appointment-requests/pending', [AppointmentRequestController::class, 'pending']);
-    // Just the number: the navbar's badge, asked by every open page on a slow
-    // timer, so it is one indexed COUNT and never the queue above.
-    Route::get('/appointment-requests/waiting', [AppointmentRequestController::class, 'waiting']);
     Route::post('/appointment-requests/{id}/booked', [AppointmentRequestController::class, 'booked']);
     Route::post('/appointment-requests/{id}/declined', [AppointmentRequestController::class, 'declined']);
 

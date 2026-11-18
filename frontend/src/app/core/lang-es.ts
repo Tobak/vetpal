@@ -1229,9 +1229,10 @@ export const LANG_ES: Record<string, string> = {
   "Decline this request?": "¿Rechazar esta solicitud?",
   "The owner is not told: answer them in your own way.": "No se avisa al propietario: respóndale como acostumbre.",
   "No requests are waiting.": "No hay solicitudes pendientes.",
-  // The badge on the menu item, for a screen reader: sighted readers have the
-  // item's own label right beside the number.
+  // The numbers on the menu items, for a screen reader: sighted readers have
+  // the item's own label right beside the figure (core/nav-counts.ts).
   "%s waiting": "%s pendientes",
+  "%s in hospital": "%s hospitalizados",
   // An animal kept in the clinic: the stay, the cages it happens in and
   // the sheet written during it. The table definitions first (/api/meta
   // hands them over in English), the ward's own pieces after them.

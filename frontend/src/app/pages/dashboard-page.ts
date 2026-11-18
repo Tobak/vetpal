@@ -7,8 +7,8 @@ import { Dialog } from '../core/dialog';
 import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Meta, Option } from '../core/meta';
+import { NavCounts } from '../core/nav-counts';
 import { SLOW_POLL_MS, pollWhileVisible } from '../core/poll';
-import { RequestsWaiting } from '../core/requests-waiting';
 import { samePage } from '../core/same-page';
 import { PART_WORDS, URGENCY_WORDS, urgencyCss, wordFor } from '../shared/request-words';
 import { DatePicker } from '../shared/date-picker';
@@ -755,8 +755,8 @@ export class DashboardPage {
   private flash = inject(Flash);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
-  /** The navbar's badge, given this page's own count rather than asking again. */
-  private waiting = inject(RequestsWaiting);
+  /** The menu's badges, given this page's own counts rather than asking again. */
+  private counts = inject(NavCounts);
   private query = toSignal(this.route.queryParamMap, { requireSync: true });
 
   protected data = signal<Dashboard | null>(null);
@@ -1103,19 +1103,26 @@ export class DashboardPage {
 
   private async load(date: string, vet: string): Promise<void> {
     this.data.set(await this.api.get<Dashboard>('dashboard', { date, vet }));
-    this.tellTheBadge();
+    this.tellTheBadges();
   }
 
   /**
-   * The navbar's badge counts the same thing this page has just been handed,
-   * so it is given the number rather than asking for it again
-   * (core/requests-waiting.ts): a clinic sitting on the dashboard never pays
-   * for that count twice, and the badge can't disagree with the list under it.
+   * The menu's badges count the same two things this page has just been
+   * handed — the asks it has not answered and the animals in the ward — so
+   * they are given the numbers rather than asking for them again
+   * (core/nav-counts.ts): a clinic sitting on the dashboard never pays for
+   * those counts twice, and no badge can disagree with the list under it.
+   *
+   * Each is handed over on its own, and only if it came: a half-read answer
+   * must leave the other badge the number it had rather than blank it.
    */
-  private tellTheBadge(): void {
-    const count = this.data()?.requests.count;
-    if (count !== undefined) {
-      this.waiting.set(count);
+  private tellTheBadges(): void {
+    const data = this.data();
+    if (data?.requests.count !== undefined) {
+      this.counts.set('appointment_requests', data.requests.count);
+    }
+    if (data?.hospital.count !== undefined) {
+      this.counts.set('hospitalizations', data.hospital.count);
     }
   }
 
@@ -1130,7 +1137,7 @@ export class DashboardPage {
     this.data.set(await this.api.get<Dashboard>('dashboard', { date: this.date(), vet: this.vet() }, true));
     // A request answered on this page changes the badge too, and this answer
     // already carries the new number.
-    this.tellTheBadge();
+    this.tellTheBadges();
   }
 
   /**

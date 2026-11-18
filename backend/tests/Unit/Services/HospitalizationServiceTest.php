@@ -180,6 +180,18 @@ class HospitalizationServiceTest extends TestCase
         $this->assertSame(0, $this->service->onDay($day));
     }
 
+    /**
+     * The badge's number is the bare count and asks for no rows at all: it is
+     * read by every open page on a timer, which board() above is not.
+     */
+    public function test_the_ward_count_is_the_count_and_no_rows(): void
+    {
+        $this->stays->shouldReceive('openCount')->once()->andReturn(4);
+        $this->stays->shouldNotReceive('current');
+
+        $this->assertSame(4, $this->service->inWard());
+    }
+
     public function test_the_board_names_what_it_draws_and_says_times_to_the_minute(): void
     {
         $this->stays->shouldReceive('openCount')->once()->andReturn(3);

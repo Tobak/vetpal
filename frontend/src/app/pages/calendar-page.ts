@@ -10,7 +10,7 @@ import { Loading } from '../core/loading';
 import { Meta, Option } from '../core/meta';
 import { NotifyOff } from '../core/notify-off';
 import { SLOW_POLL_MS, pollWhileVisible } from '../core/poll';
-import { RequestsWaiting } from '../core/requests-waiting';
+import { NavCounts } from '../core/nav-counts';
 import { samePage } from '../core/same-page';
 import { DatePicker } from '../shared/date-picker';
 import { TopScroll } from '../shared/directives';
@@ -176,7 +176,7 @@ export class CalendarPage {
   private flash = inject(Flash);
   private dialog = inject(Dialog);
   /** The navbar's badge, which an ask booked here has just made one shorter. */
-  private waiting = inject(RequestsWaiting);
+  private counts = inject(NavCounts);
   private off = inject(NotifyOff);
   private query = toSignal(this.route.queryParamMap, { requireSync: true });
 
@@ -1661,7 +1661,7 @@ export class CalendarPage {
         { appointment_id: appointmentId });
       // One fewer waiting: the badge in the bar is above this page and would
       // otherwise carry the old number until its own slow poll came round.
-      void this.waiting.refresh();
+      void this.counts.refresh();
 
       return [answer.message];
     } catch (e) {

@@ -51,15 +51,17 @@
         @if (meta.table(t)?.menu !== false) {
           <a class="nav-item-link" [routerLink]="['/records', t]" routerLinkActive="active">
             <app-icon [name]="iconFor(t)" [size]="19" /><span>{{ meta.tableLabel(t) }}</span><!--
-              The one menu item with a number on it: an appointment request is
-              the only record somebody **outside** the clinic creates, so it is
-              the only list that can grow while nobody here is looking. Drawn
-              only while something is waiting. The screen reader is told what
-              the number means; sighted readers have the item's own label
+              The menu items with a number on them (core/nav-counts.ts): the
+              owners' appointment requests, which somebody **outside** the
+              clinic creates, and the ward, which a colleague on another
+              device admits to and discharges from — the two lists that can be
+              right and longer than this reader last saw them. Drawn only
+              while there is something to count. The screen reader is told
+              what the number means; sighted readers have the item's own label
               beside it.
             --><!--
-         -->@if (t === WAITING_TABLE && badge()) {<span class="nav-count"
-                [attr.aria-label]="i18n.t('%s waiting', badge())">{{ badge() }}</span>}
+         -->@if (badges()[t]; as b) {<span class="nav-count"
+                [attr.aria-label]="b.says">{{ b.n }}</span>}
           </a>
         }
       }

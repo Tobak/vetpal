@@ -6,7 +6,7 @@ import { Flash, safeReturn } from '../core/flash';
 import { Dialog } from '../core/dialog';
 import { MayLeave } from '../core/unsaved';
 import { RecordDelete } from '../core/record-delete';
-import { RequestsWaiting } from '../core/requests-waiting';
+import { NavCounts } from '../core/nav-counts';
 import { I18n } from '../core/i18n';
 import { covered, editing } from '../core/key-nav';
 import { ageText } from '../shared/age-text';
@@ -74,7 +74,7 @@ export class EditPage implements MayLeave {
   private deleter = inject(RecordDelete);
   private dialog = inject(Dialog);
   private off = inject(NotifyOff);
-  private waiting = inject(RequestsWaiting);
+  private counts = inject(NavCounts);
 
   private params = toSignal(this.route.paramMap, { requireSync: true });
   private query = toSignal(this.route.queryParamMap, { requireSync: true });
@@ -1220,10 +1220,12 @@ export class EditPage implements MayLeave {
         ? await this.api.post<Saved>(path, body)
         : await this.api.put<Saved>(`${path}/${encodeURIComponent(this.id()!)}`, body);
       this.meta.invalidate(table);
-      // The badge on the menu counts one table's pending rows, and this may
-      // have been one of them: an ask answered here leaves «pending», and an
-      // ask the clinic typed in itself arrives in it (core/requests-waiting.ts).
-      this.waiting.changed(table);
+      // The menu's badges count what is pending and what is in the ward, and
+      // this may have been one of them: an ask answered here leaves «pending»,
+      // an ask the clinic typed in itself arrives in it, an animal admitted
+      // joins the ward and a stay discharged — or put back in — is an ordinary
+      // save of its status (core/nav-counts.ts).
+      this.counts.changed(table);
       if (this.isVisit()) {
         ['stock_usage', 'stock_batches', 'products'].forEach(t => this.meta.invalidate(t));
       }

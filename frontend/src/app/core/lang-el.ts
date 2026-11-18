@@ -1229,9 +1229,10 @@ export const LANG_EL: Record<string, string> = {
   "Decline this request?": "Να απορριφθεί το αίτημα;",
   "The owner is not told: answer them in your own way.": "Ο ιδιοκτήτης δεν ειδοποιείται· απαντήστε του όπως συνηθίζετε.",
   "No requests are waiting.": "Δεν εκκρεμεί κανένα αίτημα.",
-  // The badge on the menu item, for a screen reader: sighted readers have the
-  // item's own label right beside the number.
+  // The numbers on the menu items, for a screen reader: sighted readers have
+  // the item's own label right beside the figure (core/nav-counts.ts).
   "%s waiting": "%s σε αναμονή",
+  "%s in hospital": "%s νοσηλεύονται",
   // An animal kept in the clinic: the stay, the cages it happens in and
   // the sheet written during it. The table definitions first (/api/meta
   // hands them over in English), the ward's own pieces after them.

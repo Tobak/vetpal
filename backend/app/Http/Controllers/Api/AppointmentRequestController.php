@@ -12,7 +12,6 @@ use Illuminate\Http\Request;
  * (App\Services\AppointmentRequestService):
  *
  *   GET  /appointment-requests/pending        what it has not answered yet
- *   GET  /appointment-requests/waiting        how many, for the navbar's badge
  *   POST /appointment-requests/{id}/booked    the appointment it became
  *   POST /appointment-requests/{id}/declined  no
  *
@@ -29,18 +28,6 @@ class AppointmentRequestController extends Controller
     public function pending(AppointmentRequestService $requests): JsonResponse
     {
         return response()->json($requests->queue());
-    }
-
-    /**
-     * Just the number, for the badge on the navbar's own menu item. A route of
-     * its own and not `pending` above, because this one is asked by every page
-     * the clinic has open on a slow timer and must stay a single indexed
-     * COUNT — the rows, their joins to the pet and the owner, and the cap are
-     * all a page's business and none of a badge's.
-     */
-    public function waiting(AppointmentRequestService $requests): JsonResponse
-    {
-        return response()->json(['count' => $requests->waiting()]);
     }
 
     /** Booked, as this appointment. */

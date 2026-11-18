@@ -62,40 +62,6 @@ class AppointmentRequestControllerTest extends TestCase
             ->assertJsonPath('rows.0.status', 'pending');
     }
 
-    /**
-     * The navbar's badge. A route of its own because every page the clinic has
-     * open asks it on a timer: just the number, and none of the queue's joins.
-     */
-    public function test_the_waiting_count_is_the_number_and_nothing_else(): void
-    {
-        $this->assertSame(['count' => 0], $this->api()->getJson('/api/appointment-requests/waiting')->json());
-
-        $this->request();
-        $this->request();
-
-        $this->api()->getJson('/api/appointment-requests/waiting')
-            ->assertOk()
-            ->assertExactJson(['count' => 2]);
-    }
-
-    public function test_the_waiting_count_is_one_practices_own_and_falls_when_answered(): void
-    {
-        $made = $this->request();
-        $other = $this->otherClinic();
-
-        $this->assertSame(0, $this->apiAs($other)->getJson('/api/appointment-requests/waiting')->json('count'));
-
-        $this->api()->postJson("/api/appointment-requests/{$made->request_id}/declined")->assertOk();
-        $this->assertSame(0, $this->api()->getJson('/api/appointment-requests/waiting')->json('count'));
-    }
-
-    /** Nobody without a clinic queue may ask for it. */
-    public function test_the_waiting_count_is_behind_the_same_door(): void
-    {
-        $this->portal()->getJson('/api/appointment-requests/waiting')->assertUnauthorized();
-        $this->getJson('/api/appointment-requests/waiting')->assertUnauthorized();
-    }
-
     public function test_booking_one_stamps_it_with_the_appointment(): void
     {
         $made = $this->request();
@@ -138,7 +104,7 @@ class AppointmentRequestControllerTest extends TestCase
             ->assertStatus(422);
 
         // And it is still waiting: a refused answer answers nothing.
-        $this->assertSame(1, $this->api()->getJson('/api/appointment-requests/waiting')->json('count'));
+        $this->assertSame(1, $this->api()->getJson('/api/appointment-requests/pending')->json('count'));
     }
 
     public function test_declining_one_leaves_no_appointment_behind(): void
