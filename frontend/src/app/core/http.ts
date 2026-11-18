@@ -29,6 +29,9 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
     setHeaders: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-Locale': i18n.lang() },
   });
   const foreground = !req.context.get(BACKGROUND);
+  // The screen is the foreground's; the count is **every** request's [293] —
+  // see `Loading.busy` for what the difference is for.
+  loading.began();
   if (foreground) loading.start();
   return next(request).pipe(
     catchError((err: HttpErrorResponse) => {
@@ -45,6 +48,7 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
       return throwError(() => err);
     }),
     finalize(() => {
+      loading.ended();
       if (foreground) loading.stop();
     }),
   );

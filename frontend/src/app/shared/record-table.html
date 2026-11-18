@@ -7,7 +7,7 @@
 <!-- A list already on screen being asked again — a search, a sort, another page
      — says so here rather than under the whole page's loading screen, which
      would cover the rows being read and the click about to be made on one. -->
-@if (loading()) {
+@if (loading() && !appending() && !quiet()) {
   <div class="table-busy" role="status" [attr.aria-label]="i18n.t('Loading…')"><app-spinner /></div>
 }
 <div class="data-table table-responsive" appTopScroll>

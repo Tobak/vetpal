@@ -178,6 +178,11 @@
      so the scrolling that rides along with the fold cannot drift out of step
      with it. */
   --fold-ms: 300ms;
+  /* And a card's parts fold slower than the rail's groups [293]: six hundred
+     pixels of rows arriving under the reader's eye want more of the clock than
+     a hundred pixels of items at the side of the page, and the page rides the
+     fold, so this is the speed of the scrolling as well. */
+  --fold-card-ms: 500ms;
 
   /* ── Standing bars: a state, not an error ───────────────────────────── */
   --bar-stopped: #92400e; --bar-leaving: #b45309;
@@ -775,7 +780,7 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
    again [290]: a fold is then worth nothing at all at `0fr` instead of
    bottoming out on them, and the two directions are one movement — see there
    for what the floor cost. */
-.nav-fold { display: grid; grid-template-rows: 1fr; animation: nav-fold var(--fold-ms) ease; }
+.nav-fold { display: grid; grid-template-rows: 1fr; animation: fold var(--fold-ms) ease; }
 .nav-fold > .nav-group { min-height: 0; overflow: hidden; animation: nav-pad var(--fold-ms) ease; }
 /* And **the same thing backwards on the way out** [288]: the items are kept in
    the rail for exactly as long as it takes them to fold away, and `app.ts`
@@ -783,7 +788,7 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
    frame or two between the end of the animation and the removal, and `inert`
    on the element (app.html) so that nothing on its way out is a tab stop or a
    thing a screen reader reads. */
-.nav-fold.shutting { animation: nav-unfold var(--fold-ms) ease forwards; }
+.nav-fold.shutting { animation: unfold var(--fold-ms) ease forwards; }
 /* And the group's **own** padding and margin fold away with it [289]. A grid
    track will not go below what is in it is worth at its narrowest, and a
    clipped list is still worth its padding and the space under it — so `0fr`
@@ -806,11 +811,11 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 @keyframes nav-unpad {
   to { padding-top: 0; padding-bottom: 0; margin-bottom: 0; }
 }
-@keyframes nav-fold {
+@keyframes fold {
   from { grid-template-rows: 0fr; opacity: 0; }
   to { grid-template-rows: 1fr; opacity: 1; }
 }
-@keyframes nav-unfold {
+@keyframes unfold {
   from { grid-template-rows: 1fr; opacity: 1; }
   to { grid-template-rows: 0fr; opacity: 0; }
 }
@@ -1273,7 +1278,8 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 .facts dd, .free-text { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 
 /* The folding parts of a record's card (shared/section.ts): the headline is a
-   button with a ▾ / ▸ arrow, and what it holds is hidden while folded. */
+   button with a ▾ / ▸ arrow, what it holds unfolds under it and a folded
+   part is hidden. */
 app-section { display: block; }
 .card-section { margin-top: 2rem; }
 .section-head { margin: 1.5rem 0 .75rem; }
@@ -1283,6 +1289,58 @@ app-section { display: block; }
 .section-head .fold-arrow { width: .9em; color: var(--muted); font-size: .85em; }
 .section-head > button:hover .fold-arrow, .section-head > button:focus-visible .fold-arrow { color: var(--accent); }
 .section-head small { font-weight: 400; font-size: var(--t-md); }
+/* **And a part unfolds the way a group of the rail does** [293]
+   (shared/section.ts; `.nav-fold` above and `core/fold.ts` for the mechanics
+   and for why the page follows the fold rather than jumping to it): the same
+   one grid row from `0fr` to what is in it over the same `--fold-ms`, out of
+   the same two keyframes, so the two places where the app folds something open
+   are one movement and not two that resemble each other.
+   The grid and the clipping are **only on while it moves**, which the rail's
+   never have to be: a card's parts hold comboboxes, date pickers and a row of
+   actions, and a box with `overflow: hidden` round those for the rest of the
+   card's life would cut off every dropdown they open. At rest the wrapper is a
+   plain block that changes nothing about the card it is in.
+   `forwards` on the way out so the shut box stays shut for the frame or two
+   between the end of the animation and `hidden` (shared/section.ts). */
+/* **At rest it is a box of its own** and not a plain wrapper, which costs
+   nothing to look at and is what keeps the end of the fold still: the fields
+   of a card sit in a row whose own top margin is **negative** (the gutter's,
+   `.row.g-3`), and a plain block lets that margin collapse out through its
+   top edge — so the box measured 16px taller than the same content measures
+   inside a grid, and the last frame of every fold of a card's own fields was
+   a 16px step (measured: the box growing 186.4 → 203.9 the moment the
+   movement ended). `flow-root` is the one display that changes where nothing
+   is drawn — measured on a patient's card, the row and the next headline to
+   the tenth of a pixel — and leaves the box worth exactly what the fold ends
+   at. */
+.section-fold { display: flow-root; }
+/* And a folded one is **hidden**, which a `display` of our own would otherwise
+   be arguing with: the browser's own rule for `[hidden]` is a `display: none`
+   like any other and loses to any rule of the page's. */
+.section-fold[hidden] { display: none; }
+.section-fold.opening, .section-fold.shutting, .section-fold.waiting { display: grid; }
+.section-fold.opening > .section-body, .section-fold.shutting > .section-body, .section-fold.waiting > .section-body { min-height: 0; overflow: hidden; }
+/* **And a part being drawn for the first time waits at no height at all**
+   [293] (shared/section.ts): its content is in the page and laid out — so what
+   it will be worth is known the moment its rows arrive — and clipped to
+   nothing until it unfolds, which it does from this very row. A part is
+   `inert` while it waits as it is while it shuts, nothing drawn at no height
+   being a tab stop or a thing to read out. */
+.section-fold.waiting { grid-template-rows: 0fr; }
+.section-fold.opening { animation: fold var(--fold-card-ms) ease; }
+/* **And nobody holds the page still but us while it folds** [293], which is
+   `.main-nav`'s `overflow-anchor: none` [290] one page over. The browser's own
+   scroll anchoring keeps a node of **its** choosing under the reader's eye when
+   something above it changes height — the very thing a part opening does — so
+   it scrolled the page down by exactly what the fold had grown and the headline
+   that was pressed slid up out of its place (measured on an owner's card:
+   «Διεύθυνση» opened with the page moving 166px, the headline 519 → 353, and
+   not one scroll asked for by the app). It is suppressed for as long as a fold
+   is running and not a moment longer: everywhere else — a picture arriving
+   above the reader, a list growing — it is exactly what is wanted. */
+:root:has(.section-fold.opening, .section-fold.shutting, .section-fold.waiting) { overflow-anchor: none; }
+.section-fold.shutting { animation: unfold var(--fold-card-ms) ease forwards; }
+@media (prefers-reduced-motion: reduce) { .section-fold.opening, .section-fold.shutting { animation: none; } }
 
 /* Data tables fit the page width: text wraps onto new lines inside its
    column, and long unbroken values (emails, microchips) may break anywhere,
@@ -2491,8 +2549,13 @@ app-scroll-top { display: contents; }
 .profile-language { max-width: 16rem; }
 
 /* A patient's details for pet.gov.gr (shared/pet-gov-summary.ts): a folded card under current medications. */
+/* What pet.gov.gr asks for, on a patient's card: a box of its own, and inside
+   it an ordinary folding part [293] — it was a `<details>`, which opens in one
+   step and scrolls to nothing, and it is read exactly as the parts above it
+   are. The headline sits at the top of the box, so it keeps none of the margin
+   a part's headline has between two parts. */
 .petgov { padding: .7rem 1rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); }
-.petgov summary { cursor: pointer; }
+.petgov .section-head { margin: 0 0 .25rem; }
 .petgov-lines { display: grid; grid-template-columns: minmax(8rem, max-content) 1fr; gap: .15rem 1rem; align-items: center; }
 .petgov-lines dt { font-weight: 400; color: var(--muted); }
 .petgov-lines dd { margin: 0; display: flex; align-items: center; gap: .35rem; min-width: 0; }

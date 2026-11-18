@@ -20,9 +20,34 @@ const HIDE_GRACE_MS = 80;
 @Injectable({ providedIn: 'root' })
 export class Loading {
   readonly visible = signal(false);
+  /**
+   * Whether **anything at all** is being fetched now [293] — a background
+   * request as much as a foreground one, and with none of the screen's own
+   * patience, which keeps it up a quarter of a second so that it never blinks.
+   * The screen is one question («is the reader waiting on us?») and this is
+   * another («is an answer still on its way?»), and a part of a card waiting
+   * for its first rows asks the second: a patient's files are fetched in the
+   * background, for the same reason the screen exists — nothing of the page
+   * is missing while they come — and the part opening on them is waiting all
+   * the same.
+   */
+  readonly busy = signal(false);
   private pending = 0;
+  private inFlight = 0;
   private shownAt = 0;
   private hideTimer?: ReturnType<typeof setTimeout>;
+
+  /** A request of any kind begins: `busy` is every one of them. */
+  began(): void {
+    this.inFlight++;
+    this.busy.set(true);
+  }
+
+  /** And ends. */
+  ended(): void {
+    this.inFlight = Math.max(0, this.inFlight - 1);
+    if (this.inFlight === 0) this.busy.set(false);
+  }
 
   start(): void {
     this.pending++;

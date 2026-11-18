@@ -122,6 +122,14 @@ export class RecordTable {
   readonly sort = input<SortState | null>(null);
   readonly sortable = input(true);
   readonly lazy = input(true);
+  /**
+   * **Nothing of this list's loading is drawn** [293]: no loading screen over
+   * the page for its first rows and no mark over its own head. For a list in a
+   * part of a card, where the part itself is what says it is coming — it stays
+   * shut until its rows are here (`shared/section.ts`) — and a spinner in the
+   * middle of the page while a headline waits is the same news told twice.
+   */
+  readonly quiet = input(false);
   readonly sortChange = output<SortState>();
   readonly totalChange = output<{ shown: number; total: number }>();
   /**
@@ -140,6 +148,16 @@ export class RecordTable {
   protected counts = signal<Page['counts']>({});
   protected occupants = signal<Page['occupants']>({});
   protected loading = signal(false);
+  /**
+   * Whether what is loading is **another page** of rows rather than another
+   * question about them [293]. A search, a sort or a period is a question
+   * whose answer replaces what is on screen, and it says so over the list's
+   * head; the next batch adds to the end of a list the reader is already
+   * reading, and the «Load more» button under it is already saying «Loading…»
+   * where they are looking. Two spinning arrows in the corner for every batch
+   * a long list scrolls through is furniture.
+   */
+  protected appending = signal(false);
   protected loadFailed = signal(false);
   protected errors = signal<string[]>([]);
   /** The record whose confirmation link is going out, so the icons wait for it rather than pile up. */
@@ -385,6 +403,7 @@ export class RecordTable {
   private async loadPage(gen: number, first: boolean): Promise<void> {
     const key = this.dataKey();
     this.loading.set(true);
+    this.appending.set(!first);
     this.loadFailed.set(false);
     // Which question this is. A **first** load of this table and these filters
     // draws nothing at all until the rows are here, so it keeps the loading
@@ -395,7 +414,7 @@ export class RecordTable {
     // rows and swallow a click on one of them for as long as it is up — every
     // 300 ms, letter by letter, while somebody searches. Those go in the
     // background, with a mark of their own over the table instead.
-    const again = !first || this.shownKey() === key;
+    const again = this.quiet() || !first || this.shownKey() === key;
     try {
       const { from, to } = this.period();
       const page = await this.api.get<Page>(`records/${this.table()}`, {
@@ -426,7 +445,10 @@ export class RecordTable {
         this.shownKey.set(key); // show the (empty) table with its retry button
       }
     } finally {
-      if (gen === this.generation) this.loading.set(false);
+      if (gen === this.generation) {
+        this.loading.set(false);
+        this.appending.set(false);
+      }
     }
   }
 

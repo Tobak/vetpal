@@ -5,6 +5,7 @@ import { I18n } from '../core/i18n';
 import { Meta } from '../core/meta';
 import { PET_GOV_INFO_URL, PET_GOV_URL } from '../core/pet-gov';
 import { Icon } from './icons';
+import { Section } from './section';
 
 type Row = Record<string, string | null>;
 /** A record as the API shows it: its row, and the names of the records it links to. */
@@ -22,16 +23,16 @@ interface Line { label: string; value: string; missing?: { table: string; id: st
  */
 @Component({
   selector: 'app-pet-gov-summary',
-  imports: [Icon, RouterLink],
+  imports: [Icon, RouterLink, Section],
   template: `
     @if (lines(); as l) {
-      <details class="petgov mb-3" [open]="open()" (toggle)="open.set($any($event.target).open)">
-        <summary>
-          <strong>{{ i18n.t('For pet.gov.gr') }}</strong>
-          @if (missingCount()) {
-            <span class="badge text-bg-warning ms-2">{{ i18n.t('%d missing', missingCount()) }}</span>
-          }
-        </summary>
+      <!-- An ordinary folding part of the card [293] and no longer a
+           «details»: it is read where the parts above it are read, so it
+           unfolds and brings itself into view the way they do, and what is
+           missing rides its headline as an amber pill. -->
+      <div class="petgov mb-3">
+      <app-section [heading]="i18n.t('For pet.gov.gr')" [key]="patientId()"
+                   [badge]="missingCount() ? i18n.t('%d missing', missingCount()) : ''">
         <p class="muted small mt-2 mb-2">{{ i18n.t('What the National Companion Animal Registry asks for, ready to copy. There, type the owner’s VAT number first: their name and ID come from the tax registry.') }}</p>
         @for (group of l; track group.title) {
           <h3 class="h6 mt-3 mb-1">{{ group.title }}</h3>
@@ -60,7 +61,8 @@ interface Line { label: string; value: string; missing?: { table: string; id: st
           <a class="btn btn-outline-primary btn-sm" [href]="petGovUrl" target="_blank" rel="noopener">{{ i18n.t('Open pet.gov.gr') }} ↗</a>
           <a class="small align-self-center" [href]="petGovInfoUrl" target="_blank" rel="noopener">{{ i18n.t('About the service') }}</a>
         </div>
-      </details>
+      </app-section>
+      </div>
     }
   `,
 })
@@ -79,7 +81,6 @@ export class PetGovSummary {
   readonly row = input.required<Shown>();
   protected readonly petGovUrl = PET_GOV_URL;
   protected readonly petGovInfoUrl = PET_GOV_INFO_URL;
-  protected open = signal(false);
   /** The label of what was just copied (its button shows a tick for a moment). */
   protected copied = signal<string | null>(null);
 

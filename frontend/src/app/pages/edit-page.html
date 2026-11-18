@@ -443,7 +443,7 @@
         }
         <a class="btn btn-primary btn-sm ms-auto" [routerLink]="['/records', ch.table, 'new']" [queryParams]="childParams(ch.table, ch.fk)">+ {{ i18n.t('Add') }}</a>
       </div>
-      <app-record-table [table]="ch.table" [filters]="childFilters()[ch.table]" [sortable]="false"
+      <app-record-table [table]="ch.table" [filters]="childFilters()[ch.table]" [sortable]="false" [quiet]="true"
                         (totalChange)="setChildTotal(ch.table, $event.total)"
                         (deleted)="childRowDeleted(ch.table)" />
       }

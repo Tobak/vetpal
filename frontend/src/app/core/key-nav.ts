@@ -196,8 +196,11 @@ function measured(): Stop[] {
     // go to the same card its name does, so taking them as stops would be the
     // same place twice in every row. A button is furniture by the same rule —
     // «+ Νέος ασθενής» opens a card and is still the toolbar, which is Tab's.
+    // `[inert]` is a part of a card **folding away** [293] (and a group of the
+    // rail, [288]): it is drawn for as long as that takes and is part of the
+    // page for none of it, so it is no more a stop than what has already gone.
     if (el.hasAttribute('disabled') || el.tabIndex === -1 || el.closest('[hidden]')
-      || el.closest('.row-actions') || el.classList.contains('btn')) continue;
+      || el.closest('[inert]') || el.closest('.row-actions') || el.classList.contains('btn')) continue;
     // A link is a stop where it goes to a record — the diary's appointments and
     // the ward's bars among them — or where it is a column's own heading, which
     // goes nowhere and sorts the list under it [260].
