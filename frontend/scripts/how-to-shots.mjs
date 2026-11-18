@@ -45,14 +45,25 @@ async function evaluate(expression) {
   if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + ' ' + (r.exceptionDetails.exception?.description ?? ''));
   return r.result.value;
 }
+/**
+ * Wait until the page says yes. The answer is asked for as a **boolean**: a
+ * condition that is just an element (`document.querySelector('.quick-book')`)
+ * is an object the protocol cannot hand back by value, so the question comes
+ * home as an error rather than as a yes, is swallowed as a page still
+ * navigating, and the wait then times out on a dialog that is standing wide
+ * open. Every other condition in here already said `!!` or compared a number;
+ * the one that didn't waited fifteen seconds and killed the run.
+ */
 async function waitFor(expression, timeout = 15000) {
   const start = Date.now();
   while (Date.now() - start < timeout) {
-    try { if (await evaluate(expression)) return; } catch { /* page navigating */ }
+    try { if (await evaluate(`!!(${expression})`)) return; } catch { /* page navigating */ }
     await sleep(200);
   }
   throw new Error('timeout waiting for ' + expression);
 }
+/** The same question where a no is an answer and not a failure: «is it there, within reason?» */
+const shows = (expression, timeout = 2000) => waitFor(expression, timeout).then(() => true, () => false);
 /** The page is ready: Angular rendered, no loading screen, nothing pending for a moment. */
 async function settled() {
   await waitFor(`document.querySelector('app-root main') && !document.querySelector('.loading-screen')`);
@@ -134,6 +145,22 @@ const openAt = async text => {
   return true;
 };
 const heading = text =>`[...document.querySelectorAll('h2')].find(h => h.textContent.trim().startsWith(${JSON.stringify(text)}))`;
+
+/**
+ * The week the calendar is shot in and the slot booked into, worked out from
+ * today rather than written down. The demo diary is seeded around whenever it
+ * was last run (DemoDiarySeeder: six weeks back, three ahead), so a date typed
+ * in here draws an emptier and emptier grid as the weeks go by — and a day
+ * written down beside a week that doesn't contain it belongs to no column of
+ * the page at all, which is a click on nothing and a wait for a dialog that
+ * never opens. The coming Monday, and the Tuesday of its week: ahead of today,
+ * so the week is one a clinic would be looking at and the slot one it could
+ * still book.
+ */
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const WEEK = (() => { const d = new Date(); d.setDate(d.getDate() + ((8 - (d.getDay() || 7)) % 7 || 7)); return ymd(d); })();
+const SLOT_DAY = (() => { const d = new Date(`${WEEK}T12:00`); d.setDate(d.getDate() + 1); return ymd(d); })();
+const SLOT_TIME = '10:00';
 
 /**
  * Tell the first owner one of the dashboard's lists can still reach by email,
@@ -235,25 +262,34 @@ try {
     await evaluate(`localStorage.setItem('vetpal.lang', '${lang}')`);
     await go('/'); await shot(name('dashboard'));
     await scrollTo(heading(lang === 'el' ? 'Χαμηλό απόθεμα' : 'Low stock')); await sleep(300); await shot(name('dashboard-stock'));
-    // One box for the whole clinic, opened from the bar with a pet's name typed
-    // into it: the answers are a pet, whose it is and its hours at once. Closed
-    // again afterwards, so the next shot is not taken through it.
+    // One box for the whole clinic: the bar's own field, with a pet's name typed
+    // into it and the answers under it — a pet, whose it is and its hours at
+    // once. The box in the bar *is* the box [234]: nothing opens over the page,
+    // so there is nothing to open and nothing to click away — the shot is the
+    // page with its dropdown down, and a blur takes the dropdown back so the
+    // next shot is not taken through it.
     await go('/');
-    await evaluate(`document.querySelector('.search-open')?.click()`);
-    await sleep(300);
     await evaluate(`(() => {
-      const box = document.querySelector('.search-palette input');
+      const box = document.querySelector('.search-input');
       if (!box) return;
+      box.focus();
       box.value = ${JSON.stringify('Λού')};
       box.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
     await waitFor(`document.querySelectorAll('.search-hit').length > 0`);
     await sleep(300); await shot(name('search'));
-    await evaluate(`document.querySelector('.search-backdrop')?.click()`);
-    await go('/calendar?week=2026-10-21'); await shot(name('calendar'));
+    await evaluate(`document.querySelector('.search-input')?.blur()`);
+    // The grid itself is waited for, not just the page: it is drawn only once
+    // the week's appointments are in (`ready()` in calendar-page.ts), and the
+    // read is a background one — so there is no loading screen for settled()
+    // to wait on, and both the shot and the click below would otherwise land
+    // on a toolbar with nothing under it.
+    await go(`/calendar?week=${WEEK}`);
+    await waitFor(`document.querySelectorAll('.cal-slot').length > 0`);
+    await sleep(500); await shot(name('calendar'));
     // Booking from a slot, over the week: the little box the calendar opens,
     // with a pet chosen so the owner and their phone show under it.
-    await evaluate(`document.querySelector('.cal-day[data-date="2026-10-27"] .cal-slot[data-time="10:00"]')?.click()`);
+    await evaluate(`document.querySelector('.cal-day[data-date="${SLOT_DAY}"] .cal-slot[data-time="${SLOT_TIME}"]')?.click()`);
     await waitFor(`document.querySelector('.quick-book')`);
     await evaluate(`(() => {
       const box = document.querySelector('#quick-patient');
@@ -267,7 +303,7 @@ try {
     await sleep(400); await shot(name('quick-appointment'));
     await evaluate(`document.querySelector('.dialog-backdrop')?.click()`);
     await sleep(300);
-    await go('/records/appointments/new?start_time=2026-10-27T10:00'); await shot(name('appointment-new'));
+    await go(`/records/appointments/new?start_time=${SLOT_DAY}T${SLOT_TIME}`); await shot(name('appointment-new'));
     // An owner's card, open on its details: where their email address stands with
     // them (confirmed, or waiting with the link to send again). Nothing is written.
     await go('/records/owners/O001');
@@ -321,8 +357,13 @@ try {
       const row = b.closest('tr').getBoundingClientRect();
       const head = document.querySelector('app-attachments thead').getBoundingClientRect();
       const table = document.querySelector('app-attachments .data-table').getBoundingClientRect();
+      // The pointer is aimed in the window's own coordinates, where the button
+      // is; the clip is cut out of the **page**, so it has to carry the scroll
+      // with it. Without that the strip taken is as far above the row as the
+      // page is scrolled down — a picture of the background, which is what
+      // this shot had quietly become.
       return { x: box.x + box.width / 2, y: box.y + box.height / 2,
-        clip: { x: Math.round(table.x) - 8, y: Math.round(head.top) - 8,
+        clip: { x: Math.round(table.x + scrollX) - 8, y: Math.round(head.top + scrollY) - 8,
           width: Math.round(table.width) + 16, height: Math.round(row.bottom - head.top) + 16 } };
     })()`);
     if (saving) {
@@ -349,7 +390,12 @@ try {
     // demo seeds are counted from today (DemoCareSeeder) — two animals in now,
     // the days they are expected out drawn lighter after today, and the four
     // colours named and switchable under the toolbar.
-    await go('/calendar?tab=ward'); await shot(name('ward'));
+    // The stays arrive after the grid here (the grid is drawn first on purpose,
+    // so the days never jump), so the bars are waited for and not the page.
+    await go('/calendar?tab=ward');
+    await waitFor(`document.querySelectorAll('.ward-bar').length > 0`, 10000)
+      .catch(() => console.log('    (no stays in the ward this week)'));
+    await sleep(500); await shot(name('ward'));
     await go('/records/medications/new?patient_id=P024'); await shot(name('medication-new'));
     await go('/records/reminders'); await shot(name('reminders'));
     await go('/records/reminders/new?patient_id=P024'); await shot(name('reminder-new'));
@@ -377,9 +423,34 @@ try {
       console.log('    (no owner to tell: notify, notify-off left out)');
     }
     await go('/records/products'); await shot(name('materials'));
-    // The second of the three dropdowns (Clinic, Materials, Income and expenses).
-    await evaluate(`document.querySelectorAll('.nav-dropdown > .nav-link')[1].click()`); await sleep(400);
-    await shot(name('menu-materials'), { x: 0, y: 0, width: 1760, height: 300 });
+    // The Materials group of the menu, open. The menu is the rail down the left
+    // now [228] and no longer a row of dropdowns over the page, so the shot is
+    // the rail itself and not a strip off the top — a group opens **in place**,
+    // pushing the rest of the column down, and that is what there is to show.
+    // Which group is found by opening each in turn until the one holding the
+    // materials list is the one that is open: the groups are in no order this
+    // script should know, and their headings are in whatever language is being
+    // shot.
+    // Asked before anything is clicked: the group the page itself is in opens
+    // by itself, and on the materials list that is this one — so the commonest
+    // case is no clicking at all, and a click would **close** it. Each try
+    // then waits for the answer rather than sleeping at it: a group opens on
+    // the next frame, and this page has a long list and its icons to draw
+    // first, which is enough to make a fixed pause miss every group in turn.
+    const materialsOpen = `document.querySelector('.nav-group a[href$="/records/products"]')`;
+    let materialsMenu = await shows(materialsOpen);
+    for (let i = 0; i < 8 && !materialsMenu; i++) {
+      if (!await evaluate(`(() => { const b = [...document.querySelectorAll('.main-nav > button.nav-item-link')][${i}];
+        if (!b) return false; b.click(); return true; })()`)) break;
+      materialsMenu = await shows(materialsOpen);
+    }
+    if (materialsMenu) {
+      const rail = await evaluate(`(() => { const r = document.querySelector('.sidebar').getBoundingClientRect();
+        return { x: scrollX, y: Math.round(r.top + scrollY), width: Math.round(r.right) + 16, height: Math.round(r.height) }; })()`);
+      await shot(name('menu-materials'), rail);
+    } else {
+      console.log('    (no group of the menu holds the materials: menu-materials left out)');
+    }
     await go('/records/stock_batches?sort=expiry_date'); await shot(name('batches'));
     await go('/stock/register?from=2026-10-01&to=2026-10-31'); await shot(name('register'));
     // Import: the start page, then two sample exports read (only analysed: nothing is imported).

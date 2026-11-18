@@ -46,9 +46,13 @@ import { Lightbox } from '../core/lightbox';
             @if (shown(s); as shots) {
               <div class="howto-shots">
                 @for (shot of shots; track shot.name; let i = $index) {
-                  <figure class="howto-shot" [class.wide]="shot.wide">
+                  <figure class="howto-shot">
+                    <!-- The page's own shape (1760×900) is what the box is kept for while
+                         the picture is on its way: a shot clipped to one row or to the
+                         menu's column is its own shape, and .howto-shot img holds every
+                         one of them to the same height once it is here. -->
                     <button type="button" class="howto-shot-btn" (click)="zoom(shots, i)" [attr.aria-label]="shot.caption">
-                      <img [src]="url(shot.name)" [alt]="shot.caption" loading="lazy" width="1760" [attr.height]="shot.wide ? 300 : 900"
+                      <img [src]="url(shot.name)" [alt]="shot.caption" loading="lazy" width="1760" height="900"
                            (error)="lost(shot.name)">
                     </button>
                     <figcaption>{{ shot.caption }}</figcaption>

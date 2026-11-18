@@ -1248,6 +1248,23 @@ export class EditPage implements MayLeave {
   protected setChildTotal(table: string, total: number): void {
     this.childTotals.update(t => ({ ...t, [table]: total }));
   }
+
+  /**
+   * How many rows have been deleted out of the lists on this card, counted so
+   * that a card drawn from the **same** rows can be read again. A list keeps
+   * itself (§3), but «Current medications» over a patient's Medications list
+   * is a second reading of those rows and had no way of hearing that one of
+   * them was gone — it went on naming a medicine the list below no longer
+   * held, which is the card contradicting itself on one screen.
+   *
+   * Only the medications are counted, because that is the one card here that
+   * reads a child list's rows: a delete anywhere else would be a read nobody
+   * is waiting for.
+   */
+  protected medicationDeletes = signal(0);
+  protected childRowDeleted(table: string): void {
+    if (table === 'medications') this.medicationDeletes.update(n => n + 1);
+  }
 }
 
 function hhmm(min: number): string {

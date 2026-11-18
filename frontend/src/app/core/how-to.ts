@@ -8,14 +8,14 @@ export interface HowToSection {
   steps: string[];
   tips?: string[];
   /** Screenshot names in public/how-to (without language and extension) with their captions. */
-  shots: { name: string; caption: string; wide?: boolean }[];
+  shots: { name: string; caption: string }[];
 }
 
 /**
  * Bumped whenever the screenshots are retaken: the files are copied by the
  * build without content hashes, so their links carry this instead.
  */
-export const HOW_TO_SHOTS_VERSION = 7;
+export const HOW_TO_SHOTS_VERSION = 8;
 
 /** Greek screenshots for the Greek guide; the others show the English interface. */
 export function shotUrl(lang: Lang, name: string): string {
@@ -378,7 +378,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       ],
       tips: ['Deleting a batch (for example an expired one thrown away) takes what was left of it out of stock.'],
       shots: [
-        { name: 'menu-materials', caption: 'The Materials menu.', wide: true },
+        { name: 'menu-materials', caption: 'The Materials menu.' },
         { name: 'materials', caption: 'Materials with their stock and minimum.' },
         { name: 'batches', caption: 'Batches by expiry date.' },
       ],
@@ -854,7 +854,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       ],
       tips: ['Η διαγραφή μιας παρτίδας (π.χ. ληγμένης που πετάχτηκε) αφαιρεί από το απόθεμα ό,τι είχε απομείνει.'],
       shots: [
-        { name: 'menu-materials', caption: 'Το μενού Υλικά.', wide: true },
+        { name: 'menu-materials', caption: 'Το μενού Υλικά.' },
         { name: 'materials', caption: 'Τα υλικά με το απόθεμα και το ελάχιστο.' },
         { name: 'batches', caption: 'Οι παρτίδες κατά ημερομηνία λήξης.' },
       ],
@@ -1330,7 +1330,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       ],
       tips: ['Eliminar un lote (por ejemplo uno caducado y desechado) resta del stock lo que quedaba de él.'],
       shots: [
-        { name: 'menu-materials', caption: 'El menú Materiales.', wide: true },
+        { name: 'menu-materials', caption: 'El menú Materiales.' },
         { name: 'materials', caption: 'Los materiales con su stock y mínimo.' },
         { name: 'batches', caption: 'Los lotes por fecha de caducidad.' },
       ],
@@ -1806,7 +1806,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       ],
       tips: ['Eliminare un lotto (per esempio uno scaduto e buttato) toglie dalle scorte ciò che ne restava.'],
       shots: [
-        { name: 'menu-materials', caption: 'Il menu Materiali.', wide: true },
+        { name: 'menu-materials', caption: 'Il menu Materiali.' },
         { name: 'materials', caption: 'I materiali con scorta e minimo.' },
         { name: 'batches', caption: 'I lotti per data di scadenza.' },
       ],

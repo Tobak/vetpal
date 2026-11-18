@@ -383,7 +383,7 @@
 
   <!-- What a patient takes now (the full list is with the related records below). -->
   @if (photoFor(); as patient) {
-    <app-current-medications [patientId]="patient" />
+    <app-current-medications [patientId]="patient" [reload]="medicationDeletes()" />
     <!-- What the National Companion Animal Registry asks for, ready to copy (no connection: it allows none). -->
     @if (storedRow(); as row) {
       <app-pet-gov-summary [patientId]="patient" [row]="row" />
@@ -422,7 +422,8 @@
         <a class="btn btn-primary btn-sm ms-auto" [routerLink]="['/records', ch.table, 'new']" [queryParams]="childParams(ch.table, ch.fk)">+ {{ i18n.t('Add') }}</a>
       </div>
       <app-record-table [table]="ch.table" [filters]="childFilters()[ch.table]" [sortable]="false" [lazy]="false"
-                        (totalChange)="setChildTotal(ch.table, $event.total)" />
+                        (totalChange)="setChildTotal(ch.table, $event.total)"
+                        (deleted)="childRowDeleted(ch.table)" />
       }
     </app-section>
   }

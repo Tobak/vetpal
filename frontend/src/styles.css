@@ -1357,14 +1357,22 @@ th.sorted > a { color: var(--fg); }
 .howto-intro { color: var(--muted); }
 .howto-steps { padding-left: 1.3rem; }
 .howto-steps li { margin-bottom: .45rem; }
-.howto-tip { margin: 0 0 .6rem; padding: .55rem .8rem; border-left: 4px solid var(--warn); border-radius: var(--r-sm); background: var(--warn-soft); }
-.howto-tip strong { margin-right: .3rem; color: var(--warn-deep); }
+/* A tip is worth reading, not a warning: the page's own light green and square
+   corners, so it reads as a note in the margin rather than as something amber
+   gone wrong. Both greens are the tokens, so dark mode follows by itself. */
+.howto-tip { margin: 0 0 .6rem; padding: .55rem .8rem; border-left: 4px solid var(--accent); background: var(--accent-soft); }
+.howto-tip strong { margin-right: .3rem; color: var(--accent-strong); }
 .howto-shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin-top: .5rem; }
 .howto-shot { margin: 0; }
-.howto-shot.wide { grid-column: 1 / -1; }
 .howto-shot-btn { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; background: var(--bg); cursor: zoom-in; }
 .howto-shot-btn:hover, .howto-shot-btn:focus-visible { border-color: var(--accent); box-shadow: var(--ring); }
-.howto-shot img { display: block; width: 100%; height: auto; }
+/* A thumbnail of the page, whatever shape the shot is: most are the whole page
+   (1760×900), but one is a row of a table clipped close and one is the menu's
+   own column, which is taller than it is wide and would otherwise be drawn a
+   metre tall in a column 22rem across. Held to a height, the picture fits
+   inside it whole rather than being cut (object-fit), and the click still
+   opens it at its own size. */
+.howto-shot img { display: block; width: 100%; height: auto; max-height: 26rem; object-fit: contain; object-position: top center; }
 .howto-shot figcaption { margin-top: .35rem; color: var(--muted); font-size: var(--t-md); }
 /* DICOM viewer (pages/dicom-viewer-page.ts): dark, filling the page under the menu. */
 .attach-type.dicom { background: var(--dicom-badge); color: var(--on-bar); }

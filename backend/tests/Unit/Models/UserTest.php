@@ -22,7 +22,7 @@ class UserTest extends TestCase
      */
     public function test_only_the_accounts_own_details_and_its_letterhead_are_mass_assignable(): void
     {
-        $this->assertSame(['name', 'email', 'locale', 'password', 'address', 'town', 'postal_code', 'phone', 'vat_number'],
+        $this->assertSame(['name', 'nickname', 'email', 'locale', 'password', 'address', 'town', 'postal_code', 'phone', 'vat_number'],
             (new User)->getFillable());
         $this->assertFalse((new User(['is_admin' => true]))->getAttribute('is_admin')); // not mass assignable: stays the default
     }

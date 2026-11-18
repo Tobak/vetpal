@@ -124,6 +124,15 @@ export class RecordTable {
   readonly lazy = input(true);
   readonly sortChange = output<SortState>();
   readonly totalChange = output<{ shown: number; total: number }>();
+  /**
+   * A row of this list is gone, by its code. The list looks after itself (the
+   * row leaves, the total follows), so this is for whatever **else** on the
+   * page was drawn out of the same rows and cannot know — a card beside the
+   * list rather than the list itself. `totalChange` is no answer for that: it
+   * is emitted by every read as well, so it says how many there are and never
+   * that one was deleted.
+   */
+  readonly deleted = output<string>();
 
   protected rows = signal<Row[]>([]);
   protected total = signal(0);
@@ -590,6 +599,7 @@ export class RecordTable {
       this.rows.update(r => r.filter(x => this.id(x) !== id));
       this.total.update(t => t - 1);
       this.totalChange.emit({ shown: this.rows().length, total: this.total() });
+      this.deleted.emit(id);
     } catch (e) {
       this.errors.set(apiErrors(e));
     }

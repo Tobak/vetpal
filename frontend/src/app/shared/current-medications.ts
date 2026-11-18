@@ -44,12 +44,23 @@ export class CurrentMedications {
   private api = inject(Api);
 
   readonly patientId = input.required<string>();
+  /**
+   * Bumped by the card around this one whenever a medication of this animal
+   * has been deleted out of the list below (`pages/edit-page.ts`). The rows
+   * here are the same rows, read once when the card opens — so a medication
+   * deleted underneath went on being what the animal «takes now» until the
+   * page was opened again, which is the card saying the opposite of the list
+   * a hand's breadth under it. A count and not a flag: two deletes are two
+   * reads, and nothing has to be put back to false.
+   */
+  readonly reload = input(0);
   protected current = signal<Row[]>([]);
   protected loaded = signal(false);
 
   constructor() {
     effect(() => {
       const id = this.patientId();
+      this.reload();
       untracked(() => this.load(id));
     });
   }
