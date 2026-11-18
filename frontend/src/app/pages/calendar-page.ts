@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
 import { Dialog } from '../core/dialog';
 import { Flash } from '../core/flash';
+import { pageBand } from '../core/fold';
 import { I18n } from '../core/i18n';
 import { Loading } from '../core/loading';
 import { Meta, Option } from '../core/meta';
@@ -111,6 +112,8 @@ interface WardRow extends Stay {
   canIn: boolean;
   canOut: boolean;
   href: string;
+  /** The `?return=` for a link off this row (the pet's card): back to this bar. */
+  back: { return: string };
   tooltip: string;
 }
 /** A drag in progress: the appointment and where it would land. */
@@ -132,6 +135,14 @@ const EDGE_WAIT_MS = 500; // held there that long before the first step: a card 
 const EDGE_STEP_MS = 1000; // and a second between the steps after it, so that no week is crossed unmeant
 /** How long one week takes to slide into the other's place — unhurried, like the pulling back, and well inside a step. */
 const SLIDE_MS = 550;
+/**
+ * How long the ring round the row the calendar was **opened on** (`?at=A001`)
+ * is drawn for. Long enough to be seen after the page has settled and the
+ * scroll has arrived, short enough that it is gone before the reader is
+ * reading the week itself: a mark that stayed would read as a state the row is
+ * in, and the row is in no state — it is simply the one that was asked for.
+ */
+const FOUND_MS = 1800;
 /** The top and foot of the window a card held in makes the page scroll, and how fast it goes at the very edge. */
 const SCROLL_BAND = 90;
 const SCROLL_MAX = 14;
@@ -139,9 +150,10 @@ const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**
- * /calendar?week=YYYY-MM-DD&vet=V001&room=W001 — the week (Monday–Sunday) containing
+ * /calendar?week=YYYY-MM-DD&vet=V001&room=W001&at=A001 — the week (Monday–Sunday) containing
  * any date, in half-hour slots. Clicking an empty slot opens a new
- * appointment at that time; overlapping appointments share the width.
+ * appointment at that time; overlapping appointments share the width. `at` is
+ * the one row the week was opened **on**, brought into view and marked.
  *
  * Kept fast on purpose: OnPush change detection, everything the template
  * shows is computed once per week/language (no function calls creating new
@@ -172,6 +184,21 @@ export class CalendarPage {
   /** The room the week is narrowed to; empty: every room's. */
   protected room = computed(() => this.query().get('room') ?? '');
   protected picked = computed(() => this.query().get('week') ?? '');
+  /**
+   * The one row the week was opened **on** (`?at=A001`): an appointment on the
+   * diary, a stay on the ward — whichever table the tab draws, since a code is
+   * only ever one of them. It is what «Open in Calendar» on a record's card
+   * means by the week it writes, and what every card and bar here puts in its
+   * own `?return=`, so coming back from a record lands on the row it was
+   * opened from rather than at the top of the week.
+   *
+   * It is in the address like everything else about how this page is being
+   * read — a reload comes back to it, and the link can be sent — and it is
+   * acted on **once** (see `bringIn`): a week read again for any of the
+   * reasons it is read again here (the poll, a move, a booking) must never
+   * haul the page back to it.
+   */
+  protected askedAt = computed(() => this.query().get('at') ?? '');
   /**
    * An owner's appointment request the clinic came here to book
    * (pages/dashboard-page.ts: ?request=X001 with the animal and the reason).
@@ -332,7 +359,8 @@ export class CalendarPage {
         canIn: open && came >= first,
         canOut: open && (meant === null || meant <= last),
         href: this.router.serializeUrl(this.router.createUrlTree(['/records/hospitalizations', s.id],
-          { queryParams: this.returnParams() })).slice(1),
+          { queryParams: this.returnTo(s.id) })).slice(1),
+        back: this.returnTo(s.id),
         tooltip: [s.patient, s.reason, s.cage, s.vet].filter(Boolean).join(' · ')
           + ` (${s.admitted_at}${s.discharged_at ? ' – ' + s.discharged_at
             : s.expected_discharge ? ' … ' + this.i18n.t('Expected out') + ' ' + s.expected_discharge : ' …'})`,
@@ -417,7 +445,7 @@ export class CalendarPage {
         deletable: this.meta.canDelete('appointments', { ...a }),
         movable: a.status === 'scheduled',
         smsIcon: a.reach_sms || !!a.sms_sent_at,
-        href: this.router.serializeUrl(this.router.createUrlTree(['/records/appointments', a.id], { queryParams: this.returnParams() })).slice(1),
+        href: this.router.serializeUrl(this.router.createUrlTree(['/records/appointments', a.id], { queryParams: this.returnTo(a.id) })).slice(1),
         tooltip: `${time} ${a.patient ?? ''} — ${a.reason ?? ''} (${this.statusLabel(a.status)}${a.vet ? ', ' + a.vet : ''}`
           + `${rooms && a.room ? ', ' + a.room : ''})`,
       });
@@ -488,8 +516,17 @@ export class CalendarPage {
     return { prev: { week: shift(-1), vet, room, view, tab }, today: { week: null, vet, room, view, tab },
       next: { week: shift(1), vet, room, view, tab } };
   });
-  /** Where an appointment form returns to: this week, this vet, this room. */
-  protected returnParams = computed(() => ({ return: this.calendarUrl(this.monday(), this.vet(), this.room()) }));
+  /**
+   * Where a record opened from this page returns to: this week, this vet, this
+   * room — **and the row it was opened from** (`?at=`), so a Cancel, a save or
+   * a delete comes back to the card or the bar the reader left and not to the
+   * top of the week. It is worked out per row and kept on the row (`placed()`,
+   * `wardRows()`) rather than called from a binding: a new object made on
+   * every change detection is the one thing this page does not do.
+   */
+  private returnTo(at: string): { return: string } {
+    return { return: this.calendarUrl(this.monday(), this.vet(), this.room(), at) };
+  }
   /**
    * «+ New», as the tab it is drawn on means it [250]. It wrote the **diary's**
    * parameters on both tabs until then — `status=scheduled`, a start and an end
@@ -560,6 +597,14 @@ export class CalendarPage {
       const [tab, monday] = [this.tab(), this.monday()];
       untracked(() => (tab === 'ward' ? this.loadWard(monday) : undefined));
     });
+    // The row the address was opened on (`?at=`), once the week holding it is
+    // drawn: the rows are read here so that every week arriving is another try
+    // at finding it, the grid being drawn before them.
+    effect(() => {
+      const id = this.askedAt();
+      const drawn = this.tab() === 'ward' ? this.wardRows().length : Object.keys(this.placed()).length;
+      untracked(() => (id !== '' && drawn > 0 ? this.bringIn(id) : undefined));
+    });
     pollWhileVisible(() => this.recheckEmail(), SLOW_POLL_MS);
     // A drag holds listeners on the window and may hold a timer: leaving the
     // page mid-drag (the ‹ › links are still there) must take both away. Both
@@ -567,6 +612,7 @@ export class CalendarPage {
     inject(DestroyRef).onDestroy(() => {
       this.stopDrag();
       this.stopStayDrag();
+      clearTimeout(this.ringOff); // the ring's own clock, on a page left before it rings off
     });
   }
 
@@ -675,7 +721,103 @@ export class CalendarPage {
    */
   protected go(params: { week?: string | null; vet?: string | null; room?: string | null; view?: string | null; tab?: string | null }): void {
     if (params.week === '') return; // half-typed date
-    samePage(this.router, this.route, params);
+    // And the row the week was opened on goes with it: another date, another
+    // vet, another room is the reader saying what the page is about now, and
+    // it is no longer that one card (the ‹ › links drop it the same way, by
+    // writing the whole query without it).
+    samePage(this.router, this.route, { ...params, at: null });
+  }
+
+  /* ------------------------------------- the row the week was opened on */
+
+  /**
+   * Which row wears the ring, if any — the template draws it off this, so the
+   * mark is the component's state and not a class put on an element behind
+   * Angular's back, which the next week drawn would take off again.
+   */
+  protected found = signal('');
+  /**
+   * The row already brought in. A week is read again here for several reasons
+   * — the slow poll for a confirmed address, a card dropped on another hour, a
+   * booking made in the dialog — and every one of them would otherwise pull
+   * the page back to `?at=` again, under a reader who had scrolled on.
+   */
+  private brought = '';
+  /** The ring's own clock (`FOUND_MS`), stopped if the page is left before it rings off. */
+  private ringOff?: ReturnType<typeof setTimeout>;
+  /** For `afterNextRender` outside the constructor: a row is measured once it is drawn. */
+  private injector = inject(Injector);
+
+  /**
+   * Bring the row the address was opened on into view, mark it, and put the
+   * keyboard on it — **once**, and only once it is actually drawn.
+   *
+   * The grid is drawn before its rows arrive (that is the whole point of the
+   * caching here), so this is tried again on every week that arrives and
+   * gives up quietly where the row is in none of them: another week, another
+   * day, another vet's, or deleted since the link was written. It is `brought`
+   * only on the attempt that found it, which is what makes «once» mean once
+   * the row was there.
+   *
+   * It measures after the render and not in a frame of its own
+   * (`afterNextRender`, as `core/fold.ts` does and for the same reason): asked
+   * any earlier, the card it is looking for is not in the page yet.
+   */
+  private bringIn(id: string): void {
+    if (id === this.brought) return;
+    afterNextRender(() => {
+      const el = this.rowEl(id);
+      if (!el) return;
+      this.brought = id;
+      if (!this.whollyShown(el)) {
+        // The window for the hours and `.cal-scroll` for the days: a card in
+        // Friday's column on a phone is off the side of the grid and not of
+        // the page, and one `scrollIntoView` says both. Smoothly, so what the
+        // reader sees is the week travelling to the card rather than a
+        // different week — and instantly where motion is not wanted.
+        el.scrollIntoView({
+          block: 'center',
+          inline: 'center',
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+        });
+      }
+      // The keyboard lands on it too, so ↑/↓ and Enter are about the card that
+      // is on screen (`core/key-nav.ts`) — but it is never taken out of
+      // something already being used: a page just opened has the focus on
+      // nothing at all, and that is the one case this can be sure of. The
+      // scrolling is ours, done or deliberately not done just above, so the
+      // focus is told to leave it alone.
+      const live = document.activeElement;
+      if (!live || live === document.body) el.focus({ preventScroll: true });
+      this.found.set(id);
+      clearTimeout(this.ringOff);
+      this.ringOff = setTimeout(() => this.found.set(''), FOUND_MS);
+    }, { injector: this.injector });
+  }
+
+  /** The card or the bar for one code, in whichever of the two weeks is drawn. */
+  private rowEl(id: string): HTMLElement | null {
+    const rows = document.querySelectorAll<HTMLElement>('.cal-event[data-at], .ward-bar[data-at]');
+
+    // By the attribute's value and not by a selector built out of it: a code is
+    // a value and has no business being read as part of a query.
+    return Array.from(rows).find(el => el.dataset['at'] === id) ?? null;
+  }
+
+  /**
+   * Whether a row is already whole on screen, in which case nothing moves —
+   * the rule a fold already follows (`core/fold.ts`). The page is read under
+   * whatever is stuck over the top of it, which is what `pageBand` knows, and
+   * the days are read inside their own pane.
+   */
+  private whollyShown(el: HTMLElement): boolean {
+    const band = pageBand();
+    const box = el.getBoundingClientRect();
+    const top = band.top();
+    if (box.top < top || box.bottom > top + band.height()) return false;
+    const pane = el.closest<HTMLElement>('.cal-scroll')?.getBoundingClientRect();
+
+    return !pane || (box.left >= pane.left && box.right <= pane.right);
   }
 
   /* --------------------------------------------- drag to another time */
@@ -1547,14 +1689,16 @@ export class CalendarPage {
     return params;
   }
 
-  private calendarUrl(week: string, vet: string, room: string): string {
+  private calendarUrl(week: string, vet: string, room: string, at = ''): string {
     return this.router.serializeUrl(this.router.createUrlTree(['/calendar'],
       // `view` as the address holds it, so coming back from a form comes back
       // to the day that was being read and not to its week — and `tab`, so a
       // stay opened from the ward comes back to the **ward** [250] and not to
-      // the diary, which is not the page it was opened from.
+      // the diary, which is not the page it was opened from. `at` is the row
+      // it was opened from, where there is one: coming back to the week is
+      // coming back to that card, not to the top of the grid.
       { queryParams: { week: week || null, vet: vet || null, room: room || null, view: this.urlView(),
-        tab: this.tab() === 'ward' ? 'ward' : null } }));
+        tab: this.tab() === 'ward' ? 'ward' : null, at: at || null } }));
   }
 
   /* ------------------------------------------------ the legend, and its switches */

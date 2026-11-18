@@ -261,9 +261,11 @@
     <div class="card-actions mt-3">
       <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? i18n.t('Saving…') : i18n.t('Save') }}</button>
       <a class="btn btn-outline-secondary" [routerLink]="returnLink()">{{ i18n.t('Cancel') }}</a>
-      <!-- A saved appointment: the calendar, on the week it is in. -->
+      <!-- A saved appointment: the calendar, on the week it is in — and on the
+           appointment itself (`?at=`), which the week brings into view and
+           rings, so a card opened in a full week is not left to be found. -->
       @if (calendarWeek(); as week) {
-        <a class="btn btn-outline-secondary" [routerLink]="['/calendar']" [queryParams]="{ week: week }">{{ i18n.t('Open in Calendar') }}</a>
+        <a class="btn btn-outline-secondary" [routerLink]="['/calendar']" [queryParams]="{ week: week, at: id() }">{{ i18n.t('Open in Calendar') }}</a>
       }
       <!-- A saved room: the calendar, narrowed to this room. -->
       @if (calendarRoom(); as room) {
@@ -295,6 +297,16 @@
            not a sheet of paper this button hands to a printer. -->
       @if (savedStay(); as stay) {
         <a class="btn btn-outline-secondary" [routerLink]="['/hospitalizations', stay]">{{ i18n.t('Hospitalization report') }}</a>
+      }
+      <!-- And beside the report: the ward, on the week the animal came in and
+           on this stay's own bar, which the week brings into view and rings.
+           Last of the row and next to the report [302], the two being where a
+           stay is **read** — the one as a page, the other among the week's
+           other animals — while Save and Cancel are what is done to the card
+           itself. An appointment's own button sits where it does because its
+           card has no report to stand beside. -->
+      @if (calendarStay(); as week) {
+        <a class="btn btn-outline-secondary" [routerLink]="['/calendar']" [queryParams]="{ week: week, tab: 'ward', at: id() }">{{ i18n.t('Open in Calendar') }}</a>
       }
       <!-- A saved medication: the next prescription for it, with this medicine
            on it already. The other end of «Add to the medications». -->

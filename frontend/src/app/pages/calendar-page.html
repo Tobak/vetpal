@@ -135,8 +135,10 @@
         }
         @for (a of placed()[d.date] ?? []; track a.id) {
           <!-- A link (opens the appointment; ctrl/middle-click: new tab) that scheduled appointments can also be dragged by. -->
+          <!-- `data-at` and `found`: the row the week was opened on (?at=A001),
+               which is brought into view and ringed once it is drawn. -->
           <a class="cal-event placed status-{{ a.status }}" [class.short]="a.short" [class.movable]="a.movable"
-             [class.dragging]="ghost()?.id === a.id"
+             [class.dragging]="ghost()?.id === a.id" [class.found]="found() === a.id" [attr.data-at]="a.id"
              [style.top.%]="a.top" [style.height.%]="a.height" [style.min-height.%]="a.height"
              [style.left.%]="a.left" [style.width]="'calc(' + a.width + '% - 3px)'"
              [attr.href]="a.href" [title]="a.tooltip" (click)="open($event, a)"
@@ -214,7 +216,7 @@
              a link: the pet was deleted and the stay kept its name. -->
         <div class="ward-who" [style.grid-row]="i + 2">
           @if (r.patient_id) {
-            <a [routerLink]="['/records/patients', r.patient_id]" [queryParams]="returnParams()">{{ r.patient }}</a>
+            <a [routerLink]="['/records/patients', r.patient_id]" [queryParams]="r.back">{{ r.patient }}</a>
           } @else if (r.patient) {
             <span class="gone" [title]="i18n.t('No longer in the records.')">{{ r.patient }}</span>
           }
@@ -231,6 +233,7 @@
              leaves the gradient with nothing to draw. -->
         <a class="ward-bar status-{{ r.status }}" [class.before]="r.before" [class.after]="r.after"
            [class.ahead]="r.known < 100" [class.dragging]="stayDrag()?.id === r.id"
+           [class.found]="found() === r.id" [attr.data-at]="r.id"
            [style.--known]="r.known + '%'"
            [style.grid-row]="i + 2" [style.grid-column]="(r.start + 2) + ' / span ' + r.span"
            [attr.href]="r.href" [title]="r.tooltip" (click)="openStay($event, r)"

@@ -1910,6 +1910,29 @@ th.sorted > a { color: var(--fg); }
      18cm wide. */
   .vitals-box { overflow: visible; }
   .vitals-chart { min-width: 0; max-width: 100%; }
+  /* **And on paper the panels go two to a row** [302]. Stacked, as they are
+     read on a screen, the five of them are 1024px tall on a sheet that is 718
+     — a landscape page and a quarter of nearly empty strips, each one of them
+     a reading or three drawn across 28cm — and what it cost was the sheet the
+     ward's own table then began on. Two to a row they are 430, because an SVG
+     with a `viewBox` and `height: auto` is **half as tall at half the width**:
+     the drawing comes down with the column and nothing is cropped or squashed.
+     The report is two sheets instead of three, and the table follows the
+     diagrams on the same one.
+     What is given up is the type inside them, which scales with the drawing:
+     the 9px axis is 6.4px in a column of 514. It is small, and it is the
+     printer's own resolution rather than a screen's pixels — and the panel is
+     still wider than the 26rem this stylesheet calls the narrowest a vitals
+     panel may be read at (§`.vitals-chart` above). */
+  app-vitals-chart { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.1rem; }
+  /* The hours are drawn **under the last panel only** (shared/vitals-chart.ts:
+     they are the same hours for every panel above it), so the last panel keeps
+     the whole width wherever it would start a row of its own — which is every
+     odd number of them, and five is what a sheet filled in throughout has. At
+     an even count it is the second of the last pair and the hours are under
+     that column, which is the nearest a grid gets to a stack. Written as
+     `:last-child:nth-child(odd)` so it never leaves a hole beside it. */
+  .vitals-panel:last-child:nth-child(odd) { grid-column: 1 / -1; }
   /* **A report fits the width of the paper, and the type is what gives** [271].
      At Chrome's own A4 margins a portrait page leaves a report **667px**, and
      measured in Greek with every column at its narrowest — a clinic's longest
@@ -2433,6 +2456,33 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .cal-event.status-cancelled strong { text-decoration: line-through; }
 .cal-event.movable { cursor: grab; touch-action: none; user-select: none; -webkit-user-drag: none; }
 .cal-event.dragging { opacity: .35; }
+/* The row the week was opened **on** (`?at=A001`): a card on the diary, a bar
+   on the ward. The page is scrolled to it, and this is what says which one it
+   stopped at — a week holds a hundred cards and «it is in view somewhere» is
+   not an answer. One rule for both tabs, as the legend's swatches are, so the
+   two can never come apart.
+
+   A ring and not a colour of its own: every colour a card can wear here says
+   what **state** it is in (`.status-…` above), and the row that was asked for
+   is in no state — it is simply the one. It blinks three times and is gone
+   (`FOUND_MS` in `calendar-page.ts` takes the class off at the same moment the
+   animation ends), which is how it reads as an answer to a question just asked
+   rather than as something the row now is. `outline` and not a border: it is
+   drawn outside the box, so nothing of the card moves or reflows for it, and
+   it is not clipped by the card's own `overflow: hidden`.
+
+   The z-index is the hover's own, so the ring is never drawn under the
+   neighbouring card in a busy hour. */
+.cal-event.found, .ward-bar.found { z-index: 6; outline: 2px solid transparent; outline-offset: 2px; animation: found-row 1.8s linear; }
+@keyframes found-row {
+  0%, 40%, 80% { outline-color: var(--accent); }
+  20%, 60%, 100% { outline-color: transparent; }
+}
+/* No blinking where no motion is wanted: the ring is simply there, for the
+   same length of time, and goes with the class. */
+@media (prefers-reduced-motion: reduce) {
+  .cal-event.found, .ward-bar.found { outline-color: var(--accent); animation: none; }
+}
 /* A drag that steps the week on outlives the card it began from (that week is
    no longer drawn), so the grid itself has to stop taking the finger still
    dragging over it for a sideways scroll. */
@@ -2576,6 +2626,40 @@ app-scroll-top { display: contents; }
      URL bar collapses, and a button that slides about the corner while
      the page is scrolled is worse than one a little low. */
   .scroll-top { bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
+}
+/* **The shell is a screen's furniture, and none of it is printed** [302].
+   Everything *in* the page had been fitted to paper — the type, the tables,
+   the breaks, the one turned sheet (§the print block above) — while the three
+   measurements the **page itself** is laid out by went on being a screen's and
+   were never taken off:
+
+   - `.page.has-rail`'s 248px left margin stands where the rail is drawn, and
+     the rail is `.no-print`. On portrait paper it happened to be undone by a
+     media query — an A4 page box is 794px, under the 992 at which the rail
+     stops being drawn at all — so nobody saw it for as long as every printed
+     thing was portrait. The hospitalization report is the one page turned
+     [272]: landscape, its page box is 1122px, the desktop rules apply, and it
+     printed with **7cm of white down the left of every sheet** and its own
+     eleven columns squeezed into what was left — measured at 735px of content
+     for a table that wants 924, so the last columns ran off the right-hand
+     edge and were simply gone. A gap and a loss, from one margin held against
+     a thing that isn't there.
+   - `min-height` on both boxes is «fill the screen». A sheet of paper is not
+     a screen to be filled: it made the shortest report a full page tall and
+     whatever came after it the beginning of a second one.
+   - `.app-main`'s 1.5rem/2rem/2.5rem gutter is the app's own, and the printer
+     already keeps a margin — the one the reader chose in the print dialog. Two
+     margins is the gap the second one looks like, which is why `.sheet` has
+     dropped its own padding on paper since the first document was printed.
+
+   Said here rather than in the print block above because of the standalone
+   block it follows: those rules add the safe-area insets to this same padding
+   and would otherwise win on an installed app, which is exactly where a clinic
+   prints from. */
+@media print {
+  .page.has-rail { margin-left: 0; }
+  .page, .app-main { min-height: 0; }
+  .app-main { padding: 0; }
 }
 .flash { display: flex; align-items: center; gap: .75rem; margin: 0; padding: .5rem 1rem; border: 0; border-bottom: 1px solid; border-radius: 0; font-weight: 600; }
 /* The message itself gives way to the screen and never the other way round

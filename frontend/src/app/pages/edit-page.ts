@@ -362,6 +362,19 @@ export class EditPage implements MayLeave {
     ? this.datePart(this.stored()?.['start_time'])
     : null));
   /**
+   * A saved stay: the **ward** week it came in on, and the bar itself
+   * (`?tab=ward&at=Y001`) — the same button an appointment's card carries,
+   * on the other of the calendar's two weeks [301].
+   *
+   * The day the animal came in and not today's week: it is the stay's own
+   * date, the one the row is named and sorted by, and the bar is drawn in
+   * that week whatever has happened since — running on past its right-hand
+   * edge, with the «…» that says so, where the animal is in there still.
+   */
+  protected calendarStay = computed(() => (this.table() === 'hospitalizations' && !this.isNew()
+    ? this.datePart(this.stored()?.['admitted_at'])
+    : null));
+  /**
    * A saved room: the calendar narrowed to it (`?room=W001`), the same button
    * an appointment's card carries — from the other end. This week, since a
    * room is a place and not a date; and it is offered even to a clinic with
