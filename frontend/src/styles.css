@@ -394,6 +394,18 @@
      grid of tiles. The five names and their jobs are unchanged, so nothing
      below had to be touched to take it. */
   --r-xs: 5px; --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 18px; --r-pill: 999px;
+  /* **A button is square** [297]: every corner a clinic presses is 0, and it is
+     a token rather than a zero written out in fifteen rules because «what shape
+     is a button» is one decision and will be asked again. It is the *pressables* that read it — the
+     `.btn` family and the app's own buttons, the icon buttons, the two chips in
+     the top bar, the calendar's legend, the picker's days, the viewer's tools —
+     and nothing else: a card, a field, a dialog, a table and a drop zone keep
+     the five rungs above, and a `.tag`, a `.badge` and a `.count` keep the pill,
+     those being *labels* and not things to press. The two shapes that are not a
+     radius at all are untouched for the same reason: the calendar's tabs, which
+     are already square against the page below them, and the mark's own tile,
+     whose one squared corner is what makes it a mark. */
+  --r-btn: 0;
   /* Two shadows and not one blur [227]: a close, nearly opaque one for the
      edge and a wider, fainter one for the fall, which is how a card lifts a
      millimetre off the page instead of floating a centimetre over it — the
@@ -633,7 +645,13 @@ h6, .h6 { font-size: var(--t-base); }
    below Bootstrap's. The second selector of each pair is Bootstrap's own:
    `.btn-group-sm > .btn` outweighs a bare `.btn-sm`, and whichever of the two
    a button matches has to come out the same size. */
+/* Bootstrap reads a button's corner off --bs-btn-border-radius, which .btn-sm
+   and .btn-lg each replace with a rung of their own, so the three are said
+   together; .btn-close is the × on the flash bar and in a dismissible alert,
+   and it writes its .375rem out as a literal. */
+.btn, .btn-sm, .btn-lg { --bs-btn-border-radius: var(--r-btn); }
 .btn { --bs-btn-font-size: var(--t-base); }
+.btn-close { border-radius: var(--r-btn); }
 .btn-sm, .btn-group-sm > .btn { --bs-btn-font-size: var(--t-md); }
 .btn-lg, .btn-group-lg > .btn { --bs-btn-font-size: var(--t-lg); }
 .dropdown-menu { --bs-dropdown-font-size: var(--t-base); }
@@ -929,7 +947,7 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 .side-profile-name, .side-profile-role { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-profile-name { color: var(--side-card-strong); font-size: .6875rem; font-weight: 700; }
 .side-profile-role { margin-top: 2px; color: var(--side-dim); font-size: .5625rem; }
-.side-out { flex: 0 0 auto; padding: 6px; border: 0; background: none; color: var(--side-dim); border-radius: var(--r-sm); }
+.side-out { flex: 0 0 auto; padding: 6px; border: 0; background: none; color: var(--side-dim); border-radius: var(--r-btn); }
 .side-out:hover, .side-out:focus-visible { color: #fff; background: var(--side-hover); }
 /* Where the keyboard has got to in the rail [257]: a border, in the rail's own
    mark colour. Every item here answered `:focus-visible` with the hover's face
@@ -989,7 +1007,7 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 /* A browser without backdrop-filter would show the page sliding through the
    bar's 24% of transparency, so it is opaque there instead. */
 @supports not (backdrop-filter: blur(1px)) { .topbar::before { background: var(--card); } }
-.topbar-menu { display: none; flex: 0 0 auto; padding: 6px; border: 0; background: none; color: var(--fg); border-radius: var(--r-sm); }
+.topbar-menu { display: none; flex: 0 0 auto; padding: 6px; border: 0; background: none; color: var(--fg); border-radius: var(--r-btn); }
 /* On the pages with no rail — the login, the public ones — the bar carries the
    mark itself, or the app would have no name anywhere on the screen. */
 .topbar-brand { display: flex; align-items: center; gap: 10px; color: var(--heading); font-size: 1.1rem; font-weight: 800; letter-spacing: -.02em; }
@@ -1229,7 +1247,7 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
    clinic is still working, and nothing has closed yet. */
 .stopped-bar, .leaving-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--bar-stopped); color: var(--on-bar); font-size: var(--t-base); }
 .leaving-bar { background: var(--bar-leaving); }
-.lang-current { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .4rem; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-size: .8rem; font-weight: 600; cursor: pointer; }
+.lang-current { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .4rem; border-radius: var(--r-btn); border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-size: .8rem; font-weight: 600; cursor: pointer; }
 .lang-current:hover { border-color: var(--muted); }
 .lang-current .caret { font-size: .65rem; color: var(--muted); }
 .lang-switch .dropdown-menu { position: absolute; top: calc(100% + 4px); right: 0; min-width: 10rem; }
@@ -1510,7 +1528,7 @@ th.sorted > a { color: var(--fg); }
 .count { display: inline-block; min-width: 1.4em; padding: 0 .35em; border-radius: var(--r-pill); background: var(--list-count-bg); color: var(--list-link); font-size: var(--t-sm); text-align: center; }
 .data-table .row-actions { white-space: nowrap; overflow-wrap: normal; width: 1%; text-align: right; }
 .row-actions form { display: inline; margin-left: .1rem; }
-.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); cursor: pointer; vertical-align: middle; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r-btn); background: none; color: var(--muted); cursor: pointer; vertical-align: middle; }
 .icon-btn svg { display: block; }
 .icon-btn:disabled { opacity: .3; cursor: not-allowed; }
 /* A patient's card: photo beside the fields (above them on phones). */
@@ -1591,7 +1609,7 @@ th.sorted > a { color: var(--fg); }
 .howto-tip strong { margin-right: .3rem; color: var(--accent-strong); }
 .howto-shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin-top: .5rem; }
 .howto-shot { margin: 0; }
-.howto-shot-btn { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; background: var(--bg); cursor: zoom-in; }
+.howto-shot-btn { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: var(--r-btn); overflow: hidden; background: var(--bg); cursor: zoom-in; }
 .howto-shot-btn:hover, .howto-shot-btn:focus-visible { border-color: var(--accent); box-shadow: var(--ring); }
 /* A thumbnail of the page, whatever shape the shot is: most are the whole page
    (1760×900), but one is a row of a table clipped close and one is the menu's
@@ -1613,7 +1631,7 @@ th.sorted > a { color: var(--fg); }
 .dv-sep { width: 1px; align-self: stretch; background: var(--dv-line); margin: 0 .2rem; }
 .dv-body { flex: 1 1 auto; display: flex; min-height: 0; }
 .dv-list { flex: 0 0 auto; display: flex; flex-direction: column; gap: .3rem; padding: .5rem; overflow-y: auto; background: var(--dv-panel-2); border-right: 1px solid var(--dv-line); }
-.dv-thumb { width: 2.6rem; height: 2.6rem; border: 1px solid var(--dv-btn-line); border-radius: var(--r-sm); background: var(--dv-btn-bg); color: var(--dv-fg-dim); font-weight: 600; }
+.dv-thumb { width: 2.6rem; height: 2.6rem; border: 1px solid var(--dv-btn-line); border-radius: var(--r-btn); background: var(--dv-btn-bg); color: var(--dv-fg-dim); font-weight: 600; }
 .dv-thumb.active { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-fill); }
 .dv-thumb.failed { color: var(--dv-failed); }
 .dv-stage { position: relative; flex: 1 1 auto; min-width: 0; touch-action: none; user-select: none; }
@@ -1982,7 +2000,7 @@ th.sorted > a { color: var(--fg); }
    `vh` at all. `svh` less the padding, and less the insets, is what is there. */
 .lightbox-frame img { display: block; max-width: min(100%, 1200px); max-height: calc(100svh - 7rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border-radius: var(--r-md); object-fit: contain; background: var(--bg); }
 .lightbox-tools { position: absolute; top: .5rem; right: .5rem; display: flex; gap: .35rem; }
-.lightbox-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--glass); color: var(--fg); box-shadow: var(--shadow-1); cursor: pointer; font-size: 1.25rem; line-height: 1; }
+.lightbox-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--r-btn); background: var(--glass); color: var(--fg); box-shadow: var(--shadow-1); cursor: pointer; font-size: 1.25rem; line-height: 1; }
 .lightbox-btn:hover, .lightbox-btn:focus-visible { background: var(--accent-fill); color: var(--on-fill); }
 .lightbox-prev, .lightbox-next { position: absolute; top: 50%; transform: translateY(-50%); }
 .lightbox-prev { left: .5rem; }
@@ -2406,7 +2424,7 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
    can honestly promise (a drop into somebody else's hours then shares it). */
 .cal-ghost { position: absolute; left: 1px; right: 3px; z-index: 8; display: flex; align-items: flex-start; padding: .15rem .35rem; border: 2px dashed var(--accent); border-radius: var(--r-sm) var(--r-sm) 0 0; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); font-size: .75rem; font-weight: 600; pointer-events: none; }
 .cal-ghost.bad { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
-.cal-delete { position: absolute; z-index: 4; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-top: 2px; padding: 0; border: 0; border-radius: var(--r-xs); background: var(--glass-dim); color: var(--muted); cursor: pointer; }
+.cal-delete { position: absolute; z-index: 4; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-top: 2px; padding: 0; border: 0; border-radius: var(--r-btn); background: var(--glass-dim); color: var(--muted); cursor: pointer; }
 .cal-delete svg { width: 12px; height: 12px; }
 .cal-delete:hover, .cal-delete:focus-visible { background: var(--danger-soft); color: var(--danger); outline: none; }
 .cal-filter .form-select { width: auto; min-width: 12rem; }
@@ -2423,7 +2441,7 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .legend-chip {
   display: inline-flex; align-items: center; gap: .4rem;
   padding: .2rem .55rem .2rem .4rem;
-  border: 1px solid var(--line); border-radius: var(--r-pill);
+  border: 1px solid var(--line); border-radius: var(--r-btn);
   background: var(--card); color: var(--fg); font-size: var(--t-xs); line-height: 1.6; cursor: pointer;
 }
 .legend-chip:hover, .legend-chip:focus-visible { border-color: var(--accent-line); background: var(--accent-soft); outline: none; }
@@ -2436,7 +2454,7 @@ body > app-root > .loading-screen.boot { position: fixed; } /* before Angular st
 .legend-chip.off { color: var(--muted); background: var(--sunken); }
 .legend-chip.off span:not(.legend-dot) { text-decoration: line-through; }
 .legend-chip.off .legend-dot { opacity: .35; }
-.legend-all { padding: .2rem .55rem; border: 0; border-radius: var(--r-pill); background: none; color: var(--accent); font-size: var(--t-xs); cursor: pointer; }
+.legend-all { padding: .2rem .55rem; border: 0; border-radius: var(--r-btn); background: none; color: var(--accent); font-size: var(--t-xs); cursor: pointer; }
 .legend-all:hover, .legend-all:focus-visible { background: var(--accent-soft); outline: none; }
 .cal-filter input[type="date"] { width: auto; }
 
@@ -2593,7 +2611,7 @@ app-scroll-top { display: contents; }
 .datepicker-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .datepicker-grid th { padding: .2rem 0; font-size: var(--t-xs); font-weight: 600; color: var(--muted); text-align: center; text-transform: none; letter-spacing: 0; background: none; }
 .datepicker-grid td { padding: 1px; text-align: center; }
-.datepicker-day { width: 100%; height: 2rem; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--fg); font-size: var(--t-md); cursor: pointer; }
+.datepicker-day { width: 100%; height: 2rem; padding: 0; border: 0; border-radius: var(--r-btn); background: none; color: var(--fg); font-size: var(--t-md); cursor: pointer; }
 .datepicker-day:hover, .datepicker-day.focus { background: var(--accent-soft); }
 .datepicker-day.other { color: var(--faint); }
 .datepicker-day.today { font-weight: 700; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -2607,7 +2625,7 @@ app-scroll-top { display: contents; }
 .datepicker-title { padding: .1rem .5rem; font-weight: 600; font-size: var(--t-base); color: var(--fg); text-decoration: none; }
 .datepicker-title:hover { background: var(--accent-soft); color: var(--accent); }
 .datepicker-cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: .25rem 0; }
-.datepicker-cell { height: 2.6rem; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--fg); font-size: var(--t-md); cursor: pointer; }
+.datepicker-cell { height: 2.6rem; padding: 0; border: 0; border-radius: var(--r-btn); background: none; color: var(--fg); font-size: var(--t-md); cursor: pointer; }
 .datepicker-cell:hover, .datepicker-cell.focus { background: var(--accent-soft); }
 .datepicker-cell.today { font-weight: 700; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .datepicker-cell.selected, .datepicker-cell.selected:hover { background: var(--accent-fill); color: var(--on-fill); }
@@ -2716,7 +2734,7 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
 .notify-sent svg { width: 14px; height: 14px; vertical-align: -2px; }
 /* Links are bold, never underlined — a link-looking button is no exception (Bootstrap underlines .btn-link, hover included). */
 .notify-again, .notify-again:hover, .notify-again:focus { padding: 0 .15rem; font-weight: 600; text-decoration: none; }
-.notify-card { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-top: 2px; padding: 0; border: 0; border-radius: var(--r-xs); background: var(--glass-dim); color: var(--muted); cursor: pointer; }
+.notify-card { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-top: 2px; padding: 0; border: 0; border-radius: var(--r-btn); background: var(--glass-dim); color: var(--muted); cursor: pointer; }
 .notify-card svg { width: 12px; height: 12px; }
 .notify-card.sent { background: var(--accent-soft); color: var(--accent); }
 .notify-card:hover, .notify-card:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none; }
