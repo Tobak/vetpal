@@ -1696,3 +1696,7 @@ cross-reference uses; `[NN]` is a request in `skills/history.md`.
 352. «loading arrows of main page when menu is not appearing to the same postition as if it was open» **The arrows never move sideways.**
 
     The loading mark [337] was centred right of the rail only where the rail was drawn (`.page.has-rail`), and on the whole window where it was not — the start-up screen, a page without the menu — so it stood 134px further left there than on the next load. From 992px up (where the rail is ever drawn) it now always stands right of the rail's width, menu or no menu; the start-up screen keeps its full-window ground but pads the arrows into the same spot (the bar's height above, the footer's below, the rail's width to the left). Below 992px the rail is a drawer and the whole width is the page's, as before. `npm run build` clean.
+
+353. «change batches to 40» **Pages of forty, chat and activity alike.**
+
+    `ChatService::PAGE`, `core/chat.ts`'s `PAGE` and `ActivityService::PAGE` are 40 (from the 20 of [351]). The chat's paging test posts a page and five more, 45 messages, still under the chat's `throttle:60,1`. Checked: `--filter="Chat|Activity"`; `npm run build` clean.

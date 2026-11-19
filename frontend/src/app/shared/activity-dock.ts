@@ -13,7 +13,7 @@ import { initialsOf } from './initials';
  * Δημιουργία · Ραντεβού «Λούνα · 20/11 09:00»». Keyed by the server's
  * `ActivityService::ACTIONS`.
  */
-/** How near the foot of the list starts asking for the next twenty [344][351]: a few lines' slack. */
+/** How near the foot of the list starts asking for the next forty [344][353]: a few lines' slack. */
 const NEAR_FOOT_PX = 120;
 
 const SAYS: Record<string, string> = {
@@ -78,7 +78,7 @@ const SAYS: Record<string, string> = {
           </span>
           <button type="button" class="btn-close" [attr.aria-label]="i18n.t('Close')" (click)="activity.shut()"></button>
         </header>
-        <!-- Twenty at a time [344][351]: the next twenty come as the list is scrolled
+        <!-- Forty at a time [344][353]: the next forty come as the list is scrolled
              near its foot, and nothing is drawn while they do [350]. -->
         <div class="chat-list activity-list" #list aria-live="polite" (scroll)="scrolled()">
           @if (activity.loading() && !activity.entries().length) {
@@ -158,7 +158,7 @@ export class ActivityDock implements AfterViewChecked {
     return !e.mine && this.activity.onToday() && e.id > this.activity.seenAtOpen();
   }
 
-  /** Near the foot of what is drawn, the next twenty [344][351]. */
+  /** Near the foot of what is drawn, the next forty [344][353]. */
   protected scrolled(): void {
     const el = this.list()?.nativeElement;
     if (el && el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_FOOT_PX) {

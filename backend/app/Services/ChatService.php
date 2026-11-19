@@ -63,7 +63,7 @@ class ChatService
      * `MAX` is the cap on a poll that has been away for a while, so a browser
      * left open over lunch catches up in one answer rather than in fifty.
      */
-    public const PAGE = 20;
+    public const PAGE = 40;
 
     public const MAX = 50;
 

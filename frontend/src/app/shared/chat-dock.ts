@@ -63,7 +63,7 @@ interface Said extends ChatMessage {
  * component.
  *
  * **It opens on the end of the conversation and is read upwards** [329]: the
- * last twenty messages [351], with the page before them fetched as the reader scrolls
+ * last forty messages [353], with the page before them fetched as the reader scrolls
  * near the top of what is drawn — no button, and nothing above the newest
  * message asked for until somebody goes looking for it. The two scroll
  * distances (`AT_FOOT_PX`, `NEAR_HEAD_PX`) and what the list does when a page
@@ -132,7 +132,7 @@ interface Said extends ChatMessage {
                        name and a line of it, as they were copied onto the
                        reply. A **button** where that message is on screen, so
                        a reader can go and read the whole of it, and plain text
-                       where it is not — the conversation is loaded twenty at a
+                       where it is not — the conversation is loaded forty at a
                        time from the end, so what is quoted is often not drawn
                        yet, and a button that goes nowhere is worse than none.
                        The reader's own name is not swapped for «You» here: it
@@ -301,7 +301,7 @@ export class ChatDock implements AfterViewChecked {
 
   /**
    * Which messages are drawn right now, by id [331]: what a quote has to be
-   * in to be worth pressing. The room is loaded twenty at a time from its end,
+   * in to be worth pressing. The room is loaded forty at a time from its end,
    * so a reply read at the foot of a long conversation is usually quoting
    * something nobody has scrolled back to yet.
    */

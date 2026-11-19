@@ -54,12 +54,12 @@ class ActivityService
     public const KEEP_DAYS = 90;
 
     /**
-     * A day is handed over **twenty at a time** [344][351], newest first:
-     * the panel shows the first twenty and asks for the next as it is scrolled down
+     * A day is handed over **forty at a time** [344][353], newest first:
+     * the panel shows the first forty and asks for the next as it is scrolled down
      * (`?before=` the oldest it holds). A busy practice's day is hundreds of
      * lines, and nearly every opening is to read the last few.
      */
-    public const PAGE = 20;
+    public const PAGE = 40;
 
     /** The most a poll hands over. */
     public const POLL_LIMIT = 100;

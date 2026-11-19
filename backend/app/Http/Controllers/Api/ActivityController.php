@@ -10,8 +10,8 @@ use Illuminate\Http\Request;
 /**
  * The clinic's activity log [342] (App\Services\ActivityService):
  *
- *   GET  /activity?day=YYYY-MM-DD   that day's twenty newest acts (today when not a day), and `more`
- *   GET  /activity?day=…&before={id}  the next twenty of that day, older than that id [344]
+ *   GET  /activity?day=YYYY-MM-DD   that day's forty newest acts (today when not a day), and `more`
+ *   GET  /activity?day=…&before={id}  the next forty of that day, older than that id [344]
  *   GET  /activity?after={id}       what has been done since — the open panel's poll
  *   GET  /activity/unseen           this reader's figure alone — the bar's live badge [343]
  *   POST /activity/seen {id}        this reader has seen as far as that

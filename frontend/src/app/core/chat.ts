@@ -67,12 +67,12 @@ export const MAX_LENGTH = 2000;
  * read that comes back **full** is the only sign there may be another page,
  * and a half-full one is the beginning of the conversation.
  *
- * Twenty [351], because the dock **opens on one page** and fetches the next as the
+ * Forty [353], because the dock **opens on one page** and fetches the next as the
  * reader scrolls up to it [329]: what is wanted on opening is the end of the
  * conversation, and what is wanted above that is asked for by reading
  * towards it rather than all at once.
  */
-const PAGE = 20;
+const PAGE = 40;
 
 /**
  * The clinic's own conversation [327]: what its people have said to each

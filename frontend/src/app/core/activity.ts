@@ -68,8 +68,8 @@ export class Activity {
   readonly entries = signal<ActivityEntry[]>([]);
   readonly loading = signal(false);
   /**
-   * Whether the day has more than is drawn [344]: it comes twenty at a time
-   * [351], newest first, and the next twenty are asked for as the panel is scrolled
+   * Whether the day has more than is drawn [344]: it comes forty at a time
+   * [353], newest first, and the next forty are asked for as the panel is scrolled
    * down (`older()`). `fetchingOlder` is the one guard against the handful
    * of scroll events one wheel turn makes.
    */
@@ -139,7 +139,7 @@ export class Activity {
   }
 
   /**
-   * The next twenty of the day being read [344][351] — older than the oldest drawn —
+   * The next forty of the day being read [344][351] — older than the oldest drawn —
    * laid under what is there. Never twice at once, and not past the end.
    */
   async older(): Promise<void> {
@@ -166,7 +166,7 @@ export class Activity {
     }
   }
 
-  /** A day's first twenty; today also keeps the panel asking for what comes next. */
+  /** A day's first forty; today also keeps the panel asking for what comes next. */
   private async read(day: string): Promise<void> {
     this.stopAsking();
     this.loading.set(true);
