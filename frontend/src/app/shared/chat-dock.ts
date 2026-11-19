@@ -46,8 +46,6 @@ interface Said extends ChatMessage {
   liked: boolean;
   /** «Εσείς, Μαρία Παπαδοπούλου» — the tooltip, and what a screen reader is given. */
   likedBy: string;
-  /** Whether it came with the page just fetched from above, and so fades in. */
-  arrived: boolean;
 }
 
 /**
@@ -68,9 +66,11 @@ interface Said extends ChatMessage {
  * last ten messages, with the page before them fetched as the reader scrolls
  * near the top of what is drawn — no button, and nothing above the newest
  * message asked for until somebody goes looking for it. The two scroll
- * distances (`AT_FOOT_PX`, `NEAR_HEAD_PX`) and the reader kept on the same
- * message when a page arrives above it are this component's work, because
- * they are the only part of it that is about the element's height.
+ * distances (`AT_FOOT_PX`, `NEAR_HEAD_PX`) and what the list does when a page
+ * arrives above it — put back on the same message, then **carried up to the
+ * newest of what arrived**, which is the next one to read going up — are this
+ * component's work, because they are the only part of it that is about the
+ * element's height.
  *
  * **A message may answer one message in particular** [331]: a reply button
  * beside every bubble, what is being answered drawn over the box while it is
@@ -117,17 +117,15 @@ interface Said extends ChatMessage {
             <!-- What was said before is fetched as the reader scrolls up to it,
                  and nothing is drawn while it comes: there is nothing to press,
                  nothing is kept waiting, and the reader is reading. The page
-                 says itself by fading in when it is here (m.arrived). -->
+                 says itself by the list going to it once it is here
+                 (arrivedAt, in ngAfterViewChecked). -->
             @if (!said().length) {
               <p class="chat-empty">{{ i18n.t('Nothing has been said yet. Write the first message.') }}</p>
             }
             @for (m of said(); track m.id) {
-              <!-- The day over a message that has just arrived fades with it:
-                   a line drawn at once over bubbles still fading in is the one
-                   part of the page that would announce the fetch. -->
-              @if (m.day) { <p class="chat-day" [class.arrived]="m.arrived"><span>{{ m.day }}</span></p> }
+              @if (m.day) { <p class="chat-day"><span>{{ m.day }}</span></p> }
               <article class="chat-msg" [id]="'chat-msg-' + m.id" [class.mine]="m.mine" [class.run-on]="m.runOn"
-                       [class.flash]="m.id === flashing()" [class.arrived]="m.arrived">
+                       [class.flash]="m.id === flashing()">
                 <span class="avatar" aria-hidden="true">{{ m.runOn ? '' : letters(m.author_name) }}</span>
                 <div class="chat-bubble">
                   @if (!m.runOn) { <p class="chat-who">{{ m.mine ? i18n.t('You') : m.author_name }}</p> }
@@ -272,7 +270,6 @@ export class ChatDock implements AfterViewChecked {
 
     const you = this.i18n.t('You');
     const likes = this.chat.likes();
-    const arrived = this.chat.arrived();
 
     return this.chat.messages().map(m => {
       const when = new Date(m.created_at.replace(' ', 'T'));
@@ -299,7 +296,6 @@ export class ChatDock implements AfterViewChecked {
         likes: given,
         liked: given.some(like => like.person_id !== null && like.person_id === me),
         likedBy: given.map(like => (like.person_id !== null && like.person_id === me ? you : like.person_name)).join(', '),
-        arrived: arrived.has(m.id),
       };
     });
   });
@@ -345,16 +341,35 @@ export class ChatDock implements AfterViewChecked {
    * assert: the press is only offered for an id that is in `drawn()`.
    */
   protected jump(id: number | null): void {
-    const el = id === null ? null : document.getElementById(`chat-msg-${id}`);
-    if (!el) {
+    if (id === null || !this.goTo(id, 'center')) {
       return;
     }
-    el.scrollIntoView({
-      block: 'center',
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
     this.flashing.set(id);
     setTimeout(() => this.flashing.update(now => (now === id ? null : now)), FLASH_MS);
+  }
+
+  /**
+   * Go to a message, where it is drawn — and **stand still** for a reader who
+   * has asked for less movement, which is the one thing `scrollIntoView` does
+   * not work out for itself.
+   *
+   * `block` is where in the panel it is put, and the two callers want
+   * different places: the middle for a quote pressed out of the blue, where
+   * what is above and below the message is the context it is read in, and the
+   * top for the page just fetched from above, where what is wanted is the
+   * next message and the room still to read over it.
+   *
+   * Answers with the element, or null where that message is not drawn: both
+   * callers have somewhere else to be in that case.
+   */
+  private goTo(id: number, block: ScrollLogicalPosition): HTMLElement | null {
+    const el = document.getElementById(`chat-msg-${id}`);
+    el?.scrollIntoView({
+      block,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+
+    return el;
   }
 
   /** A day as the reader's language writes it, and «Today» or «Yesterday» for the two that have a word. */
@@ -503,6 +518,28 @@ export class ChatDock implements AfterViewChecked {
     if (this.heldFromFoot !== null && !this.chat.fetchingOlder()) {
       el.scrollTop = el.scrollHeight - this.heldFromFoot;
       this.heldFromFoot = null;
+      // ...and then **on up to the newest message of that page**, smoothly:
+      // the reader was at the top of the room because they were reading
+      // upwards, and the next thing they want is the message above the one
+      // they had got to, which is the one that has just landed nearest them.
+      //
+      // The put-back above is not wasted work for being scrolled away from:
+      // it is where the movement starts, and starting it from the frame the
+      // reader is already looking at is what makes it theirs to follow. Going
+      // straight to the message from wherever the browser's own anchoring had
+      // left the list would be the jump this whole method exists to avoid.
+      //
+      // Once per fetch without a flag of its own: `heldFromFoot` is written
+      // only by `fetchOlder` and dropped on the line above, so this block is
+      // the one pass that follows a page landing — `ngAfterViewChecked` runs
+      // again for every poll, and a scroll outside this gate would carry the
+      // room off every few seconds. `older()` writes `arrivedAt` on every
+      // fetch (null for a page with nothing in it), so what is read here is
+      // always this fetch's answer and never the one before.
+      const next = this.chat.arrivedAt();
+      if (next !== null) {
+        this.goTo(next, 'start');
+      }
     }
     // Ten messages may not fill the panel, and a list with nothing to scroll
     // fires no scroll event at all — so what is above is asked for here too,
