@@ -1416,6 +1416,13 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 .lang-current { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .4rem; border-radius: var(--r-btn); border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-size: .8rem; font-weight: 600; cursor: pointer; }
 .lang-current:hover { border-color: var(--muted); }
 .lang-current .caret { font-size: .65rem; color: var(--muted); }
+/* On the bars drawn in the rail's green [363] — the portal's and the two login
+   screens' — the pill is dark too, rather than a light chip on the green. */
+.portal-bar .lang-current:not(.theme-current), .login-bar .lang-current:not(.theme-current), .page:has(.login-screen) .topbar .lang-current:not(.theme-current) {
+  background: rgba(0, 0, 0, .25); border-color: rgba(255, 255, 255, .14); color: var(--side-fg);
+}
+.portal-bar .lang-current:not(.theme-current):hover, .login-bar .lang-current:not(.theme-current):hover, .page:has(.login-screen) .topbar .lang-current:not(.theme-current):hover { border-color: var(--side-ink); }
+.portal-bar .lang-current:not(.theme-current) .caret, .login-bar .lang-current:not(.theme-current) .caret, .page:has(.login-screen) .topbar .lang-current:not(.theme-current) .caret { color: var(--side-ink); }
 .lang-switch .dropdown-menu { position: absolute; top: calc(100% + 4px); right: 0; min-width: 10rem; }
 .lang-switch .dropdown-item { display: flex; align-items: center; gap: .5rem; font-size: var(--t-base); }
 .lang-switch .dropdown-item.active { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
@@ -2625,7 +2632,7 @@ body::before {
 /* `.container-xxl` is on the selector because the cap this undoes is written
    with it (two classes), and `:has()` is only ever as specific as what is
    inside it — a type selector here, which lost. */
-.app-main.container-xxl:has(> app-portal-shell) { max-width: none; padding-left: 0; padding-right: 0; }
+.app-main.container-xxl:has(> app-portal-shell) { max-width: none; padding-top: 0; padding-left: 0; padding-right: 0; }
 .portal-page { padding-left: 1rem; padding-right: 1rem; }
 /* **One loading mark, and it is always in the same place** [337]: the arrows
    alone — no circle under them, no word in a pill — in the **middle of the
@@ -3261,8 +3268,33 @@ body:has(.login-screen)::before { display: none; }
 .page:has(.login-screen) .app-footer { background: var(--login-bg); border-top-color: var(--side-line); color: var(--side-dim); }
 .page:has(.login-screen) .app-footer a { color: var(--side-ink); }
 .page:has(.login-screen) .app-footer a:hover, .page:has(.login-screen) .app-footer a:focus-visible { color: var(--side-fg); }
-.page:has(.login-screen) .theme-current { color: var(--side-ink); }
-.page:has(.login-screen) .theme-current:hover, .page:has(.login-screen) .theme-current:focus-visible { background: var(--side-hover); color: var(--side-fg); }
+/* No theme switch on a login screen [364]: the screen is the rail's colours in
+   both themes, so it would switch nothing that shows. */
+.page:has(.login-screen) .topbar app-theme-switch { display: none; }
+/* **The card is the rail too** [364]: its green on the lighter page, its letters,
+   and the fields a dark wash with a hairline, as the language pill is — the
+   same in both themes, as the rest of the screen is. The button stays the
+   app's primary; an alert keeps its own colours. */
+.card.login-screen {
+  --bs-card-bg: var(--side-bg); --bs-card-border-color: var(--side-line); --bs-card-color: var(--side-fg);
+  color: var(--side-fg); background: var(--side-bg); border-color: var(--side-line); box-shadow: 0 8px 28px rgba(0, 0, 0, .25);
+}
+.login-screen h1 { color: #fff; }
+.login-screen .muted, .login-screen .form-label, .login-screen .form-check-label, .login-screen p { color: var(--side-ink); }
+.login-screen a { color: var(--side-mark); }
+.login-screen a:hover, .login-screen a:focus-visible { color: #fff; }
+.login-screen hr { border-color: var(--side-line); opacity: 1; }
+.login-screen .form-control, .login-screen .input-group .btn-outline-secondary {
+  color: var(--side-fg); background: rgba(0, 0, 0, .25); border-color: rgba(255, 255, 255, .14);
+}
+.login-screen .form-control::placeholder { color: var(--side-dim); }
+.login-screen .form-control:focus { border-color: var(--side-mark); box-shadow: 0 0 0 .2rem rgba(137, 205, 170, .2); }
+/* A browser's own fill colour for a remembered address would be a pale box. */
+.login-screen .form-control:-webkit-autofill { -webkit-text-fill-color: var(--side-fg); box-shadow: 0 0 0 1000px #0e1f19 inset; caret-color: var(--side-fg); }
+.login-screen .input-group .btn-outline-secondary:hover, .login-screen .input-group .btn-outline-secondary:focus-visible { color: #fff; background: var(--side-hover); border-color: var(--side-ink); }
+.login-screen .form-check-input { background-color: rgba(0, 0, 0, .25); border-color: rgba(255, 255, 255, .25); }
+.login-screen .form-check-input:checked { background-color: var(--accent); border-color: var(--side-mark); }
+.login-screen .alert { color: var(--fg); }
 .login-bar {
   position: fixed; z-index: 1030; top: 0; left: 0; right: 0;
   min-height: var(--top-h); display: flex; align-items: center; justify-content: space-between; gap: 1rem;
@@ -3532,7 +3564,13 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
 /* Sideways it pulls out of nothing at all now [223] — `.app-main` has no side
    padding under it — and the -1rem above it is still that box's own top padding,
    which is what keeps the bar flush with the top of the screen. */
-.portal-top { position: sticky; top: 0; z-index: 1030; margin: -1rem 0 1rem; background: var(--bg); }
+.portal-top {
+  /* Flush with the top of the screen [363]: `.app-main` gives up its top gutter on
+     a portal route as it does its sides, so there is nothing to pull out of. */
+  position: sticky; top: 0; z-index: 1030; margin: 0 0 1rem;
+  /* The notch's strip is the bar's green [362], the rest the page's, under the flash. */
+  background: linear-gradient(var(--side-bg), var(--side-bg)) top / 100% env(safe-area-inset-top, 0px) no-repeat, var(--bg);
+}
 /* «Request an appointment» [205]: the one action this page is for, so it is a
    button on a row of its own above what is coming — not a child of
    `.section-head`, whose rule would strip it to bare text. Full width on a
@@ -3560,18 +3598,26 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
    as though they were headings and not the same kind of thing [220]. The class
    on them says what they are; this makes them look it. */
 .ask-fields legend.form-label { float: none; width: auto; margin-bottom: .25rem; font-size: inherit; }
-.portal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .6rem 1rem; background: var(--card); border-bottom: 1px solid var(--line); }
-.portal-brand { display: inline-flex; align-items: center; gap: .4rem; font-size: 1.1rem; font-weight: 700; color: var(--fg); }
+/* The portal's bar wears the clinic's rail [362]: its green, its ink, and the
+   one quiet pill for the page you are on and the item under the pointer
+   (`.nav-item-link`). */
+.portal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .6rem 1rem; color: var(--side-fg); background: var(--side-bg); border-bottom: 1px solid var(--side-line); }
+.portal-brand { display: inline-flex; align-items: center; gap: .4rem; font-size: 1.1rem; font-weight: 700; color: #fff; }
+.portal-brand:hover, .portal-brand:focus-visible { color: #fff; }
 .portal-nav { display: flex; flex-wrap: wrap; gap: .25rem; margin-right: auto; }
-.portal-nav a { padding: .3rem .6rem; border-radius: var(--r-sm); color: var(--fg); }
-.portal-nav a:hover, .portal-nav a:focus-visible { background: var(--bg); }
-.portal-nav a.active { background: var(--accent-soft); color: var(--accent); }
-.portal-who { display: inline-flex; align-items: center; gap: .3rem; max-width: 14rem; padding: .3rem .5rem; border-radius: var(--r-sm); overflow: hidden; color: var(--muted); font-size: var(--t-md); white-space: nowrap; }
+.portal-nav a { padding: .3rem .6rem; border-radius: var(--r-sm); color: var(--side-ink); font-weight: 600; }
+.portal-nav a:hover, .portal-nav a:focus-visible { background: var(--side-hover); color: #fff; }
+.portal-nav a.active { background: var(--side-hover); color: #fff; }
+.portal-bar .theme-current { color: var(--side-ink); }
+.portal-bar .theme-current:hover, .portal-bar .theme-current:focus-visible { background: var(--side-hover); color: #fff; }
+.portal-bar .btn-outline-secondary { --bs-btn-color: var(--side-ink); --bs-btn-border-color: var(--side-line); --bs-btn-hover-color: #fff; --bs-btn-hover-bg: var(--side-hover); --bs-btn-hover-border-color: var(--side-ink); --bs-btn-active-color: #fff; --bs-btn-active-bg: var(--side-hover); --bs-btn-active-border-color: var(--side-ink); color: var(--side-ink); border-color: rgba(255, 255, 255, .18); background: none; }
+.portal-bar .btn-outline-secondary:hover, .portal-bar .btn-outline-secondary:focus-visible { color: #fff; background: var(--side-hover); border-color: var(--side-ink); }
+.portal-who { display: inline-flex; align-items: center; gap: .3rem; max-width: 14rem; padding: .3rem .5rem; border-radius: var(--r-sm); overflow: hidden; color: var(--side-ink); font-size: var(--t-md); white-space: nowrap; }
 /* The name is a link to the owner's own page, so it answers to the touch like
    one; the ellipsis belongs on the text and not on the flex box around it. */
 .portal-who > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-a.portal-who:hover, a.portal-who:focus-visible { background: var(--bg); color: var(--fg); }
-a.portal-who.active { background: var(--accent-soft); color: var(--accent); }
+a.portal-who:hover, a.portal-who:focus-visible { background: var(--side-hover); color: #fff; }
+a.portal-who.active { background: var(--side-hover); color: #fff; }
 
 /* The theme and the language: one pair, in the top right corner, wherever the
    portal draws them — this top and the two public pages' own card, which have

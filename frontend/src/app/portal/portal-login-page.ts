@@ -7,7 +7,6 @@ import { Maintenance } from '../core/maintenance';
 import { PortalAuth } from '../core/portal-auth';
 import { mainSite } from '../core/portal-host';
 import { LangSwitch } from '../shared/lang-switch';
-import { ThemeSwitch } from '../shared/theme-switch';
 import { Icon } from '../shared/icons';
 
 /** What the server sends back as ?failed=… when the form post signed nobody in. */
@@ -34,19 +33,18 @@ const FAILED: Record<string, string> = {
  */
 @Component({
   selector: 'app-portal-login-page',
-  imports: [Icon, LangSwitch, ThemeSwitch],
+  imports: [Icon, LangSwitch],
   template: `
     <!-- The login screens' bar [360]: the logo on the rail's green, as the clinic's
          login draws it, and the language in it. This page and the one the message's
          link opens are the only ones an owner reads before there is a top to
          carry it (shared/lang-switch.ts), and the message that brought them
          here was written in their clinic's language, which need not be theirs.
-         The pair in the portal's own order: the theme beside the language on its
-         left, as the top an owner reads on afterwards draws them (portal-shell.ts). -->
+         No theme switch on a login screen [364]: it is drawn in the rail's colours
+         whatever the theme, so the switch would change nothing a reader could see. -->
     <header class="login-bar">
       <img class="brand-logo" src="logo2.png?v=6" alt="VetPal" width="1280" height="1024">
       <div class="portal-switches">
-        <app-theme-switch />
         <app-lang-switch />
       </div>
     </header>
