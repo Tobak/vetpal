@@ -118,12 +118,20 @@ class AuthService
             // greeting falls back to name.
             'nickname' => $user->nickname, 'email' => $user->email, 'locale' => $user->locale,
             'plan' => $clinic->plan ?? 'basic', 'is_admin' => (bool) $user->is_admin,
-            'is_owner' => $user->isOwner(), 'clinic' => (string) $clinic->name,
+            // What the practice is called [330]: its own name where it has
+            // given one, the account's otherwise (User::clinicName). This is
+            // the clinic **as it is named** — the rail, the conversation's
+            // head — and the one key the app reads for it.
+            'is_owner' => $user->isOwner(), 'clinic' => $clinic->clinicName(),
             // The practice's letterhead, the clinic's like its name: read by the
             // settings page that sets it, and by anything that says in writing
             // where the clinic is. A colleague reads it too — they print the
-            // same prescriptions.
-            'practice' => ['address' => $clinic->address, 'town' => $clinic->town,
+            // same prescriptions. `clinic_name` is what is **stored** and not
+            // what is shown (`clinic` above): the box on the settings page is
+            // empty until the owner types in it, and offers to fill nothing in
+            // on their behalf.
+            'practice' => ['clinic_name' => $clinic->clinic_name,
+                'address' => $clinic->address, 'town' => $clinic->town,
                 'postal_code' => $clinic->postal_code, 'phone' => $clinic->phone,
                 'vat_number' => $clinic->vat_number]]
             // Whether the clinic is leaving, and when: the bar, the guard and the

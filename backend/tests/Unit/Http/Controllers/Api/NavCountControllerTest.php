@@ -5,6 +5,7 @@ namespace Tests\Unit\Http\Controllers\Api;
 use App\Http\Controllers\Api\NavCountController;
 use App\Models\User;
 use App\Services\AppointmentRequestService;
+use App\Services\ChatService;
 use App\Services\HospitalizationService;
 use App\Services\SmsService;
 use App\Services\StorageService;
@@ -34,6 +35,21 @@ class NavCountControllerTest extends TestCase
         $ward->shouldReceive('inWard')->once()->andReturn($inWard);
 
         return $ward;
+    }
+
+    /**
+     * A clinic with people in it, and this reader behind on `$unread` of what
+     * they said.
+     *
+     * @return MockInterface&ChatService
+     */
+    private function chat(int $unread): MockInterface
+    {
+        $chat = Mockery::mock(ChatService::class);
+        $chat->shouldReceive('exists')->once()->andReturn(true);
+        $chat->shouldReceive('unread')->once()->andReturn($unread);
+
+        return $chat;
     }
 
     /** A request with somebody signed in, as the route's middleware leaves it. */
@@ -66,13 +82,14 @@ class NavCountControllerTest extends TestCase
         $storage->shouldReceive('summary')->once()->andReturn(self::SPACE);
         $sms = Mockery::mock(SmsService::class);
         $sms->shouldReceive('leftFor')->once()->andReturn(248);
+        $chat = $this->chat(unread: 3);
 
-        $response = (new NavCountController)($this->by($this->user(true)), $this->requests(3), $this->ward(7), $storage, $sms);
+        $response = (new NavCountController)($this->by($this->user(true)), $this->requests(3), $this->ward(7), $storage, $sms, $chat);
 
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame([
             'appointment_requests' => 3, 'hospitalizations' => 7,
-            'space' => self::SPACE, 'sms' => 248,
+            'space' => self::SPACE, 'sms' => 248, 'chat' => 3,
         ], $response->getData(true));
     }
 
@@ -84,11 +101,13 @@ class NavCountControllerTest extends TestCase
         $sms = Mockery::mock(SmsService::class);
         $sms->shouldReceive('leftFor')->once()->andReturn(0);
 
-        $answer = (new NavCountController)($this->by($this->user(true)), $this->requests(0), $this->ward(0), $storage, $sms)->getData(true);
+        $answer = (new NavCountController)($this->by($this->user(true)), $this->requests(0), $this->ward(0),
+            $storage, $sms, $this->chat(unread: 0))->getData(true);
 
         $this->assertSame(0, $answer['appointment_requests']);
         $this->assertSame(0, $answer['hospitalizations']);
         $this->assertSame(0, $answer['sms']);
+        $this->assertSame(0, $answer['chat']);
     }
 
     /**
@@ -106,8 +125,30 @@ class NavCountControllerTest extends TestCase
 
         $this->assertSame([
             'appointment_requests' => 1, 'hospitalizations' => 2,
-            'space' => null, 'sms' => null,
-        ], (new NavCountController)($this->by($this->user(false)), $this->requests(1), $this->ward(2), $storage, $sms)->getData(true));
+            'space' => null, 'sms' => null, 'chat' => 4,
+        ], (new NavCountController)($this->by($this->user(false)), $this->requests(1), $this->ward(2),
+            $storage, $sms, $this->chat(unread: 4))->getData(true));
+    }
+
+    /**
+     * A practice of one person has no conversation, so the figure is null and
+     * no count is worked out — the meters' own rule, applied to the third
+     * thing on this route.
+     */
+    public function test_a_practice_with_nobody_to_talk_to_is_handed_no_chat(): void
+    {
+        $storage = Mockery::mock(StorageService::class);
+        $storage->shouldReceive('summary')->once()->andReturn(self::SPACE);
+        $sms = Mockery::mock(SmsService::class);
+        $sms->shouldReceive('leftFor')->once()->andReturn(0);
+        $chat = Mockery::mock(ChatService::class);
+        $chat->shouldReceive('exists')->once()->andReturn(false);
+        $chat->shouldNotReceive('unread');
+
+        $answer = (new NavCountController)($this->by($this->user(true)), $this->requests(0), $this->ward(0),
+            $storage, $sms, $chat)->getData(true);
+
+        $this->assertNull($answer['chat']);
     }
 
     /** And no signed-in row at all is the same answer rather than an error. */
@@ -117,10 +158,14 @@ class NavCountControllerTest extends TestCase
         $storage->shouldNotReceive('summary');
         $sms = Mockery::mock(SmsService::class);
         $sms->shouldNotReceive('leftFor');
+        $chat = Mockery::mock(ChatService::class);
+        $chat->shouldNotReceive('exists');
+        $chat->shouldNotReceive('unread');
 
-        $answer = (new NavCountController)($this->by(null), $this->requests(0), $this->ward(0), $storage, $sms)->getData(true);
+        $answer = (new NavCountController)($this->by(null), $this->requests(0), $this->ward(0), $storage, $sms, $chat)->getData(true);
 
         $this->assertNull($answer['space']);
         $this->assertNull($answer['sms']);
+        $this->assertNull($answer['chat']);
     }
 }

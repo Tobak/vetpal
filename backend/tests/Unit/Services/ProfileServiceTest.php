@@ -79,6 +79,27 @@ class ProfileServiceTest extends TestCase
         $this->service->updateDetails($user, 'Lefkos Clinic');
     }
 
+    /**
+     * The practice's own name and letterhead go in one write, on the clinic's
+     * row — and an empty box is stored as **nothing** rather than as '', so a
+     * line the practice does not have is left off the sheet instead of being
+     * printed blank, and an empty name falls back to the account's
+     * (App\Models\User::clinicName, [330]).
+     */
+    public function test_the_practices_name_and_letterhead_are_written_with_empties_as_nothing(): void
+    {
+        $this->auth->shouldReceive('publicUser')->with($this->clinic)->andReturn(['id' => 7]);
+        $this->users->shouldReceive('update')->once()->with($this->clinic, ['clinic_name' => 'Κτηνιατρείο Λευκός',
+            'address' => 'Λ. Αλεξάνδρας 12', 'town' => null]);
+
+        $this->assertSame(['id' => 7], $this->service->updatePractice($this->clinic,
+            ['clinic_name' => 'Κτηνιατρείο Λευκός', 'address' => 'Λ. Αλεξάνδρας 12', 'town' => '']));
+
+        // The name taken back out again: null, and the account's name stands.
+        $this->users->shouldReceive('update')->once()->with($this->clinic, ['clinic_name' => null]);
+        $this->service->updatePractice($this->clinic, ['clinic_name' => '']);
+    }
+
     public function test_moving_plan_writes_the_plan_and_the_room_it_leaves(): void
     {
         // Clinic to Pro with nothing bought or given: the allowance goes back to

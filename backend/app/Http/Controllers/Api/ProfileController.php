@@ -17,7 +17,7 @@ use Illuminate\Validation\Rule;
 /**
  * The signed-in user's settings:
  *   PUT /user/details   {name, nickname}                            the name and what to call the reader: the email it signs in with never changes
- *   PUT /user/practice  {address, town, postal_code, phone, vat_number}  the letterhead a prescription is printed on (the owner's)
+ *   PUT /user/practice  {clinic_name, address, town, postal_code, phone, vat_number}  what the practice is called and the letterhead a prescription is printed on (the owner's)
  *   PUT /user/password  {current_password, password, password_confirmation}
  *   PUT /user/locale    {locale}                                   en | el | es | it
  *   GET /user/storage                                               what its files take, and the room it can add
@@ -72,24 +72,31 @@ class ProfileController extends Controller
     }
 
     /**
-     * The practice's own details, which head every prescription it prints: its
-     * address, how it is reached and its ΑΦΜ. The clinic's row, not the
-     * signed-in one — the route is the owner's — so everyone working in the
-     * clinic prints the same letterhead.
+     * The practice's own details: **what it is called** [330], where it is,
+     * how it is reached and its ΑΦΜ — what heads every prescription it prints.
+     * The clinic's row, not the signed-in one — the route is the owner's — so
+     * everyone working in the clinic reads and prints the same ones, and only
+     * the account holder types them.
      *
      * Every box may be left empty: a practice that has not filled them in can
-     * still write a prescription, and the sheet simply says less. The ΑΦΜ is
-     * checked the way an owner's is (App\Support\VatNumber), by the same words.
+     * still write a prescription, and the sheet simply says less. An empty
+     * `clinic_name` is the account's own name (App\Models\User::clinicName),
+     * which is what every clinic that opened an account before the box existed
+     * typed where the one name was. The ΑΦΜ is checked the way an owner's is
+     * (App\Support\VatNumber), by the same words.
      */
     public function practice(Request $request): JsonResponse
     {
-        foreach (['address', 'town', 'postal_code', 'vat_number'] as $field) {
+        foreach (['clinic_name', 'address', 'town', 'postal_code', 'vat_number'] as $field) {
             $request->merge([$field => trim((string) $request->input($field))]);
         }
         // Digits only, as the Registry's 'phone' type keeps them.
         $request->merge(['phone' => preg_replace('/\D/', '', (string) $request->input('phone'))]);
         $request->merge(['vat_number' => preg_replace('/^(EL|GR)/i', '', preg_replace('/[\s\-.]/', '', (string) $request->input('vat_number')))]);
         $data = $request->validate([
+            // The same size as `name` in details() above: the two are names of
+            // the same kind of thing, and one is the other's fallback.
+            'clinic_name' => ['nullable', 'string', 'max:100'],
             'address' => ['nullable', 'string', 'max:150'],
             'town' => ['nullable', 'string', 'max:100'],
             'postal_code' => ['nullable', 'string', 'max:20'],

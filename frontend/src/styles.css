@@ -1170,6 +1170,31 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 .topbar-meter-fig.none { color: var(--danger); }
 .topbar-meter:hover .topbar-meter-fig.low, .topbar-meter:hover .topbar-meter-fig.none,
 .topbar-meter:focus-visible .topbar-meter-fig.low, .topbar-meter:focus-visible .topbar-meter-fig.none { color: inherit; }
+/* The way into the clinic's conversation [327] (shared/chat-button.ts), in the
+   same row and the same frame as the meters and the back arrow — a fifth kind
+   of box in one bar would be a bar read as a collection. It keeps its width
+   at every screen size, the meters beside it giving theirs up first: a message
+   is the one thing wanted from VetPal on a phone. */
+.topbar-chat-host { display: flex; }
+.topbar-chat {
+  position: relative; flex: 0 0 auto; display: grid; place-items: center;
+  width: 40px; height: 40px; padding: 0;
+  color: var(--muted); background: var(--sunken);
+  border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer;
+}
+.topbar-chat:hover, .topbar-chat:focus-visible, .topbar-chat.open {
+  color: var(--accent); background: var(--accent-soft); border-color: var(--accent-line);
+}
+/* The figure, on the mark's own corner and in the colour the rail's badges
+   are: one «something is waiting for you» in the app, not two. */
+.chat-count {
+  position: absolute; top: -5px; right: -5px;
+  min-width: 18px; height: 18px; padding: 0 4px;
+  display: grid; place-items: center;
+  border-radius: var(--r-pill); background: var(--side-count-bg); color: var(--side-count-fg);
+  font-size: .625rem; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+
 /* The paw mark (same image as the favicon) before the name. */
 .logo { display: inline-block; vertical-align: -.3em; margin-right: .4rem; }
 
@@ -2752,6 +2777,178 @@ app-scroll-top { display: contents; }
    being scrolled is read as something having gone wrong. */
 @keyframes scroll-top-in { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .scroll-top { animation: none; } }
+
+/* ── The clinic's conversation [327] (shared/chat-dock.ts) ────────────────
+   A panel over the page's lower right corner, opened from the bar's own
+   button: a message is written in the middle of doing something else, so the
+   thing it is written in has to be over the page and not instead of it.
+
+   Its layer is 1025: above the footer (1010) and the ⬆ button (1020) it
+   shares a corner with, and **below** the rail (1035), the drawer's veil
+   (1034) and every dialog (1080) — so an open drawer covers it and a question
+   asked from inside it is drawn over it, which is the order those three were
+   given their numbers in. */
+.chat-dock {
+  position: fixed; z-index: 1025; right: 1.25rem; bottom: calc(1.25rem + var(--footer-h));
+  display: flex; flex-direction: column;
+  width: min(22rem, calc(100vw - 2.5rem)); height: min(28rem, calc(100svh - 8rem));
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-xl);
+  box-shadow: var(--shadow-3); overflow: hidden;
+  animation: chat-in .16s ease;
+}
+@keyframes chat-in { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .chat-dock { animation: none; } }
+/* The ⬆ button shares this corner, so it steps aside while the dock is open
+   — CSS alone, no JavaScript, and nothing for either of them to know about
+   the other beyond this one line. */
+:root:has(.chat-dock) .scroll-top { right: calc(1.25rem + min(22rem, calc(100vw - 2.5rem)) + .75rem); }
+.chat-head {
+  flex: 0 0 auto; display: flex; align-items: center; gap: .5rem;
+  padding: .6rem .75rem; border-bottom: 1px solid var(--line); background: var(--sunken);
+  color: var(--heading);
+}
+.chat-head > app-icon { color: var(--accent); }
+/* What the panel is, and then which practice's room it is [330][331]: the
+   word first, at the head's own weight, and the practice's name after it in
+   the muted size the rail says it in — the room **is** the practice, so the
+   name is which room and not what the panel does. The name is what gives way:
+   it takes the room that is left, is cut with an ellipsis rather than wrapped
+   (the head is one line), and a long one can therefore never push the close
+   button off the edge. */
+.chat-title { flex: 0 0 auto; }
+.chat-room {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--muted); font-size: .75rem;
+}
+.chat-room::before { content: "·"; padding-right: .4rem; }
+.chat-head .btn-close { flex: 0 0 auto; padding: .25rem; font-size: .7rem; }
+
+.chat-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .75rem; }
+.chat-waiting, .chat-empty { display: flex; align-items: center; justify-content: center; height: 100%; margin: 0; color: var(--muted); font-size: .8125rem; text-align: center; }
+.chat-older { margin: 0 0 .5rem; text-align: center; }
+/* The day a run of messages belongs to, as a line across the list with the
+   day written into it — the plainest way to say «this is another morning»
+   without a heading that reads as a message. */
+.chat-day { position: relative; margin: .9rem 0 .6rem; text-align: center; }
+.chat-day::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--line); }
+.chat-day > span { position: relative; padding: 0 .5rem; background: var(--card); color: var(--muted); font-size: .6875rem; font-weight: 700; }
+
+.chat-msg { display: flex; align-items: flex-end; gap: .5rem; margin-bottom: .5rem; }
+/* The reader's own, on their own side: the one thing that makes a list of
+   messages readable without reading the names. */
+.chat-msg.mine { flex-direction: row-reverse; }
+/* A message that runs on from the one above keeps the circle's room and draws
+   nothing in it, so the bubbles stay in one column instead of stepping left
+   under every first message of a run. */
+.chat-msg .avatar { flex: 0 0 auto; width: 26px; height: 26px; font-size: .625rem; }
+.chat-msg.run-on { margin-bottom: .2rem; }
+.chat-msg.run-on .avatar { background: none; box-shadow: none; }
+.chat-bubble {
+  max-width: 80%; padding: .35rem .6rem .2rem;
+  background: var(--sunken); border: 1px solid var(--line); border-radius: var(--r-md);
+}
+.chat-msg.mine .chat-bubble { background: var(--accent-soft); border-color: var(--accent-line); }
+.chat-who { margin: 0 0 .1rem; color: var(--accent); font-size: .6875rem; font-weight: 700; }
+/* What a message answers [331], over what it says: a bar down its left edge
+   and a line of the message quoted, which is the mark every reader already
+   knows a quotation by. No fill of its own — the bubble under it is one of two
+   colours (a colleague's and the reader's own), and a tint that worked over
+   both in both themes would be a fifth background to keep in step. It is a
+   button where that message is on screen and a paragraph where it is not, and
+   these rules are written for whichever it is. */
+.chat-quote {
+  display: block; width: 100%; margin: 0 0 .25rem; padding: 0 0 0 .4rem;
+  border: 0; border-left: 2px solid var(--accent-line); background: none;
+  color: var(--muted); font: inherit; text-align: left;
+}
+button.chat-quote { cursor: pointer; }
+button.chat-quote:hover .chat-quote-body, button.chat-quote:focus-visible .chat-quote-body { color: var(--fg); }
+.chat-quote-who { display: block; color: var(--accent); font-size: .625rem; font-weight: 700; }
+/* One line of it, however many the message had: `nowrap` also folds the
+   newlines a quoted message was typed with into spaces, which is what a quote
+   of it wants and what `.chat-body` above deliberately does not. */
+.chat-quote-body { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .75rem; }
+/* The message a «go to the message» press has just scrolled to: marked for a
+   moment, because a panel of grey bubbles gives the eye nothing to catch. */
+.chat-msg.flash .chat-bubble { animation: chat-flash 1.4s ease; }
+@keyframes chat-flash { from, 55% { box-shadow: 0 0 0 2px var(--accent); } to { box-shadow: 0 0 0 2px transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .chat-msg.flash .chat-bubble { animation: none; box-shadow: 0 0 0 2px var(--accent); }
+}
+/* Answering one message in particular: beside the bubble, out of the reading
+   until it is wanted. Shown on hover and on focus — and always where there is
+   no pointer to hover with, a phone being where a message is most often
+   answered from. */
+.chat-reply {
+  flex: 0 0 auto; display: grid; place-items: center; width: 24px; height: 24px; padding: 0;
+  border: 0; border-radius: var(--r-pill); background: none; color: var(--muted);
+  cursor: pointer; opacity: 0; transition: opacity .12s ease, color .12s ease;
+}
+.chat-msg:hover .chat-reply, .chat-msg:focus-within .chat-reply { opacity: 1; }
+.chat-reply:hover, .chat-reply:focus-visible { color: var(--accent); background: var(--sunken); opacity: 1; }
+@media (hover: none) { .chat-reply { opacity: .55; } }
+/* What was typed, as it was typed: the newlines a reader put in are part of
+   what they said, and a long word (a lot number, a URL) breaks instead of
+   pushing the bubble past the dock's edge. */
+.chat-body { margin: 0; font-size: .8125rem; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The foot of a bubble [332]: the like at one end, the hour at the other, on
+   the line the hour had to itself before. */
+.chat-foot { display: flex; align-items: center; gap: .4rem; margin-top: .1rem; }
+.chat-at { flex: 1 1 auto; color: var(--muted); font-size: .625rem; text-align: right; font-variant-numeric: tabular-nums; }
+/* **State and action in one mark**: faint and empty until somebody has given
+   it, filled in the clinic's green once the reader has, with the figure beside
+   it only from two likes up — one like is the mark itself, and «1» beside it
+   says nothing the mark has not. The fill is CSS over the icon's own
+   `fill="none"`, so both states are the one shape at the one weight. */
+.chat-like {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: .15rem; padding: 0;
+  border: 0; background: none; color: var(--muted); cursor: pointer;
+  transition: opacity .12s ease, color .12s ease;
+}
+.chat-like.quiet { opacity: 0; }
+.chat-msg:hover .chat-like.quiet, .chat-msg:focus-within .chat-like.quiet { opacity: 1; }
+.chat-like:hover, .chat-like:focus-visible { color: var(--accent); opacity: 1; }
+.chat-like.liked { color: var(--accent); }
+.chat-like.liked svg { fill: currentColor; }
+.chat-likes { font-size: .625rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* A phone has no hover to reveal anything with, and a like is most often given
+   from one: the empty mark is simply there, quietly. */
+@media (hover: none) { .chat-like.quiet { opacity: .45; } }
+.chat-failed { margin: 0; padding: .4rem .75rem; background: var(--danger-soft); color: var(--danger); font-size: .75rem; }
+
+/* What is being answered, over the box it is being answered in [331]: the one
+   place a reply can be seen before it is sent and the one place it can be
+   called off. It carries the line that divides the writing from the reading,
+   so the box under it does not draw a second one. */
+.chat-answering {
+  flex: 0 0 auto; display: flex; align-items: center; gap: .4rem;
+  padding: .4rem .5rem .4rem .75rem; border-top: 1px solid var(--line); background: var(--sunken);
+}
+.chat-answering > app-icon { flex: 0 0 auto; color: var(--accent); }
+.chat-answering .chat-quote-who { flex: 0 0 auto; }
+.chat-answering .chat-quote-body { flex: 1 1 auto; min-width: 0; color: var(--muted); }
+.chat-answering .btn-close { flex: 0 0 auto; padding: .25rem; font-size: .7rem; }
+.chat-answering + .chat-write { border-top: 0; }
+
+.chat-write { flex: 0 0 auto; display: flex; align-items: flex-end; gap: .5rem; padding: .6rem .75rem; border-top: 1px solid var(--line); }
+/* One row that grows to a few and then scrolls: a message is mostly a line,
+   and a box that is four rows tall for a line of text is a form, not a chat. */
+.chat-box { flex: 1 1 auto; min-height: 38px; max-height: 7rem; resize: none; font-size: .8125rem; }
+.chat-send { flex: 0 0 auto; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; }
+
+/* On a phone the dock is the screen [327]: a 22rem panel on a 360px display
+   is the display, with a margin drawn round it for no reason. The corners and
+   the right-hand gap go, the ⬆ button's step aside goes with them (there is
+   nowhere to step), and the list is as tall as what is left between the bar
+   and the box being typed into. */
+@media (max-width: 575.98px) {
+  .chat-dock {
+    right: 0; left: 0; bottom: 0; width: auto;
+    height: min(32rem, calc(100svh - var(--top-h) - 1rem));
+    border-width: 1px 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0;
+  }
+  :root:has(.chat-dock) .scroll-top { display: none; }
+}
 
 /* Installed on a phone's home screen, the app runs **edge to edge**
    (`viewport-fit=cover`, src/index.html) [205]: the notch, the rounded corners

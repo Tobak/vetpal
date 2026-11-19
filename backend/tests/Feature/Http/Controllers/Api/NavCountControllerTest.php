@@ -54,6 +54,8 @@ class NavCountControllerTest extends TestCase
             'hospitalizations' => $inWard,
             'space' => ['used' => 0, 'limit' => 5 * StorageService::GB, 'percent' => 0, 'warn' => false, 'full' => false],
             'sms' => 0,
+            // A practice of one person has nobody to talk to, so no figure at all.
+            'chat' => null,
         ];
     }
 
@@ -232,7 +234,28 @@ class NavCountControllerTest extends TestCase
 
         $this->apiAs($this->subUser())->getJson('/api/nav-counts')->assertOk()->assertExactJson([
             'appointment_requests' => 1, 'hospitalizations' => 0, 'space' => null, 'sms' => null,
+            // A colleague is by definition not alone, so they always have a room.
+            'chat' => 0,
         ]);
+    }
+
+    /**
+     * The conversation's figure [327]: this **reader's** own unread count and
+     * not the practice's, null while there is nobody to talk to, and never
+     * counting what the reader said themselves.
+     */
+    public function test_the_chat_figure_is_this_readers_unread_messages(): void
+    {
+        $this->assertNull($this->api()->getJson('/api/nav-counts')->json('chat'));
+
+        $colleague = $this->subUser();
+        $this->assertSame(0, $this->api()->getJson('/api/nav-counts')->json('chat'));
+
+        $this->apiAs($colleague)->postJson('/api/chat', ['body' => 'Το ραντεβού άλλαξε'])->assertCreated();
+
+        $this->assertSame(1, $this->api()->getJson('/api/nav-counts')->json('chat'));
+        // The one who wrote it is behind on nothing.
+        $this->assertSame(0, $this->apiAs($colleague)->getJson('/api/nav-counts')->json('chat'));
     }
 
     /** Nobody without a clinic may ask: not an owner on the portal, not a stranger. */

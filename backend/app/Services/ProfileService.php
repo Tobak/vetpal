@@ -40,11 +40,14 @@ class ProfileService
     }
 
     /**
-     * The practice's letterhead: where it is, how it is reached and its ΑΦΜ —
-     * what a printed prescription has to carry (Reg. (EU) 2019/6 art.
-     * 105(5)(d)) and what any document the app prints later will head itself
-     * with. An empty box is stored as nothing, so a line the practice does not
-     * have is left off the sheet rather than printed blank.
+     * The practice's letterhead: **what it is called** [330], where it is, how
+     * it is reached and its ΑΦΜ — what a printed prescription has to carry
+     * (Reg. (EU) 2019/6 art. 105(5)(d)) and what any document the app prints
+     * later will head itself with. An empty box is stored as nothing, so a
+     * line the practice does not have is left off the sheet rather than
+     * printed blank — and an empty name is the account's own
+     * (App\Models\User::clinicName), the one of the five with somewhere to
+     * fall back to.
      *
      * Written on the **clinic's** row and not the signed-in one, like the plan
      * and the people: a colleague invited into a clinic prints the clinic's

@@ -29,10 +29,13 @@ class User extends Authenticatable
         'email',
         'locale',
         'password',
-        // The practice's own letterhead, typed in its settings: where it is,
-        // how it is reached and its ΑΦΜ. What a printed prescription has to
-        // carry (Reg. (EU) 2019/6 art. 105(5)(d)), and nothing an account can
-        // see or pay with — so ordinary fields, unlike plan and clinic_id.
+        // The practice's own letterhead, typed in its settings: what it is
+        // called, where it is, how it is reached and its ΑΦΜ. What a printed
+        // prescription has to carry (Reg. (EU) 2019/6 art. 105(5)(d)), and
+        // nothing an account can see or pay with — so ordinary fields, unlike
+        // plan and clinic_id. The route that writes them is the account
+        // holder's alone (App\Http\Middleware\EnsureClinicOwner).
+        'clinic_name',
         'address',
         'town',
         'postal_code',
@@ -76,6 +79,11 @@ class User extends Authenticatable
             // (App\Repositories\SmsRepository), never written from here.
             'sms_credits' => 'integer',
             'sms_used' => 'integer',
+            // How far this person has read the clinic's conversation [327]:
+            // moved in the row itself (App\Repositories\ChatRepository), never
+            // written from here and never mass assignable — it is what decides
+            // which messages they are told about.
+            'chat_seen_id' => 'integer',
             // When the subscription ends, if the clinic has cancelled it
             // (App\Services\SubscriptionService): a moment, read and never applied.
             'ends_at' => 'datetime',
@@ -113,6 +121,44 @@ class User extends Authenticatable
     }
 
     /**
+     * **What the practice is called** [330] — its own name where it has given
+     * one, and the name on the account where it has not.
+     *
+     * `name` is «your name or the clinic's» and was for years the only name
+     * there was, so a practice typed its own into it: every account that
+     * existed before `clinic_name` is one of those, which is why empty falls
+     * back to it rather than to nothing. Ask it of the **clinic's** row
+     * (`clinicRow()`), as the letterhead is asked.
+     *
+     * This is the clinic as it is **named to somebody**: in the rail, over the
+     * conversation, on a printed sheet, in an owner's portal and in an
+     * invitation. What names the *account* — the administration pages, the
+     * account log, a support message — goes on being `name`, because that is
+     * whose account it is.
+     */
+    public function clinicName(): string
+    {
+        $own = trim((string) $this->clinic_name);
+
+        return $own !== '' ? $own : (string) $this->name;
+    }
+
+    /**
+     * The same thing as SQL, for the reads that name a clinic without loading
+     * it: the portal's practices, an owner's push, an invitation. On the alias
+     * given, or the table's own columns.
+     *
+     * Every identifier in it is written here, which is what makes it safe to
+     * hand to `selectRaw` (SKILLS §5).
+     */
+    public static function nameSql(?string $alias = null): string
+    {
+        $at = $alias === null ? '' : '`'.$alias.'`.';
+
+        return "coalesce(nullif($at`clinic_name`, ''), $at`name`)";
+    }
+
+    /**
      * The practice's letterhead, as every sheet the app prints heads itself:
      * its name, where it is, how it is reached and its ΑΦΜ
      * (App\Services\ProfileService::updatePractice writes it).
@@ -128,7 +174,10 @@ class User extends Authenticatable
     public function letterhead(): array
     {
         return [
-            'name' => (string) $this->name,
+            // What the practice calls itself, falling back to the account's
+            // name [330]: a sheet is headed by the clinic and not by whoever
+            // of it printed the sheet.
+            'name' => $this->clinicName(),
             'address' => $this->address,
             'town' => $this->town,
             'postal_code' => $this->postal_code,

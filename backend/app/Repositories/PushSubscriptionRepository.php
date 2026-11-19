@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -56,7 +57,11 @@ class PushSubscriptionRepository
             // A closed practice shows nothing in the portal and tells nobody anything.
             ->where('u.active', true)
             ->where(fn (Builder $q) => $q->whereNull('u.ends_at')->orWhere('u.ends_at', '>', now()))
-            ->select('s.id', 's.endpoint', 's.p256dh', 's.auth', 'pu.locale', 'u.name as clinic')
+            ->select('s.id', 's.endpoint', 's.p256dh', 's.auth', 'pu.locale')
+            // What the practice calls itself, falling back to the account's
+            // name [330]: on a lock screen it is all that says who this is
+            // from, and the owner knows the clinic by its name.
+            ->selectRaw(User::nameSql('u').' as `clinic`')
             ->get()->all();
     }
 

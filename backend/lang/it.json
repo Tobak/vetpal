@@ -581,5 +581,7 @@
     "For (days)": "Per (giorni)",
     "Withdrawal period": "Tempo di attesa",
     "Warnings": "Avvisi",
-    "Add to the medications": "Aggiungi alla terapia"
+    "Add to the medications": "Aggiungi alla terapia",
+    "Write something first.": "Scriva prima qualcosa.",
+    "A message can be at most :max characters.": "Un messaggio può contenere al massimo :max caratteri."
 }

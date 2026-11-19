@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Models\User;
 use App\Support\PortalOwner;
 use App\Support\Tenant;
 use Illuminate\Database\Query\Builder;
@@ -64,9 +65,13 @@ class PortalRepository
             ->where('o.email', $email)
             ->when($openOnly, fn (Builder $q) => $q->where('u.active', true)
                 ->where(fn (Builder $w) => $w->whereNull('u.ends_at')->orWhere('u.ends_at', '>', now())))
-            ->orderBy('u.name')->orderBy('o.owner_id')
+            ->orderByRaw(User::nameSql('u'))->orderBy('o.owner_id')
             ->select('o.user_id', 'o.owner_id', 'o.name', 'o.email',
-                'u.name as clinic', 'u.email as clinic_email', 'u.locale as clinic_locale')
+                'u.email as clinic_email', 'u.locale as clinic_locale')
+            // The practice as it calls itself, the account's name where it has
+            // not said [330] — and the order is by the same name, so the list
+            // is alphabetical by what the reader is shown.
+            ->selectRaw(User::nameSql('u').' as `clinic`')
             ->get()->all();
     }
 
@@ -250,7 +255,10 @@ class PortalRepository
     {
         return $this->theirs(DB::table('owners as o'), 'o', $who->at($clinicId))
             ->join('users as u', 'u.id', '=', 'o.user_id')
-            ->select('u.name', 'u.address', 'u.town', 'u.postal_code', 'u.phone', 'u.vat_number', 'u.email')
+            ->select('u.address', 'u.town', 'u.postal_code', 'u.phone', 'u.vat_number', 'u.email')
+            // The same name the clinic's own sheets are headed with [330]
+            // (App\Models\User::clinicName, which letterhead() resolves).
+            ->selectRaw(User::nameSql('u').' as `name`')
             ->first();
     }
 

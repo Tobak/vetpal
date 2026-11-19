@@ -581,5 +581,7 @@
     "For (days)": "Για (ημέρες)",
     "Withdrawal period": "Χρόνος αναμονής",
     "Warnings": "Προειδοποιήσεις",
-    "Add to the medications": "Προσθήκη στη φαρμακευτική αγωγή"
+    "Add to the medications": "Προσθήκη στη φαρμακευτική αγωγή",
+    "Write something first.": "Γράψτε πρώτα κάτι.",
+    "A message can be at most :max characters.": "Ένα μήνυμα μπορεί να έχει το πολύ :max χαρακτήρες."
 }

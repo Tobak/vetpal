@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Models\User;
 use App\Support\Tenant;
 use Illuminate\Support\Facades\DB;
 
@@ -43,7 +44,10 @@ class OwnerEmailRepository
             ->join('users as u', 'u.id', '=', 'o.user_id')
             ->where('o.email_token', $hash)
             ->select('o.user_id', 'o.owner_id', 'o.name', 'o.email', 'o.email_token_for', 'o.email_token_at',
-                'u.name as clinic', 'u.email as clinic_email', 'u.locale as clinic_locale')
+                'u.email as clinic_email', 'u.locale as clinic_locale')
+            // What the practice calls itself, falling back to the account's
+            // name [330]: the clinic as the owner reading the message knows it.
+            ->selectRaw(User::nameSql('u').' as `clinic`')
             ->first();
     }
 
@@ -54,7 +58,14 @@ class OwnerEmailRepository
      */
     public function clinic(int $userId): ?object
     {
-        return DB::table('users')->where('id', $userId)->select('name', 'email', 'locale')->first();
+        // `name` is the **clinic's** name [330] — what it calls itself, or the
+        // account's own where it has not said — because that is what a message
+        // to one of its clients is from. Resolved here, so every service that
+        // asks this for a letter, an SMS or a push reads the one name.
+        return DB::table('users')->where('id', $userId)
+            ->select('email', 'locale')
+            ->selectRaw(User::nameSql().' as `name`')
+            ->first();
     }
 
     /** Remember the link just sent: the hash of its token, the address it went to, and when. */

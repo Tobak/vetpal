@@ -56,7 +56,9 @@ const HOLDS = 6;
 /**
  * /profile — the signed-in user's settings: name and email (a new email
  * needs the current password), what to call them — theirs alone, and what the
- * dashboard greets them by — password (other devices are signed out),
+ * dashboard greets them by — what the practice itself is called and the
+ * letterhead it prints (the account holder's to write, a colleague's to read
+ * [330]), password (other devices are signed out),
  * the language, which the account keeps for every device, the plan it is on
  * and the ones it can move to, the room its files may take — the slider adds
  * blocks on top of what the plan comes with and never goes below it — and the
@@ -103,11 +105,23 @@ const HOLDS = 6;
            people: these are the clinic's details, and everyone working in it
            prints the same ones. -->
       @if (owner()) {
-        <form class="card card-body mb-3" (submit)="savePractice($event, address.value, town.value, postal.value, phone.value, vat.value)">
+        <form class="card card-body mb-3" (submit)="savePractice($event, clinicName.value, address.value, town.value, postal.value, phone.value, vat.value)">
           <h2 class="h5">{{ i18n.t('The practice') }}</h2>
-          <p class="muted">{{ i18n.t('Where the practice is and how it is reached. This heads every prescription you print, which by law must carry it.') }}</p>
+          <p class="muted">{{ i18n.t('What the practice is called, where it is and how it is reached. This heads every prescription you print, which by law must carry it.') }}</p>
           @if (practice().ok) { <div class="alert alert-success">{{ i18n.t(practice().ok!) }}</div> }
           @for (e of practice().errors ?? []; track $index) { <div class="alert alert-danger">{{ i18n.t(e) }}</div> }
+          <!-- The clinic's own name [330], the account holder's to write and
+               every colleague's to read: it stands under whoever is signed in
+               at the foot of the rail, heads the conversation and heads what is
+               printed. Empty is the name above, which is what every clinic
+               that opened an account before this box typed where the one name
+               was — so nothing is filled in here on anybody's behalf. -->
+          <div class="mb-3">
+            <label class="form-label" for="practice-name">{{ i18n.t('Clinic name') }}</label>
+            <input #clinicName class="form-control" id="practice-name" autocomplete="organization" maxlength="100"
+                   [value]="auth.user()?.practice?.clinic_name ?? ''">
+            <div class="form-text">{{ i18n.t('What this practice is called. Left empty, we use your name above.') }}</div>
+          </div>
           <div class="row g-3">
             <div class="col-md-8">
               <label class="form-label" for="practice-address">{{ i18n.t('Address') }}</label>
@@ -140,6 +154,20 @@ const HOLDS = 6;
             <button class="btn btn-primary" type="submit" [disabled]="busy() === 'practice'">{{ i18n.t('Save') }}</button>
           </div>
         </form>
+      } @else {
+        <!-- A colleague reads the clinic's name and does not type it [330]:
+             they work in the practice, they print its letterhead and it is
+             over their conversation, so leaving them with no idea where it
+             comes from would be the odd thing. Drawn as text where the box
+             would be (§4), which is how this app says «read, not yours to
+             change»; the rest of the letterhead is the owner's card and is on
+             what they print. -->
+        <div class="card card-body mb-3">
+          <h2 class="h5">{{ i18n.t('The practice') }}</h2>
+          <label class="form-label" for="practice-name">{{ i18n.t('Clinic name') }}</label>
+          <output class="form-control-plaintext" id="practice-name">{{ auth.user()?.clinic }}</output>
+          <div class="form-text">{{ i18n.t('Only the account holder can change what the practice is called.') }}</div>
+        </div>
       }
 
       <!-- Password -->
@@ -736,18 +764,21 @@ export class ProfilePage {
   }
 
   /**
-   * The practice's letterhead. Every box may be left empty — a practice that
-   * has not filled them in can still write a prescription, and the sheet
-   * simply says less, with the card that prints it saying what is missing.
+   * The practice's name and letterhead. Every box may be left empty — a
+   * practice that has not filled them in can still write a prescription, and
+   * the sheet simply says less, with the card that prints it saying what is
+   * missing; an empty name is the account's own [330], and the answer carries
+   * `user.clinic` worked out again, so the rail and the chat's head follow
+   * what was just typed without a reload.
    */
-  protected async savePractice(event: Event, address: string, town: string, postalCode: string,
-    phone: string, vatNumber: string): Promise<void> {
+  protected async savePractice(event: Event, clinicName: string, address: string, town: string,
+    postalCode: string, phone: string, vatNumber: string): Promise<void> {
     event.preventDefault();
     this.busy.set('practice');
     try {
       this.practice.set({
         ok: await this.auth.updatePractice({
-          address, town, postal_code: postalCode, phone, vat_number: vatNumber,
+          clinic_name: clinicName, address, town, postal_code: postalCode, phone, vat_number: vatNumber,
         }),
       });
     } catch (e) {

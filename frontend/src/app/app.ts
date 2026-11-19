@@ -17,6 +17,8 @@ import { ScrollMemory } from './core/scroll-memory';
 import { Updates } from './core/updates';
 import { stopped } from './core/stopped';
 import { AccountMeters } from './shared/account-meters';
+import { ChatButton } from './shared/chat-button';
+import { ChatDock } from './shared/chat-dock';
 import { ConfirmDialog } from './shared/confirm-dialog';
 import { Lightbox } from './shared/lightbox';
 import { LangSwitch } from './shared/lang-switch';
@@ -24,6 +26,7 @@ import { ThemeSwitch } from './shared/theme-switch';
 import { GlobalSearch } from './shared/global-search';
 import { ScrollTop } from './shared/scroll-top';
 import { Icon, IconName, Spinner } from './shared/icons';
+import { initialsOf } from './shared/initials';
 
 /** The rail's folding groups, by name; '' is none of them open. */
 type NavMenu = '' | 'kinds' | 'clinic' | 'stock' | 'books' | 'more';
@@ -81,7 +84,7 @@ interface NavGroup {
 /** Page frame [228]: the rail (a drawer on small screens), the bar over the page, the standing bars, the loading screen. */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, AccountMeters, GlobalSearch, ScrollTop, Spinner, ConfirmDialog, Lightbox],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, AccountMeters, ChatButton, ChatDock, GlobalSearch, ScrollTop, Spinner, ConfirmDialog, Lightbox],
   templateUrl: './app.html',
 })
 export class App {
@@ -243,12 +246,11 @@ export class App {
    */
   protected rail = computed(() => !this.bare() && !!this.auth.user());
   /**
-   * The letters in the circle at the foot of the rail. Two at most, from the
-   * first two words of the name — which is a first and a last name in all four
-   * languages, and one letter where somebody has given only one word.
+   * The letters in the circle at the foot of the rail — `shared/initials.ts`
+   * since the chat draws the same circle for whoever wrote a message [327],
+   * and a reader must be the same two letters in both places.
    */
-  protected initials = computed(() => (this.auth.user()?.name ?? '')
-    .split(/\s+/).filter(Boolean).slice(0, 2).map(w => [...w][0] ?? '').join(''));
+  protected initials = computed(() => initialsOf(this.auth.user()?.name));
   /**
    * The rail's five folding groups. A function rather than a constant because
    * `tables` and `here` have to be asked again as the Registry and the address

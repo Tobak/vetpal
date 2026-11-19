@@ -24,6 +24,12 @@ export const SLOW_POLL_MS = 60_000;
  * The least time between two askings, however many times the reader comes and
  * goes. Clicking out of the window and back in is a return like any other, and
  * somebody moving between two windows does it repeatedly.
+ *
+ * It is the **default** floor and not a law [327]: it was written for
+ * page-sized questions, where asking again before the last answer is back
+ * costs something. A caller whose question is one indexed read of a few small
+ * rows — the chat's poll, which exists precisely to be quicker than this —
+ * says its own floor, and takes the whole of that argument with it.
  */
 const AT_MOST_EVERY_MS = 5_000;
 
@@ -60,9 +66,14 @@ export function askOnReturn(ask: () => unknown): void {
  * six queries, and the dashboard around twenty-five — seventeen of them a
  * COUNT per Registry table — which is why the dashboard takes `askOnReturn`
  * alone. Its counters are not what the question is about.
+ *
+ * `atMostEvery` is the floor under `every`, and a caller asking for less than
+ * `AT_MOST_EVERY_MS` has to say so on purpose: the chat polls at three
+ * seconds [327], which is below the default and is the whole point of it —
+ * one indexed read of what is newer than an id, almost always nothing.
  */
-export function pollWhileVisible(ask: () => unknown, every: number): void {
-  const run = once(ask);
+export function pollWhileVisible(ask: () => unknown, every: number, atMostEvery = AT_MOST_EVERY_MS): void {
+  const run = once(ask, atMostEvery);
   const timer = setInterval(run, every);
   inject(DestroyRef).onDestroy(() => clearInterval(timer));
   watch(run);
@@ -97,13 +108,13 @@ function watch(run: () => void): void {
  * window, and the answer to a page-sized question takes long enough that
  * another could be asked while it is on its way.
  */
-function once(ask: () => unknown): () => void {
+function once(ask: () => unknown, atMostEvery = AT_MOST_EVERY_MS): () => void {
   let asking = false;
   let asked = 0;
 
   return () => {
     const now = Date.now();
-    if (asking || document.visibilityState !== 'visible' || now - asked < AT_MOST_EVERY_MS) {
+    if (asking || document.visibilityState !== 'visible' || now - asked < atMostEvery) {
       return;
     }
     [asking, asked] = [true, now];

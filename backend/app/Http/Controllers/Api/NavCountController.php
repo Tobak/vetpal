@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\AppointmentRequestService;
+use App\Services\ChatService;
 use App\Services\HospitalizationService;
 use App\Services\SmsService;
 use App\Services\StorageService;
@@ -14,7 +15,8 @@ use Illuminate\Http\Request;
  * What the navbar draws, in one answer:
  *
  *   GET /nav-counts   {appointment_requests: n, hospitalizations: n,
- *                      space: {used, limit, percent, warn, full}|null, sms: n|null}
+ *                      space: {used, limit, percent, warn, full}|null, sms: n|null,
+ *                      chat: n|null}
  *
  * All of it is asked **here** rather than each thing on an endpoint of its
  * own, because of who asks and how often: the navbar is on every page, so
@@ -39,13 +41,20 @@ use Illuminate\Http\Request;
  * a door painted on a wall, and the figures are not worked out for a reader
  * who is not shown them.
  *
+ * The last is the **unread messages** of the clinic's own conversation [327]
+ * — this reader's own figure and not the practice's, since it is their own
+ * reading that is being counted — and `null` by the same rule as the meters,
+ * where there is nobody to talk to: a practice of one person would otherwise
+ * be given a door to a room with nobody in it (App\Services\ChatService).
+ *
  * Each badge is one indexed COUNT in its own feature's service — no joins, no
  * rows, no caps — which is what makes a timer worth it at all. Being so cheap
  * is the whole licence for this route, so anything added to it has to be that
  * cheap too: the SMS figure is a primary-key lookup on the clinic's own row,
- * and the space is one `SUM(size)` over this clinic's `attachments` along its
+ * the space is one `SUM(size)` over this clinic's `attachments` along its
  * `user_id` key — the same read the dashboard already makes on every load,
- * and made here only for the one reader who sees it.
+ * and made here only for the one reader who sees it — and the chat is one
+ * COUNT over (user_id, id), the index that table is built on.
  *
  * Thin, and the services are injected per action rather than in the
  * constructor — safe under Octane, no stale per-request state.
@@ -58,6 +67,7 @@ class NavCountController extends Controller
         HospitalizationService $ward,
         StorageService $storage,
         SmsService $sms,
+        ChatService $chat,
     ): JsonResponse {
         // The meters come off the clinic's own row, which for an owner is their
         // own; a colleague is handed nothing and nothing is asked for them.
@@ -69,6 +79,9 @@ class NavCountController extends Controller
             'hospitalizations' => $ward->inWard(),
             'space' => $owner === null ? null : $storage->summary($owner),
             'sms' => $owner === null ? null : $sms->leftFor($owner),
+            // And the conversation, which is everybody in the practice's — and
+            // nobody's where the practice is one person.
+            'chat' => $user === null || ! $chat->exists($user) ? null : $chat->unread($user),
         ]);
     }
 }

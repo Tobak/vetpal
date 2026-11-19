@@ -456,6 +456,17 @@ export const LANG_IT: Record<string, string> = {
   "table:Species": "Specie",
   "This record is referenced by other records and cannot be deleted/changed.": "Altri record fanno riferimento a questo, quindi non può essere eliminato né modificato.",
   "Thu": "gio",
+  "Chat": "Chat",
+  "New messages: %d": "Nuovi messaggi: %d",
+  "Write a message…": "Scriva un messaggio…",
+  "Nothing has been said yet. Write the first message.": "Non è stato ancora detto nulla. Scriva il primo messaggio.",
+  "Reply": "Rispondi",
+  "Cancel the reply": "Annulla la risposta",
+  "Go to the message": "Vai al messaggio",
+  "Like": "Mi piace",
+  "Liked by %s": "Piace a: %s",
+  "You": "Lei",
+  "Yesterday": "Ieri",
   "Today": "Oggi",
   "Collected": "Incassi",
   "More": "Altro",
@@ -1181,7 +1192,12 @@ export const LANG_IT: Record<string, string> = {
   "No prescription has been written for this animal yet.": "Non è stata ancora emessa nessuna ricetta per questo animale.",
   // The practice's own details, in its settings.
   "The practice": "L'ambulatorio",
-  "Where the practice is and how it is reached. This heads every prescription you print, which by law must carry it.": "Dove si trova l'ambulatorio e come contattarlo. Intesta ogni ricetta che stampa, come richiede la legge.",
+  "What the practice is called, where it is and how it is reached. This heads every prescription you print, which by law must carry it.": "Come si chiama l'ambulatorio, dove si trova e come contattarlo. Intesta ogni ricetta che stampa, come richiede la legge.",
+  // The clinic's own name [330]: the account holder types it, everybody
+  // working there reads it, and it is what the rail and the chat's head say.
+  "Clinic name": "Nome dell'ambulatorio",
+  "What this practice is called. Left empty, we use your name above.": "Come si chiama questo ambulatorio. Se lasciato vuoto, usiamo il suo nome qui sopra.",
+  "Only the account holder can change what the practice is called.": "Solo il titolare dell'account può cambiare il nome dell'ambulatorio.",
   "Town": "Città",
   // The same records as a list, and the way out of the period it is narrowed to.
   "List": "Elenco",

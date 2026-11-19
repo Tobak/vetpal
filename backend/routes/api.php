@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\AppointmentRequestController;
 use App\Http\Controllers\Api\AttachmentController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CalendarController;
+use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\ClinicUserController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DocumentController;
@@ -228,6 +229,25 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSessi
     Route::get('/support', [MessageController::class, 'index']);
     Route::post('/support', [MessageController::class, 'store']);
 
+    // And what the clinic's **own** people say to each other [327]: one room per
+    // practice, read by the dock on a timer and by nothing else
+    // (App\Services\ChatService). Not behind EnsureClinicOwner — a colleague
+    // invited into the clinic is half the point of there being a conversation
+    // at all. The two writes are throttled by the minute: a message is typed by
+    // hand, so sixty a minute is far past the fastest hand and far short of a
+    // way to fill a table.
+    Route::get('/chat', [ChatController::class, 'index']);
+    Route::post('/chat', [ChatController::class, 'store'])->middleware('throttle:60,1');
+    Route::post('/chat/seen', [ChatController::class, 'seen'])->middleware('throttle:60,1');
+    // A like, and taking it back [332]: two addresses and not one toggle, so a
+    // double press is the same press twice and never a like undone. Throttled
+    // as the other writes are, and the id pinned to a number in the route, so
+    // anything else is a 404 before a controller.
+    Route::post('/chat/{id}/like', [ChatController::class, 'like'])
+        ->whereNumber('id')->middleware('throttle:60,1');
+    Route::post('/chat/{id}/like/off', [ChatController::class, 'unlike'])
+        ->whereNumber('id')->middleware('throttle:60,1');
+
     // Administration: the accounts and their plans, the messages, and the site
     // itself. Administrators only (App\Http\Middleware\EnsureAdmin), and split
     // by what it is about rather than held in one controller — the panel is a
@@ -256,9 +276,11 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSessi
     // of each table (App\Services\SearchService).
     Route::get('/search', SearchController::class);
     Route::get('/dashboard', DashboardController::class);
-    // Just the numbers on the menu's badges — the asks waiting and the animals
-    // in the ward. Asked by every open page on a slow timer, so it is two
-    // indexed COUNTs in one answer and never either of the lists behind them
+    // Everything the navbar draws, in one answer: the two badges — the asks
+    // waiting and the animals in the ward — the clinic owner's two meters (how
+    // full its file space is, how many SMS it has left) and this reader's
+    // unread messages. Asked by every open page on a slow timer, so each figure
+    // on it is one indexed read and never any of the lists behind them
     // (App\Http\Controllers\Api\NavCountController).
     Route::get('/nav-counts', NavCountController::class);
     Route::get('/calendar', CalendarController::class);

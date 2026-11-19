@@ -456,6 +456,17 @@ export const LANG_ES: Record<string, string> = {
   "table:Species": "Especies",
   "This record is referenced by other records and cannot be deleted/changed.": "Otros registros hacen referencia a este, así que no se puede eliminar ni modificar.",
   "Thu": "jue",
+  "Chat": "Chat",
+  "New messages: %d": "Mensajes nuevos: %d",
+  "Write a message…": "Escriba un mensaje…",
+  "Nothing has been said yet. Write the first message.": "Aún no se ha dicho nada. Escriba el primer mensaje.",
+  "Reply": "Responder",
+  "Cancel the reply": "Cancelar la respuesta",
+  "Go to the message": "Ir al mensaje",
+  "Like": "Me gusta",
+  "Liked by %s": "Les gusta a: %s",
+  "You": "Usted",
+  "Yesterday": "Ayer",
   "Today": "Hoy",
   "Collected": "Cobros",
   "More": "Más",
@@ -1181,7 +1192,12 @@ export const LANG_ES: Record<string, string> = {
   "No prescription has been written for this animal yet.": "Todavía no se ha emitido ninguna receta para este animal.",
   // The practice's own details, in its settings.
   "The practice": "La clínica",
-  "Where the practice is and how it is reached. This heads every prescription you print, which by law must carry it.": "Dónde está la clínica y cómo contactar con ella. Encabeza cada receta que imprima, como exige la ley.",
+  "What the practice is called, where it is and how it is reached. This heads every prescription you print, which by law must carry it.": "Cómo se llama la clínica, dónde está y cómo contactar con ella. Encabeza cada receta que imprima, como exige la ley.",
+  // The clinic's own name [330]: the account holder types it, everybody
+  // working there reads it, and it is what the rail and the chat's head say.
+  "Clinic name": "Nombre de la clínica",
+  "What this practice is called. Left empty, we use your name above.": "Cómo se llama esta clínica. Si se deja vacío, usamos su nombre de arriba.",
+  "Only the account holder can change what the practice is called.": "Solo el titular de la cuenta puede cambiar el nombre de la clínica.",
   "Town": "Localidad",
   // The same records as a list, and the way out of the period it is narrowed to.
   "List": "Lista",

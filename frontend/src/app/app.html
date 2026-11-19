@@ -145,10 +145,12 @@
       <span class="avatar" aria-hidden="true">{{ initials() }}</span>
       <span class="side-profile-who">
         <span class="side-profile-name">{{ auth.user()!.name }}</span>
-        <!-- The clinic being worked in, under whoever is working in it — but
-             only when they are two different names. The account that **owns**
-             a clinic is the clinic (User::clinic is the owner's own name), so
-             for them the second line was the first line again. -->
+        <!-- The clinic being worked in, under whoever is working in it — the
+             account holder's too [330], now that a practice has a name of its
+             own to be told apart by. Still only when the two are different
+             names: where the owner has not named the practice, `clinic` falls
+             back to the name on the account and the second line would be the
+             first line again. -->
         @if (auth.user()!.is_admin) {
           <span class="side-profile-role">{{ i18n.t('Administration') }}</span>
         } @else if (auth.user()!.clinic && auth.user()!.clinic !== auth.user()!.name) {
@@ -232,6 +234,12 @@
          so every other reader of this bar is left exactly as it was. -->
     <div class="topbar-right">
       <app-account-meters />
+      <!-- The way into the clinic's own conversation [327], with the unread
+           figure on it. Drawn only where there is somebody to talk to, and —
+           unlike the meters beside it — at every width: a message is the one
+           thing wanted from VetPal while standing in a corridor with a phone.
+           The dock it opens is further down, inside the page. -->
+      <app-chat-button />
       <app-theme-switch />
       <app-lang-switch (chosen)="keepLang($event)" />
     </div>
@@ -300,6 +308,13 @@
      its own way about it. -->
 @if (!bare()) {
   <app-scroll-top />
+}
+<!-- And what the bar's button opens [327]: the clinic's conversation, in a
+     panel over the page's lower corner, so it is read and written while a
+     card or the calendar is open rather than instead of them. Left off a page
+     that draws its own screen, as the arrow above is. -->
+@if (!bare()) {
+  <app-chat-dock />
 }
 <!-- The app's footer [324]: who made this and the terms it is used under, on
      every page and fixed to the foot of the screen, centred.

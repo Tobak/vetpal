@@ -30,6 +30,7 @@ return [
     'attributes' => [
         'name' => 'όνομα',
         'nickname' => 'μικρό όνομα',
+        'clinic_name' => 'όνομα ιατρείου',
         'current_password' => 'τρέχων κωδικός',
         'email' => 'email',
         'password' => 'κωδικός',

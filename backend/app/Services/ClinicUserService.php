@@ -54,6 +54,7 @@ class ClinicUserService
         private ClinicInvitationRepository $invitations,
         private UserRepository $users,
         private AuthService $auth,
+        private ChatService $chat,
     ) {}
 
     /**
@@ -202,6 +203,10 @@ class ClinicUserService
             }
             $user = $this->users->createForClinic((int) $invitation->user_id, $name, (string) $invitation->email,
                 $password, self::locale($invitation->clinic_locale));
+            // Their reading of the clinic's conversation starts here [327]: what
+            // was said before they joined was not theirs to read, so it is not
+            // theirs to be behind on either (App\Services\ChatService).
+            $this->chat->startWhereItIs($user, (int) $invitation->user_id);
             $this->invitations->accepted((int) $invitation->id, (int) $user->id, $at);
 
             return $user;
@@ -228,7 +233,10 @@ class ClinicUserService
      */
     private function link(User $owner, string $address): array
     {
-        $clinic = (string) ($owner->name !== '' ? $owner->name : config('app.name'));
+        // The practice by the name it calls itself [330], the account's where
+        // it has not said (App\Models\User::clinicName): whoever is being
+        // asked in is being asked into a clinic.
+        $clinic = $owner->clinicName() !== '' ? $owner->clinicName() : (string) config('app.name');
         $token = bin2hex(random_bytes(32));
         Mail::to($address)->locale(OutgoingMail::language($owner->locale))->send(new ClinicInvitation(
             clinic: $clinic,

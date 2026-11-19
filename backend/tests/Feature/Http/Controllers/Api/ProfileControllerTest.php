@@ -95,9 +95,11 @@ class ProfileControllerTest extends TestCase
      */
     public function test_the_practice_details_are_saved_tidied_and_checked(): void
     {
-        $this->putJson('/api/user/practice', ['address' => ' Λ. Αλεξάνδρας 12 ', 'town' => 'Αθήνα',
+        $this->putJson('/api/user/practice', ['clinic_name' => ' Κτηνιατρείο Λευκός ',
+            'address' => ' Λ. Αλεξάνδρας 12 ', 'town' => 'Αθήνα',
             'postal_code' => '11473', 'phone' => '210 654 3210', 'vat_number' => 'EL094014201'], $this->stateful)
             ->assertOk()
+            ->assertJsonPath('user.practice.clinic_name', 'Κτηνιατρείο Λευκός')
             ->assertJsonPath('user.practice.address', 'Λ. Αλεξάνδρας 12')
             ->assertJsonPath('user.practice.phone', '2106543210')
             ->assertJsonPath('user.practice.vat_number', '094014201');
@@ -105,20 +107,60 @@ class ProfileControllerTest extends TestCase
         $this->getJson('/api/user', $this->stateful)->assertJsonPath('user.practice.town', 'Αθήνα');
 
         // Emptied: the sheet then says less rather than printing a blank line.
-        $this->putJson('/api/user/practice', ['address' => '', 'town' => '', 'postal_code' => '',
+        $this->putJson('/api/user/practice', ['clinic_name' => '', 'address' => '', 'town' => '', 'postal_code' => '',
             'phone' => '', 'vat_number' => ''], $this->stateful)
-            ->assertOk()->assertJsonPath('user.practice.address', null)->assertJsonPath('user.practice.vat_number', null);
+            ->assertOk()->assertJsonPath('user.practice.address', null)->assertJsonPath('user.practice.vat_number', null)
+            // And an emptied name is the account's own again [330].
+            ->assertJsonPath('user.practice.clinic_name', null)
+            ->assertJsonPath('user.clinic', $this->user->fresh()->name);
 
         $this->putJson('/api/user/practice', ['vat_number' => '123456789'], $this->stateful)
             ->assertUnprocessable()->assertJsonPath('errors.vat_number.0', "VAT number: invalid VAT number '123456789' (9 digits)");
+    }
+
+    /**
+     * **What the practice is called** [330]: the account holder types it, and
+     * it is what the app then calls the clinic — the line under whoever is
+     * signed in at the foot of the rail, the head of the conversation, and the
+     * name on what is printed. A colleague **reads** it, on the same payload
+     * every page already has, and writes nothing (the test below).
+     *
+     * The account's own name is left alone by it: that is who holds the
+     * account, and it is what a message in the chat is signed with.
+     */
+    public function test_the_clinic_is_named_by_its_own_name_and_a_colleague_reads_it(): void
+    {
+        $this->putJson('/api/user/practice', ['clinic_name' => 'Κτηνιατρείο Λευκός'], $this->stateful)
+            ->assertOk()->assertJsonPath('user.clinic', 'Κτηνιατρείο Λευκός')
+            ->assertJsonPath('user.name', $this->user->name);
+        $this->assertSame('Κτηνιατρείο Λευκός', $this->user->fresh()->clinic_name);
+
+        // The sheets it prints are headed with it too (User::letterhead).
+        $this->assertSame('Κτηνιατρείο Λευκός', $this->user->fresh()->letterhead()['name']);
+
+        // Longer than a name may be: refused, as the name beside it is.
+        $this->putJson('/api/user/practice', ['clinic_name' => str_repeat('α', 101)], $this->stateful)
+            ->assertUnprocessable();
+        $this->assertSame('Κτηνιατρείο Λευκός', $this->user->fresh()->clinic_name);
+
+        $colleague = $this->subUser();
+        // Read off their own payload, which every page of theirs already has
+        // (the one this very request answers with, as the test above does).
+        $this->apiAs($colleague)->putJson('/api/user/details', ['name' => $colleague->name])
+            ->assertOk()->assertJsonPath('user.clinic', 'Κτηνιατρείο Λευκός')
+            ->assertJsonPath('user.practice.clinic_name', 'Κτηνιατρείο Λευκός')
+            // Their own name is their own, and is not the clinic's.
+            ->assertJsonPath('user.name', $colleague->name);
     }
 
     /** They are the clinic's, so they are the account holder's to set. */
     public function test_a_colleague_cannot_set_the_practice_details(): void
     {
         $colleague = $this->subUser();
-        $this->apiAs($colleague)->putJson('/api/user/practice', ['town' => 'Πάτρα'])->assertForbidden();
+        $this->apiAs($colleague)->putJson('/api/user/practice', ['town' => 'Πάτρα',
+            'clinic_name' => 'Του συναδέλφου'])->assertForbidden();
         $this->assertNull($this->user->fresh()->town);
+        $this->assertNull($this->user->fresh()->clinic_name);
     }
 
     /** The email an account signs in with can't be changed through the app at all. */

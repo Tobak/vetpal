@@ -158,7 +158,9 @@ class NotifyService
         try {
             Mail::to((string) $row->owner_email)
                 ->locale(self::language($user))
-                ->send(new OwnerNotice($kind, $row, (string) $user->name, (string) $user->email));
+                // By the practice's own name [330], not the account holder's:
+                // the owner knows the clinic the appointment is at.
+                ->send(new OwnerNotice($kind, $row, $user->clinicName(), (string) $user->email));
 
             return true;
         } catch (Throwable $e) {

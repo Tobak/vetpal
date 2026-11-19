@@ -48,7 +48,8 @@ class OwnerEmailRepositoryTest extends TestCase
         $this->assertStringNotContainsString('`o`.`user_id` = ?', $sql);
         $this->assertSame(['a1b2'], $this->bindingsOf($q));
         // What the message and the page it opens need, and nothing more.
-        foreach (['`u`.`name` as `clinic`', '`u`.`locale` as `clinic_locale`', '`o`.`email_token_for`'] as $column) {
+        foreach (["coalesce(nullif(`u`.`clinic_name`, ''), `u`.`name`) as `clinic`",
+            '`u`.`locale` as `clinic_locale`', '`o`.`email_token_for`'] as $column) {
             $this->assertStringContainsString($column, $sql);
         }
         // Never the hash of the pending link to anyone but us.
@@ -58,7 +59,10 @@ class OwnerEmailRepositoryTest extends TestCase
     public function test_the_clinic_a_message_goes_out_for_is_read_by_its_user(): void
     {
         $q = $this->captureQueries(fn () => $this->owners->clinic(42));
-        $this->assertStringContainsString('select `name`, `email`, `locale` from `users` where `id` = ?', $this->sqlOf($q));
+        // The clinic's own name where it has given one, the account's where it
+        // has not [330]: resolved here, so every message reads the one name.
+        $this->assertStringContainsString("select `email`, `locale`, coalesce(nullif(`clinic_name`, ''), `name`) as `name` "
+            .'from `users` where `id` = ?', $this->sqlOf($q));
         $this->assertSame([42], $this->bindingsOf($q));
     }
 

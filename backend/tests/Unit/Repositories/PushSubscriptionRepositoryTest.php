@@ -63,7 +63,7 @@ class PushSubscriptionRepositoryTest extends TestCase
         $queries = $this->captureQueries(fn () => $this->devices->forOwner(7, 'O001'));
 
         $this->assertCount(1, $queries);
-        $this->assertStringContainsString('`u`.`name` as `clinic`', $this->sqlOf($queries));
+        $this->assertStringContainsString("coalesce(nullif(`u`.`clinic_name`, ''), `u`.`name`) as `clinic`", $this->sqlOf($queries));
     }
 
     public function test_a_device_is_listed_by_the_hash_of_its_endpoint_so_a_second_time_replaces_it(): void

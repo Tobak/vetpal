@@ -80,6 +80,28 @@ class PortalRepositoryTest extends TestCase
         $this->assertCount(2, $this->who()->pairs());
     }
 
+    /**
+     * **Each practice by the name it calls itself** [330], and the account's
+     * own name where it has not said — the one fallback that keeps every
+     * clinic older than the column reading as it did. Both halves against a
+     * real database, since the rule is SQL here (User::nameSql) and not PHP.
+     */
+    public function test_each_practice_is_named_by_what_it_calls_itself(): void
+    {
+        $this->user->clinic_name = 'Κτηνιατρείο Λευκός';
+        $this->user->save();
+
+        $named = collect($this->portal->ownersByEmail(self::EMAIL))
+            ->keyBy(fn (object $row) => (int) $row->user_id);
+        $this->assertSame('Κτηνιατρείο Λευκός', $named[(int) $this->user->id]->clinic);
+        // The other practice has not said, so it is still its account's name.
+        $this->assertSame(User::find($this->otherId)->name, $named[$this->otherId]->clinic);
+
+        // And the sheet it prints for the owner is headed with the same name.
+        $this->assertSame('Κτηνιατρείο Λευκός',
+            $this->portal->letterhead($this->who(), (int) $this->user->id)->name);
+    }
+
     public function test_an_address_nobody_lists_finds_nothing(): void
     {
         $this->assertSame([], $this->portal->ownersByEmail('nobody@example.com'));

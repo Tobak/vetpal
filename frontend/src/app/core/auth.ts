@@ -36,15 +36,26 @@ export interface User {
    * profile page draws them only for an owner.
    */
   is_owner: boolean;
-  /** The name of the clinic being worked in — the owner's own name, or whoever invited them. */
+  /**
+   * **What the practice being worked in is called** [330]: the name it has
+   * given itself, or the name on the account that holds it where it has not.
+   * The one key the app reads for the clinic — the rail under whoever is
+   * signed in, the head of the conversation — and it is read the same way by
+   * the account holder and by a colleague invited in.
+   */
   clinic: string;
   /**
-   * The practice's letterhead: where it is, how it is reached and its ΑΦΜ.
-   * The clinic's, like its name — so everyone working in it prints the same
-   * details — and what a printed prescription has to carry. Each is null
-   * until the owner has filled it in on their settings page.
+   * The practice's letterhead: what it is called, where it is, how it is
+   * reached and its ΑΦΜ. The clinic's, like its name — so everyone working in
+   * it prints the same details — and what a printed prescription has to carry.
+   * Each is null until the owner has filled it in on their settings page.
+   *
+   * `clinic_name` is what is **stored**, which is what the box on that page
+   * shows: `clinic` above is what is shown everywhere else, and falls back to
+   * the account's name. Only the account holder may write any of them.
    */
   practice: {
+    clinic_name: string | null;
     address: string | null;
     town: string | null;
     postal_code: string | null;
@@ -162,9 +173,11 @@ export class Auth {
   }
 
   /**
-   * The practice's letterhead, which heads every prescription the clinic
-   * prints. The clinic's own details, so the server takes them only from the
-   * account the clinic belongs to.
+   * The practice's letterhead — its own name [330] and what heads every
+   * prescription the clinic prints. The clinic's own details, so the server
+   * takes them only from the account the clinic belongs to, and the answer
+   * carries `clinic` worked out afresh: the rail and the chat's head read the
+   * new name as soon as this returns.
    */
   async updatePractice(practice: User['practice']): Promise<string> {
     const r = await this.api.put<{ user: User; message: string }>('user/practice', practice);

@@ -456,6 +456,17 @@ export const LANG_EL: Record<string, string> = {
   "table:Species": "Είδη",
   "This record is referenced by other records and cannot be deleted/changed.": "Η εγγραφή χρησιμοποιείται από άλλες εγγραφές και δεν μπορεί να διαγραφεί ή να αλλάξει.",
   "Thu": "Πέμ",
+  "Chat": "Συνομιλία",
+  "New messages: %d": "Νέα μηνύματα: %d",
+  "Write a message…": "Γράψτε ένα μήνυμα…",
+  "Nothing has been said yet. Write the first message.": "Δεν έχει ειπωθεί τίποτα ακόμη. Γράψτε το πρώτο μήνυμα.",
+  "Reply": "Απάντηση",
+  "Cancel the reply": "Ακύρωση απάντησης",
+  "Go to the message": "Μετάβαση στο μήνυμα",
+  "Like": "Μου αρέσει",
+  "Liked by %s": "Αρέσει σε: %s",
+  "You": "Εσείς",
+  "Yesterday": "Χθες",
   "Today": "Σήμερα",
   "Collected": "Εισπράξεις",
   "More": "Περισσότερα",
@@ -1181,7 +1192,12 @@ export const LANG_EL: Record<string, string> = {
   "No prescription has been written for this animal yet.": "Δεν έχει εκδοθεί συνταγή για αυτό το ζώο.",
   // The practice's own details, in its settings.
   "The practice": "Το ιατρείο",
-  "Where the practice is and how it is reached. This heads every prescription you print, which by law must carry it.": "Πού βρίσκεται το ιατρείο και πώς επικοινωνεί κανείς μαζί του. Μπαίνουν στην κεφαλίδα κάθε συνταγής που εκτυπώνετε, όπως απαιτεί ο νόμος.",
+  "What the practice is called, where it is and how it is reached. This heads every prescription you print, which by law must carry it.": "Πώς λέγεται το ιατρείο, πού βρίσκεται και πώς επικοινωνεί κανείς μαζί του. Μπαίνουν στην κεφαλίδα κάθε συνταγής που εκτυπώνετε, όπως απαιτεί ο νόμος.",
+  // The clinic's own name [330]: the account holder types it, everybody
+  // working there reads it, and it is what the rail and the chat's head say.
+  "Clinic name": "Όνομα ιατρείου",
+  "What this practice is called. Left empty, we use your name above.": "Πώς λέγεται αυτό το ιατρείο. Αν μείνει κενό, χρησιμοποιούμε το όνομά σας παραπάνω.",
+  "Only the account holder can change what the practice is called.": "Μόνο ο κάτοχος του λογαριασμού μπορεί να αλλάξει το όνομα του ιατρείου.",
   "Town": "Πόλη",
   // The same records as a list, and the way out of the period it is narrowed to.
   "List": "Λίστα",

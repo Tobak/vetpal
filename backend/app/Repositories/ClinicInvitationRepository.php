@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -51,7 +52,11 @@ class ClinicInvitationRepository
             ->join('users as u', 'u.id', '=', 'i.user_id')
             ->where('i.token', $hash)
             ->select('i.id', 'i.user_id', 'i.email', 'i.token_at',
-                'u.name as clinic', 'u.email as clinic_email', 'u.locale as clinic_locale', 'u.active as clinic_active')
+                'u.email as clinic_email', 'u.locale as clinic_locale', 'u.active as clinic_active')
+            // The practice being joined, by the name it calls itself [330]:
+            // whoever reads the invitation is being asked into the clinic and
+            // not into somebody's account.
+            ->selectRaw(User::nameSql('u').' as `clinic`')
             ->first();
     }
 

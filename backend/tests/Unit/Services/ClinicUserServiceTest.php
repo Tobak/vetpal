@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Repositories\ClinicInvitationRepository;
 use App\Repositories\UserRepository;
 use App\Services\AuthService;
+use App\Services\ChatService;
 use App\Services\ClinicUserService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
@@ -30,6 +31,9 @@ class ClinicUserServiceTest extends TestCase
     /** @var MockInterface&UserRepository */
     private MockInterface $users;
 
+    /** @var MockInterface&ChatService */
+    private MockInterface $chat;
+
     private ClinicUserService $service;
 
     private User $owner;
@@ -42,7 +46,12 @@ class ClinicUserServiceTest extends TestCase
         config(['mail.locale' => null, 'mail.to.address' => null, 'app.url' => 'https://vetpal.net/backend/public']);
         $this->invitations = Mockery::mock(ClinicInvitationRepository::class);
         $this->users = Mockery::mock(UserRepository::class);
-        $this->service = new ClinicUserService($this->invitations, $this->users, app(AuthService::class));
+        // The conversation's own service, which an accepted invitation stamps a
+        // new colleague's reading with [327] — a real one, over a mocked
+        // repository, so the stamping is seen to happen and touches no database.
+        $this->chat = Mockery::mock(ChatService::class);
+        $this->chat->shouldReceive('startWhereItIs')->byDefault();
+        $this->service = new ClinicUserService($this->invitations, $this->users, app(AuthService::class), $this->chat);
 
         $this->owner = new User(['name' => 'Κτηνιατρείο Αθηνών', 'email' => 'clinic@example.com', 'locale' => 'el']);
         $this->owner->id = 7;

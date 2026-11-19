@@ -60,8 +60,11 @@ class AuthServiceTest extends TestCase
         $result = (new AuthService($users, $this->referenceData(), app(SubscriptionService::class)))->login($request, 'a@example.com', 'pw', true);
         $this->assertSame(['id' => 5, 'name' => 'A', 'nickname' => null, 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic',
             'is_admin' => false, 'is_owner' => true, 'clinic' => 'A',
-            // The practice's letterhead, empty until the owner fills it in.
-            'practice' => ['address' => null, 'town' => null, 'postal_code' => null, 'phone' => null, 'vat_number' => null],
+            // The practice's letterhead, empty until the owner fills it in —
+            // its own name among it [330], which `clinic` above falls back to
+            // the account's name for while it is empty.
+            'practice' => ['clinic_name' => null, 'address' => null, 'town' => null,
+                'postal_code' => null, 'phone' => null, 'vat_number' => null],
             'ends_at' => null, 'ended' => false, 'keeps_until' => null], $result);
         $this->assertNotSame($before, $request->session()->getId(), 'new session ID after login');
     }
@@ -96,12 +99,35 @@ class AuthServiceTest extends TestCase
             // practice's always.
             'nickname' => 'Nick', 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic',
             'is_admin' => false, 'is_owner' => true, 'clinic' => 'A',
-            // Where the practice is and how it is reached: the clinic's own row,
-            // and what a printed prescription has to carry.
-            'practice' => ['address' => null, 'town' => null, 'postal_code' => null, 'phone' => null, 'vat_number' => null],
+            // What the practice is called, where it is and how it is reached:
+            // the clinic's own row, and what a printed prescription has to carry.
+            'practice' => ['clinic_name' => null, 'address' => null, 'town' => null,
+                'postal_code' => null, 'phone' => null, 'vat_number' => null],
             // Where the subscription stands: nothing at all for a clinic that is
             // not leaving (App\Services\SubscriptionService::state).
             'ends_at' => null, 'ended' => false, 'keeps_until' => null], (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(), app(SubscriptionService::class)))->publicUser($user));
+    }
+
+    /**
+     * **What the practice is called** [330] rides on the payload the app
+     * already reads, as `clinic`: the name the clinic has given itself, and
+     * the name on the account where it has not. The stored value is beside the
+     * letterhead it belongs to, because the box that sets it must show what is
+     * there and not what is shown elsewhere.
+     */
+    public function test_the_clinic_is_named_by_what_the_practice_calls_itself(): void
+    {
+        $user = new User(['name' => 'Μαρία Παπαδοπούλου', 'email' => 'maria@example.com',
+            'clinic_name' => 'Κτηνιατρείο Λευκός']);
+        $user->id = 1;
+        $payload = (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(),
+            app(SubscriptionService::class)))->publicUser($user);
+
+        $this->assertSame('Κτηνιατρείο Λευκός', $payload['clinic']);
+        $this->assertSame('Κτηνιατρείο Λευκός', $payload['practice']['clinic_name']);
+        // The account's own name is untouched by it: it is who holds the
+        // account, and it is what the chat signs a message with.
+        $this->assertSame('Μαρία Παπαδοπούλου', $payload['name']);
     }
 
     public function test_ensure_admin_creates_once_and_returns_a_generated_password(): void

@@ -462,6 +462,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       intro: 'Your name at the foot of the rail opens Profile: your details, your password, the language VetPal opens in, and what your account has.',
       steps: [
         'Your details: your name or the clinic\'s. The email you sign in with is not changed here — write to us and we change it for you.',
+        'The practice: what your clinic is called, where it is and how it is reached. The name stands under yours at the foot of the menu, heads the conversation and heads every prescription you print; left empty, we use the name above it. Only the account holder changes these — a colleague working in the clinic reads the name and prints the same letterhead.',
         'Password: your current one, then the new one twice. At least 10 characters with upper and lower case and a number, and not a password that has turned up in a known leak. Changing it signs you out on every other device.',
         'Language: the language VetPal opens in on any device you sign in on.',
         'Try VetPal free for a month: above the plans, while your clinic has not taken one yet. The trial carries everything the Clinic plan does — DICOM and materials included — for nothing, with 2 GB for your files, and it ends by itself a month from the day you start it. Start the trial asks once, because a clinic has one and only one. Everything you enter during it is yours: choose a plan before the last day and you go on without a break.',
@@ -484,6 +485,26 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         { name: 'account', caption: 'Space, with the monthly rate following the slider.' },
         { name: 'bills', caption: 'What you pay: every charging period.' },
       ],
+    },
+    {
+      id: 'chat', title: 'The clinic chat',
+      intro: 'Everybody who signs in to your clinic shares one conversation — you and every colleague you have invited in. It opens in a panel over whatever page you are on, so a message is written without leaving the card or the calendar you were working in.',
+      steps: [
+        'The speech-bubble button is at the top right of every page, beside the sun and the flag. The figure on it is how many messages you have not read; it clears the moment you open the panel.',
+        'Write in the box at the foot and press Enter to send. Shift+Enter starts another line in the same message, and Esc closes the panel — what you have half written is still there when you open it again, on whatever page you have moved to meanwhile.',
+        'Your own messages are on the right, your colleagues’ on the left with their name and initials. Several said one after another by the same person are grouped under one name, and each day starts with a line of its own: Today, Yesterday, or the date.',
+        'Messages arrive by themselves while the panel is open, within a few seconds of being sent. If you have scrolled up to read something older, nothing drags you back down; scroll to the foot and the conversation follows along again.',
+        'The panel opens on the last ten messages, at the end of the conversation. Scroll up and what was said before it arrives by itself, ten at a time, as far back as the clinic\'s first message.',
+        'To answer one message in particular, press the arrow beside it. What you are answering is shown over the box while you write it — Esc takes it off again — and your reply then carries a line of it. Press that line and the panel goes to the message itself, as long as it is one of those on screen.',
+        'A message can be liked: press the heart under it. One like is the heart alone; from two up the number is beside it, and hovering over it says who. Press it again and your own like is taken back.',
+      ],
+      tips: [
+        'The button is there only once there is somebody to talk to: a clinic of one person has no conversation. Invite a colleague from your Profile page and it appears for both of you.',
+        'The conversation is not the record. What an animal was given, what was done to it and what was charged belong on the visit and the patient’s card — a message is the corridor, and nobody reading that animal’s history later will see it.',
+        'What is said stands: a message cannot be edited or taken back once it has gone. A colleague who leaves the clinic takes their account with them, and what they said goes on saying their name.',
+        'None of it reaches the animals’ owners. The owners’ portal shows them their own pets’ records and never this.',
+      ],
+      shots: [{ name: 'chat', caption: 'The clinic’s conversation, over the page being worked on.' }],
     },
     {
       id: 'tips', title: 'Good to know',
@@ -941,6 +962,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       intro: 'Το όνομά σας στο κάτω μέρος της στήλης ανοίγει το Προφίλ: τα στοιχεία σας, τον κωδικό, τη γλώσσα με την οποία ανοίγει το VetPal, και τι έχει ο λογαριασμός σας.',
       steps: [
         'Τα στοιχεία σας: το όνομά σας ή του ιατρείου. Το email με το οποίο συνδέεστε δεν αλλάζει από εδώ — γράψτε μας και το αλλάζουμε εμείς.',
+        'Το ιατρείο: πώς λέγεται το ιατρείο σας, πού βρίσκεται και πώς επικοινωνεί κανείς μαζί του. Το όνομα εμφανίζεται κάτω από το δικό σας στο κάτω μέρος του μενού, πάνω από τη συνομιλία και στην κεφαλίδα κάθε συνταγής που εκτυπώνετε· αν μείνει κενό, χρησιμοποιούμε το όνομα παραπάνω. Μόνο ο κάτοχος του λογαριασμού τα αλλάζει — ο συνάδελφος που δουλεύει στο ιατρείο διαβάζει το όνομα και εκτυπώνει την ίδια κεφαλίδα.',
         'Κωδικός: ο τρέχων και μετά ο νέος δύο φορές. Τουλάχιστον 10 χαρακτήρες με κεφαλαία, πεζά και αριθμό, και όχι κωδικός που έχει εμφανιστεί σε γνωστή διαρροή. Η αλλαγή σας αποσυνδέει από κάθε άλλη συσκευή.',
         'Γλώσσα: η γλώσσα με την οποία ανοίγει το VetPal σε όποια συσκευή συνδεθείτε.',
         'Δοκιμάστε το VetPal δωρεάν για έναν μήνα: πάνω από τα πλάνα, όσο το κτηνιατρείο σας δεν έχει πάρει ακόμα δοκιμή. Η δοκιμή έχει ό,τι και το πλάνο Clinic — DICOM και Υλικά μέσα — χωρίς χρέωση, με 2 GB για τα αρχεία σας, και λήγει μόνη της έναν μήνα από την ημέρα που θα την ξεκινήσετε. Η Έναρξη δοκιμής ρωτάει μία φορά, γιατί κάθε κτηνιατρείο έχει μία και μόνο. Ό,τι καταχωρίσετε στη διάρκειά της είναι δικό σας: επιλέξτε πλάνο πριν την τελευταία ημέρα και συνεχίζετε χωρίς διακοπή.',
@@ -963,6 +985,26 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         { name: 'account', caption: 'Ο χώρος, με τη μηνιαία χρέωση να ακολουθεί τον δείκτη.' },
         { name: 'bills', caption: 'Τι πληρώνετε: κάθε περίοδος χρέωσης.' },
       ],
+    },
+    {
+      id: 'chat', title: 'Η συνομιλία του ιατρείου',
+      intro: 'Όλοι όσοι συνδέονται στο ιατρείο σας έχουν μία κοινή συνομιλία — εσείς και κάθε συνάδελφος που έχετε προσκαλέσει. Ανοίγει σε ένα πανέλο πάνω από τη σελίδα που διαβάζετε, ώστε να γράψετε χωρίς να αφήσετε την καρτέλα ή το ημερολόγιο που δουλεύατε.',
+      steps: [
+        'Το κουμπί με το συννεφάκι είναι πάνω δεξιά σε κάθε σελίδα, δίπλα στον ήλιο και τη σημαία. Ο αριθμός πάνω του είναι τα μηνύματα που δεν έχετε διαβάσει· σβήνει μόλις ανοίξετε το πανέλο.',
+        'Γράψτε στο πλαίσιο κάτω και πατήστε Enter για αποστολή. Το Shift+Enter αλλάζει γραμμή στο ίδιο μήνυμα και το Esc κλείνει το πανέλο — ό,τι έχετε γράψει μισό σας περιμένει όταν το ξαναανοίξετε, σε όποια σελίδα κι αν έχετε πάει στο μεταξύ.',
+        'Τα δικά σας μηνύματα είναι δεξιά, των συναδέλφων αριστερά με το όνομά τους και τα αρχικά τους. Απανωτά μηνύματα του ίδιου ατόμου μπαίνουν κάτω από ένα όνομα, και κάθε μέρα ξεκινά με δική της γραμμή: Σήμερα, Χθες ή η ημερομηνία.',
+        'Τα μηνύματα έρχονται μόνα τους όσο το πανέλο είναι ανοιχτό, μέσα σε λίγα δευτερόλεπτα. Αν έχετε ανέβει για να διαβάσετε κάτι παλιότερο, κανείς δεν σας κατεβάζει ξανά· κατεβείτε ως κάτω και η συνομιλία ξανακυλάει μόνη της.',
+        'Το πανέλο ανοίγει στα δέκα τελευταία μηνύματα, στο τέλος της συνομιλίας. Ανεβείτε και όσα είχαν γραφτεί πριν έρχονται μόνα τους, δέκα τη φορά, μέχρι το πρώτο μήνυμα του ιατρείου.',
+        'Για να απαντήσετε σε ένα συγκεκριμένο μήνυμα, πατήστε το βέλος δίπλα του. Αυτό που απαντάτε φαίνεται πάνω από το πλαίσιο όσο το γράφετε — το Esc το βγάζει — και η απάντησή σας κρατά μετά μια γραμμή του. Πατήστε αυτή τη γραμμή και το πανέλο πηγαίνει στο ίδιο το μήνυμα, αρκεί να είναι από αυτά που φαίνονται.',
+        'Ένα μήνυμα μπορεί να πάρει «μου αρέσει»: πατήστε την καρδιά κάτω από αυτό. Ένα «μου αρέσει» είναι μόνο η καρδιά· από δύο και πάνω μπαίνει ο αριθμός δίπλα της, και περνώντας το ποντίκι πάνω του βλέπετε ποιοι. Πατήστε την ξανά και το δικό σας αφαιρείται.',
+      ],
+      tips: [
+        'Το κουμπί υπάρχει μόνο αν υπάρχει κάποιος να μιλήσετε: ένα ιατρείο με έναν άνθρωπο δεν έχει συνομιλία. Προσκαλέστε έναν συνάδελφο από το Προφίλ σας και εμφανίζεται και στους δύο.',
+        'Η συνομιλία δεν είναι η εγγραφή. Τι πήρε ένα ζώο, τι του έγινε και τι χρεώθηκε ανήκουν στην επίσκεψη και στην καρτέλα του ασθενή — ένα μήνυμα είναι ο διάδρομος, και κανείς που διαβάσει αργότερα το ιστορικό του ζώου δεν θα το δει.',
+        'Ό,τι ειπωθεί μένει: ένα μήνυμα δεν αλλάζει και δεν ανακαλείται αφού φύγει. Ένας συνάδελφος που φεύγει παίρνει μαζί του τον λογαριασμό του, και όσα είπε εξακολουθούν να λένε το όνομά του.',
+        'Τίποτα από αυτά δεν φτάνει στους ιδιοκτήτες. Η σελίδα των ιδιοκτητών τους δείχνει τα δικά τους ζώα και ποτέ αυτό.',
+      ],
+      shots: [{ name: 'chat', caption: 'Η συνομιλία του ιατρείου, πάνω από τη σελίδα που δουλεύετε.' }],
     },
     {
       id: 'tips', title: 'Καλό να ξέρετε',
@@ -1420,6 +1462,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       intro: 'Su nombre al pie de la columna abre el Perfil: sus datos, su contraseña, el idioma con el que abre VetPal y lo que tiene su cuenta.',
       steps: [
         'Sus datos: su nombre o el de la clínica. El correo con el que entra no se cambia aquí — escríbanos y lo cambiamos nosotros.',
+        'La clínica: cómo se llama su clínica, dónde está y cómo contactar con ella. El nombre aparece debajo del suyo al pie del menú, encabeza la conversación y encabeza cada receta que imprime; si se deja vacío, usamos el nombre de arriba. Solo el titular de la cuenta los cambia — un colega que trabaja en la clínica lee el nombre e imprime el mismo encabezado.',
         'Contraseña: la actual y luego la nueva dos veces. Al menos 10 caracteres con mayúsculas, minúsculas y un número, y nunca una contraseña aparecida en una filtración conocida. Cambiarla le desconecta de cualquier otro dispositivo.',
         'Idioma: el idioma con el que VetPal abre en cualquier dispositivo en el que entre.',
         'Pruebe VetPal gratis durante un mes: encima de los planes, mientras su clínica no haya tomado una prueba. La prueba trae todo lo que trae el plan Clinic — DICOM y materiales incluidos — sin coste, con 2 GB para sus archivos, y termina sola un mes después del día en que la empiece. Empezar la prueba pregunta una vez, porque una clínica tiene una y solo una. Todo lo que introduzca durante ella es suyo: elija un plan antes del último día y continúa sin interrupción.',
@@ -1442,6 +1485,26 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         { name: 'account', caption: 'El espacio, con la tarifa mensual siguiendo al deslizador.' },
         { name: 'bills', caption: 'Lo que paga: cada periodo de facturación.' },
       ],
+    },
+    {
+      id: 'chat', title: 'El chat de la clínica',
+      intro: 'Todos los que entran en su clínica comparten una conversación — usted y cada colega al que haya invitado. Se abre en un panel sobre la página en la que esté, así que se escribe un mensaje sin dejar la ficha o el calendario en los que estaba trabajando.',
+      steps: [
+        'El botón con el bocadillo está arriba a la derecha en todas las páginas, junto al sol y la bandera. La cifra sobre él son los mensajes que no ha leído; desaparece en cuanto abre el panel.',
+        'Escriba en el cuadro de abajo y pulse Intro para enviar. Mayús+Intro añade otra línea al mismo mensaje y Esc cierra el panel — lo que haya dejado a medias sigue ahí cuando lo vuelva a abrir, en cualquier página a la que haya ido mientras tanto.',
+        'Sus mensajes van a la derecha y los de sus colegas a la izquierda, con su nombre y sus iniciales. Varios seguidos de la misma persona se agrupan bajo un solo nombre, y cada día empieza con una línea propia: Hoy, Ayer o la fecha.',
+        'Los mensajes llegan solos mientras el panel está abierto, pocos segundos después de enviarse. Si ha subido a leer algo anterior, nada le baja de vuelta; baje hasta el final y la conversación vuelve a seguirle.',
+        'El panel se abre en los diez últimos mensajes, al final de la conversación. Suba y lo que se dijo antes llega solo, de diez en diez, hasta el primer mensaje de la clínica.',
+        'Para responder a un mensaje concreto, pulse la flecha que está a su lado. Lo que responde se muestra sobre el cuadro mientras lo escribe — Esc lo quita — y su respuesta lleva después una línea de él. Pulse esa línea y el panel va al mensaje mismo, siempre que sea uno de los que están a la vista.',
+        'Un mensaje puede recibir un «me gusta»: pulse el corazón que está debajo. Un solo me gusta es el corazón a secas; desde dos aparece el número al lado, y al pasar el ratón por encima dice quiénes. Púlselo otra vez y el suyo se retira.',
+      ],
+      tips: [
+        'El botón solo está cuando hay con quién hablar: una clínica de una sola persona no tiene conversación. Invite a un colega desde su Perfil y aparece para los dos.',
+        'La conversación no es el registro. Lo que se le dio a un animal, lo que se le hizo y lo que se cobró van en la visita y en la ficha del paciente — un mensaje es el pasillo, y quien lea después el historial de ese animal no lo verá.',
+        'Lo dicho queda: un mensaje no se edita ni se retira una vez enviado. Un colega que deja la clínica se lleva su cuenta, y lo que dijo sigue diciendo su nombre.',
+        'Nada de esto llega a los propietarios. Su portal les muestra los registros de sus propios animales y nunca esto.',
+      ],
+      shots: [{ name: 'chat', caption: 'La conversación de la clínica, sobre la página en la que se trabaja.' }],
     },
     {
       id: 'tips', title: 'Conviene saber',
@@ -1899,6 +1962,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       intro: 'Il suo nome in fondo alla colonna apre il Profilo: i suoi dati, la password, la lingua con cui VetPal si apre e quello che il suo account ha.',
       steps: [
         'I suoi dati: il suo nome o quello della clinica. L\'email con cui accede non si cambia qui — ci scriva e la cambiamo noi.',
+        'L\'ambulatorio: come si chiama il suo ambulatorio, dove si trova e come contattarlo. Il nome compare sotto il suo in fondo al menu, intesta la conversazione e intesta ogni ricetta che stampa; se lasciato vuoto, usiamo il nome qui sopra. Solo il titolare dell\'account li cambia — un collega che lavora nella clinica legge il nome e stampa la stessa intestazione.',
         'Password: quella attuale e poi la nuova due volte. Almeno 10 caratteri con maiuscole, minuscole e un numero, e mai una password comparsa in una violazione nota. Cambiarla la disconnette da ogni altro dispositivo.',
         'Lingua: la lingua con cui VetPal si apre su qualsiasi dispositivo da cui accede.',
         'Provi VetPal gratis per un mese: sopra i piani, finché la sua clinica non ne ha ancora presa una. La prova comprende tutto quello che comprende il piano Clinic — DICOM e materiali inclusi — senza costi, con 2 GB per i suoi file, e termina da sé un mese dopo il giorno in cui la inizia. Inizia la prova chiede una volta, perché una clinica ne ha una e una sola. Tutto quello che inserisce durante la prova è suo: scelga un piano prima dell\'ultimo giorno e continua senza interruzioni.',
@@ -1921,6 +1985,26 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         { name: 'account', caption: 'Lo spazio, con la tariffa mensile che segue il cursore.' },
         { name: 'bills', caption: 'Quanto paga: ogni periodo di fatturazione.' },
       ],
+    },
+    {
+      id: 'chat', title: 'La chat della clinica',
+      intro: 'Tutti quelli che accedono alla sua clinica condividono una conversazione — lei e ogni collega che ha invitato. Si apre in un pannello sopra la pagina in cui si trova, così un messaggio si scrive senza lasciare la scheda o il calendario su cui stava lavorando.',
+      steps: [
+        'Il pulsante con il fumetto è in alto a destra in ogni pagina, accanto al sole e alla bandiera. Il numero sopra di esso sono i messaggi che non ha letto; sparisce appena apre il pannello.',
+        'Scriva nella casella in basso e prema Invio per inviare. Maiusc+Invio aggiunge un’altra riga allo stesso messaggio ed Esc chiude il pannello — quello che ha lasciato a metà è ancora lì quando lo riapre, su qualunque pagina sia andato nel frattempo.',
+        'I suoi messaggi stanno a destra, quelli dei colleghi a sinistra con il nome e le iniziali. Più messaggi di seguito della stessa persona stanno sotto un solo nome, e ogni giorno comincia con una riga propria: Oggi, Ieri o la data.',
+        'I messaggi arrivano da soli mentre il pannello è aperto, pochi secondi dopo essere stati inviati. Se è salito a leggere qualcosa di prima, nessuno la riporta giù; scenda in fondo e la conversazione torna a seguirla.',
+        'Il pannello si apre sugli ultimi dieci messaggi, in fondo alla conversazione. Salga e quello che è stato detto prima arriva da solo, dieci alla volta, fino al primo messaggio della clinica.',
+        'Per rispondere a un messaggio in particolare, prema la freccia accanto. Quello a cui risponde si vede sopra la casella mentre lo scrive — Esc lo toglie — e la sua risposta porta poi una riga di esso. Prema quella riga e il pannello va al messaggio stesso, purché sia uno di quelli in vista.',
+        'Un messaggio può ricevere un «mi piace»: prema il cuore sotto di esso. Un solo mi piace è il cuore da solo; da due in su compare il numero accanto, e passandoci il mouse sopra dice chi. Lo prema di nuovo e il suo viene ritirato.',
+      ],
+      tips: [
+        'Il pulsante c’è solo quando c’è qualcuno con cui parlare: una clinica di una persona sola non ha conversazione. Inviti un collega dal suo Profilo e compare per entrambi.',
+        'La conversazione non è il registro. Che cosa ha ricevuto un animale, che cosa gli è stato fatto e che cosa è stato addebitato stanno sulla visita e sulla scheda del paziente — un messaggio è il corridoio, e chi leggerà poi la storia di quell’animale non lo vedrà.',
+        'Quel che è detto resta: un messaggio non si modifica e non si ritira una volta partito. Un collega che lascia la clinica porta via il suo account, e quello che ha detto continua a dire il suo nome.',
+        'Niente di tutto questo arriva ai proprietari. Il loro portale mostra le cartelle dei propri animali e mai questo.',
+      ],
+      shots: [{ name: 'chat', caption: 'La conversazione della clinica, sopra la pagina su cui si lavora.' }],
     },
     {
       id: 'tips', title: 'Buono a sapersi',

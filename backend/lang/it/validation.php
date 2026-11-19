@@ -30,6 +30,7 @@ return [
     'attributes' => [
         'name' => 'nome',
         'nickname' => 'nome di battesimo',
+        'clinic_name' => 'nome dell\'ambulatorio',
         'current_password' => 'password attuale',
         'email' => 'email',
         'password' => 'password',

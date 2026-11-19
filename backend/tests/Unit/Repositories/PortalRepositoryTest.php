@@ -50,6 +50,11 @@ class PortalRepositoryTest extends TestCase
         $this->assertStringContainsString('`u`.`active` = ?', $sql);
         $this->assertStringContainsString('`u`.`ends_at` is null', $sql);
         $this->assertContains('maria@example.com', $this->bindingsOf($queries));
+        // Each practice by the name it calls itself, the account's where it
+        // has not said [330] — and ordered by the same name, so the list is
+        // alphabetical by what the reader is shown.
+        $this->assertStringContainsString("coalesce(nullif(`u`.`clinic_name`, ''), `u`.`name`) as `clinic`", $sql);
+        $this->assertStringContainsString("order by coalesce(nullif(`u`.`clinic_name`, ''), `u`.`name`)", $sql);
     }
 
     public function test_every_clinic_counts_when_asking_whether_anybody_lists_the_address(): void
@@ -229,6 +234,8 @@ class PortalRepositoryTest extends TestCase
         $this->assertContains(7, $bindings);
         $this->assertContains('O004', $bindings);
         $this->assertNotContains('O001', $bindings, 'the other clinic heads no sheet of this one');
+        // Headed by the practice's own name [330], as the clinic's own sheets are.
+        $this->assertStringContainsString("coalesce(nullif(`u`.`clinic_name`, ''), `u`.`name`) as `name`", $sql);
         // Nothing of the clinic's account: a letterhead is five columns and a name.
         $this->assertStringNotContainsString('password', $sql);
     }

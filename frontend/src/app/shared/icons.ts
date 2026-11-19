@@ -4,12 +4,13 @@ import { Component, input } from '@angular/core';
 /** Every mark the app draws, named. A question may ask for one (core/dialog.ts). */
 export type IconName = 'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'download-folder' | 'close'
   | 'user' | 'copy' | 'check' | 'search' | 'alert' | 'sms' | 'email' | 'share' | 'shared'
-  | 'sun' | 'moon' | 'calendar' | 'bell'
+  | 'sun' | 'moon' | 'calendar' | 'bell' | 'chat'
   // The marks the sidebar and the dashboard are built from [228]. A menu item
   // is read at a glance by its shape before its word, which is the whole point
   // of a rail of icons; the words are still there beside them.
   | 'grid' | 'paw' | 'users' | 'file' | 'pill' | 'box' | 'card' | 'cross' | 'tag' | 'bed'
-  | 'plus' | 'chevron' | 'clock' | 'spark' | 'arrow' | 'arrow-left' | 'arrow-up' | 'menu' | 'upload' | 'book' | 'logout';
+  | 'plus' | 'chevron' | 'clock' | 'spark' | 'arrow' | 'arrow-left' | 'arrow-up' | 'reply' | 'heart'
+  | 'menu' | 'upload' | 'book' | 'logout';
 
 @Component({
   selector: 'app-icon',
@@ -37,6 +38,13 @@ export type IconName = 'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'dow
         @case ('sms') {
           <path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/>
           <path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/>
+        }
+        <!-- The clinic's own people talking to each other [327]: two bubbles,
+             one behind the other, which is what tells it apart at a glance
+             from the single bubble an SMS to an owner wears. -->
+        @case ('chat') {
+          <path d="M8 4h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-1v3l-3.5-3H8a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/>
+          <path d="M4 8v8a1 1 0 0 0 1 1h1v3l3.5-3"/>
         }
         @case ('user') { <circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/> }
         <!-- Giving an owner's ask an hour: the month's grid with the two rings
@@ -118,6 +126,19 @@ export type IconName = 'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'dow
              has two arrows and the reader has to learn which means what. -->
         @case ('arrow-left') { <path d="M19 12H5M10 7l-5 5 5 5"/> }
         @case ('arrow-up') { <path d="M12 19V5M7 10l5-5 5 5"/> }
+        <!-- Answering one message in particular [331]: the same arrowhead as
+             those three, back the way it came — a line that goes up to the
+             message above and turns into it. It is the one mark every chat
+             ever written uses for this, which is the whole argument for it. -->
+        @case ('reply') { <path d="M9 17l-5-5 5-5"/><path d="M4 12h9a7 7 0 0 1 7 7v1"/> }
+        <!-- A like on a message [332]. Drawn as the outline every other mark
+             here is, and **filled by CSS** where the reader has given it
+             (.chat-like.liked in styles.css): the same shape for both states,
+             so what a press did is read off the weight of it and not off a
+             second mark. -->
+        @case ('heart') {
+          <path d="M12 19.3l-1.1-1C6.3 14.2 3.8 11.9 3.8 9.1A4.3 4.3 0 0 1 8.1 4.8c1.4 0 2.8.7 3.9 1.9 1.1-1.2 2.5-1.9 3.9-1.9a4.3 4.3 0 0 1 4.3 4.3c0 2.8-2.5 5.1-7.1 9.2l-1.1 1z"/>
+        }
         @case ('menu') { <path d="M4 7h16M4 12h16M4 17h16"/> }
         @case ('upload') { <path d="M12 19V8"/><path d="M7 13l5-5 5 5"/><path d="M5 4h14"/> }
         @case ('book') { <path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 0 2 2h13"/> }

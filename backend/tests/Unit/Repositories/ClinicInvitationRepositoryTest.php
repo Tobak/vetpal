@@ -61,6 +61,9 @@ class ClinicInvitationRepositoryTest extends TestCase
         $this->assertStringNotContainsString('`i`.`user_id` = ?', $sql);
         $this->assertSame(["a1b2' OR '1'='1"], $this->bindingsOf($q));
         $this->assertStringNotContainsString("OR '1'='1", str_replace('?', '', $sql));
+        // The practice by the name it calls itself [330]: whoever reads the
+        // invitation is being asked into a clinic, not into an account.
+        $this->assertStringContainsString("coalesce(nullif(`u`.`clinic_name`, ''), `u`.`name`) as `clinic`", $sql);
     }
 
     public function test_a_link_is_remembered_for_its_clinic_and_address(): void

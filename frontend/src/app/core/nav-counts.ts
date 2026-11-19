@@ -10,7 +10,9 @@ import { stopped } from './stopped';
  *   the **badges** on the menu's items — the appointment requests the clinic
  *     has not answered, and the animals in the ward right now;
  *   the **meters** in the bar [326] — how full the clinic's file space is,
- *     and how many SMS it has left to send.
+ *     and how many SMS it has left to send;
+ *   the **conversation**'s unread figure [327] — what this reader has not
+ *     read of what the clinic's own people have said.
  *
  * It is a service and not a page's own state because all of it is on the
  * **frame**, which is on every page: a figure fetched by the dashboard would
@@ -32,6 +34,12 @@ import { stopped } from './stopped';
  * hands a colleague `null` for each, because the meters are the way to the
  * form that buys more and that form is the account holder's alone.
  *
+ * **The chat's figure is the one thing here about the reader** and not about
+ * the practice: two people of the same clinic are behind on different things.
+ * It is `null` by the meters' own rule where there is nobody to talk to, so
+ * one test — «did the server give me a figure?» — decides whether the button
+ * and the dock exist at all, and the browser keeps no second opinion.
+ *
  * Everything comes in **one** answer, not one request per figure: this is
  * read by every open page on a timer, so a route apiece would put another
  * round trip on that timer for every figure ever added.
@@ -41,7 +49,8 @@ import { stopped } from './stopped';
  *   nothing at all — the dashboard already reads the queue, the ward board
  *     and the space summary with its own page, and hands the figures over
  *     through `set()` / `setSpace()`. A clinic sitting on the dashboard never
- *     pays for them twice.
+ *     pays for them twice; `core/chat.ts` does the same with `setChat()`,
+ *     and far oftener, since the dock reads the room every few seconds.
  *   a refresh on the acts that change them — booking an ask from the
  *     calendar, declining one, admitting or discharging an animal
  *     (`changed()`, called from the two seams every write goes through), a
@@ -67,6 +76,8 @@ interface NavAnswer {
   space?: SpaceUsed | null;
   /** How many SMS it has left; null for anyone but its owner. */
   sms?: number | null;
+  /** Messages this reader has not read; null where there is nobody to talk to. */
+  chat?: number | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -87,6 +98,8 @@ export class NavCounts {
   /** What the two meters draw; null while nothing has arrived, and for anyone but the owner. */
   private spaceUsed = signal<SpaceUsed | null>(null);
   private smsLeft = signal<number | null>(null);
+  /** And the conversation's figure; null while nothing has arrived, and in a practice of one. */
+  private chatUnread = signal<number | null>(null);
 
   /**
    * Whether this reader has counts to draw. Read by the app before asking and
@@ -102,6 +115,14 @@ export class NavCounts {
   readonly space = this.spaceUsed.asReadonly();
   /** How many SMS it has left to send. */
   readonly sms = this.smsLeft.asReadonly();
+  /**
+   * Unread messages in the clinic's conversation [327] — **this reader's**
+   * own figure and not the practice's, since it is their reading that is
+   * being counted. `null` is the server saying there is no room at all: a
+   * practice of one person has nobody to talk to, and the bar's button and
+   * the dock are both drawn from this.
+   */
+  readonly chat = this.chatUnread.asReadonly();
 
   /** One table's number, 0 where there is none. */
   count(table: string): number {
@@ -123,6 +144,7 @@ export class NavCounts {
       this.counts.set({});
       this.spaceUsed.set(null);
       this.smsLeft.set(null);
+      this.chatUnread.set(null);
 
       return;
     }
@@ -148,6 +170,7 @@ export class NavCounts {
     this.counts.set(counts);
     this.spaceUsed.set(answer.space ?? null);
     this.smsLeft.set(answer.sms ?? null);
+    this.chatUnread.set(answer.chat ?? null);
   }
 
   /**
@@ -173,6 +196,19 @@ export class NavCounts {
   setSpace(space: SpaceUsed): void {
     if (this.auth.user()?.is_owner !== false) {
       this.spaceUsed.set(space);
+    }
+  }
+
+  /**
+   * And the chat's own figure, which `core/chat.ts` is handed by every answer
+   * it gets: the dock reads the room far more often than this poll does, so
+   * the bar would otherwise go on saying «3» for up to a minute after the
+   * reader had read all three. Never written where there is no room — `null`
+   * is the server's answer and not a figure to be overwritten by a browser.
+   */
+  setChat(unread: number): void {
+    if (this.chatUnread() !== null) {
+      this.chatUnread.set(unread);
     }
   }
 
