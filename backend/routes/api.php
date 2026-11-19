@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\ClinicUserController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DocumentController;
+use App\Http\Controllers\Api\ForumController;
 use App\Http\Controllers\Api\ImpersonationController;
 use App\Http\Controllers\Api\ImportController;
 use App\Http\Controllers\Api\MergeController;
@@ -40,6 +41,7 @@ use App\Http\Middleware\EnsureNotInMaintenance;
 use App\Http\Middleware\EnsurePortalSession;
 use App\Http\Middleware\EnsureSingleSession;
 use App\Http\Middleware\UseTenant;
+use App\Services\ForumService;
 use App\Services\MergeService;
 use App\Support\Registry;
 use Illuminate\Support\Facades\Route;
@@ -247,6 +249,28 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSessi
         ->whereNumber('id')->middleware('throttle:60,1');
     Route::post('/chat/{id}/like/off', [ChatController::class, 'unlike'])
         ->whereNumber('id')->middleware('throttle:60,1');
+
+    // The forum every account of the site shares [334]: boards, posts, one
+    // level of replies, and a vote on each idea (App\Services\ForumService).
+    // Signed in is the whole of the door — whoever is using the site is who is
+    // writing — and it is the one thing in this group that is not the clinic's:
+    // its tables have no tenant column and nothing in it reads a record.
+    // A board is one of the service's own five and an id is a number, so
+    // anything else is a 404 before a controller. The writes are throttled by
+    // what a hand can do: a post is composed, a reply is typed, a vote is a
+    // press.
+    Route::prefix('forum')->controller(ForumController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::get('/boards/{board}', 'board')->whereIn('board', array_keys(ForumService::BOARDS));
+        Route::post('/boards/{board}', 'store')->whereIn('board', array_keys(ForumService::BOARDS))
+            ->middleware('throttle:10,1');
+        Route::get('/posts/{id}', 'show')->whereNumber('id');
+        Route::post('/posts/{id}/replies', 'reply')->whereNumber('id')->middleware('throttle:20,1');
+        Route::delete('/posts/{id}', 'destroy')->whereNumber('id')->middleware('throttle:20,1');
+        Route::delete('/replies/{id}', 'destroyReply')->whereNumber('id')->middleware('throttle:20,1');
+        Route::post('/posts/{id}/vote', 'vote')->whereNumber('id')->middleware('throttle:60,1');
+        Route::post('/posts/{id}/vote/off', 'unvote')->whereNumber('id')->middleware('throttle:60,1');
+    });
 
     // Administration: the accounts and their plans, the messages, and the site
     // itself. Administrators only (App\Http\Middleware\EnsureAdmin), and split

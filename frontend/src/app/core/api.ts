@@ -51,9 +51,13 @@ export class Api {
     return firstValueFrom(this.http.patch<T>(`${BACKEND}/api/${path}`, body));
   }
 
-  /** `params` carry what goes with the delete (notify=sms,email: telling the owner it is off). */
-  delete<T>(path: string, params: Params = {}): Promise<T> {
-    return firstValueFrom(this.http.delete<T>(`${BACKEND}/api/${path}`, { params: toParams(params) }));
+  /**
+   * `params` carry what goes with the delete (notify=sms,email: telling the
+   * owner it is off). With `background` it doesn't show the loading screen.
+   */
+  delete<T>(path: string, params: Params = {}, background = false): Promise<T> {
+    return firstValueFrom(this.http.delete<T>(`${BACKEND}/api/${path}`,
+      { params: toParams(params), context: new HttpContext().set(BACKGROUND, background) }));
   }
 
   /** Sets the XSRF-TOKEN cookie that Angular echoes back on every change request. */

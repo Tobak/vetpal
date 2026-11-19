@@ -583,5 +583,11 @@
     "Warnings": "Προειδοποιήσεις",
     "Add to the medications": "Προσθήκη στη φαρμακευτική αγωγή",
     "Write something first.": "Γράψτε πρώτα κάτι.",
-    "A message can be at most :max characters.": "Ένα μήνυμα μπορεί να έχει το πολύ :max χαρακτήρες."
+    "A message can be at most :max characters.": "Ένα μήνυμα μπορεί να έχει το πολύ :max χαρακτήρες.",
+    "Give it a title first.": "Δώστε του πρώτα έναν τίτλο.",
+    "A title can be at most :max characters.": "Ένας τίτλος μπορεί να έχει το πολύ :max χαρακτήρες.",
+    "A post can be at most :max characters.": "Μια ανάρτηση μπορεί να έχει το πολύ :max χαρακτήρες.",
+    "A reply can be at most :max characters.": "Μια απάντηση μπορεί να έχει το πολύ :max χαρακτήρες.",
+    "Only whoever wrote it can delete it.": "Μόνο όποιος το έγραψε μπορεί να το διαγράψει.",
+    "You are viewing this account: nothing is written to the forum in its name.": "Βλέπετε αυτόν τον λογαριασμό: τίποτα δεν γράφεται στο φόρουμ με το όνομά του."
 }

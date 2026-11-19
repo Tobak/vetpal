@@ -583,5 +583,11 @@
     "Warnings": "Avvisi",
     "Add to the medications": "Aggiungi alla terapia",
     "Write something first.": "Scriva prima qualcosa.",
-    "A message can be at most :max characters.": "Un messaggio può contenere al massimo :max caratteri."
+    "A message can be at most :max characters.": "Un messaggio può contenere al massimo :max caratteri.",
+    "Give it a title first.": "Gli dia prima un titolo.",
+    "A title can be at most :max characters.": "Un titolo può contenere al massimo :max caratteri.",
+    "A post can be at most :max characters.": "Un post può contenere al massimo :max caratteri.",
+    "A reply can be at most :max characters.": "Una risposta può contenere al massimo :max caratteri.",
+    "Only whoever wrote it can delete it.": "Solo chi l’ha scritto può eliminarlo.",
+    "You are viewing this account: nothing is written to the forum in its name.": "Sta visualizzando questo account: nel forum non viene scritto nulla a suo nome."
 }

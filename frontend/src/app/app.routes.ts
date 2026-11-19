@@ -63,6 +63,11 @@ export const routes: Routes = [
       // so none of it is in the bundle a clinic downloads.
       { path: 'admin', canActivate: [adminGuard], loadChildren: () => import('./pages/admin/admin.routes').then(m => m.ADMIN_ROUTES) },
       { path: 'support', loadComponent: () => import('./pages/support-page').then(m => m.SupportPage), title: 'VetPal' },
+      // The forum every account of the site shares [334]: boards, posts, one
+      // level of replies and a vote on each idea. One lazy chunk, and inside
+      // this group on purpose — signed in is its whole door, and it is the
+      // one page here an administrator and a clinic both write on.
+      { path: 'forum', loadChildren: () => import('./pages/forum/forum.routes').then(m => m.FORUM_ROUTES) },
       { path: 'calendar', component: CalendarPage, title: 'VetPal' },
       { path: 'stock/register', component: RegisterPage, title: 'VetPal' },
       // The books' two reports: big pages with a chart, opened now and then.

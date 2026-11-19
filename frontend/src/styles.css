@@ -2550,10 +2550,24 @@ body::before {
    strip with a list scrolling through it reads as a fault. */
 .app-footer {
   position: fixed; z-index: 1010; left: 0; right: 0; bottom: 0;
-  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: .3rem;
+  /* Three columns, the outer two the same width [340]: «Created by» stands in
+     the middle of the bar whatever the links beside it are, and the links
+     close the bar on the right. The empty first column is what keeps the
+     middle the middle. */
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .75rem;
   min-height: var(--footer-h); padding: .4rem 1rem;
   color: var(--faint); font-size: var(--t-xs);
   background: var(--bg); border-top: 1px solid var(--line);
+}
+.app-footer-made { grid-column: 2; white-space: nowrap; }
+.app-footer-links { grid-column: 3; justify-self: end; display: flex; align-items: baseline; gap: .3rem; white-space: nowrap; }
+/* On a phone the two outer columns are too narrow to hold the links beside a
+   centred line, so the line moves left and the links stay right: one row,
+   the bar's own height, and nothing laid over anything. */
+@media (max-width: 575.98px) {
+  .app-footer { grid-template-columns: auto auto; justify-content: space-between; }
+  .app-footer-made { grid-column: 1; }
+  .app-footer-links { grid-column: 2; }
 }
 .page.has-rail .app-footer { left: var(--side-w); }
 @media (max-width: 991.98px) { .page.has-rail .app-footer { left: 0; } }
@@ -2612,14 +2626,32 @@ body::before {
    inside it — a type selector here, which lost. */
 .app-main.container-xxl:has(> app-portal-shell) { max-width: none; padding-left: 0; padding-right: 0; }
 .portal-page { padding-left: 1rem; padding-right: 1rem; }
-/* Transparent: the page stays visible; only the indicator shows on top (clicks on the content are blocked). */
-.loading-screen { position: absolute; inset: 0; z-index: 1010; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .5rem; padding-top: min(25vh, 12rem); background: transparent; color: var(--muted); font-size: .85rem; }
-.loading-screen .spin-arrows { box-sizing: content-box; padding: .6rem; border-radius: 50%; background: var(--card); box-shadow: var(--shadow-1); }
-.loading-screen > span { padding: .1rem .6rem; border-radius: var(--r-pill); background: var(--card); box-shadow: var(--shadow-1); }
-.loading-screen > * { position: sticky; top: 40vh; } /* stays in view on a long, scrolled page */
-.loading-screen > span { top: calc(40vh + 4.75rem); } /* below the icon (2.75rem + its circle padding) */
-.loading-screen.boot { background: var(--bg); }
-body > app-root > .loading-screen.boot { position: fixed; } /* before Angular starts: no container yet */
+/* **One loading mark, and it is always in the same place** [337]: the arrows
+   alone — no circle under them, no word in a pill — in the **middle of the
+   screen the page is read in**: right of the rail, between the bar over the
+   page and the footer under it. Fixed and not in the flow, so where it stands
+   has nothing to do with what the page holds — a long list scrolled half way,
+   a short card, a page with nothing drawn yet all put it in the one spot. It
+   is the forum's mark [336] made the app's, and the forum's own spinner
+   (`.forum-waiting`) is drawn by this same rule, so the two cannot drift.
+   The app's loading screen is transparent and still **blocks clicks** on the
+   content under it while a page or its data loads; the forum's lets them
+   through, there being nothing under it yet to press. «Loading…» is kept for
+   a screen reader (`role="status"`) and not drawn. */
+.loading-screen, .forum-waiting {
+  position: fixed; z-index: 1010; top: var(--top-h); right: 0; bottom: var(--footer-reserve, 0px); left: 0;
+  display: grid; place-items: center; background: transparent;
+}
+.page.has-rail .loading-screen, .page.has-rail .forum-waiting { left: var(--side-w); }
+@media (max-width: 991.98px) { .page.has-rail .loading-screen, .page.has-rail .forum-waiting { left: 0; } }
+.forum-waiting { pointer-events: none; }
+.loading-screen > span {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+/* Starting up there is no rail and no bar yet: the whole window, on the page's
+   own ground, so nothing half-drawn shows behind it. */
+.loading-screen.boot { inset: 0; background: var(--bg); }
 .spin-arrows { width: 2.75rem; height: 2.75rem; color: var(--accent); animation: spin-arrows 1s linear infinite; }
 @keyframes spin-arrows { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin-arrows { animation-duration: 3s; } }
@@ -2958,6 +2990,89 @@ button.chat-quote:hover .chat-quote-body, button.chat-quote:focus-visible .chat-
     border-width: 1px 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0;
   }
   :root:has(.chat-dock) .scroll-top { display: none; }
+}
+
+/* The forum [334] (pages/forum/): three pages every account of the site
+   shares — the boards, a board's posts, a post and its replies. Everything is
+   a **list of rows on the page's own ground** and not a stack of cards: a
+   board of forty titles in forty boxes is forty borders to read past, and the
+   line between two rows is all that separates them anywhere else in the app.
+   Only the two forms are cards, being the one thing here that is filled in.
+   No colour of its own: the tokens every page is drawn from, and the accent
+   for the two things that are pressed — a title and a vote. */
+.forum-lead { max-width: 46rem; margin: -.5rem 0 1.25rem; }
+/* .forum-waiting is drawn by the loading screen's own rule (search «One loading mark») [337]. */
+.forum-boards, .forum-posts { margin: 0 0 1.25rem; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.forum-board, .forum-row {
+  display: flex; align-items: center; gap: .9rem; padding: .8rem .25rem; border-bottom: 1px solid var(--line);
+}
+.forum-board p, .forum-row p { margin: .1rem 0 0; font-size: var(--t-sm); }
+/* The mark a board is read by before its name: a tinted square, as the
+   dashboard's figures wear — and the ideas' is the one that is filled, the
+   board being the one with something to press in it. */
+.forum-board-mark {
+  flex: 0 0 auto; display: grid; place-items: center; width: 38px; height: 38px;
+  color: var(--accent); background: var(--accent-soft); border-radius: var(--r-md);
+}
+.forum-board-ideas .forum-board-mark { color: var(--on-fill); background: var(--accent-fill); }
+.forum-board-what, .forum-row-what { flex: 1 1 auto; min-width: 0; }
+.forum-board-name { font-size: 1rem; font-weight: 800; }
+.forum-row-title { font-weight: 700; overflow-wrap: anywhere; }
+/* The two figures of a board stand in columns of their own, so five rows of
+   them line up down the page; below a tablet they would squeeze the name, and
+   the count goes under it instead. */
+.forum-board-count { flex: 0 0 5rem; text-align: center; font-size: var(--t-sm); }
+.forum-board-count strong { display: block; color: var(--heading); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.forum-board-last { flex: 0 0 13rem; font-size: var(--t-sm); text-align: right; }
+.forum-row-replies { flex: 0 0 auto; font-size: var(--t-sm); white-space: nowrap; }
+.forum-empty { padding: 1.5rem .25rem; border-bottom: 1px solid var(--line); }
+/* Who wrote it. One of VetPal's own people is marked, in words a screen
+   reader gets too: the name is followed by what they are. */
+.forum-who { color: var(--heading); }
+.forum-staff::after {
+  content: "VetPal"; margin-left: .35rem; padding: .05rem .35rem;
+  color: var(--on-fill); background: var(--accent-fill); border-radius: var(--r-pill);
+  font-size: .625rem; font-weight: 800; letter-spacing: .04em; vertical-align: 1px;
+}
+/* The vote: the arrow over the figure, one button. Hollow until this reader
+   has voted and filled once they have — state and action in the one mark, as
+   the chat's heart is [332]. Square, a button being square here [297]. */
+.forum-vote {
+  flex: 0 0 auto; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: .05rem;
+  min-width: 46px; padding: .3rem .4rem;
+  color: var(--muted); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-btn);
+  font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; cursor: pointer;
+  transition: color .12s ease, border-color .12s ease, background-color .12s ease;
+}
+.forum-vote:hover, .forum-vote:focus-visible { color: var(--accent); border-color: var(--accent-line); outline: none; }
+.forum-vote.voted { color: var(--on-fill); background: var(--accent-fill); border-color: var(--accent-fill); }
+@media (prefers-reduced-motion: reduce) { .forum-vote { transition: none; } }
+.forum-paging { display: flex; align-items: center; justify-content: center; gap: .9rem; margin-bottom: 1.25rem; font-size: var(--t-sm); }
+.forum-form { max-width: 46rem; margin-bottom: 1.5rem; }
+.forum-form .card-actions { margin-top: .75rem; }
+.forum-hint { margin: .35rem 0 0; }
+.forum-title { overflow-wrap: anywhere; }
+/* Something somebody said — the post, and each reply under it: a circle with
+   their letters, who and when on a line, and the words. The words are drawn
+   as the characters typed (`pre-wrap`): a line break is a line break and
+   nothing in them is markup. `anywhere`, because a pasted address is one
+   unbroken word and would otherwise push the page sideways on a phone. */
+.forum-said { display: flex; gap: .75rem; max-width: 52rem; padding: .9rem .25rem; border-bottom: 1px solid var(--line); }
+.forum-said-first { border-top: 1px solid var(--line); }
+.forum-said .avatar { margin-top: .1rem; }
+.forum-said-what { flex: 1 1 auto; min-width: 0; }
+.forum-said-by { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .4rem; margin: 0 0 .3rem; font-size: var(--t-sm); }
+.forum-delete { margin-left: auto; }
+.forum-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.forum-replies-head { margin: 1.5rem 0 .25rem; }
+.forum-said + .forum-form, .forum-replies-head + .forum-form { margin-top: 1.25rem; }
+@media (max-width: 767.98px) {
+  .forum-board { flex-wrap: wrap; }
+  .forum-board-count { flex: 0 0 auto; margin-left: calc(38px + .9rem); text-align: left; }
+  .forum-board-count strong { display: inline; font-size: inherit; }
+  .forum-board-last { flex: 1 1 auto; text-align: right; }
+  .forum-row { flex-wrap: wrap; }
+  .forum-row-replies { flex: 1 1 100%; }
 }
 
 /* Installed on a phone's home screen, the app runs **edge to edge**

@@ -507,6 +507,28 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       shots: [{ name: 'chat', caption: 'The clinic’s conversation, over the page being worked on.' }],
     },
     {
+      id: 'forum', title: 'The forum',
+      intro: 'The forum is where the practices that use VetPal talk to each other: how something is done, what works for them, and what VetPal should do next. It is shared by every practice — unlike the clinic chat, which is yours alone.',
+      steps: [
+        'The link «Forum» is at the foot of every page, beside the terms of use. You are already signed in: you write there with the account you are using, and there is nothing else to register.',
+        'The forum has five boards: Welcome, Using VetPal, Between practices, Everything else, and — last — Ideas and requests. Open a board to read its posts; the one last written in comes first.',
+        'To write, press «New post», give it a title and write your message. It is plain text: what you type is what the others read, line breaks included.',
+        'Open a post to read it and what was answered under it, and write your own answer in the box at the foot. Answers stand in the order they were written; there is no answer to an answer.',
+        'In Ideas and requests each post is an idea. Press the arrow beside one to vote for it, and again to take your vote back; you have one vote on each idea. The ideas with the most votes come first, and that list is what we read when we decide what to build.',
+        'Before you write an idea, look for it: if somebody has already asked for it, vote for theirs and add what you need under it rather than writing it a second time.',
+        'You can delete what you wrote yourself with the bin beside it. A post goes with its answers and its votes, and VetPal asks first.',
+      ],
+      tips: [
+        'Everything you write is signed with your name and your practice’s name, and every practice on VetPal can read it.',
+        'Write nothing about an owner or an animal that could say whose it is. The forum is not part of your records, and nothing from a card can be attached to it.',
+        'What is written cannot be edited afterwards — others may already have answered it. Delete it and write it again if you need to.',
+        'An answer marked «VetPal» was written by us.',
+        'For something about your own account or a problem only you have, use Help & feedback instead: that goes to us alone.',
+      ],
+      // No shot yet: a `forum` recipe in scripts/how-to-shots.mjs is still to be written and run.
+      shots: [],
+    },
+    {
       id: 'tips', title: 'Good to know',
       intro: 'A few things that work the same everywhere.',
       steps: [
@@ -1005,6 +1027,28 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Τίποτα από αυτά δεν φτάνει στους ιδιοκτήτες. Η σελίδα των ιδιοκτητών τους δείχνει τα δικά τους ζώα και ποτέ αυτό.',
       ],
       shots: [{ name: 'chat', caption: 'Η συνομιλία του ιατρείου, πάνω από τη σελίδα που δουλεύετε.' }],
+    },
+    {
+      id: 'forum', title: 'Το φόρουμ',
+      intro: 'Στο φόρουμ μιλούν μεταξύ τους τα κτηνιατρεία που χρησιμοποιούν το VetPal: πώς γίνεται κάτι, τι δουλεύει στο καθένα και τι θα θέλατε να κάνει το VetPal στη συνέχεια. Είναι κοινό για όλα τα κτηνιατρεία — σε αντίθεση με τη συνομιλία του ιατρείου, που είναι μόνο δική σας.',
+      steps: [
+        'Ο σύνδεσμος «Φόρουμ» βρίσκεται στο κάτω μέρος κάθε σελίδας, δίπλα στους όρους χρήσης. Είστε ήδη συνδεδεμένοι: γράφετε με τον λογαριασμό που χρησιμοποιείτε και δεν χρειάζεται άλλη εγγραφή.',
+        'Το φόρουμ έχει πέντε ενότητες: Καλώς ήρθατε, Χρήση του VetPal, Μεταξύ κτηνιατρείων, Όλα τα υπόλοιπα και — τελευταία — Ιδέες και αιτήματα. Ανοίξτε μια ενότητα για να διαβάσετε τις αναρτήσεις της· πρώτη είναι εκείνη στην οποία γράφτηκε κάτι πιο πρόσφατα.',
+        'Για να γράψετε, πατήστε «Νέα ανάρτηση», δώστε έναν τίτλο και γράψτε το μήνυμά σας. Είναι απλό κείμενο: ό,τι πληκτρολογείτε αυτό διαβάζουν οι άλλοι, μαζί με τις αλλαγές γραμμής.',
+        'Ανοίξτε μια ανάρτηση για να τη διαβάσετε μαζί με τις απαντήσεις της, και γράψτε τη δική σας στο πλαίσιο στο κάτω μέρος. Οι απαντήσεις μπαίνουν με τη σειρά που γράφτηκαν· δεν υπάρχει απάντηση σε απάντηση.',
+        'Στην ενότητα Ιδέες και αιτήματα κάθε ανάρτηση είναι μια ιδέα. Πατήστε το βέλος δίπλα της για να την ψηφίσετε και ξανά για να πάρετε πίσω την ψήφο σας· έχετε μία ψήφο σε κάθε ιδέα. Οι ιδέες με τις περισσότερες ψήφους εμφανίζονται πρώτες, και αυτή τη λίστα διαβάζουμε όταν αποφασίζουμε τι θα φτιάξουμε.',
+        'Πριν γράψετε μια ιδέα, ψάξτε την: αν την έχει ήδη ζητήσει κάποιος, ψηφίστε τη δική του και προσθέστε από κάτω τι χρειάζεστε, αντί να τη γράψετε δεύτερη φορά.',
+        'Ό,τι γράψατε εσείς το διαγράφετε με τον κάδο δίπλα του. Μια ανάρτηση φεύγει μαζί με τις απαντήσεις και τις ψήφους της, και το VetPal ρωτά πρώτα.',
+      ],
+      tips: [
+        'Ό,τι γράφετε υπογράφεται με το όνομά σας και το όνομα του κτηνιατρείου σας, και μπορεί να το διαβάσει κάθε κτηνιατρείο του VetPal.',
+        'Μη γράφετε για ιδιοκτήτη ή ζώο κάτι από το οποίο φαίνεται ποιος είναι. Το φόρουμ δεν είναι μέρος των αρχείων σας και τίποτα από μια καρτέλα δεν μπορεί να επισυναφθεί σε αυτό.',
+        'Ό,τι γραφτεί δεν αλλάζει μετά — μπορεί άλλοι να έχουν ήδη απαντήσει. Διαγράψτε το και γράψτε το ξανά αν χρειαστεί.',
+        'Μια απάντηση με την ένδειξη «VetPal» την έχουμε γράψει εμείς.',
+        'Για κάτι που αφορά τον λογαριασμό σας ή ένα πρόβλημα που έχετε μόνο εσείς, χρησιμοποιήστε τη Βοήθεια & σχόλια: αυτή φτάνει μόνο σε εμάς.',
+      ],
+      // No shot yet: a `forum` recipe in scripts/how-to-shots.mjs is still to be written and run.
+      shots: [],
     },
     {
       id: 'tips', title: 'Καλό να ξέρετε',
@@ -1507,6 +1551,28 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       shots: [{ name: 'chat', caption: 'La conversación de la clínica, sobre la página en la que se trabaja.' }],
     },
     {
+      id: 'forum', title: 'El foro',
+      intro: 'En el foro hablan entre sí las clínicas que usan VetPal: cómo se hace algo, qué les funciona y qué debería hacer VetPal a continuación. Es común a todas las clínicas — a diferencia del chat de la clínica, que es solo suyo.',
+      steps: [
+        'El enlace «Foro» está al pie de cada página, junto a los términos de uso. Ya ha iniciado sesión: escribe con la cuenta que está usando y no hay nada más que registrar.',
+        'El foro tiene cinco secciones: Bienvenida, Uso de VetPal, Entre clínicas, Todo lo demás y — la última — Ideas y peticiones. Abra una sección para leer sus publicaciones; la primera es aquella en la que se ha escrito más recientemente.',
+        'Para escribir pulse «Nueva publicación», póngale un título y escriba su mensaje. Es texto sin formato: lo que teclea es lo que leen los demás, saltos de línea incluidos.',
+        'Abra una publicación para leerla con sus respuestas, y escriba la suya en el recuadro del pie. Las respuestas quedan en el orden en que se escribieron; no hay respuesta a una respuesta.',
+        'En Ideas y peticiones cada publicación es una idea. Pulse la flecha de al lado para votarla y otra vez para retirar su voto; tiene un voto por idea. Las ideas con más votos aparecen primero, y esa lista es la que leemos cuando decidimos qué construir.',
+        'Antes de escribir una idea, búsquela: si alguien ya la ha pedido, vote la suya y añada debajo lo que usted necesita, en lugar de escribirla por segunda vez.',
+        'Puede eliminar lo que usted escribió con la papelera de al lado. Una publicación se va con sus respuestas y sus votos, y VetPal pregunta antes.',
+      ],
+      tips: [
+        'Todo lo que escribe va firmado con su nombre y el de su clínica, y cualquier clínica de VetPal puede leerlo.',
+        'No escriba sobre un propietario o un animal nada que permita saber de quién se trata. El foro no forma parte de sus registros y nada de una ficha puede adjuntarse a él.',
+        'Lo escrito no se puede modificar después — puede que otros ya hayan respondido. Elimínelo y escríbalo de nuevo si lo necesita.',
+        'Una respuesta marcada «VetPal» la hemos escrito nosotros.',
+        'Para algo sobre su propia cuenta o un problema que solo tiene usted, use Ayuda y comentarios: eso nos llega solo a nosotros.',
+      ],
+      // No shot yet: a `forum` recipe in scripts/how-to-shots.mjs is still to be written and run.
+      shots: [],
+    },
+    {
       id: 'tips', title: 'Conviene saber',
       intro: 'Algunas cosas funcionan igual en todas partes.',
       steps: [
@@ -2005,6 +2071,28 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Niente di tutto questo arriva ai proprietari. Il loro portale mostra le cartelle dei propri animali e mai questo.',
       ],
       shots: [{ name: 'chat', caption: 'La conversazione della clinica, sopra la pagina su cui si lavora.' }],
+    },
+    {
+      id: 'forum', title: 'Il forum',
+      intro: 'Nel forum parlano tra loro gli ambulatori che usano VetPal: come si fa una cosa, che cosa funziona da loro e che cosa dovrebbe fare VetPal in futuro. È comune a tutti gli ambulatori — a differenza della chat della clinica, che è soltanto sua.',
+      steps: [
+        'Il link «Forum» è in fondo a ogni pagina, accanto ai termini d’uso. Ha già effettuato l’accesso: scrive con l’account che sta usando e non c’è altro da registrare.',
+        'Il forum ha cinque sezioni: Benvenuti, Usare VetPal, Tra ambulatori, Tutto il resto e — per ultima — Idee e richieste. Apra una sezione per leggerne i post; quello in cui si è scritto più di recente è il primo.',
+        'Per scrivere prema «Nuovo post», dia un titolo e scriva il messaggio. È testo semplice: ciò che digita è ciò che gli altri leggono, a capo compresi.',
+        'Apra un post per leggerlo con le risposte, e scriva la sua nel riquadro in fondo. Le risposte restano nell’ordine in cui sono state scritte; non esiste la risposta a una risposta.',
+        'In Idee e richieste ogni post è un’idea. Prema la freccia accanto per votarla e di nuovo per ritirare il voto; ha un voto per ogni idea. Le idee con più voti compaiono per prime, ed è quell’elenco che leggiamo quando decidiamo che cosa realizzare.',
+        'Prima di scrivere un’idea, la cerchi: se qualcuno l’ha già chiesta, voti la sua e aggiunga sotto ciò che le serve, invece di scriverla una seconda volta.',
+        'Può eliminare ciò che ha scritto lei con il cestino accanto. Un post se ne va con le risposte e i voti, e VetPal chiede prima conferma.',
+      ],
+      tips: [
+        'Tutto ciò che scrive è firmato con il suo nome e con quello del suo ambulatorio, e ogni ambulatorio di VetPal può leggerlo.',
+        'Non scriva di un proprietario o di un animale nulla che permetta di capire di chi si tratta. Il forum non fa parte delle sue cartelle e nulla di una scheda può esservi allegato.',
+        'Ciò che è scritto non si modifica in seguito — altri potrebbero aver già risposto. Lo elimini e lo riscriva, se serve.',
+        'Una risposta contrassegnata «VetPal» è stata scritta da noi.',
+        'Per qualcosa che riguarda il suo account o un problema che ha soltanto lei, usi invece Aiuto e suggerimenti: arriva solo a noi.',
+      ],
+      // No shot yet: a `forum` recipe in scripts/how-to-shots.mjs is still to be written and run.
+      shots: [],
     },
     {
       id: 'tips', title: 'Buono a sapersi',

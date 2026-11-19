@@ -1,5 +1,5 @@
 import { Component, HostListener, Injector, afterNextRender, computed, effect, inject, signal } from '@angular/core';
-import { NavigationCancel, NavigationEnd, NavigationError, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ActivatedRouteSnapshot, NavigationCancel, NavigationEnd, NavigationError, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { Auth, goToLogin } from './core/auth';
 import { Flash, safeReturn } from './core/flash';
@@ -151,6 +151,15 @@ export class App {
    * VetPal navbar over it would say otherwise.
    */
   protected bare = signal(false);
+  /**
+   * The page open draws **its own** loading mark, so the app's loading screen
+   * (the arrows over the page, `core/loading.ts`) is never drawn over it — the
+   * route's `data.ownLoader`. The forum is the one that asks [336]: its
+   * requests are all background ones, and this also keeps off the screen a
+   * request the page before it left in flight, which the loading screen would
+   * otherwise go on waiting for on top of the forum.
+   */
+  protected ownLoader = signal(false);
   /**
    * The clinic has stopped: it cancelled its subscription and the period it had
    * paid for has run out (core/stopped.ts). The few pages it can still open
@@ -310,6 +319,7 @@ export class App {
       this.menuOpen.set(false); // the drawer, after choosing a page on a phone
       this.url.set(e.urlAfterRedirects);
       this.bare.set(this.wantsNoChrome());
+      this.ownLoader.set(this.deepest().data['ownLoader'] === true);
       // The rail shows where you are [228]: the group holding the page just
       // opened unfolds, and whichever was open before folds with it. On the
       // old bar this line read `set('')` — a dropdown over the page had to be
@@ -353,12 +363,17 @@ export class App {
    * shell — being bare is about how it is drawn, not about who may see it.
    */
   private wantsNoChrome(): boolean {
+    return this.deepest().data['bare'] === true;
+  }
+
+  /** The page itself: the deepest route of the one now open, which carries what it asks of the shell. */
+  private deepest(): ActivatedRouteSnapshot {
     let route = this.router.routerState.snapshot.root;
     while (route.firstChild) {
       route = route.firstChild;
     }
 
-    return route.data['bare'] === true;
+    return route;
   }
 
   /**

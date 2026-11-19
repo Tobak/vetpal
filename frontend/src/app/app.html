@@ -296,7 +296,8 @@
 <main class="app-main container-xxl">
   <router-outlet />
   <!-- Covers the page content (not the menu) while it or its data loads. -->
-  @if (booting() || loading.visible()) {
+  <!-- …except over a page that draws its own (`ownLoader()`: the forum [336]). -->
+  @if (booting() || (loading.visible() && !ownLoader())) {
     <div class="loading-screen" [class.boot]="booting()" role="status" aria-live="polite">
       <app-spinner />
       <span>{{ i18n.t('Loading…') }}</span>
@@ -328,9 +329,21 @@
      given back by `.page.has-footer`, which puts the bar's own height into
      `.app-main`'s bottom gutter, so nothing is ever read from under it. -->
 @if (!bare()) {
+  <!-- Who made it in the middle, where to go on the right [340]: the line is
+       read as the app's signature, and the links are things to press. -->
   <footer class="app-footer no-print">
-    <span>{{ i18n.t('Created by VetPal %s', year) }},</span>
-    <a routerLink="/terms">{{ i18n.t('Terms of use') }}</a>
+    <span class="app-footer-made">{{ i18n.t('Created by VetPal %s', year) }}</span>
+    <span class="app-footer-links">
+      <a routerLink="/terms">{{ i18n.t('Terms of use') }}</a>
+      <!-- The forum [334], where every practice on VetPal talks to the others:
+           offered to whoever is signed in, since signed in is who writes there —
+           the footer is also drawn on the public pages (terms, contact), where a
+           link to a page behind the login would only bounce a stranger to it. -->
+      @if (auth.user()) {
+        <span aria-hidden="true">·</span>
+        <a routerLink="/forum">{{ i18n.t('Forum') }}</a>
+      }
+    </span>
   </footer>
 }
 </div>
