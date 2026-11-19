@@ -29,8 +29,8 @@ const FAILED: Record<string, string> = {
   selector: 'app-login-page',
   imports: [Icon, RouterLink],
   template: `
-    <div class="login-box card card-body">
-      <h1 class="h4 mb-3"><img class="logo" src="favicon.svg?v=3" alt="" width="32" height="32">VetPal</h1>
+    <div class="login-box login-screen card card-body">
+      <h1 class="h4 mb-3"><img class="logo" src="favicon.svg?v=6" alt="" width="32" height="32">VetPal</h1>
       @if (maintenance.on()) {
         <div class="alert alert-warning">{{ i18n.t('VetPal is being maintained right now. Only administrators can sign in.') }}</div>
       }

@@ -40,7 +40,7 @@ import { ScrollTop } from '../shared/scroll-top';
     <div class="portal-top">
       <div class="portal-bar">
         <a class="portal-brand" routerLink="/portal">
-          <img class="logo" src="favicon.svg?v=3" alt="" width="28" height="28">VetPal
+          <img class="logo" src="favicon.svg?v=6" alt="" width="28" height="28">VetPal
         </a>
         <nav class="portal-nav" [attr.aria-label]="i18n.t('Menu')">
           <a routerLink="/portal" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">{{ i18n.t('My animals') }}</a>

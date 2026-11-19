@@ -41,7 +41,7 @@ interface Link {
            carry it (shared/lang-switch.ts), and the message that brought them
            here was written in their clinic's language, which need not be theirs. -->
       <div class="d-flex justify-content-between align-items-start gap-2">
-        <h1 class="h4 mb-1"><img class="logo" src="favicon.svg?v=3" alt="" width="32" height="32">VetPal</h1>
+        <h1 class="h4 mb-1"><img class="logo" src="favicon.svg?v=6" alt="" width="32" height="32">VetPal</h1>
         <!-- The pair, in the portal's own corner and its own order: the theme
              beside the language on its left, as the top an owner reads on
              afterwards draws them (portal/portal-shell.ts). -->

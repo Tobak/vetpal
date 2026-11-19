@@ -15,8 +15,7 @@
 @if (rail()) {
 <aside class="sidebar no-print" [class.sidebar-open]="menuOpen()">
   <a class="brand" routerLink="/" (click)="menuOpen.set(false)">
-    <span class="brand-mark" aria-hidden="true"><app-icon name="paw" [size]="23" /></span>
-    <span>VetPal</span>
+    <img class="brand-logo" src="logo2.png?v=6" alt="VetPal" width="1280" height="1024">
     <!-- Only while the rail is a drawer; the media query draws it. -->
     <button type="button" class="brand-close" [attr.aria-label]="i18n.t('Close')"
             (click)="$event.preventDefault(); $event.stopPropagation(); menuOpen.set(false)">
@@ -182,8 +181,7 @@
       <!-- No rail on this page, so the bar carries the mark: the login page and
            the public ones would otherwise not say anywhere what app they are. -->
       <a class="topbar-brand" routerLink="/">
-        <span class="brand-mark" aria-hidden="true"><app-icon name="paw" [size]="20" /></span>
-        <span>VetPal</span>
+        <img class="brand-logo" src="logo2.png?v=6" alt="VetPal" width="1280" height="1024">
       </a>
     }
     <!-- The way back to the page before [246], beside the search and before

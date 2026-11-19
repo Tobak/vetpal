@@ -150,7 +150,10 @@
   --side-line: rgba(255, 255, 255, .08);
   --side-card-bg: rgba(128, 201, 165, .08); --side-card-line: rgba(128, 201, 165, .13);
   --side-card-fg: #a8c2b7; --side-card-strong: #e8f3ee;
-  --brand-mark-bg: #8ed1ad; --brand-mark-fg: #163f31;
+  /* Behind the two login screens [360]: a shade lighter than the rail their bar is
+     drawn in, the same in both themes as the rail is. */
+  --login-bg: #1a3329;
+  --brand-mark-bg: #0e3339; --brand-mark-fg: #163f31;
   /* The count on a rail item: gold on the dark, where the bar's red would be
      a wound on a wall of green and is wanted for what is actually wrong. */
   --side-count-bg: #f1c989; --side-count-fg: #18382d;
@@ -381,7 +384,9 @@
      darker than the canvas instead of a great deal darker, and the mint of
      the active item is the dark theme's own brand mint rather than the
      light theme's, so the two never disagree about what «ours» looks like. */
-  --d-side-bg: #17221d; --d-side-fg: #cfdbd5; --d-side-ink: #9aaaa3; --d-side-dim: #78867f;
+  /* The rail is the logo's own green in both themes [359]: logo2.png is drawn on
+     #122820, and a rail a shade off it framed the logo in a box. */
+  --d-side-bg: #122820; --d-side-fg: #cfdbd5; --d-side-ink: #9aaaa3; --d-side-dim: #78867f;
   --d-side-label: #6b7f76;
   --d-side-hover: rgba(255, 255, 255, .05);
   --d-side-active-bg: #223c33; --d-side-active-fg: #dfeee6;
@@ -558,7 +563,7 @@
     --side-card-bg: var(--d-side-card-bg); --side-card-line: var(--d-side-card-line);
     --side-card-fg: var(--d-side-card-fg); --side-card-strong: var(--d-side-card-strong);
     --side-count-bg: var(--d-side-count-bg); --side-count-fg: var(--d-side-count-fg);
-    --brand-mark-bg: var(--d-accent); --brand-mark-fg: var(--d-on-accent);
+    --brand-mark-fg: var(--d-on-accent);
     --topbar-bg: var(--d-topbar-bg); --topbar-line: var(--d-topbar-line);
     --page-glow: var(--d-page-glow);
     --emb-mint-bg: var(--d-emb-mint-bg); --emb-mint-fg: var(--d-emb-mint-fg);
@@ -805,11 +810,13 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
   color: var(--side-fg); background: var(--side-bg);
   border-right: 1px solid var(--side-line);
 }
-/* The brand sits at exactly the bar's height, so the two tops line up across
-   the seam and the page reads as one piece of furniture and not two. */
+/* The brand is the whole logo [356] — logo2.png, logo/logo2.png as drawn [358], its
+   5:4 kept — across the rail's width, so it is taller than the bar beside it.
+   No «VetPal» beside it: the logo says it. The drawer's close button sits on
+   the logo's corner rather than taking a row of its own. */
 .brand {
-  height: var(--top-h); flex: 0 0 auto; padding: 0 12px;
-  display: flex; align-items: center; gap: 11px;
+  position: relative; flex: 0 0 auto; padding: 12px 0;
+  display: flex; align-items: center; justify-content: center;
   /* The line between the mark and the menu. It was the list's own `border-top`
      until the list was widened to the rail's edge for the scrollbar [317]: a
      border on it would have run on to that edge while every other line in the
@@ -820,14 +827,8 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
   color: #fff; font-size: 1.3rem; font-weight: 800; letter-spacing: -.025em;
 }
 .brand:hover, .brand:focus-visible { color: #fff; }
-/* The paw in a mint tile with one corner squared off — the only asymmetric
-   shape in the app, which is what makes a mark a mark. */
-.brand-mark {
-  width: 37px; height: 37px; flex: 0 0 auto; display: grid; place-items: center;
-  color: var(--brand-mark-fg); background: var(--brand-mark-bg);
-  border-radius: 12px 12px 12px 5px;
-}
-.brand-close { display: none; margin-left: auto; padding: 6px; border: 0; background: none; color: #fff; }
+.brand-logo { display: block; width: 150px; height: auto; aspect-ratio: 5 / 4; border-radius: 12px 12px 12px 5px; }
+.brand-close { display: none; position: absolute; top: 20px; right: 6px; padding: 6px; border: 0; background: none; color: #fff; }
 /* The menu is the only part of the rail that scrolls [228]: VetPal's is twice
    the length of the design's — eight items there, a score and five folding
    groups here — so on a laptop in landscape the foot of the rail was below
@@ -1090,7 +1091,7 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 /* On the pages with no rail — the login, the public ones — the bar carries the
    mark itself, or the app would have no name anywhere on the screen. */
 .topbar-brand { display: flex; align-items: center; gap: 10px; color: var(--heading); font-size: 1.1rem; font-weight: 800; letter-spacing: -.02em; }
-.topbar-brand .brand-mark { width: 32px; height: 32px; }
+.topbar-brand .brand-logo { width: 70px; border-radius: 6px 6px 6px 2px; }
 /* The way back to the page before (app.html, core/nav-back.ts) [246]: beside
    the search and framed like it, so the two read as the pair of controls at
    the left of the bar that the theme and the flag are at its right. It carries
@@ -2895,7 +2896,9 @@ app-scroll-top { display: contents; }
   background: var(--sunken); border: 1px solid var(--line); border-radius: var(--r-md);
 }
 .chat-msg.mine .chat-bubble { background: var(--accent-soft); border-color: var(--accent-line); }
-.chat-who { margin: 0 0 .1rem; color: var(--accent); font-size: .6875rem; font-weight: 700; }
+/* A name is the teal in the light and the gold in the dark [361] — the dark
+   theme's colour for what is read as a name or a figure, as a list's links are. */
+.chat-who { margin: 0 0 .1rem; color: var(--list-link); font-size: .6875rem; font-weight: 700; }
 /* What a message answers [331], over what it says: a bar down its left edge
    and a line of the message quoted, which is the mark every reader already
    knows a quotation by. No fill of its own — the bubble under it is one of two
@@ -2910,7 +2913,7 @@ app-scroll-top { display: contents; }
 }
 button.chat-quote { cursor: pointer; }
 button.chat-quote:hover .chat-quote-body, button.chat-quote:focus-visible .chat-quote-body { color: var(--fg); }
-.chat-quote-who { display: block; color: var(--accent); font-size: .625rem; font-weight: 700; }
+.chat-quote-who { display: block; color: var(--list-link); font-size: .625rem; font-weight: 700; }
 /* One line of it, however many the message had: `nowrap` also folds the
    newlines a quoted message was typed with into spaces, which is what a quote
    of it wants and what `.chat-body` above deliberately does not. */
@@ -3245,6 +3248,30 @@ button.chat-quote:hover .chat-quote-body, button.chat-quote:focus-visible .chat-
 
 /* Login page */
 .login-box { max-width: 380px; margin: 3rem auto; }
+/* The two login screens [360] (pages/login-page.ts, portal/portal-login-page.ts,
+   marked by `.login-screen` on their card): the bar on the rail's own green, so
+   the logo has no edge in it, and the page under it a shade lighter, with the
+   card light on it. Said with :has() so neither page reaches outside itself.
+   The clinic's login has the app's bar; the portal's is bare and draws its own
+   (`.login-bar`), fixed where the app's sticks. */
+body:has(.login-screen) { background: var(--login-bg); }
+body:has(.login-screen)::before { display: none; }
+.page:has(.login-screen) .topbar { border-bottom-color: var(--side-line); }
+.page:has(.login-screen) .topbar::before { background: var(--side-bg); backdrop-filter: none; }
+.page:has(.login-screen) .app-footer { background: var(--login-bg); border-top-color: var(--side-line); color: var(--side-dim); }
+.page:has(.login-screen) .app-footer a { color: var(--side-ink); }
+.page:has(.login-screen) .app-footer a:hover, .page:has(.login-screen) .app-footer a:focus-visible { color: var(--side-fg); }
+.page:has(.login-screen) .theme-current { color: var(--side-ink); }
+.page:has(.login-screen) .theme-current:hover, .page:has(.login-screen) .theme-current:focus-visible { background: var(--side-hover); color: var(--side-fg); }
+.login-bar {
+  position: fixed; z-index: 1030; top: 0; left: 0; right: 0;
+  min-height: var(--top-h); display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .75rem 2rem; padding-top: calc(.75rem + env(safe-area-inset-top));
+  background: var(--side-bg); border-bottom: 1px solid var(--side-line);
+}
+.login-bar .brand-logo { width: 70px; border-radius: 6px 6px 6px 2px; }
+.app-main:has(.login-bar) { padding-top: calc(var(--top-h) + 1.5rem + env(safe-area-inset-top)); }
+@media (max-width: 991.98px) { .login-bar { padding-left: 1rem; padding-right: 1rem; } }
 
 /* The linked record shown under a field (e.g. a patient's owner) */
 

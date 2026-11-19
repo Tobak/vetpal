@@ -16,7 +16,7 @@ import { Icon } from '../shared/icons';
   imports: [Icon, RouterLink],
   template: `
     <div class="login-box card card-body">
-      <h1 class="h4 mb-1"><img class="logo" src="favicon.svg?v=3" alt="" width="32" height="32">VetPal</h1>
+      <h1 class="h4 mb-1"><img class="logo" src="favicon.svg?v=6" alt="" width="32" height="32">VetPal</h1>
       <p class="muted mb-3">{{ i18n.t('Create an account: your own clinic, which only you can see.') }}</p>
       @if (errors().length) {
         <div class="alert alert-danger"><ul class="mb-0">

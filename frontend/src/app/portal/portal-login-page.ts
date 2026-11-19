@@ -36,21 +36,22 @@ const FAILED: Record<string, string> = {
   selector: 'app-portal-login-page',
   imports: [Icon, LangSwitch, ThemeSwitch],
   template: `
-    <div class="login-box card card-body">
-      <!-- The language sits with the title. This page and the one the message's
-           link opens are the only ones an owner reads before there is a top to
-           carry it (shared/lang-switch.ts), and the message that brought them
-           here was written in their clinic's language, which need not be theirs. -->
-      <div class="d-flex justify-content-between align-items-start gap-2">
-        <h1 class="h4 mb-1"><img class="logo" src="favicon.svg?v=3" alt="" width="32" height="32">VetPal</h1>
-        <!-- The pair, in the portal's own corner and its own order: the theme
-             beside the language on its left, as the top an owner reads on
-             afterwards draws them (portal/portal-shell.ts). -->
-        <div class="portal-switches">
-          <app-theme-switch />
-          <app-lang-switch />
-        </div>
+    <!-- The login screens' bar [360]: the logo on the rail's green, as the clinic's
+         login draws it, and the language in it. This page and the one the message's
+         link opens are the only ones an owner reads before there is a top to
+         carry it (shared/lang-switch.ts), and the message that brought them
+         here was written in their clinic's language, which need not be theirs.
+         The pair in the portal's own order: the theme beside the language on its
+         left, as the top an owner reads on afterwards draws them (portal-shell.ts). -->
+    <header class="login-bar">
+      <img class="brand-logo" src="logo2.png?v=6" alt="VetPal" width="1280" height="1024">
+      <div class="portal-switches">
+        <app-theme-switch />
+        <app-lang-switch />
       </div>
+    </header>
+    <div class="login-box login-screen card card-body">
+      <h1 class="h4 mb-1"><img class="logo" src="favicon.svg?v=6" alt="" width="32" height="32">VetPal</h1>
       <p class="muted mb-3">{{ i18n.t('Your animals, their appointments and what your vet has shared with you.') }}</p>
 
       @if (maintenance.on()) {
