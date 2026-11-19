@@ -802,9 +802,9 @@ export class DashboardPage {
   };
   /**
    * The counter cards, in the order they are read in: the clinic's day first
-   * (whose animal, which animal, when it is coming, what it is due), then the
-   * practice's own people, then what an animal is, and last the two the
-   * clinic is answerable for — its books and the controlled drugs it keeps.
+   * (whose animal, which animal, when it is coming, what it is due), then
+   * what an animal is, and last the two the clinic is answerable for — its
+   * books and the controlled drugs it keeps.
    *
    * Named one by one rather than taken from the metadata, because this is a
    * choice of what is worth a glance and not a list of tables: a clinic's
@@ -812,6 +812,13 @@ export class DashboardPage {
    * own card or from the menu, and a counter of them on the way in says
    * nothing a clinic acts on. So a new table gets a card by being added here,
    * and nowhere else.
+   *
+   * **The vets are not among them** [325]: how many vets a practice has is a
+   * number it already knows — three, and the same three next year — so the
+   * card answered a question nobody opens the dashboard with, and the page's
+   * top row is the one place in the app where a card that says nothing costs
+   * every other card room. They are a click away on the rail, and the
+   * dropdown above filters this very page by them.
    *
    * `controlled` is the one card that is not a table: it is the materials of
    * that category, counted by the server under the enum's code.
@@ -828,7 +835,6 @@ export class DashboardPage {
     'patients',
     'appointments',
     'reminders',
-    'veterinarians',
     'species',
     'breeds',
     'controlled',
