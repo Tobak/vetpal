@@ -8,7 +8,7 @@ import { covered, editing } from '../core/key-nav';
 import { ComputedMeta, FieldMeta, Meta } from '../core/meta';
 import { CONFIRM_POLL_MS, pollWhileVisible } from '../core/poll';
 import { InView, TopScroll } from './directives';
-import { Icon, Spinner } from './icons';
+import { Icon } from './icons';
 import { money } from './money';
 import { repeatText } from './repeat-text';
 
@@ -100,7 +100,7 @@ export interface SortState {
  */
 @Component({
   selector: 'app-record-table',
-  imports: [RouterLink, Icon, Spinner, TopScroll, InView],
+  imports: [RouterLink, Icon, TopScroll, InView],
   templateUrl: './record-table.html',
 })
 export class RecordTable {

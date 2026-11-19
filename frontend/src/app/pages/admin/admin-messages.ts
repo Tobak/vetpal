@@ -3,7 +3,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { apiErrors } from '../../core/api';
 import { samePage } from '../../core/same-page';
-import { Spinner } from '../../shared/icons';
 import { PLAN_NAMES } from '../../shared/plans';
 import { AdminApi, Message } from './admin-api';
 
@@ -30,7 +29,7 @@ const SOURCE_LABEL: Partial<Record<string, string>> = { app: 'From the app', lan
  */
 @Component({
   selector: 'app-admin-messages',
-  imports: [Spinner],
+  imports: [],
   template: `
     <div class="admin-filters">
       <input type="search" class="form-control form-control-sm admin-search" [value]="q()"
@@ -56,9 +55,6 @@ const SOURCE_LABEL: Partial<Record<string, string>> = { app: 'From the app', lan
                   (click)="set({ status: s, offset: null })">{{ statusLabel[s] }} ({{ counts()[s] ?? 0 }})</button>
         }
       </div>
-      @if (busy() && rows() !== null) {
-        <span role="status" aria-label="Loading"><app-spinner /></span>
-      }
     </div>
 
     @for (e of errors(); track $index) { <div class="alert alert-danger">{{ e }}</div> }

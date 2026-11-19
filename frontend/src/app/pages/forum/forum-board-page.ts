@@ -5,7 +5,7 @@ import { apiErrors } from '../../core/api';
 import { FORUM_BODY_LENGTH, FORUM_TITLE_LENGTH, Forum, ForumBoardPage as BoardPage, ForumPost, forumWhen } from '../../core/forum';
 import { I18n } from '../../core/i18n';
 import { askOnReturn } from '../../core/poll';
-import { Icon, Spinner } from '../../shared/icons';
+import { Icon } from '../../shared/icons';
 
 /**
  * /forum/:board — the posts of one board [334], and the form that writes one.
@@ -39,7 +39,7 @@ import { Icon, Spinner } from '../../shared/icons';
  */
 @Component({
   selector: 'app-forum-board-page',
-  imports: [RouterLink, Icon, Spinner],
+  imports: [RouterLink, Icon],
   template: `
     @if (data(); as d) {
       <p class="eyebrow"><a routerLink="/forum">{{ i18n.t('Forum') }}</a></p>
@@ -113,7 +113,7 @@ import { Icon, Spinner } from '../../shared/icons';
         </nav>
       }
     } @else {
-      <div class="forum-waiting"><app-spinner /></div>
+      <!-- still loading: nothing is drawn [401] -->
     }
   `,
 })

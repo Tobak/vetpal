@@ -7,7 +7,7 @@ import { Flash } from '../../core/flash';
 import { FORUM_REPLY_LENGTH, Forum, ForumPost, ForumReply, ForumThread, forumWhen } from '../../core/forum';
 import { I18n } from '../../core/i18n';
 import { askOnReturn } from '../../core/poll';
-import { Icon, Spinner } from '../../shared/icons';
+import { Icon } from '../../shared/icons';
 import { initialsOf } from '../../shared/initials';
 
 /**
@@ -45,7 +45,7 @@ import { initialsOf } from '../../shared/initials';
  */
 @Component({
   selector: 'app-forum-post-page',
-  imports: [RouterLink, Icon, Spinner],
+  imports: [RouterLink, Icon],
   template: `
     @if (thread(); as t) {
       <p class="eyebrow">
@@ -110,7 +110,7 @@ import { initialsOf } from '../../shared/initials';
         </div>
       </form>
     } @else {
-      <div class="forum-waiting"><app-spinner /></div>
+      <!-- still loading: nothing is drawn [401] -->
     }
   `,
 })

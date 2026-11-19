@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { Forum, ForumBoard, forumWhen } from '../../core/forum';
 import { I18n } from '../../core/i18n';
 import { askOnReturn } from '../../core/poll';
-import { Icon, Spinner } from '../../shared/icons';
+import { Icon } from '../../shared/icons';
 
 /**
  * /forum — the boards [334].
@@ -24,7 +24,7 @@ import { Icon, Spinner } from '../../shared/icons';
  */
 @Component({
   selector: 'app-forum-page',
-  imports: [RouterLink, Icon, Spinner],
+  imports: [RouterLink, Icon],
   template: `
     <div class="toolbar">
       <h1 class="h3">{{ i18n.t('Forum') }}</h1>
@@ -52,7 +52,7 @@ import { Icon, Spinner } from '../../shared/icons';
         }
       </ul>
     } @else {
-      <div class="forum-waiting"><app-spinner /></div>
+      <!-- still loading: nothing is drawn [401] -->
     }
   `,
 })

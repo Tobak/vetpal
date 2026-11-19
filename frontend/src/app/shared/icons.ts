@@ -158,21 +158,6 @@ export class Icon {
   readonly size = input(18);
 }
 
-/** Loading indicator: two circular arrows, spinning (animation in styles.css: .spin-arrows). */
-@Component({
-  selector: 'app-spinner',
-  template: `
-    <svg class="spin-arrows" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-      <path d="M21 4v5h-5"/>
-      <path d="M3 20v-5h5"/>
-      <path d="M4.6 9A8 8 0 0 1 19 7.5L21 9"/>
-      <path d="M19.4 15A8 8 0 0 1 5 16.5L3 15"/>
-    </svg>
-  `,
-})
-export class Spinner {}
-
 /** Inline SVG flags (emoji flags don't render on Windows). */
 @Component({
   selector: 'app-flag',
@@ -212,3 +197,18 @@ export class Spinner {}
 export class Flag {
   readonly lang = input.required<string>();
 }
+
+/** Loading indicator: two circular arrows, spinning — the DICOM viewer's alone [402] (animation in styles.css: .spin-arrows). */
+@Component({
+  selector: 'app-spinner',
+  template: `
+    <svg class="spin-arrows" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+      <path d="M21 4v5h-5"/>
+      <path d="M3 20v-5h5"/>
+      <path d="M4.6 9A8 8 0 0 1 19 7.5L21 9"/>
+      <path d="M19.4 15A8 8 0 0 1 5 16.5L3 15"/>
+    </svg>
+  `,
+})
+export class Spinner {}

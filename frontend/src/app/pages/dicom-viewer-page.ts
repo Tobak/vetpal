@@ -214,7 +214,7 @@ const PAGE_BY = 10;
                    (blur)="typing.set(null)">
           }
           @if (loading()) {
-            <div class="dv-message" role="status"><app-spinner /><span>{{ i18n.t('Loading images…') }}</span></div>
+            <div class="dv-message" role="status"><app-spinner /><span class="visually-hidden">{{ i18n.t('Loading images…') }}</span></div>
           }
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { Component, HostListener, Injector, afterNextRender, computed, effect, inject, signal } from '@angular/core';
-import { ActivatedRouteSnapshot, NavigationCancel, NavigationEnd, NavigationError, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ActivatedRouteSnapshot, NavigationCancel, NavigationEnd, NavigationError, ResolveEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { Auth, goToLogin } from './core/auth';
 import { Flash, safeReturn } from './core/flash';
@@ -29,7 +29,7 @@ import { LangSwitch } from './shared/lang-switch';
 import { ThemeSwitch } from './shared/theme-switch';
 import { GlobalSearch } from './shared/global-search';
 import { ScrollTop } from './shared/scroll-top';
-import { Icon, IconName, Spinner } from './shared/icons';
+import { Icon, IconName } from './shared/icons';
 import { initialsOf } from './shared/initials';
 
 /** The rail's folding groups, by name; '' is none of them open. */
@@ -76,7 +76,7 @@ interface NavGroup {
 /** Page frame [228]: the rail (a drawer on small screens), the bar over the page, the standing bars, the loading screen. */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, AccountMeters, ChatButton, ChatDock, ActivityButton, ActivityDock, GlobalSearch, ScrollTop, Spinner, ConfirmDialog, Lightbox],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, AccountMeters, ChatButton, ChatDock, ActivityButton, ActivityDock, GlobalSearch, ScrollTop, ConfirmDialog, Lightbox],
   templateUrl: './app.html',
   // Starting up, no logo is drawn [365] (styles.css, `app-root.booting`).
   host: { '[class.booting]': 'booting()' },
@@ -203,29 +203,105 @@ export class App {
   protected mainTables = (): string[] => this.meta.names(false).filter(t => !this.WITH_CALENDAR.includes(t));
   /** The path of the page last faded in, so a change of query alone (a sort, a filter) fades nothing. */
   private fadedPath: string | null = null;
+  /** The picture of the page left, standing over the next while it loads [400]. */
+  private held: HTMLElement | null = null;
+  /** Bumped on each page put under the picture, so the wait for it starts again. */
+  private holding = signal(0);
+  private settleTimer?: ReturnType<typeof setTimeout>;
+  private capTimer?: ReturnType<typeof setTimeout>;
+  /** Quiet this long and the page is taken as whole; a request starts it again. */
+  private readonly SETTLE_MS = 200;
+  /** And never longer than this, however much is still on its way (a poll). */
+  private readonly HOLD_MAX_MS = 6000;
+  /** The new page's fade-in [385][386][387]. */
+  private readonly FADE_MS = 225;
+
+  /** The routed page's own element — under the portal's `.portal-page`, so its bar stays put. */
+  private routedPage(): HTMLElement | null {
+    return document.querySelector<HTMLElement>('.portal-page > :not(router-outlet)')
+      ?? document.querySelector<HTMLElement>('.app-main > :not(router-outlet):not(.loading-screen)');
+  }
 
   /**
-   * **Going to another page, it fades in** [385]: the page's own element —
-   * the routed component under `.app-main`, or under the portal's
-   * `.portal-page` so the portal's bar stays put — from transparent over
-   * 900ms (200 at first, slowed on asking [386][387]), and then its contents load as they always have (the
-   * loading screen, its own parts). Done with the Web Animations API on every
-   * navigation rather than a CSS animation on insertion, because the router
-   * reuses the component when only a parameter changes (one list to another)
-   * and nothing would be inserted. Not the first page (start-up has its own
-   * reveal [371]), not a change of query alone, not under reduced motion.
+   * **The page left stays until the next is whole, then fades into it** [400]
+   * (was [385]: the next faded in at once, then loaded under the arrows).
+   * Just before the router swaps the page (`ResolveEnd`), a copy of what is
+   * on screen — the whole `.app-main`, or the portal's `.portal-page` — is
+   * laid over the same spot (`.page-held`, fixed, clipped between the bar and
+   * the footer, so the next page's scrolling moves nothing of it). Not the
+   * first page (start-up has its own reveal [371]), not a change of query
+   * alone, not under reduced motion. A copy already standing is kept: it is
+   * what is on screen, the page under it being still unseen.
+   */
+  private holdPage(url: string): void {
+    const path = url.split(/[?#]/)[0];
+    if (this.held || this.fadedPath === null || path === this.fadedPath) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const from = document.querySelector<HTMLElement>('.portal-page') ?? document.querySelector<HTMLElement>('.app-main');
+    if (!from) return;
+    const rect = from.getBoundingClientRect();
+    const copy = from.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('.loading-screen, .forum-waiting').forEach(n => n.remove());
+    copy.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+    copy.removeAttribute('id');
+    copy.inert = true;
+    const cover = document.createElement('div');
+    cover.className = 'page-held';
+    cover.setAttribute('aria-hidden', 'true');
+    cover.appendChild(copy);
+    document.body.appendChild(cover);
+    const top = cover.getBoundingClientRect().top;
+    Object.assign(copy.style, {
+      position: 'absolute', margin: '0', top: `${rect.top - top}px`, left: `${rect.left}px`, width: `${rect.width}px`,
+    });
+    // What a copy does not carry: where a box was scrolled to, what was typed,
+    // what a canvas drew. One pass, the two trees being the same shape.
+    const was = from.querySelectorAll<HTMLElement>('*');
+    const now = copy.querySelectorAll<HTMLElement>('*');
+    for (let i = 0; i < was.length && i < now.length; i++) {
+      const a = was[i];
+      const b = now[i];
+      if (a.scrollTop || a.scrollLeft) { b.scrollTop = a.scrollTop; b.scrollLeft = a.scrollLeft; }
+      if (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || a instanceof HTMLSelectElement) {
+        (b as HTMLInputElement).value = a.value;
+      } else if (a instanceof HTMLCanvasElement && a.width && a.height) {
+        (b as HTMLCanvasElement).getContext('2d')?.drawImage(a, 0, 0);
+      }
+    }
+    this.held = cover;
+  }
+
+  /**
+   * The page opened is put under the picture, unseen, while it and what it
+   * fetches load — no arrows over it [401] — and when
+   * nothing has been fetched for `SETTLE_MS` it fades in (`reveal`).
    */
   private fadeInPage(url: string): void {
-    const path = url.split(/[?#]/)[0];
-    const first = this.fadedPath === null;
-    const same = path === this.fadedPath;
-    this.fadedPath = path;
-    if (first || same || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    this.fadedPath = url.split(/[?#]/)[0];
+    if (!this.held) return;
     afterNextRender(() => {
-      const page = document.querySelector<HTMLElement>('.portal-page > :not(router-outlet)')
-        ?? document.querySelector<HTMLElement>('.app-main > :not(router-outlet):not(.loading-screen)');
-      page?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' });
+      const page = this.routedPage();
+      if (page) page.style.opacity = '0';
+      clearTimeout(this.capTimer);
+      this.capTimer = setTimeout(() => this.reveal(), this.HOLD_MAX_MS);
+      this.holding.update(n => n + 1);
     }, { injector: this.injector });
+  }
+
+  /** The picture goes at once and the page under it fades in [402] — no crossfade. */
+  private reveal(): void {
+    const cover = this.held;
+    if (!cover) return;
+    this.held = null;
+    this.holding.set(0);
+    clearTimeout(this.settleTimer);
+    clearTimeout(this.capTimer);
+    const page = this.routedPage();
+    if (page?.style.opacity === '0') {
+      page.style.removeProperty('opacity');
+      page.animate([{ opacity: 0 }, { opacity: 1 }], { duration: this.FADE_MS, easing: 'ease-out' });
+    }
+    cover.remove();
   }
 
   /** Until the first page is ready (sign-in check, table definitions), the start-up screen stays up. */
@@ -360,8 +436,21 @@ export class App {
       this.installable.forUrl(e.urlAfterRedirects);
       // A login screen's colours, before and after its card is drawn [368].
       markLoginAddress(e.urlAfterRedirects);
-      // The page opened fades in [385]; what it fetches then loads as ever.
+      // The page opened loads under the page left, then fades in [400].
       this.fadeInPage(e.urlAfterRedirects);
+    });
+    // The page left is pictured just before it goes [400].
+    this.router.events.pipe(filter(e => e instanceof ResolveEnd)).subscribe(e => this.holdPage(e.urlAfterRedirects));
+    // A navigation that never arrived shows what is there now.
+    this.router.events
+      .pipe(filter(e => e instanceof NavigationCancel || e instanceof NavigationError))
+      .subscribe(() => this.reveal());
+    // Whole once nothing at all has been fetched for a moment, as a refresh waits [380].
+    effect(() => {
+      if (!this.holding()) return;
+      const waiting = this.loading.visible() || this.loading.busy();
+      clearTimeout(this.settleTimer);
+      if (!waiting) this.settleTimer = setTimeout(() => this.reveal(), this.SETTLE_MS);
     });
     this.router.events
       .pipe(filter(e => e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError))

@@ -5,7 +5,6 @@ import { apiErrors } from '../../core/api';
 import { Auth } from '../../core/auth';
 import { Dialog } from '../../core/dialog';
 import { samePage } from '../../core/same-page';
-import { Spinner } from '../../shared/icons';
 import { PLAN_NAMES } from '../../shared/plans';
 import { fileSize, gigabytes } from '../../shared/sizes';
 import { Account, AdminApi } from './admin-api';
@@ -52,7 +51,7 @@ const COLUMNS: { key?: string; label: string; classes: string; numeric?: boolean
  */
 @Component({
   selector: 'app-admin-accounts',
-  imports: [RouterLink, Spinner],
+  imports: [RouterLink],
   template: `
     <div class="admin-filters">
       <input type="search" class="form-control form-control-sm admin-search" [value]="q()"
@@ -80,13 +79,8 @@ const COLUMNS: { key?: string; label: string; classes: string; numeric?: boolean
 
     @for (e of errors(); track $index) { <div class="alert alert-danger">{{ e }}</div> }
 
-    <!-- The same shape shared/record-table.html uses: a list already on screen
-         being asked again says so here, not under a page-wide screen that would
-         cover the rows being read and the click about to be made on one. -->
+    <!-- The same shape shared/record-table.html uses. -->
     <div class="table-live">
-    @if (busy() && rows() !== null) {
-      <div class="table-busy" role="status" aria-label="Loading"><app-spinner /></div>
-    }
     <div class="data-table table-responsive">
       <table class="table table-sm table-hover admin-accounts">
         <thead>

@@ -2263,13 +2263,7 @@ th.sorted > a { color: var(--fg); }
    in the pill either way — the colour is only there to be read at a glance. */
 .tag.Male { background: var(--tint-male); }
 .tag.Female { background: var(--tint-female); }
-/* A list already on screen being asked a second question — a search, a sort,
-   another page: a small mark over the end of its column titles, where there is
-   nothing to cover, instead of the page's own loading screen, which blocks
-   every click on the rows underneath it for as long as it is up. */
 .table-live { position: relative; }
-.table-busy { position: absolute; z-index: 2; top: .3rem; right: .5rem; display: flex; align-items: center; padding: .2rem; border-radius: var(--r-pill); background: var(--card); box-shadow: var(--shadow-1); }
-.table-busy .spin-arrows { width: 1rem; height: 1rem; }
 .lazy { text-align: center; padding: .75rem; }
 .filter { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-sm); padding: .4rem .8rem; display: inline-flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
 /* It says what the list below it is narrowed to, so the record it names is
@@ -2647,7 +2641,9 @@ body::before {
    inside it — a type selector here, which lost. */
 .app-main.container-xxl:has(> app-portal-shell) { max-width: none; padding-top: 0; padding-left: 0; padding-right: 0; }
 .portal-page { padding-left: 1rem; padding-right: 1rem; }
-/* **One loading mark, and it is always in the same place** [337]: the arrows
+/* (Since [401] nothing is drawn on either: what follows is where the arrows
+   stood; the screen still holds clicks.)
+   **One loading mark, and it is always in the same place** [337]: the arrows
    alone — no circle under them, no word in a pill — in the **middle of the
    screen the page is read in**: right of the rail, between the bar over the
    page and the footer under it. Fixed and not in the flow, so where it stands
@@ -2695,12 +2691,22 @@ app-root.booting :is(.brand-logo, .portal-brand) { visibility: hidden; }
   .portal-address .loading-screen { left: 0; }
   .portal-address .loading-screen.boot { padding-left: 0; }
 }
+/* **The page left stands until the next is whole** [400] (app.ts's
+   `holdPage`): a copy of it, laid where it was, between the bar and the
+   footer and under both (and under the loading screen, 1010), so the next page's
+   scroll moves nothing of it. It takes the clicks meant for the unseen page
+   beneath it; its own content is inert. */
+.page-held {
+  position: fixed; z-index: 1005; top: var(--top-h); right: 0; bottom: var(--footer-reserve, 0px); left: 0;
+  overflow: hidden; background: transparent;
+}
+/* **No loading arrows at all** [401] (were [337], gone from the login [374]
+   first): the loading screen draws nothing and only holds clicks; a table
+   reloading, the forum and the admin lists draw nothing either. **Save the
+   DICOM viewer's** [402], its words left to a screen reader. */
 .spin-arrows { width: 2.75rem; height: 2.75rem; color: var(--accent); animation: spin-arrows 1s linear infinite; }
 @keyframes spin-arrows { to { transform: rotate(360deg); } }
-/* **No arrows on a login screen, ever** [374]: not while it starts, not while
-   it fetches its token — the screen stays still, in its own green, and the
-   arrows' screen still holds the page from clicks meanwhile. */
-.login-address .loading-screen .spin-arrows { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .spin-arrows { animation-duration: 3s; } }
 /* **Signing in or out loads the next page unseen, then fades it in** [371]
    (core/arrive.ts, public/boot.js): while `arriving` nothing of the app is
    drawn, so the browser keeps the page that was left on screen — and **no
@@ -2784,7 +2790,6 @@ html.login-address, html.login-cover, html.signing-out { scrollbar-color: var(--
 /* **Signing out, the page goes at once** [384] (core/arrive.ts): pressed,
    it is covered by the login's own cover (`html.signing-out::after`, beside
    the login cover's rule), the picture the login's first frame draws. */
-@media (prefers-reduced-motion: reduce) { .spin-arrows { animation-duration: 3s; } }
 .cal-slot:nth-of-type(even) { border-bottom-style: solid; }
 .cal-slot span { display: none; font-size: var(--t-xs); padding-left: .3rem; color: var(--accent); line-height: var(--slot-h); }
 .cal-slot:hover, .cal-slot:focus-visible { background: var(--accent-soft); outline: none; }

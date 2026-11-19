@@ -295,9 +295,9 @@
   <router-outlet />
   <!-- Covers the page content (not the menu) while it or its data loads. -->
   <!-- …except over a page that draws its own (`ownLoader()`: the forum [336]). -->
+  <!-- Nothing is drawn on it, ever [401]: it holds clicks and says «Loading…» to a screen reader. -->
   @if (booting() || (loading.visible() && !ownLoader())) {
     <div class="loading-screen" [class.boot]="booting()" role="status" aria-live="polite">
-      <app-spinner />
       <span>{{ i18n.t('Loading…') }}</span>
     </div>
   }
