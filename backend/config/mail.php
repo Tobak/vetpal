@@ -131,7 +131,12 @@ return [
     |
     */
 
-    'to' => [
+    // The test address [354]: where every message goes while the
+    // administrator has email set to «test» (App\Services\DeliveryService),
+    // or — never set — whenever this is filled in, as before there was a
+    // switch. Deliberately **not** `to`: Laravel would apply that itself to
+    // every message, and the administrator's «real» could not undo it.
+    'test_to' => [
         'address' => env('MAIL_TO_ADDRESS'),
         'name' => env('MAIL_TO_NAME'),
     ],

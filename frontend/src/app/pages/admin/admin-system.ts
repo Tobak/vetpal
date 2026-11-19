@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { apiErrors } from '../../core/api';
 import { Maintenance } from '../../core/maintenance';
-import { AdminApi } from './admin-api';
+import { AdminApi, ChannelDelivery } from './admin-api';
 
 /**
  * /admin/system — the site itself rather than any one account.
@@ -11,8 +11,12 @@ import { AdminApi } from './admin-api';
  * there was nowhere else to put it, and **one login per account** [285], which
  * decides whether signing in somewhere ends the session before it.
  *
- * The rest of the system picture — which disk the attachments are on, whether
- * every outgoing message is still being redirected to one address, the table
+ * And **what leaves** [354]: whether emails and SMS are sent at all, and to the
+ * owners' own addresses and mobiles or to the one test address and number
+ * `.env` names (App\Services\DeliveryService). `.env` says where test
+ * messages go; these switches say whether they go there.
+ *
+ * The rest of the system picture — which disk the attachments are on, the table
  * sizes, the audit trail, the owners' portal accounts — is the next thing to
  * land here, and is read from GET /admin/system when it does.
  */
@@ -61,6 +65,53 @@ import { AdminApi } from './admin-api';
       </small>
     </div>
 
+    <!-- What leaves [354]: one block per channel, the same two switches in each. -->
+    <div class="card card-body mb-3">
+      <h2 class="h6">Messages</h2>
+      @for (c of channels; track c.key) {
+        @let d = delivery()[c.key];
+        <div class="delivery-channel">
+          <div class="form-check form-switch mb-1">
+            <input class="form-check-input" type="checkbox" role="switch" [id]="'delivery-on-' + c.key"
+                   [checked]="d.on" [disabled]="busy() === c.key" (change)="setDelivery(c.key, { on: $any($event.target).checked })">
+            <label class="form-check-label" [for]="'delivery-on-' + c.key">
+              <strong>Send {{ c.plural }}</strong>
+              <span class="muted ms-2">{{ d.on ? 'On.' : 'Off — nothing leaves.' }}</span>
+            </label>
+          </div>
+          <div class="delivery-to" role="radiogroup" [attr.aria-label]="'Where ' + c.plural + ' go'">
+            <div class="form-check">
+              <input class="form-check-input" type="radio" [name]="'delivery-to-' + c.key" [id]="'delivery-real-' + c.key"
+                     [checked]="d.to === 'real'" [disabled]="busy() === c.key || !d.on" (change)="setDelivery(c.key, { to: 'real' })">
+              <label class="form-check-label" [for]="'delivery-real-' + c.key">To the real {{ c.whose }}</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="radio" [name]="'delivery-to-' + c.key" [id]="'delivery-test-' + c.key"
+                     [checked]="d.to === 'test'" [disabled]="busy() === c.key || !d.on" (change)="setDelivery(c.key, { to: 'test' })">
+              <label class="form-check-label" [for]="'delivery-test-' + c.key">
+                All to the test {{ c.one }}
+                @if (d.test_destination) { <code>{{ d.test_destination }}</code> }
+                @else { <span class="muted">— none set (<code>{{ c.env }}</code> in .env)</span> }
+              </label>
+            </div>
+          </div>
+          @if (d.on && d.blocked) {
+            <div class="alert alert-warning mb-0 mt-2">
+              Nothing is sent: «test» is chosen but <code>{{ c.env }}</code> is empty in .env.
+            </div>
+          }
+          @if (!d.chosen && d.on) {
+            <small class="muted d-block mt-1">Not chosen yet: following .env (test while {{ c.env }} is set).</small>
+          }
+        </div>
+      }
+      <small class="muted mt-2">
+        Every email of the app — owners' notices, password links, invitations — and every SMS passes through
+        these. While a channel is off, or set to «test» with no test destination, the app goes on as if the
+        message had gone (the row is marked, an SMS is counted) and only the server log says it did not.
+      </small>
+    </div>
+
     <div class="card card-body">
       <h2 class="h6">What the panel knows so far</h2>
       <dl class="admin-facts mb-0">
@@ -90,6 +141,15 @@ export class AdminSystem {
   protected admin = inject(AdminApi);
   private maintenance = inject(Maintenance);
 
+  /** The two channels and how the card names their parts. */
+  protected readonly channels = [
+    { key: 'email' as const, plural: 'emails', whose: 'addresses', one: 'address', env: 'MAIL_TO_ADDRESS' },
+    { key: 'sms' as const, plural: 'SMS', whose: 'mobiles', one: 'number', env: 'SMS_TO_NUMBER' },
+  ];
+  protected delivery = computed(() => this.admin.bootstrap().delivery);
+  /** Which channel's switches are on their way to the server. */
+  protected busy = signal<'email' | 'sms' | null>(null);
+
   protected switching = signal(false);
   protected switchingSingle = signal(false);
   protected errors = signal<string[]>([]);
@@ -97,6 +157,21 @@ export class AdminSystem {
   protected single = computed(() => this.admin.bootstrap().single_session);
   /** The app's own answer, so the navbar's bar and this switch can never disagree. */
   protected on = computed(() => this.maintenance.on());
+
+  /** One channel's switch or destination [354]; the card then draws what the server stored. */
+  protected async setDelivery(channel: 'email' | 'sms', values: Partial<Pick<ChannelDelivery, 'on' | 'to'>>): Promise<void> {
+    this.busy.set(channel);
+    try {
+      this.admin.setDelivery((await this.admin.delivery(channel, values)).delivery);
+      this.errors.set([]);
+    } catch (e) {
+      this.errors.set(apiErrors(e));
+      // The switch the reader moved goes back to what is stored.
+      this.admin.setDelivery({ ...this.delivery() });
+    } finally {
+      this.busy.set(null);
+    }
+  }
 
   protected async setSingleSession(on: boolean): Promise<void> {
     this.switchingSingle.set(true);

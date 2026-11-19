@@ -3366,6 +3366,11 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
 .admin-people-list { list-style: none; padding: 0; margin: 0 0 .5rem; }
 .admin-people-list li { padding: .2rem 0; }
 /* What the panel was told about the site itself: a plain two-column list. */
+/* The panel's Messages card [354]: a block per channel, its destination radios
+   set in under the switch they depend on. */
+.delivery-channel { padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.delivery-channel:last-of-type { border-bottom: 0; }
+.delivery-to { margin-left: 2.6rem; }
 .admin-facts { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1rem; margin: 0; }
 .admin-facts dt { font-weight: 600; }
 .admin-facts dd { margin: 0; display: flex; flex-wrap: wrap; gap: .3rem; }

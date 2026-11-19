@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Http\Middleware\SetLocale;
+use App\Services\DeliveryService;
 
 /**
  * The two things every message VetPal sends settles the same way, whichever
@@ -18,11 +19,11 @@ use App\Http\Middleware\SetLocale;
  * clinic works in. While this is being developed, `mail.locale` writes every
  * message in one language whatever the clinic reads (config/mail.php).
  *
- * The recipient: while `mail.to.address` is set, Laravel sends every message
- * of the whole application to that one address, replacing the recipient
- * outright rather than adding one — so the address it was really for goes in
- * front of the subject, or a mailbox full of them says nothing about who each
- * was for. Both disappear the moment the two settings are cleared.
+ * The recipient: while email goes to the test address (the administrator's
+ * «test», App\Services\DeliveryService [354]), every message of the whole
+ * application goes to that one address, the recipient replaced outright — so
+ * the address it was really for goes in front of the subject, or a mailbox
+ * full of them says nothing about who each was for.
  */
 final class OutgoingMail
 {
@@ -43,6 +44,6 @@ final class OutgoingMail
     {
         $to = is_string($address) ? trim($address) : '';
 
-        return config('mail.to.address') !== null && $to !== '' ? "[$to] " : '';
+        return app(DeliveryService::class)->redirect('email') !== null && $to !== '' ? "[$to] " : '';
     }
 }

@@ -38,7 +38,7 @@ class PortalAuthControllerTest extends TestCase
     {
         parent::setUp();
         app()->setLocale('en');
-        config(['mail.to.address' => null, 'mail.locale' => null, 'app.url' => 'http://localhost/backend/public']);
+        config(['mail.test_to.address' => null, 'mail.locale' => null, 'app.url' => 'http://localhost/backend/public']);
         $this->seedClinic();
         $this->create('owners', ['name' => 'Μαρία Παπαδοπούλου', 'email' => self::EMAIL]);
     }

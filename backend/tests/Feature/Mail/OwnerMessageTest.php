@@ -18,7 +18,7 @@ class OwnerMessageTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['mail.from.address' => 'no-reply@vetpal.net', 'mail.to.address' => null]);
+        config(['mail.from.address' => 'no-reply@vetpal.net', 'mail.test_to.address' => null]);
     }
 
     private function mail(string $heading = 'Κλειστά τη Δευτέρα', string $body = "Αγαπητή Μαρία,\nκλειστά τη Δευτέρα."): OwnerMessage
@@ -96,7 +96,7 @@ class OwnerMessageTest extends TestCase
      */
     public function test_it_goes_to_one_address_while_it_is_being_developed(): void
     {
-        config(['mail.to.address' => 'admin@vetpal.net']);
+        config(['mail.test_to.address' => 'admin@vetpal.net']);
         Mail::to('maria@example.com')->locale('el')->send($this->mail());
 
         $sent = $this->onlyMessage();

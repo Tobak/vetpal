@@ -58,6 +58,22 @@ export interface AccountEvent {
 /** One of the packages of SMS we sell (plans.txt). */
 export interface SmsPackage { sms: number; price_eur: number }
 
+/** One channel's switches [354]: whether it sends, and to real recipients or the test one .env names. */
+export interface ChannelDelivery {
+  on: boolean;
+  to: 'real' | 'test';
+  /** Whether an administrator chose `to`, or it is still .env's say (test exactly while a destination is set). */
+  chosen: boolean;
+  test_destination: string | null;
+  /** Nothing leaves: off, or «test» with no test destination. */
+  blocked: boolean;
+}
+
+export interface Delivery {
+  email: ChannelDelivery;
+  sms: ChannelDelivery;
+}
+
 /** What the whole panel is built from, read once by its shell. */
 export interface Bootstrap {
   plans: string[];
@@ -78,6 +94,7 @@ export interface Bootstrap {
   grace_days: number;
   maintenance: boolean;
   single_session: boolean;
+  delivery: Delivery;
   unread: { app: number; landing: number };
 }
 
@@ -88,6 +105,10 @@ const WAITING: Bootstrap = {
   sms_packages: [], max_sms: 1000000, sorts: [], page_size: 25,
   message_categories: [], message_sources: ['app', 'landing'], grace_days: 60,
   maintenance: false, single_session: false, unread: { app: 0, landing: 0 },
+  delivery: {
+    email: { on: true, to: 'real', chosen: false, test_destination: null, blocked: false },
+    sms: { on: true, to: 'real', chosen: false, test_destination: null, blocked: false },
+  },
 };
 
 @Injectable({ providedIn: 'root' })
@@ -117,6 +138,10 @@ export class AdminApi {
 
   setSingleSession(on: boolean): void {
     this.bootstrap.update(b => ({ ...b, single_session: on }));
+  }
+
+  setDelivery(delivery: Delivery): void {
+    this.bootstrap.update(b => ({ ...b, delivery }));
   }
 
   accounts(params: Params): Promise<{ data: Account[]; total: number }> {
@@ -152,5 +177,10 @@ export class AdminApi {
   /** One login per account [285]: signing in anywhere ends the session before it. */
   singleSession(on: boolean): Promise<{ single_session: boolean; message: string }> {
     return this.api.patch('admin/single-session', { on });
+  }
+
+  /** One channel's switches [354]; the answer is both channels as they now stand. */
+  delivery(channel: 'email' | 'sms', values: { on?: boolean; to?: 'real' | 'test' }): Promise<{ delivery: Delivery }> {
+    return this.api.patch('admin/delivery', { channel, ...values });
   }
 }

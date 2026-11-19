@@ -43,7 +43,7 @@ class ClinicUserServiceTest extends TestCase
         parent::setUp();
         Mail::fake();
         app()->setLocale('en');
-        config(['mail.locale' => null, 'mail.to.address' => null, 'app.url' => 'https://vetpal.net/backend/public']);
+        config(['mail.locale' => null, 'mail.test_to.address' => null, 'app.url' => 'https://vetpal.net/backend/public']);
         $this->invitations = Mockery::mock(ClinicInvitationRepository::class);
         $this->users = Mockery::mock(UserRepository::class);
         // The conversation's own service, which an accepted invitation stamps a

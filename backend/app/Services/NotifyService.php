@@ -244,7 +244,13 @@ class NotifyService
      */
     private function text(User $user, string $kind, object $row): bool
     {
-        if (! $this->gateway->configured()) {
+        // No provider, or the administrator's switches keeping SMS in [354]:
+        // counted and marked as before a provider was connected, nothing leaves.
+        if (! $this->gateway->sending()) {
+            if ($this->gateway->configured()) {
+                logger()->info('SMS not sent: sending is switched off.', ['about' => $kind]);
+            }
+
             return true;
         }
         $to = Notifiable::smsNumber($row->owner_phone ?? null);

@@ -17,7 +17,7 @@ class ClinicInvitationTest extends TestCase
     {
         parent::setUp();
         app()->setLocale('en');
-        config(['mail.to.address' => null, 'mail.from.address' => 'no-reply@vetpal.net']);
+        config(['mail.test_to.address' => null, 'mail.from.address' => 'no-reply@vetpal.net']);
     }
 
     private function send(string $locale = 'en', string $to = 'nurse@example.com'): Email
@@ -55,7 +55,7 @@ class ClinicInvitationTest extends TestCase
 
     public function test_it_goes_to_one_address_while_that_is_set_and_says_who_it_was_for(): void
     {
-        config(['mail.to.address' => 'admin@vetpal.net']);
+        config(['mail.test_to.address' => 'admin@vetpal.net']);
         $sent = $this->send();
 
         $this->assertSame('admin@vetpal.net', $sent->getTo()[0]->getAddress());

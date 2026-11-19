@@ -16,7 +16,7 @@ class OutgoingMailTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['mail.locale' => null, 'mail.to.address' => null]);
+        config(['mail.locale' => null, 'mail.test_to.address' => null]);
         app()->setLocale('en');
     }
 
@@ -55,7 +55,7 @@ class OutgoingMailTest extends TestCase
     /** Everything to one address: the subject says which it was really for. */
     public function test_the_address_it_was_for_goes_in_front_while_all_of_them_go_to_one(): void
     {
-        config(['mail.to.address' => 'admin@vetpal.net']);
+        config(['mail.test_to.address' => 'admin@vetpal.net']);
         $this->assertSame('[maria@example.com] ', OutgoingMail::intendedFor('maria@example.com'));
         $this->assertSame('[maria@example.com] ', OutgoingMail::intendedFor('  maria@example.com '));
 

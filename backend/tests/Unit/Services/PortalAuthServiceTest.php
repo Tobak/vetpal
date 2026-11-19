@@ -39,7 +39,7 @@ class PortalAuthServiceTest extends TestCase
     {
         parent::setUp();
         app()->setLocale('en');
-        config(['mail.to.address' => null, 'mail.locale' => null, 'app.url' => 'https://vetpal.net/backend/public']);
+        config(['mail.test_to.address' => null, 'mail.locale' => null, 'app.url' => 'https://vetpal.net/backend/public']);
         $this->accounts = Mockery::mock(PortalLinkRepository::class);
         $this->portalAccounts = Mockery::mock(PortalAccountService::class);
         $this->devices = Mockery::mock(PushSubscriptionRepository::class);

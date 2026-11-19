@@ -16,7 +16,7 @@ class OwnerMessageTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['mail.from.address' => 'no-reply@vetpal.net', 'mail.to.address' => null]);
+        config(['mail.from.address' => 'no-reply@vetpal.net', 'mail.test_to.address' => null]);
     }
 
     private function mail(string $heading = 'Κλειστά τη Δευτέρα', string $body = 'Αγαπητή Μαρία,'): OwnerMessage
@@ -87,7 +87,7 @@ class OwnerMessageTest extends TestCase
     /** While everything goes to one address, the subject still says who it was for. */
     public function test_the_subject_names_the_address_it_was_really_for(): void
     {
-        config(['mail.to.address' => 'admin@vetpal.net']);
+        config(['mail.test_to.address' => 'admin@vetpal.net']);
 
         $this->assertSame('[maria@example.com] Κλειστά τη Δευτέρα', (string) $this->mail()->envelope()->subject);
     }

@@ -21,7 +21,7 @@ class OwnerEmailConfirmationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['mail.from.address' => 'no-reply@vetpal.net', 'mail.to.address' => null]);
+        config(['mail.from.address' => 'no-reply@vetpal.net', 'mail.test_to.address' => null]);
     }
 
     private function mail(string $answerTo = 'clinic@example.com'): OwnerEmailConfirmation
@@ -79,7 +79,7 @@ class OwnerEmailConfirmationTest extends TestCase
      */
     public function test_it_goes_to_one_address_while_it_is_being_developed(): void
     {
-        config(['mail.to.address' => 'admin@vetpal.net']);
+        config(['mail.test_to.address' => 'admin@vetpal.net']);
         app()->setLocale('el');
         Mail::to('maria@example.com')->send($this->mail());
 

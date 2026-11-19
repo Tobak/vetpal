@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Repositories\NotifyRepository;
 use App\Services\NotificationService;
 use App\Services\NotifyService;
+use App\Services\SmsGateway;
 use App\Services\SmsService;
 use Carbon\CarbonImmutable;
 use Tests\TestCase;
@@ -73,7 +74,7 @@ class NotifyServiceTest extends TestCase
      */
     public function test_the_told_figure_is_the_clinics_own_row(): void
     {
-        $service = new NotifyService(new NotifyRepository, app(SmsService::class));
+        $service = new NotifyService(new NotifyRepository, app(SmsService::class), new SmsGateway);
 
         $owner = new User;
         $owner->told_count = 4;

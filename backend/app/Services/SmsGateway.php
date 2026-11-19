@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Support\Notifiable;
 use App\Support\SmsText;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -47,6 +46,12 @@ use Throwable;
  */
 class SmsGateway
 {
+    /**
+     * Whether and where SMS go [354]: optional, so the class can still be made
+     * with `new` (its unit test does), and asked for on first use.
+     */
+    public function __construct(private ?DeliveryService $delivery = null) {}
+
     /** The provider's numbered refusals, as far as they are documented (§3,3) — for the log, never for the clinic. */
     private const REFUSALS = [
         1 => 'the username or the password',
@@ -71,6 +76,17 @@ class SmsGateway
     }
 
     /**
+     * Whether a message handed over now would leave [354]: a provider, and the
+     * administrator's switches letting it — on, and either to real mobiles or
+     * to a test number `.env` names. Asked by NotifyService before sending,
+     * which then treats «not sending» exactly as «no provider».
+     */
+    public function sending(): bool
+    {
+        return $this->configured() && ! $this->delivery()->blocked('sms');
+    }
+
+    /**
      * Hand one message to the provider, to $to — a mobile with its country
      * code and no plus or zeroes in front of it, as
      * App\Support\Notifiable::smsNumber writes one. True when the provider
@@ -85,7 +101,7 @@ class SmsGateway
     public function send(string $to, string $text): bool
     {
         $account = $this->account();
-        if ($account === null) {
+        if ($account === null || $this->delivery()->blocked('sms')) {
             return false;
         }
         $text = $this->intendedFor($to).$text;
@@ -180,17 +196,15 @@ class SmsGateway
      */
     private function redirect(): ?string
     {
-        $set = trim((string) config('sms.to.number'));
-        if ($set === '') {
-            return null;
-        }
+        // The administrator's «test» sends to the number .env names, written for
+        // the provider as an owner's is (DeliveryService::testDestination);
+        // «real», or nothing chosen with no number in .env, sends to the owner's.
+        return $this->delivery()->redirect('sms');
+    }
 
-        // Written for the provider exactly as an owner's is — with its country
-        // code — so the one number the developer puts in .env is not the one
-        // number in VetPal that goes out in a shape the provider can refuse.
-        // Anything that is not a mobile we can address is sent as its digits and
-        // refused by the provider, which is the honest answer to a mistyped one.
-        return Notifiable::smsNumber($set) ?? (preg_replace('/\D+/', '', $set) ?: null);
+    private function delivery(): DeliveryService
+    {
+        return $this->delivery ??= app(DeliveryService::class);
     }
 
     /**

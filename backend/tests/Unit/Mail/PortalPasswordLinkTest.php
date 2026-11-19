@@ -21,7 +21,7 @@ class PortalPasswordLinkTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['mail.to.address' => null]);
+        config(['mail.test_to.address' => null]);
     }
 
     private function words(string $locale, bool $exists = false): array
@@ -78,7 +78,7 @@ class PortalPasswordLinkTest extends TestCase
 
         $this->assertStringNotContainsString('[', (string) $mail->envelope()->subject);
 
-        config(['mail.to.address' => 'admin@vetpal.net']);
+        config(['mail.test_to.address' => 'admin@vetpal.net']);
         $this->assertStringStartsWith('[maria@example.com] ', (string) $mail->envelope()->subject);
     }
 

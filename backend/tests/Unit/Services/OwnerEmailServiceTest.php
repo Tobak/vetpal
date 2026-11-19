@@ -36,7 +36,7 @@ class OwnerEmailServiceTest extends TestCase
         parent::setUp();
         Mail::fake();
         Tenant::set(7);
-        config(['mail.locale' => null, 'mail.to.address' => null, 'app.url' => 'https://vetpal.net/backend/public']);
+        config(['mail.locale' => null, 'mail.test_to.address' => null, 'app.url' => 'https://vetpal.net/backend/public']);
         $this->owners = Mockery::mock(OwnerEmailRepository::class);
         $this->owners->shouldReceive('clinic')->with(7)
             ->andReturn((object) ['name' => 'Κτηνιατρείο Αθηνών', 'email' => 'clinic@example.com', 'locale' => 'el'])->byDefault();

@@ -26,7 +26,7 @@ class OwnerMessageControllerTest extends TestCase
         parent::setUp();
         Mail::fake();
         app()->setLocale('en');
-        config(['mail.locale' => null, 'mail.to.address' => null]);
+        config(['mail.locale' => null, 'mail.test_to.address' => null]);
         $this->seedClinic();
         $this->owner = $this->create('owners', ['name' => 'Μαρία Παπαδοπούλου', 'email' => 'maria@example.com'])->owner_id;
         Tenant::table('owners')->where('owner_id', $this->owner)

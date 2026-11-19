@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Repositories\AccountRepository;
 use App\Services\AccountService;
+use App\Services\DeliveryService;
 use App\Services\MessageService;
 use App\Services\SettingService;
 use App\Services\SmsService;
@@ -23,6 +24,8 @@ use Illuminate\Http\Request;
  *   PATCH /admin/maintenance  {on}  close the site to everyone but administrators
  *   PATCH /admin/single-session {on}  one login per account [285]: signing in
  *                                 anywhere puts the device signed in before out
+ *   PATCH /admin/delivery {channel, on?, to?}  whether emails and SMS go out, and
+ *                                 to real addresses or the test one .env names [354]
  *
  * The accounts, the messages, the overview, the orders and the system picture
  * are controllers of their own (AdminAccountController and the rest): this one
@@ -36,7 +39,7 @@ use Illuminate\Http\Request;
  */
 class AdminController extends Controller
 {
-    public function bootstrap(MessageService $messages, SettingService $settings): JsonResponse
+    public function bootstrap(MessageService $messages, SettingService $settings, DeliveryService $delivery): JsonResponse
     {
         return response()->json([
             'plans' => AccountService::PLANS,
@@ -60,6 +63,7 @@ class AdminController extends Controller
             'grace_days' => SubscriptionService::GRACE_DAYS,
             'maintenance' => $settings->maintenance(),
             'single_session' => $settings->singleSession(),
+            'delivery' => $delivery->state(),
             'unread' => $messages->unreadBySource(),
         ]);
     }
@@ -73,6 +77,23 @@ class AdminController extends Controller
             'maintenance' => $on,
             'message' => $on ? __('The site is now in maintenance.') : __('The site is open again.'),
         ]);
+    }
+
+    /**
+     * One channel's two switches [354]: `on` (anything leaves at all) and `to`
+     * (`real` or `test`), either or both. Answers with both channels as they
+     * now stand, so the panel draws what is stored and not what it hoped.
+     */
+    public function delivery(Request $request, DeliveryService $delivery): JsonResponse
+    {
+        $data = $request->validate([
+            'channel' => ['required', 'in:'.implode(',', DeliveryService::CHANNELS)],
+            'on' => ['sometimes', 'boolean'],
+            'to' => ['sometimes', 'in:'.implode(',', DeliveryService::TARGETS)],
+        ]);
+        $delivery->set($data['channel'], $request->has('on') ? $request->boolean('on') : null, $data['to'] ?? null);
+
+        return response()->json(['delivery' => $delivery->state()]);
     }
 
     /**

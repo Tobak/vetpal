@@ -852,7 +852,7 @@ class NotifyControllerTest extends TestCase
      */
     public function test_a_forced_language_and_one_address_win_over_the_clinics(): void
     {
-        config(['mail.locale' => 'el', 'mail.to.address' => 'admin@vetpal.net']);
+        config(['mail.locale' => 'el', 'mail.test_to.address' => 'admin@vetpal.net']);
         $this->user->forceFill(['locale' => 'en'])->save();
         $this->app['auth']->forgetGuards(); // the test's app keeps the account it resolved
 

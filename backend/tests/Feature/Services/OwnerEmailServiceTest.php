@@ -36,7 +36,7 @@ class OwnerEmailServiceTest extends TestCase
     {
         parent::setUp();
         app()->setLocale('en');
-        config(['mail.to.address' => null, 'mail.locale' => null, 'app.url' => 'https://vetpal.net/backend/public']);
+        config(['mail.test_to.address' => null, 'mail.locale' => null, 'app.url' => 'https://vetpal.net/backend/public']);
         $this->seedClinic();
         $this->emails = app(OwnerEmailService::class);
         $this->records = app(RecordService::class);

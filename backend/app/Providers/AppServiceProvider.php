@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\DeliveryService;
 use App\Services\RecordService;
 use App\Support\PushTransport;
 use App\Support\Registry;
@@ -26,6 +27,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(RecordService::class);
         // Whose clinic queries are about: one per app instance (each request, each test).
         $this->app->scoped(Tenant::class);
+        // Whether and where messages go [354], read once per request.
+        $this->app->scoped(DeliveryService::class);
         // The breached-password check (App\Support\PasswordPolicy) asks
         // haveibeenpwned.com for a hash prefix. Its own default wait is half a
         // minute, which would hold up saving a password when the service is slow

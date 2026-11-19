@@ -18,7 +18,7 @@ class PortalSignInTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['mail.to.address' => null]);
+        config(['mail.test_to.address' => null]);
     }
 
     private function words(string $locale): array
@@ -77,7 +77,7 @@ class PortalSignInTest extends TestCase
 
         $this->assertSame('Your email address is confirmed', (string) $mail->envelope()->subject);
 
-        config(['mail.to.address' => 'admin@vetpal.net']);
+        config(['mail.test_to.address' => 'admin@vetpal.net']);
         $this->assertStringStartsWith('[maria@example.com] ', (string) $mail->envelope()->subject);
     }
 

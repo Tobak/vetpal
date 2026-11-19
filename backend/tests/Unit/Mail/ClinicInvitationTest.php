@@ -17,7 +17,7 @@ class ClinicInvitationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['mail.to.address' => null]);
+        config(['mail.test_to.address' => null]);
     }
 
     private function words(string $locale): array
@@ -82,7 +82,7 @@ class ClinicInvitationTest extends TestCase
     /** While everything goes to one address, the subject says who it was really for. */
     public function test_the_subject_says_who_it_was_for_while_all_mail_goes_to_one_box(): void
     {
-        config(['mail.to.address' => 'admin@vetpal.net']);
+        config(['mail.test_to.address' => 'admin@vetpal.net']);
         app()->setLocale('en');
 
         $this->assertStringStartsWith('[nurse@example.com] ', (string) $this->mail()->envelope()->subject);

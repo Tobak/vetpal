@@ -292,6 +292,7 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSessi
         Route::get('/bootstrap', [AdminController::class, 'bootstrap']);
         Route::patch('/maintenance', [AdminController::class, 'maintenance']);
         Route::patch('/single-session', [AdminController::class, 'singleSession']);
+        Route::patch('/delivery', [AdminController::class, 'delivery']);
 
         Route::controller(AdminAccountController::class)->group(function () {
             Route::get('/accounts', 'index');

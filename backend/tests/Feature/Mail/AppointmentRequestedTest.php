@@ -17,7 +17,7 @@ class AppointmentRequestedTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['mail.from.address' => 'no-reply@vetpal.net', 'mail.to.address' => null]);
+        config(['mail.from.address' => 'no-reply@vetpal.net', 'mail.test_to.address' => null]);
     }
 
     private function mail(string $reason = 'Εμβόλιο', ?string $second = null): AppointmentRequested

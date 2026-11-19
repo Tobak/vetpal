@@ -1700,3 +1700,15 @@ cross-reference uses; `[NN]` is a request in `skills/history.md`.
 353. «change batches to 40» **Pages of forty, chat and activity alike.**
 
     `ChatService::PAGE`, `core/chat.ts`'s `PAGE` and `ActivityService::PAGE` are 40 (from the 20 of [351]). The chat's paging test posts a page and five more, 45 messages, still under the chat's `throttle:60,1`. Checked: `--filter="Chat|Activity"`; `npm run build` clean.
+
+354. «build admin settings to control sending of emails and smss. they should control if they are sent at all and if they are send to real addresses or the efaut set in .env» **Two switches per channel, in the panel.**
+
+    The System page of the administration has a «Messages» card: for email and for SMS, **send or not**, and **to the real addresses and mobiles or all to the test one** `.env` names (`MAIL_TO_ADDRESS`, `SMS_TO_NUMBER`). Stored in `settings` beside maintenance (`App\Services\DeliveryService`), read once per request.
+
+    **One seam per channel.** Every email the app sends — owners' notices, password links, invitations, anything — passes Laravel's `MessageSending`, where `App\Listeners\ApplyDelivery` calls it off or readdresses it. To make «real» able to override `.env`, `MAIL_TO_ADDRESS` moved from `mail.to` (which Laravel applies to every message itself, before any listener) to `mail.test_to`; the 33 places in the tests that set the old key set the new one. Every SMS passes `SmsGateway::sending()` and `redirect()`.
+
+    **Nothing chosen is yesterday's behaviour** — on, and «test» exactly while `.env` names a test destination — so deploying it changes nothing until somebody flips a switch. An explicit «test» with no test destination sends **nothing**, never the owner instead; the card says so in a warning. A message kept in behaves as with no SMS provider: the row marked, the SMS counted, and the log saying it did not leave — the card says that too.
+
+    Checked: `DeliveryServiceTest` (unit: what nothing chosen means, «real» over `.env`, «test» with nowhere to go, off, only what is given written; feature: one email through Laravel's real mailer for each choice — test address, real address, nothing, test again, nothing without an address — and the choices kept), `ApplyDeliveryTest` (called off; readdressed with the copies dropped; left alone), the admin endpoint (bootstrap, each switch, validation, a clinic refused); the mail, SMS, notify, owner-email, invitation, portal and admin suites, 484 passing. `pint` and `phpstan` clean; `npm run build` clean. **Not seen in a browser**: the local browser is signed in as a clinic, not an administrator.
+
+    Found on the way and **not** this change's: `NotifyControllerTest::test_a_days_sms_that_fail_are_counted_and_given_back` fails (both SMS counted as sent where the provider refuses the first) with the committed code as well as with this change — checked by putting the committed `NotifyService` and `SmsGateway` back and running it. And `NotifyServiceTest`'s told-figure test built `NotifyService` with two arguments after the SMS integration gave it a third; it now passes the gateway.

@@ -30,7 +30,7 @@ class OwnerMessageServiceTest extends TestCase
         Mail::fake();
         Tenant::set(7);
         app()->setLocale('en');
-        config(['mail.locale' => null, 'mail.to.address' => null]);
+        config(['mail.locale' => null, 'mail.test_to.address' => null]);
         $this->owners = Mockery::mock(OwnerEmailRepository::class);
         $this->owners->shouldReceive('clinic')->with(7)
             ->andReturn((object) ['name' => 'Κτηνιατρείο Αθηνών', 'email' => 'clinic@example.com', 'locale' => 'el'])->byDefault();

@@ -16,7 +16,7 @@ class OwnerEmailConfirmationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['mail.to.address' => null]);
+        config(['mail.test_to.address' => null]);
     }
 
     private function words(string $locale): array

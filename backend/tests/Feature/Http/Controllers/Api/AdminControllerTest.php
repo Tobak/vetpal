@@ -467,4 +467,31 @@ class AdminControllerTest extends TestCase
         $this->actingAs($new, 'sanctum')->getJson('/api/records/owners')->assertOk()->assertJsonPath('total', 0);
         $this->actingAs($new, 'sanctum')->getJson('/api/admin/accounts')->assertForbidden();
     }
+
+    /**
+     * Whether emails and SMS go out, and to whom [354]: the administrator's to
+     * change, read back in the panel's bootstrap, and nobody else's.
+     */
+    public function test_the_delivery_switches_are_the_administrators(): void
+    {
+        config(['mail.test_to.address' => 'admin@vetpal.net', 'sms.to.number' => null]);
+        $admin = fn () => $this->actingAs($this->admin, 'sanctum');
+
+        $admin()->getJson('/api/admin/bootstrap')->assertOk()
+            ->assertJsonPath('delivery.email.to', 'test')->assertJsonPath('delivery.email.chosen', false)
+            ->assertJsonPath('delivery.sms.to', 'real');
+
+        $admin()->patchJson('/api/admin/delivery', ['channel' => 'email', 'to' => 'real'])->assertOk()
+            ->assertJsonPath('delivery.email.to', 'real')->assertJsonPath('delivery.email.chosen', true);
+        $admin()->patchJson('/api/admin/delivery', ['channel' => 'sms', 'on' => false])->assertOk()
+            ->assertJsonPath('delivery.sms.on', false)->assertJsonPath('delivery.sms.blocked', true);
+        // «test» for SMS with no test number in .env: chosen, and nothing will leave.
+        $admin()->patchJson('/api/admin/delivery', ['channel' => 'sms', 'on' => true, 'to' => 'test'])->assertOk()
+            ->assertJsonPath('delivery.sms.to', 'test')->assertJsonPath('delivery.sms.blocked', true);
+
+        $admin()->patchJson('/api/admin/delivery', ['channel' => 'fax', 'on' => true])->assertUnprocessable();
+        $admin()->patchJson('/api/admin/delivery', ['channel' => 'email', 'to' => 'everyone'])->assertUnprocessable();
+        // A clinic may not touch it.
+        $this->api()->patchJson('/api/admin/delivery', ['channel' => 'email', 'on' => false])->assertForbidden();
+    }
 }

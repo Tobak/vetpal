@@ -77,7 +77,7 @@ class OwnerNoticeTest extends TestCase
      */
     public function test_everything_goes_to_one_address_while_it_is_being_developed(): void
     {
-        config(['mail.to.address' => 'admin@vetpal.net']);
+        config(['mail.test_to.address' => 'admin@vetpal.net']);
         app()->setLocale('el');
         Mail::to('maria@example.com')->send(new OwnerNotice('appointment', $this->row, 'Κτηνιατρείο Αθηνών'));
 
@@ -86,7 +86,7 @@ class OwnerNoticeTest extends TestCase
         $this->assertSame('[maria@example.com] Ραντεβού για Λούνα στις 2 Νοεμβρίου 2026', $sent->getSubject());
 
         // Cleared, it is the owner's own message again, addressed to them.
-        config(['mail.to.address' => null]);
+        config(['mail.test_to.address' => null]);
         $this->assertStringStartsWith('Ραντεβού',
             (string) (new OwnerNotice('appointment', $this->row, 'Κτηνιατρείο Αθηνών'))->envelope()->subject);
     }
