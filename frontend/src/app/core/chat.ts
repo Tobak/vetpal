@@ -151,6 +151,17 @@ export class Chat {
   readonly fetchingOlder = signal(false);
   /** Whether there may be more above what is drawn: the last read came back **full**. */
   readonly hasOlder = signal(false);
+  /**
+   * The ids of the page that has just arrived from above, so the dock can
+   * **fade them in**: a lazy load says nothing while it is on its way (there
+   * is nothing to press and nothing is kept waiting), so what it has done is
+   * said by the messages themselves appearing.
+   *
+   * Replaced by the next page and emptied when the dock shuts, the list being
+   * drawn again from the top on the way back in — a page faded in twice for
+   * one fetch would be the only thing in the room that moved by itself.
+   */
+  readonly arrived = signal<ReadonlySet<number>>(new Set());
   /** What the dock says went wrong — a refused message, and nothing else. */
   readonly failed = signal<string | null>(null);
   /** Whether a message is on its way, so the button cannot be pressed twice. */
@@ -196,6 +207,10 @@ export class Chat {
   shut(): void {
     this.open.set(false);
     this.stopAsking();
+    // Nothing has just arrived any more: the list is drawn from the top again
+    // on the way back in, and the last page fetched would fade in a second
+    // time for a fetch nobody has asked for.
+    this.arrived.set(new Set());
   }
 
   /**
@@ -246,6 +261,7 @@ export class Chat {
       const answer = await this.api.get<{ messages: ChatMessage[]; likes: ChatLike[] }>(
         'chat', this.asking({ before: oldest.id }), true);
       this.messages.update(now => [...answer.messages, ...now]);
+      this.arrived.set(new Set(answer.messages.map(m => m.id)));
       this.hasOlder.set(answer.messages.length >= PAGE);
       // The server windows the likes at the **lower** of what we hold and what
       // it is sending, so this answer covers the page arriving as well as

@@ -2825,7 +2825,20 @@ app-scroll-top { display: contents; }
 
 .chat-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .75rem; }
 .chat-waiting, .chat-empty { display: flex; align-items: center; justify-content: center; height: 100%; margin: 0; color: var(--muted); font-size: .8125rem; text-align: center; }
-.chat-older { margin: 0 0 .5rem; text-align: center; }
+/* The page fetched from above, arriving [329]: it **fades in**, and that is the
+   whole of what a lazy load says — there was never anything to press and the
+   reader is not kept waiting, so a mark of spinning arrows over the top of the
+   room was a second thing moving for a fetch nobody asked for.
+   Opacity and nothing else: the scroll is put back to the height that keeps the
+   reader on the same message, which is measured the moment the page lands, so
+   anything animating a height or a margin would be the list moving under that
+   figure. A transform would be safe and is left out all the same — what is
+   wanted is messages that were already there, quietly. */
+.chat-msg.arrived, .chat-day.arrived { animation: chat-arrived .45s ease both; }
+@keyframes chat-arrived { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .chat-msg.arrived, .chat-day.arrived { animation: none; }
+}
 /* The day a run of messages belongs to, as a line across the list with the
    day written into it — the plainest way to say «this is another morning»
    without a heading that reads as a message. */

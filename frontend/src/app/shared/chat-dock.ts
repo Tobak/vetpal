@@ -46,6 +46,8 @@ interface Said extends ChatMessage {
   liked: boolean;
   /** «Εσείς, Μαρία Παπαδοπούλου» — the tooltip, and what a screen reader is given. */
   likedBy: string;
+  /** Whether it came with the page just fetched from above, and so fades in. */
+  arrived: boolean;
 }
 
 /**
@@ -66,9 +68,9 @@ interface Said extends ChatMessage {
  * last ten messages, with the page before them fetched as the reader scrolls
  * near the top of what is drawn — no button, and nothing above the newest
  * message asked for until somebody goes looking for it. The two scroll
- * distances (`AT_FOOT_PX`, `NEAR_HEAD_PX`) and the anchor that keeps the
- * reader's place when a page arrives above them are this component's work,
- * because they are the only part of it that is about the element's height.
+ * distances (`AT_FOOT_PX`, `NEAR_HEAD_PX`) and the reader kept on the same
+ * message when a page arrives above it are this component's work, because
+ * they are the only part of it that is about the element's height.
  *
  * **A message may answer one message in particular** [331]: a reply button
  * beside every bubble, what is being answered drawn over the box while it is
@@ -112,17 +114,20 @@ interface Said extends ChatMessage {
           @if (chat.loading()) {
             <div class="chat-waiting"><app-spinner /></div>
           } @else {
-            <!-- What was said before is fetched as the reader scrolls up to
-                 it, so there is nothing to press: this is only the sign that
-                 a page is on its way. -->
-            @if (chat.fetchingOlder()) { <p class="chat-older"><app-spinner /></p> }
+            <!-- What was said before is fetched as the reader scrolls up to it,
+                 and nothing is drawn while it comes: there is nothing to press,
+                 nothing is kept waiting, and the reader is reading. The page
+                 says itself by fading in when it is here (m.arrived). -->
             @if (!said().length) {
               <p class="chat-empty">{{ i18n.t('Nothing has been said yet. Write the first message.') }}</p>
             }
             @for (m of said(); track m.id) {
-              @if (m.day) { <p class="chat-day"><span>{{ m.day }}</span></p> }
+              <!-- The day over a message that has just arrived fades with it:
+                   a line drawn at once over bubbles still fading in is the one
+                   part of the page that would announce the fetch. -->
+              @if (m.day) { <p class="chat-day" [class.arrived]="m.arrived"><span>{{ m.day }}</span></p> }
               <article class="chat-msg" [id]="'chat-msg-' + m.id" [class.mine]="m.mine" [class.run-on]="m.runOn"
-                       [class.flash]="m.id === flashing()">
+                       [class.flash]="m.id === flashing()" [class.arrived]="m.arrived">
                 <span class="avatar" aria-hidden="true">{{ m.runOn ? '' : letters(m.author_name) }}</span>
                 <div class="chat-bubble">
                   @if (!m.runOn) { <p class="chat-who">{{ m.mine ? i18n.t('You') : m.author_name }}</p> }
@@ -230,11 +235,15 @@ export class ChatDock implements AfterViewChecked {
   /** The newest message the list has been taken to, so it is done once each. */
   private scrolledTo = 0;
   /**
-   * How tall the list was when a page above it was asked for, so the scroll
-   * can be put back by whatever height arrived (`ngAfterViewChecked`); null
-   * when nothing is on its way.
+   * How far the reader was from the **end** of the conversation when a page
+   * above it was asked for, put back the moment the page arrives
+   * (`ngAfterViewChecked`); null when nothing is on its way.
+   *
+   * Measured from the end and not from the top because that is the half of
+   * the list a page arriving above it does not move: hold that distance and
+   * the message being read stays exactly where it was on the screen.
    */
-  private anchor: number | null = null;
+  private heldFromFoot: number | null = null;
 
   constructor() {
     // Shut and opened again, the list is a **new** element at its own top
@@ -246,7 +255,7 @@ export class ChatDock implements AfterViewChecked {
       if (!this.chat.open()) {
         this.scrolledTo = 0;
         this.atFoot = true;
-        this.anchor = null;
+        this.heldFromFoot = null;
       }
     });
   }
@@ -263,6 +272,7 @@ export class ChatDock implements AfterViewChecked {
 
     const you = this.i18n.t('You');
     const likes = this.chat.likes();
+    const arrived = this.chat.arrived();
 
     return this.chat.messages().map(m => {
       const when = new Date(m.created_at.replace(' ', 'T'));
@@ -289,6 +299,7 @@ export class ChatDock implements AfterViewChecked {
         likes: given,
         liked: given.some(like => like.person_id !== null && like.person_id === me),
         likedBy: given.map(like => (like.person_id !== null && like.person_id === me ? you : like.person_name)).join(', '),
+        arrived: arrived.has(m.id),
       };
     });
   });
@@ -449,13 +460,14 @@ export class ChatDock implements AfterViewChecked {
   }
 
   /**
-   * One page further back, with **how tall the list was** written down first:
-   * a page put above what is drawn moves everything under it down by its own
-   * height, and the reader would be carried along with it.
+   * One page further back, with **how far from the end of it the reader is**
+   * written down first: a page put above what is drawn moves everything under
+   * it down by its own height, and the message being read is to stay where it
+   * is on the screen.
    */
   private fetchOlder(el: HTMLElement): void {
     if (this.chat.hasOlder() && !this.chat.fetchingOlder()) {
-      this.anchor = el.scrollHeight;
+      this.heldFromFoot = el.scrollHeight - el.scrollTop;
       void this.chat.older();
     }
   }
@@ -471,14 +483,26 @@ export class ChatDock implements AfterViewChecked {
     if (!el) {
       return;
     }
-    // A page has arrived above: the scroll goes down by the height that
-    // appeared, so the line being read stays under the reader's eyes. Added
-    // rather than written back whole, so somebody who went on scrolling while
-    // it was on its way keeps where they got to; the browser clamps it, which
-    // is what leaves a list that was too short to scroll at its foot.
-    if (this.anchor !== null && !this.chat.fetchingOlder()) {
-      el.scrollTop += el.scrollHeight - this.anchor;
-      this.anchor = null;
+    // A page has arrived above: the reader is put back as far from the end of
+    // the conversation as they were, which is the **same message under their
+    // eyes** — everything below where the page landed has moved down by the
+    // page's own height, so a distance measured from the end has not changed
+    // and a distance measured from the top has changed by exactly that.
+    //
+    // Said as a height to go **to** and not as a nudge to add, which is what
+    // makes this the one hand on the scroll: the browser's own anchoring moves
+    // a scroll by that same height when something is inserted above it (the
+    // rail is held against the same thing by hand, `.main-nav`'s
+    // `overflow-anchor: none` [290]), so a `+=` of ours landed on top of the
+    // browser's and carried the reader down by the whole page just fetched. A
+    // height to go to is the same height whoever got there first.
+    //
+    // One line covers the foot as well, which is where the dock opens and
+    // where a list too short to scroll tops itself up: a reader at the end is
+    // a `clientHeight` from it, and that is the foot of the longer list too.
+    if (this.heldFromFoot !== null && !this.chat.fetchingOlder()) {
+      el.scrollTop = el.scrollHeight - this.heldFromFoot;
+      this.heldFromFoot = null;
     }
     // Ten messages may not fill the panel, and a list with nothing to scroll
     // fires no scroll event at all — so what is above is asked for here too,
