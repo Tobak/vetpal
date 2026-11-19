@@ -14,7 +14,7 @@
     var path = location.pathname.indexOf(base) === 0 ? location.pathname.slice(base.length) : location.pathname;
     path = path.replace(/^\/+|\/+$/g, '');
     var portal = location.hostname.split('.')[0] === 'portal' || path === 'portal' || path.indexOf('portal/') === 0;
-    if (path === 'login' || path === 'portal/login') root.classList.add('login-address');
+    if (path === 'login' || path === 'portal/login' || path === 'contact') root.classList.add('login-address'); // [394]
     if (portal) root.classList.add('portal-address');
 
     var theme = portal ? 'dark' : 'light';

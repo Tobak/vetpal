@@ -21,7 +21,8 @@ export function isLoginUrl(url: string): boolean {
   const path = url.split(/[?#]/)[0].replace(/^\/+|\/+$/g, '');
 
   // On portal.vetpal.net the portal's login is `/login` too: a login all the same.
-  return path === 'login' || path === 'portal/login';
+  // The contact form the clinics' login links to is drawn as one [394].
+  return path === 'login' || path === 'portal/login' || path === 'contact';
 }
 
 /** The portal's pages: on its own host every one, elsewhere those below `portal`. */

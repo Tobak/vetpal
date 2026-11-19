@@ -83,6 +83,14 @@ const FAILED: Record<string, string> = {
         <button class="btn btn-primary w-100" type="submit" [disabled]="busy()">{{ busy() ? i18n.t('Signing in…') : i18n.t('Sign in') }}</button>
       </form>
       <p class="text-center small mt-2 mb-0"><a routerLink="/contact">{{ i18n.t('Contact us') }}</a></p>
+      <!-- The other door [393], as the portal's login points here: an owner
+           who has come to the clinics' login is a link away from their own.
+           The portal is served under this address as well as its own name,
+           so the route is right wherever this page is read. -->
+      <p class="muted small text-center mt-3 mb-0">
+        {{ i18n.t('Are you a pet owner?') }}
+        <a routerLink="/portal/login">{{ i18n.t('Sign in to the owners’ portal.') }}</a>
+      </p>
     </div>
   `,
 })

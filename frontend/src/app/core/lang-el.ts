@@ -1075,6 +1075,9 @@ export const LANG_EL: Record<string, string> = {
   "Send me a link": "Στείλτε μου σύνδεσμο",
   "Are you a vet?": "Είστε κτηνίατρος;",
   "Sign in to your clinic on the main page.": "Συνδεθείτε στο κτηνιατρείο σας από την κύρια σελίδα.",
+  // The clinics' login pointing owners to theirs [393].
+  "Are you a pet owner?": "Είστε ιδιοκτήτης κατοικιδίου;",
+  "Sign in to the owners’ portal.": "Συνδεθείτε στην πύλη ιδιοκτητών.",
   "Choose a new password for your VetPal account.": "Επιλέξτε νέο κωδικό για τον λογαριασμό σας στο VetPal.",
   "Choose a password and you can read the records of your animals whenever you like.": "Επιλέξτε κωδικό και θα μπορείτε να διαβάζετε τα αρχεία των ζώων σας όποτε θέλετε.",
   "Save the password": "Αποθήκευση κωδικού",

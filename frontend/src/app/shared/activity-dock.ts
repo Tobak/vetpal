@@ -4,7 +4,7 @@ import { Activity, ActivityEntry } from '../core/activity';
 import { I18n } from '../core/i18n';
 import { covered } from '../core/key-nav';
 import { Meta } from '../core/meta';
-import { Icon, Spinner } from './icons';
+import { Icon } from './icons';
 import { initialsOf } from './initials';
 
 /**
@@ -57,10 +57,11 @@ const SAYS: Record<string, string> = {
  */
 @Component({
   selector: 'app-activity-dock',
-  imports: [RouterLink, Icon, Spinner],
+  imports: [RouterLink, Icon],
   template: `
     @if (activity.exists() && activity.open()) {
-      <section class="chat-dock activity-dock" id="activity-dock" [attr.aria-label]="i18n.t('Activity')">
+      <section class="chat-dock activity-dock" id="activity-dock" [attr.aria-label]="i18n.t('Activity')"
+               animate.enter="dock-emerge" animate.leave="dock-sink">
         <header class="chat-head">
           <app-icon name="clock" [size]="17" />
           <strong class="chat-title">{{ i18n.t('Activity') }}</strong>
@@ -82,7 +83,8 @@ const SAYS: Record<string, string> = {
              near its foot, and nothing is drawn while they do [350]. -->
         <div class="chat-list activity-list" #list aria-live="polite" (scroll)="scrolled()">
           @if (activity.loading() && !activity.entries().length) {
-            <div class="chat-waiting"><app-spinner /></div>
+            <!-- Nothing spins in the panel [397]: it is simply empty until the day comes. -->
+            <div class="chat-waiting"></div>
           } @else {
             @for (e of activity.entries(); track e.id) {
               <article class="activity-row" [class.new]="isNew(e)">

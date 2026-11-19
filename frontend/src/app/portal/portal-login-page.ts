@@ -1,12 +1,12 @@
 import { Component, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api, BACKEND, apiErrors } from '../core/api';
 import { leaving } from '../core/arrive';
 import { safeReturn } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Maintenance } from '../core/maintenance';
 import { PortalAuth } from '../core/portal-auth';
-import { mainSite } from '../core/portal-host';
+import { mainSite, portalHost } from '../core/portal-host';
 import { LangSwitch } from '../shared/lang-switch';
 import { Icon } from '../shared/icons';
 
@@ -34,7 +34,7 @@ const FAILED: Record<string, string> = {
  */
 @Component({
   selector: 'app-portal-login-page',
-  imports: [Icon, LangSwitch],
+  imports: [Icon, LangSwitch, RouterLink],
   template: `
     <!-- The login screens' bar [360]: the logo on the rail's green, as the clinic's
          login draws it, and the language in it. This page and the one the message's
@@ -118,7 +118,16 @@ const FAILED: Record<string, string> = {
            and the right one is a name away at the portal's own host. -->
       <p class="muted small mt-3 mb-0">
         {{ i18n.t('Are you a vet?') }}
-        <a [href]="mainSite()">{{ i18n.t('Sign in to your clinic on the main page.') }}</a>
+        <!-- The way the clinics' login comes here, back [395]: under the main
+             address an ordinary route, so the login fades in as any page
+             does; on the portal's own name another site, so a page load —
+             to the login itself, which is green from its first frame, and
+             not the site's root, which is not. -->
+        @if (portalHost) {
+          <a [href]="mainSite() + 'login'">{{ i18n.t('Sign in to your clinic on the main page.') }}</a>
+        } @else {
+          <a routerLink="/login">{{ i18n.t('Sign in to your clinic on the main page.') }}</a>
+        }
       </p>
     </div>
   `,
@@ -127,6 +136,7 @@ export class PortalLoginPage {
   protected i18n = inject(I18n);
   protected maintenance = inject(Maintenance);
   protected readonly mainSite = mainSite;
+  protected readonly portalHost = portalHost;
   private auth = inject(PortalAuth);
   private api = inject(Api);
   private route = inject(ActivatedRoute);

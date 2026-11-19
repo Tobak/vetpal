@@ -16,7 +16,10 @@ import { DigitsOnly } from '../shared/directives';
   selector: 'app-contact-page',
   imports: [RouterLink, DigitsOnly],
   template: `
-    <div class="login-box card card-body">
+    <!-- A login screen in look and behaviour [394]: the login-screen class, and
+         its address in core/login-address.ts and public/boot.js. (No backticks
+         in this comment: the template is a template literal.) -->
+    <div class="login-box login-screen card card-body">
       <h1 class="h4 mb-1"><img class="logo" src="favicon.svg?v=6" alt="" width="32" height="32">VetPal</h1>
       <p class="muted mb-3">{{ i18n.t('Questions, a demo or prices? Leave your details and we’ll get back to you.') }}</p>
       @if (sent()) {

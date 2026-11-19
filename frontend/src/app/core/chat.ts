@@ -291,8 +291,9 @@ export class Chat {
     this.draft.set('');
     this.replyTo.set(null);
     try {
+      // In the background [397]: sending puts no arrows over the page.
       const answer = await this.api.post<{ message: ChatMessage }>(
-        'chat', quoted ? { body, reply_to: quoted.id } : { body });
+        'chat', quoted ? { body, reply_to: quoted.id } : { body }, undefined, true);
       // The server marks the sender as having read their own message, so the
       // browser says the same rather than asking again.
       this.take([answer.message], false);

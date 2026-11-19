@@ -1075,6 +1075,9 @@ export const LANG_ES: Record<string, string> = {
   "Send me a link": "Envíeme un enlace",
   "Are you a vet?": "¿Es usted veterinario?",
   "Sign in to your clinic on the main page.": "Inicie sesión en su clínica desde la página principal.",
+  // The clinics' login pointing owners to theirs [393].
+  "Are you a pet owner?": "¿Es propietario de una mascota?",
+  "Sign in to the owners’ portal.": "Inicie sesión en el portal de propietarios.",
   "Choose a new password for your VetPal account.": "Elija una contraseña nueva para su cuenta de VetPal.",
   "Choose a password and you can read the records of your animals whenever you like.": "Elija una contraseña y podrá consultar las fichas de sus animales cuando quiera.",
   "Save the password": "Guardar la contraseña",

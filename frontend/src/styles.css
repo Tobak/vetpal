@@ -2957,7 +2957,16 @@ app-scroll-top { display: contents; }
   background: var(--card); border: 1px solid var(--line); border-radius: var(--r-xl);
   box-shadow: var(--shadow-3); overflow: hidden;
 }
-/* No fade and no slide [345]: the panel is there the moment it is asked for. */
+/* **It emerges and sinks** [396] — the chat's and the activity's alike
+   (`animate.enter` / `animate.leave` on the section, which Angular holds in
+   the page until the sinking is over): up out of its corner and in over
+   0.45s, and back down and out over 0.38s. [345] had taken a fade and a slide
+   off it; asked for again, slower. */
+.chat-dock.dock-emerge { animation: dock-emerge .45s cubic-bezier(.2, .8, .2, 1) both; }
+.chat-dock.dock-sink { animation: dock-sink .38s ease-in both; pointer-events: none; }
+@keyframes dock-emerge { from { opacity: 0; transform: translateY(1.5rem); } }
+@keyframes dock-sink { to { opacity: 0; transform: translateY(1.5rem); } }
+@media (prefers-reduced-motion: reduce) { .chat-dock.dock-emerge, .chat-dock.dock-sink { animation: none; } }
 /* The ⬆ button shares this corner, so it steps aside while the dock is open
    — CSS alone, no JavaScript, and nothing for either of them to know about
    the other beyond this one line. */

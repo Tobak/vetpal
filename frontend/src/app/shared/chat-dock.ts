@@ -3,7 +3,7 @@ import { Auth } from '../core/auth';
 import { Chat, ChatLike, ChatMessage, MAX_LENGTH } from '../core/chat';
 import { I18n } from '../core/i18n';
 import { covered } from '../core/key-nav';
-import { Icon, Spinner } from './icons';
+import { Icon } from './icons';
 import { initialsOf } from './initials';
 
 /**
@@ -91,10 +91,11 @@ interface Said extends ChatMessage {
  */
 @Component({
   selector: 'app-chat-dock',
-  imports: [Icon, Spinner],
+  imports: [Icon],
   template: `
     @if (chat.exists() && chat.open()) {
-      <section class="chat-dock" id="chat-dock" [attr.aria-label]="i18n.t('Chat')">
+      <section class="chat-dock" id="chat-dock" [attr.aria-label]="i18n.t('Chat')"
+               animate.enter="dock-emerge" animate.leave="dock-sink">
         <header class="chat-head">
           <app-icon name="chat" [size]="17" />
           <!-- **What the panel is, then which room it is** [331]. The word
@@ -112,7 +113,8 @@ interface Said extends ChatMessage {
 
         <div class="chat-list" #list (scroll)="scrolled()">
           @if (chat.loading()) {
-            <div class="chat-waiting"><app-spinner /></div>
+            <!-- Nothing spins in the dock [397]: the room is simply empty until it comes. -->
+            <div class="chat-waiting"></div>
           } @else {
             <!-- What was said before is fetched as the reader scrolls up to it,
                  and nothing is drawn while it comes [350]: when it lands the
