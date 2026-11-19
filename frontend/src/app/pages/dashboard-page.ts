@@ -1019,7 +1019,13 @@ export class DashboardPage {
       const sent = await this.api.post<{ message: string }>(`notify/all/${channel}`,
         { date: this.data()?.notify.date, fallback: this.fallback(), vet: this.vet() });
       this.flash.next(sent.message);
+      // The page's own numbers again — which hands the space meter its
+      // summary too (tellTheBadges) — and the SMS counter, which is on no
+      // page of ours and so is asked for [326].
       await this.recount();
+      if (channel === 'sms') {
+        this.counts.sent();
+      }
     } catch (e) {
       this.flash.next(apiErrors(e)[0], 'danger');
     } finally {
@@ -1119,6 +1125,11 @@ export class DashboardPage {
    * (core/nav-counts.ts): a clinic sitting on the dashboard never pays for
    * those counts twice, and no badge can disagree with the list under it.
    *
+   * The bar's space meter [326] is the same bargain and the same five
+   * figures: this page is already handed the summary for its own alert, so
+   * the meter is given it rather than the SUM being asked for again — and
+   * the bar can then never say something other than the alert right under it.
+   *
    * Each is handed over on its own, and only if it came: a half-read answer
    * must leave the other badge the number it had rather than blank it.
    */
@@ -1129,6 +1140,9 @@ export class DashboardPage {
     }
     if (data?.hospital.count !== undefined) {
       this.counts.set('hospitalizations', data.hospital.count);
+    }
+    if (data?.storage) {
+      this.counts.setSpace(data.storage);
     }
   }
 

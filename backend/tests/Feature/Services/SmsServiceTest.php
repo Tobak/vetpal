@@ -54,6 +54,34 @@ class SmsServiceTest extends TestCase
         ], $settings['packages']);
     }
 
+    /**
+     * «How many are left» is one figure read off the row, for the two readers
+     * that ask it: the settings card above, and the navbar's counter
+     * (App\Http\Controllers\Api\NavCountController), which wants this and no
+     * package list on a timer. Never below zero, whatever the row holds.
+     */
+    public function test_what_is_left_is_read_off_the_row_for_whoever_asks(): void
+    {
+        $user = User::factory()->create();
+        $sms = $this->service();
+
+        $this->assertSame(0, $sms->leftFor($user));
+
+        $sms->credit($user, $user, 500);
+        $this->assertSame(500, $sms->leftFor($user));
+        $this->assertSame(500, $sms->settings($user)['left']);
+
+        $sms->spend($user->id, 120);
+        // Read off the row and not off the model we handed it, which still
+        // says what it said before the sending.
+        $this->assertSame(380, $sms->leftFor($user));
+
+        // A row that has somehow sent more than it was given is «none left»
+        // and never a negative count.
+        DB::table('users')->where('id', $user->id)->update(['sms_credits' => 10, 'sms_used' => 40]);
+        $this->assertSame(0, $sms->leftFor($user));
+    }
+
     public function test_messages_are_counted_forward_and_never_past_what_is_left(): void
     {
         $user = User::factory()->create();

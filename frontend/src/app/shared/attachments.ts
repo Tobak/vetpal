@@ -8,6 +8,7 @@ import { Dialog } from '../core/dialog';
 import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Lightbox } from '../core/lightbox';
+import { NavCounts } from '../core/nav-counts';
 import { SaveFiles, savedFileName } from '../core/save-files';
 import { DatePicker } from './date-picker';
 import { FileRow, fileRows } from './file-rows';
@@ -233,6 +234,7 @@ export class Attachments {
   private flash = inject(Flash);
   private dialog = inject(Dialog);
   private lightbox = inject(Lightbox);
+  private counts = inject(NavCounts);
   private router = inject(Router);
   /** Saving a study's images into a folder the reader chooses. */
   protected save = inject(SaveFiles);
@@ -341,6 +343,10 @@ export class Attachments {
       if (!room) break; // the space is full: the rest would be refused the same way
     }
     if (this.cancelling() || !room) this.stopped.set({ done: this.attached(), total: this.total() });
+    // The bar's space meter has moved [326] — once for the whole batch, and
+    // only if something was actually attached: a folder of 300 files is one
+    // change of the figure, not 300.
+    if (this.attached() > 0) this.counts.filesMoved();
     this.busy.set(null);
     this.cancelling.set(false);
     this.total.set(0);
@@ -418,6 +424,7 @@ export class Attachments {
         ? await this.api.delete<{ message: string }>(`patients/${encodeURIComponent(this.patientId())}/studies/${encodeURIComponent(a.study_uid!)}`)
         : await this.api.delete<{ message: string }>(`attachments/${a.id}`);
       this.flash.next(r.message);
+      this.counts.filesMoved(); // the space has been given back [326]
       const gone = new Set(row.files.map(f => f.id));
       this.files.update(f => f.filter(x => !gone.has(x.id)));
     } catch (e) {

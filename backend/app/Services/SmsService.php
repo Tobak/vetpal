@@ -88,6 +88,26 @@ class SmsService
     }
 
     /**
+     * How many one account has left to send, read off its row.
+     *
+     * Its own method because two quite different readers ask it: the settings
+     * card below, which also wants the packages, and the navbar's counter
+     * (App\Http\Controllers\Api\NavCountController), which wants this figure
+     * and nothing else and is asked for it on a timer by every open page. One
+     * copy of the rule, so neither can drift from the other.
+     *
+     * Read from the row, not from the model we were handed: the counters are
+     * moved in the row itself, so an object loaded a moment earlier may
+     * already be behind.
+     */
+    public function leftFor(User $user): int
+    {
+        $counts = $this->sms->counts($user->id);
+
+        return self::left((int) $counts->sms_credits, (int) $counts->sms_used);
+    }
+
+    /**
      * What the clinic is told: how many SMS it has left, and what a package
      * costs. Never how many it has sent — that is ours to look at.
      *
@@ -95,13 +115,8 @@ class SmsService
      */
     public function settings(User $user): array
     {
-        // Read from the row, not from the model we were handed: the counters are
-        // moved in the row itself, so an object loaded a moment earlier may
-        // already be behind.
-        $counts = $this->sms->counts($user->id);
-
         return [
-            'left' => self::left((int) $counts->sms_credits, (int) $counts->sms_used),
+            'left' => $this->leftFor($user),
             'packages' => self::packages(),
         ];
     }

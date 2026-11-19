@@ -1119,6 +1119,57 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 }
 .topbar-back:hover kbd, .topbar-back:focus-visible kbd { border-color: var(--accent-line); }
 .topbar-right { margin-left: auto; display: flex; align-items: center; gap: .5rem; }
+/* The clinic's two meters, at the reader's end of the bar [326]
+   (shared/account-meters.ts): how full its file space is, and how many SMS it
+   has left. Each is framed exactly like the back arrow and the search box —
+   40px, `--sunken`, `--line`, green on hover — because they are the same kind
+   of thing standing in the same row, and a fourth frame in one bar is a bar
+   that has stopped being read as one.
+   They are links and not read-outs: the state and the way to change it are
+   one press, which is the whole reason they are the owner's alone. */
+.topbar-meters { display: flex; align-items: center; gap: .5rem; }
+/* And it takes no room at all where it draws nothing — the login page and the
+   public ones, an administrator, a colleague: the element is still in the bar
+   and `.topbar-right`'s own gap would otherwise leave 8px of nothing beside
+   the theme button on every one of those pages. */
+.topbar-meters:empty { display: none; }
+.topbar-meter {
+  flex: 0 0 auto; display: flex; align-items: center; gap: .45rem;
+  height: 40px; padding: 0 .6rem;
+  color: var(--muted); background: var(--sunken);
+  border: 1px solid var(--line); border-radius: var(--r-md);
+  font-size: .75rem; font-weight: 600; line-height: 1; white-space: nowrap;
+}
+.topbar-meter:hover, .topbar-meter:focus-visible {
+  color: var(--accent); background: var(--accent-soft); border-color: var(--accent-line);
+}
+.topbar-meter > app-icon { flex: 0 0 auto; }
+/* The bar itself: Bootstrap's `.progress` at the height one in a 40px box can
+   be read at, and a width that is the same whatever the figures beside it are
+   — a bar that grew with its own label would be a bar one could not compare
+   with itself from one page to the next.
+   Its colours are **the app's own** and not Bootstrap's: `--bs-progress-bar-bg`
+   is set on `.progress` itself (a literal #0d6efd), so the `--bs-primary` this
+   stylesheet maps to the brand green never reaches it, and `.bg-warning` /
+   `.bg-danger` are Bootstrap's yellow and red rather than the `--warn` and
+   `--danger` every other warning in the app is drawn in. Three classes of our
+   own say it instead, in the two variables the dashboard's alert uses. */
+.topbar-meter .progress {
+  flex: 0 0 auto; width: 56px; height: 5px;
+  background: var(--line); border-radius: var(--r-pill);
+}
+.topbar-meter .progress-bar { background: var(--accent); }
+.topbar-meter .progress-bar.warn { background: var(--warn); }
+.topbar-meter .progress-bar.full { background: var(--danger); }
+.topbar-meter-fig { color: var(--fg); font-variant-numeric: tabular-nums; }
+.topbar-meter:hover .topbar-meter-fig, .topbar-meter:focus-visible .topbar-meter-fig { color: inherit; }
+/* The SMS figure carries its own state, there being no bar under it to colour:
+   amber while a morning's sending would run it out, red at none left — the
+   same two colours the space bar and the dashboard's alert use. */
+.topbar-meter-fig.low { color: var(--warn-text); }
+.topbar-meter-fig.none { color: var(--danger); }
+.topbar-meter:hover .topbar-meter-fig.low, .topbar-meter:hover .topbar-meter-fig.none,
+.topbar-meter:focus-visible .topbar-meter-fig.low, .topbar-meter:focus-visible .topbar-meter-fig.none { color: inherit; }
 /* The paw mark (same image as the favicon) before the name. */
 .logo { display: inline-block; vertical-align: -.3em; margin-right: .4rem; }
 
@@ -1133,6 +1184,11 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
   .sidebar.sidebar-open { transform: translateX(0); }
   .brand-close, .topbar-menu { display: grid; place-items: center; }
   .topbar { padding-left: 1rem; padding-right: 1rem; }
+  /* The bar has a ☰ to carry here, so the space meter keeps its bar and gives
+     up its figures: the bar is the reading, the «1.4 GB / 5 GB» is the detail,
+     and the detail is one press away on the link itself. The SMS counter is a
+     number and has nothing to give up. */
+  .topbar-meter:has(.progress) .topbar-meter-fig { display: none; }
   /* The page under an open drawer, dimmed: a tap anywhere on it closes the
      drawer, which is what every reader of a phone already expects. */
   .sidebar-veil { position: fixed; inset: 0; z-index: 1034; background: var(--veil); border: 0; }
@@ -1200,6 +1256,11 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
   .topbar:has(app-global-search:focus-within) .topbar-right { display: none; }
   .search-box kbd, .topbar-back kbd { display: none; }
   .topbar-back { padding: 0; justify-content: center; width: 40px; }
+  /* And here the meters go altogether [326]: there is no room beside a ☰, the
+     arrow, the search and the reader's own two things, and a phone is not
+     where a clinic buys space. Both figures are still on the dashboard — the
+     alert from 80% on — and on the settings page they link to. */
+  .topbar-meters { display: none; }
 }
 /* The answers: under the box, the width of it, over whatever the page has
    there [234]. It is the form's own dropdown (`.combo-list`) in the search's

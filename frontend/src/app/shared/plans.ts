@@ -17,9 +17,21 @@ export interface PlanOffer {
   blocks: number; extra_gb: number; monthly_eur: number; too_small: boolean;
 }
 
-/** How full the clinic is, and the room it may add to its plan by itself (GET /user/storage). */
-export interface ClinicStorage {
+/**
+ * How full the clinic is: the five figures a bar is drawn from, and the whole
+ * of what three quite different readers need — the settings card's bar, the
+ * dashboard's alert and the top bar's meter [326]
+ * (`App\Services\StorageService::summary`, which is where all three come
+ * from). Its own type because the meter is handed them by the dashboard as
+ * well as by its own route, and the fields below are the settings card's
+ * business alone.
+ */
+export interface SpaceUsed {
   used: number; limit: number; percent: number; warn: boolean; full: boolean;
+}
+
+/** How full the clinic is, and the room it may add to its plan by itself (GET /user/storage). */
+export interface ClinicStorage extends SpaceUsed {
   /** GB: what the plan comes with, and the range the clinic may choose. */
   plan_gb: number; min_gb: number; max_gb: number;
   /** Room is added in blocks of this many GB, at this price a month. */

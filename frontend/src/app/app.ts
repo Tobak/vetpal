@@ -16,6 +16,7 @@ import { SLOW_POLL_MS, pollWhileVisible } from './core/poll';
 import { ScrollMemory } from './core/scroll-memory';
 import { Updates } from './core/updates';
 import { stopped } from './core/stopped';
+import { AccountMeters } from './shared/account-meters';
 import { ConfirmDialog } from './shared/confirm-dialog';
 import { Lightbox } from './shared/lightbox';
 import { LangSwitch } from './shared/lang-switch';
@@ -80,7 +81,7 @@ interface NavGroup {
 /** Page frame [228]: the rail (a drawer on small screens), the bar over the page, the standing bars, the loading screen. */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, GlobalSearch, ScrollTop, Spinner, ConfirmDialog, Lightbox],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, AccountMeters, GlobalSearch, ScrollTop, Spinner, ConfirmDialog, Lightbox],
   templateUrl: './app.html',
 })
 export class App {

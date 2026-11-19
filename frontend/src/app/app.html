@@ -218,11 +218,20 @@
     @if (auth.user() && !auth.user()!.is_admin) {
       <app-global-search />
     }
-    <!-- The two things about the **reader** rather than about the records: the
-         light or dark of the screen it is read on, and the language. The
-         account itself is at the foot of the rail now, which is where a rail
-         keeps it; on a page with no rail there is no account to show. -->
+    <!-- The reader's own end of the bar: the two meters of the clinic's
+         account, then the two things about the **reader** rather than about
+         the records — the light or dark of the screen it is read on, and the
+         language. The account itself is at the foot of the rail now, which is
+         where a rail keeps it; on a page with no rail there is no account to
+         show.
+         The meters [326] are how full the clinic's file space is and how many
+         SMS it has left — two figures that decide whether the next upload or
+         the next message will work at all, and each the way to the form that
+         buys more. They draw nothing for anyone but the clinic's owner, and
+         nothing before their figures have arrived (shared/account-meters.ts),
+         so every other reader of this bar is left exactly as it was. -->
     <div class="topbar-right">
+      <app-account-meters />
       <app-theme-switch />
       <app-lang-switch (chosen)="keepLang($event)" />
     </div>

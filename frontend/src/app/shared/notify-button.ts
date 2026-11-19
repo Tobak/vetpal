@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { Api, apiErrors } from '../core/api';
 import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
+import { NavCounts } from '../core/nav-counts';
 import { Icon } from './icons';
 
 /** What a message is about: an appointment, or one occurrence of a reminder. */
@@ -129,6 +130,7 @@ export class NotifyButton {
   private justSent = signal<string | null>(null);
   private api = inject(Api);
   private flash = inject(Flash);
+  private counts = inject(NavCounts);
 
   constructor() {
     // The row under the button has been told about again, or is no longer the
@@ -151,6 +153,12 @@ export class NotifyButton {
       this.justSent.set(r.sent_at);
       this.sent.emit(r.sent_at);
       this.flash.next(r.message);
+      // An SMS has gone, so the bar's counter has moved [326]: it is on every
+      // page and must not be the one thing on the screen still saying what the
+      // clinic had before this press.
+      if (this.channel() === 'sms') {
+        this.counts.sent();
+      }
     } catch (e) {
       this.flash.next(apiErrors(e)[0], 'danger');
     } finally {

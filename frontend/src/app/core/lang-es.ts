@@ -774,6 +774,7 @@ export const LANG_ES: Record<string, string> = {
   "Send them": "Enviarlos",
   "Send an SMS": "Enviar un SMS",
   "left to send": "por enviar",
+  "Order more SMS": "Pedir más SMS",
   "€%d a block": "€%d por bloque",
   "What you pay": "Lo que paga",
   "Next month:": "Mes que viene:",

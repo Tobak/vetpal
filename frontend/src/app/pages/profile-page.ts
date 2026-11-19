@@ -1,10 +1,12 @@
 import { Component, HostListener, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
 import { Auth } from '../core/auth';
 import { offerToSavePassword } from '../core/credentials';
 import { Dialog } from '../core/dialog';
 import { I18n, LANGS, Lang } from '../core/i18n';
+import { Loading } from '../core/loading';
 import { Bill, BillTable, money } from '../shared/bill-table';
 import { Icon } from '../shared/icons';
 import { PlanCards } from '../shared/plan-cards';
@@ -28,6 +30,27 @@ interface Invitation { id: number; email: string; sent_at: string; expired: bool
 
 /** What a section of the page says after saving: done, or what went wrong. */
 interface Outcome { ok?: string; errors?: string[] }
+
+/**
+ * The cards the address may name, so the page opens on the one that was asked
+ * for (`show()`). Written out rather than taken from the fragment, because
+ * what is being looked for is an id of this page's own: anything else in an
+ * address is somebody else's and scrolls nowhere.
+ */
+const CARDS = ['people', 'plan', 'space', 'sms', 'bills'];
+
+/**
+ * How `show()` waits for the card the address named. It asks every
+ * `LOOK_EVERY_MS` and gives up after `MAX_WAIT_MS` whatever happens — the
+ * four requests this page makes, on a line having a bad morning. `HOLDS` is
+ * how many **quiet** goes end it: the counting starts over whenever anything
+ * is still being fetched (`core/loading.ts`'s `busy`), so what it waits for
+ * is the page to have stopped growing and not a number of milliseconds
+ * somebody guessed. The reader's own scroll ends it before any of that.
+ */
+const LOOK_EVERY_MS = 50;
+const MAX_WAIT_MS = 8000;
+const HOLDS = 6;
 
 /**
  * /profile — the signed-in user's settings: name and email (a new email
@@ -405,6 +428,8 @@ export class ProfilePage {
   private api = inject(Api);
   private dialog = inject(Dialog);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
+  private loading = inject(Loading);
   protected storage = signal<Storage | null>(null);
   /** The GB the slider is on, while it differs from what is saved. */
   protected chosen = signal<number | null>(null);
@@ -419,6 +444,9 @@ export class ProfilePage {
   protected gb = gigabytes;
   protected showPasswords = signal(false);
 
+  /** Which ask for a card is the current one (`show`): a newer one takes over from the one before. */
+  private showing = 0;
+
   /** Who can sign in to this clinic, and the addresses still being waited on (the owner's card only). */
   protected people = signal<Person[] | null>(null);
   protected invitations = signal<Invitation[]>([]);
@@ -428,6 +456,70 @@ export class ProfilePage {
     void this.loadStorage();
     void this.loadSms();
     void this.loadBills();
+    // The card the address asks for, brought into view (`show` below).
+    this.route.fragment.pipe(takeUntilDestroyed()).subscribe(id => this.show(id));
+  }
+
+  /**
+   * **The address names a card, and that card is what the page opens on.**
+   *
+   * Every way into this page carries one: the payment page coming back
+   * (#sms, #space, #plan), the dashboard's «Ask for more space», the «Your
+   * plan» button on the leaving bar, and the bar's own two meters [326].
+   *
+   * It was two `location.hash` tests before, one inside each of the two loads
+   * that happened to be waited for — so #plan, #people and #bills scrolled
+   * nowhere, and nothing happened at all when the fragment changed under a
+   * page already open, which is what a second press of a meter is. One
+   * watcher on the address answers all of it.
+   *
+   * **It waits for the card, and then holds it there while the rest of the
+   * page arrives**, which is the half a single `setTimeout` could not do.
+   * The cards are drawn as their own figures come in, so there are two
+   * different waits and a fixed one is wrong for both: the card asked for may
+   * not be in the page yet at all (`MAX_WAIT_MS`), and when it does appear
+   * the cards **under** it are still to come — the page is a screen shorter
+   * than it will be, the browser can only scroll as far as the page then
+   * goes, and the card is left at the bottom edge instead of in the middle.
+   * So it is centred again on every go until the page has **stopped
+   * growing** — `HOLDS` goes with nothing being fetched — rather than for a
+   * guessed number of milliseconds: this page's own four requests are what
+   * make it grow, and on a slow morning the last of them lands well after any
+   * figure that would be short enough to be worth having.
+   *
+   * Two things end it early: a newer ask (`showing`, so two fragments in a
+   * row never fight), and the page being anywhere other than where our own
+   * last scroll left it — which is the reader scrolling, and from that moment
+   * it is their page and not ours [290].
+   */
+  private show(id: string | null): void {
+    if (id === null || !CARDS.includes(id)) {
+      return;
+    }
+    const mine = ++this.showing;
+    const until = Date.now() + MAX_WAIT_MS;
+    let left = -1;
+    let held = 0;
+    const look = (): void => {
+      // A newer ask has taken over, or the page is somewhere other than where
+      // our own last scroll left it — which is the reader, and it is their
+      // page from that moment on.
+      if (mine !== this.showing || (left >= 0 && Math.abs(window.scrollY - left) > 1)) {
+        return;
+      }
+      const card = document.getElementById(id);
+      if (card !== null) {
+        card.scrollIntoView({ block: 'center' });
+        left = window.scrollY;
+        // Still fetching: the page has more to grow, so this go does not count
+        // towards the quiet ones that end it.
+        held = this.loading.busy() ? 0 : held + 1;
+      }
+      if (Date.now() < until && (card === null || held < HOLDS)) {
+        setTimeout(look, LOOK_EVERY_MS);
+      }
+    };
+    look();
   }
 
   /** Whether this is the account the clinic belongs to: the money and its people are the owner's. */
@@ -532,12 +624,6 @@ export class ProfilePage {
   private async loadSms(): Promise<void> {
     try {
       this.sms.set((await this.api.get<{ sms: Sms }>('user/sms')).sms);
-      // Coming back from the payment page, which lands on #sms: the card is only
-      // in the page once its numbers are here, so bring it into view after
-      // Angular has drawn it, as the space card does.
-      if (location.hash === '#sms') {
-        setTimeout(() => document.getElementById('sms')?.scrollIntoView({ block: 'center' }));
-      }
     } catch (e) {
       this.smsSaved.set({ errors: apiErrors(e) });
     }
@@ -572,14 +658,6 @@ export class ProfilePage {
   private async loadStorage(): Promise<void> {
     try {
       this.storage.set((await this.api.get<{ storage: Storage }>('user/storage')).storage);
-      // Arriving from an "Ask for more space" link, or back from the payment page,
-      // which lands on #plan or #space: both cards are drawn from these numbers
-      // and are only in the page once they are here, so bring the one that was
-      // asked for into view after Angular has drawn it.
-      const asked = location.hash.replace('#', '');
-      if (asked === 'space' || asked === 'plan') {
-        setTimeout(() => document.getElementById(asked)?.scrollIntoView({ block: 'center' }));
-      }
     } catch (e) {
       this.space.set({ errors: apiErrors(e) });
     }

@@ -1,16 +1,21 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import type { SpaceUsed } from '../shared/plans';
 import { Api } from './api';
 import { Auth } from './auth';
 import { stopped } from './stopped';
 
 /**
- * The numbers on the menu's badges — the appointment requests the clinic has
- * not answered, and the animals in the ward right now — and nothing else.
+ * What the navbar draws, in one answer (`GET /nav-counts`):
  *
- * It is a service and not a page's own state because the badges are on the
- * **menu**, which is on every page: a count fetched by the dashboard would be
- * right on the dashboard and stale everywhere else, which is the one place a
- * badge must not be wrong.
+ *   the **badges** on the menu's items — the appointment requests the clinic
+ *     has not answered, and the animals in the ward right now;
+ *   the **meters** in the bar [326] — how full the clinic's file space is,
+ *     and how many SMS it has left to send.
+ *
+ * It is a service and not a page's own state because all of it is on the
+ * **frame**, which is on every page: a figure fetched by the dashboard would
+ * be right on the dashboard and stale everywhere else, which is the one place
+ * a badge or a meter must not be wrong.
  *
  * **What earns a badge** is a list that can be right and longer than the
  * reader last saw it. Two are: the owners' asks, which somebody *outside* the
@@ -20,30 +25,50 @@ import { stopped } from './stopped';
  * is the one number a ward is read for. Every other list is as long as this
  * reader last made it, and a badge on it would say nothing.
  *
- * Both numbers come in **one** answer (`GET /nav-counts`), not one request per
- * badge: this is read by every open page on a timer, so a route per badge
- * would put another round trip on that timer for every badge ever added.
+ * **What earns a meter** is a figure that decides whether the next thing the
+ * clinic tries will work at all — an upload is refused when the space is
+ * full, an owner cannot be told by SMS with nothing left to send — and that
+ * has somewhere to be **fixed**. Both are the clinic owner's: the server
+ * hands a colleague `null` for each, because the meters are the way to the
+ * form that buys more and that form is the account holder's alone.
+ *
+ * Everything comes in **one** answer, not one request per figure: this is
+ * read by every open page on a timer, so a route apiece would put another
+ * round trip on that timer for every figure ever added.
  *
  * Three things keep them fresh, in order of how much they cost:
  *
- *   nothing at all — the dashboard already reads both the queue and the ward
- *     board with its own page, and hands the numbers over through `set()`. A
- *     clinic sitting on the dashboard never pays for them twice.
+ *   nothing at all — the dashboard already reads the queue, the ward board
+ *     and the space summary with its own page, and hands the figures over
+ *     through `set()` / `setSpace()`. A clinic sitting on the dashboard never
+ *     pays for them twice.
  *   a refresh on the acts that change them — booking an ask from the
- *     calendar, declining one, admitting or discharging an animal, a page the
- *     clinic answers on (`changed()` below, called from the two seams every
- *     write goes through).
+ *     calendar, declining one, admitting or discharging an animal
+ *     (`changed()`, called from the two seams every write goes through), a
+ *     message sent (`sent()`) and a file uploaded or deleted (`filesMoved()`).
  *   a slow poll (`core/poll.ts`), for the owner who asks and the colleague who
- *     discharges while this reader is looking at some other page. Worth paying
- *     for only because the answer is the cheapest question in the app: two
- *     indexed COUNTs over (user_id, status) and no joins, which together are
- *     less than the single-row lookup `poll.ts` already calls cheap.
+ *     discharges, sends or uploads while this reader is looking at some other
+ *     page. Worth paying for only because the answer is the cheapest question
+ *     in the app: two indexed COUNTs over (user_id, status), a primary-key
+ *     lookup for the SMS and one SUM over this clinic's own files — no joins,
+ *     and the space is the very read the dashboard makes on every load.
  *
  * Nobody without a clinic ever asks: an administrator has no records, a signed
  * out reader has no menu, and a clinic that has stopped reaches no route of
  * its records (the server would answer 403, and `mine` is the same rule from
  * this end — see `core/stopped.ts`).
  */
+
+/** The answer, as `App\Http\Controllers\Api\NavCountController` writes it. */
+interface NavAnswer {
+  appointment_requests?: number;
+  hospitalizations?: number;
+  /** How full the clinic is; null for anyone but its owner. */
+  space?: SpaceUsed | null;
+  /** How many SMS it has left; null for anyone but its owner. */
+  sms?: number | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class NavCounts {
   /**
@@ -59,6 +84,9 @@ export class NavCounts {
 
   /** What the badges draw, by table. A missing or 0 count draws nothing. */
   private counts = signal<Record<string, number>>({});
+  /** What the two meters draw; null while nothing has arrived, and for anyone but the owner. */
+  private spaceUsed = signal<SpaceUsed | null>(null);
+  private smsLeft = signal<number | null>(null);
 
   /**
    * Whether this reader has counts to draw. Read by the app before asking and
@@ -70,6 +98,11 @@ export class NavCounts {
     return !!user && !user.is_admin && !stopped(user);
   });
 
+  /** How full the clinic's space is, as the settings card and the dashboard read it. */
+  readonly space = this.spaceUsed.asReadonly();
+  /** How many SMS it has left to send. */
+  readonly sms = this.smsLeft.asReadonly();
+
   /** One table's number, 0 where there is none. */
   count(table: string): number {
     return this.counts()[table] ?? 0;
@@ -80,7 +113,7 @@ export class NavCounts {
    * loading bar never moves for a badge: nobody asked for this and nobody is
    * waiting on it.
    *
-   * A failure leaves the last numbers standing and says nothing. A badge is
+   * A failure leaves the last figures standing and says nothing. A badge is
    * not worth an error message, and a count that is a minute old is a far
    * better answer than a bar that flickers to nothing whenever a request
    * fails.
@@ -88,14 +121,33 @@ export class NavCounts {
   async refresh(): Promise<void> {
     if (!this.mine()) {
       this.counts.set({});
+      this.spaceUsed.set(null);
+      this.smsLeft.set(null);
 
       return;
     }
     try {
-      this.counts.set(await this.api.get<Record<string, number>>('nav-counts', {}, true));
+      this.take(await this.api.get<NavAnswer>('nav-counts', {}, true));
     } catch {
-      // The badges keep the numbers they had; see above.
+      // The figures keep the values they had; see above.
     }
+  }
+
+  /**
+   * The answer, sorted into the badges and the meters. The badges are read by
+   * `TABLES` and not by whatever keys came, so a figure added to the route is
+   * never mistaken for a table; the meters are set from what came, `null`
+   * included — that is the server saying this reader is not the owner, which
+   * is an answer and not a gap.
+   */
+  private take(answer: NavAnswer): void {
+    const counts: Record<string, number> = {};
+    for (const table of NavCounts.TABLES) {
+      counts[table] = Number((answer as Record<string, unknown>)[table] ?? 0);
+    }
+    this.counts.set(counts);
+    this.spaceUsed.set(answer.space ?? null);
+    this.smsLeft.set(answer.sms ?? null);
   }
 
   /**
@@ -106,6 +158,22 @@ export class NavCounts {
    */
   set(table: string, count: number): void {
     this.counts.update(c => ({ ...c, [table]: count }));
+  }
+
+  /**
+   * And the space summary the dashboard is handed with its own page
+   * (`DashboardService`'s `storage`), which is the same five figures this
+   * route answers with: the bar can then never disagree with the alert under
+   * it, and the SUM is paid for once.
+   *
+   * Only for the owner, who is the only reader the meter is drawn for — the
+   * dashboard hands its summary to everyone working in the clinic, since the
+   * alert is drawn for them all.
+   */
+  setSpace(space: SpaceUsed): void {
+    if (this.auth.user()?.is_owner !== false) {
+      this.spaceUsed.set(space);
+    }
   }
 
   /**
@@ -131,5 +199,26 @@ export class NavCounts {
     if (NavCounts.TABLES.includes(table)) {
       void this.refresh();
     }
+  }
+
+  /**
+   * A message has just gone out, so the SMS left has moved [326]. Called from
+   * the three places one is sent — the button on a record, the question asked
+   * when an appointment is moved or called off, and the dashboard's «tell
+   * every owner» — which are to the SMS meter what the save and the delete
+   * are to the badges.
+   */
+  sent(): void {
+    void this.refresh();
+  }
+
+  /**
+   * And a file has just been uploaded or deleted, which is the only thing in
+   * here that moves the space [326]. One seam: `shared/attachments.ts`, the
+   * card's own files part, is where every upload and every delete of this
+   * clinic's goes through.
+   */
+  filesMoved(): void {
+    void this.refresh();
   }
 }

@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Api, apiErrors } from './api';
 import { ConfirmChoice } from './dialog';
 import { I18n } from './i18n';
+import { NavCounts } from './nav-counts';
 
 /** Which channels may be offered for telling an owner that something is off. */
 export interface NotifyOffer {
@@ -32,6 +33,7 @@ const CHANNELS = ['sms', 'email'] as const;
 export class NotifyOff {
   private api = inject(Api);
   private i18n = inject(I18n);
+  private counts = inject(NavCounts);
 
   /** Nothing on offer: for a record no message is ever sent about. */
   static readonly NONE: NotifyOffer = { sms: false, email: false };
@@ -90,6 +92,9 @@ export class NotifyOff {
         const sent = await this.api.post<{ message: string; sent_at: string }>(`notify/${channel}`, { about, id });
         said.push(sent.message);
         at[channel] = sent.sent_at;
+        if (channel === 'sms') {
+          this.counts.sent(); // the bar's counter has moved [326]
+        }
       } catch (e) {
         said.push(apiErrors(e)[0]);
         failed = true;

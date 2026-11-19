@@ -774,6 +774,7 @@ export const LANG_EL: Record<string, string> = {
   "Send them": "Αποστολή",
   "Send an SMS": "Αποστολή SMS",
   "left to send": "για αποστολή",
+  "Order more SMS": "Παραγγείλετε περισσότερα SMS",
   "€%d a block": "€%d το πακέτο",
   "What you pay": "Τι πληρώνετε",
   "Next month:": "Επόμενος μήνας:",
