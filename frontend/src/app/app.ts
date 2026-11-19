@@ -338,7 +338,9 @@ export class App {
       this.menuOpen.set(false); // the drawer, after choosing a page on a phone
       this.url.set(e.urlAfterRedirects);
       this.bare.set(this.wantsNoChrome());
-      this.ownLoader.set(this.deepest().data['ownLoader'] === true);
+      // …or a navigation that asks for none itself (a meter in the bar [398],
+      // its `state`, which the router keeps in history.state).
+      this.ownLoader.set(this.deepest().data['ownLoader'] === true || history.state?.quiet === true);
       // The rail shows where you are [228]: the group holding the page just
       // opened unfolds, and whichever was open before folds with it. On the
       // old bar this line read `set('')` — a dropdown over the page had to be

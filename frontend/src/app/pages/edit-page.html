@@ -431,6 +431,11 @@
        to date itself. Opening it again later costs nothing — what is drawn
        stays drawn (openedSections).
 
+       **Now every list's first page is fetched as the card opens** [399], in
+       the background and folded, so a part unfolds at once when pressed: the
+       card marks them all opened when it has read its record (edit-page.ts's
+       load). What is above about loading on opening is the history of it.
+
        **And the rest of the rows are loaded here** [277]: the list carries its
        own «Load more» and loads the next page as the reader scrolls into it,
        exactly as a list page does (`lazy`, which this used to turn off). It

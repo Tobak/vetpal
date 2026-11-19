@@ -56,7 +56,7 @@ const GLIDE_MS = 900;
   host: { class: 'topbar-meters' },
   template: `
     @if (space(); as s) {
-      <a class="topbar-meter" routerLink="/profile" fragment="space"
+      <a class="topbar-meter" routerLink="/profile" fragment="space" [state]="QUIET"
          [title]="spaceSays()" [attr.aria-label]="spaceSays()" (click)="nudge('space')">
         <app-icon name="file" [size]="16" />
         <!-- The bar the settings card draws, at the height one in a 40px box
@@ -77,7 +77,7 @@ const GLIDE_MS = 900;
       </a>
     }
     @if (sms() !== null) {
-      <a class="topbar-meter" routerLink="/profile" fragment="sms"
+      <a class="topbar-meter" routerLink="/profile" fragment="sms" [state]="QUIET"
          [title]="smsSays()" [attr.aria-label]="smsSays()" (click)="nudge('sms')">
         <app-icon name="sms" [size]="16" />
         <span class="topbar-meter-fig" [class.low]="sms()! > 0 && sms()! < LOW" [class.none]="sms() === 0"
@@ -91,6 +91,12 @@ export class AccountMeters {
   private auth = inject(Auth);
   private counts = inject(NavCounts);
   private router = inject(Router);
+  /**
+   * Said with the navigation a meter starts [398]: the page opens with no
+   * arrows over it (app.ts reads it as `ownLoader`), and glides to the card
+   * once it has loaded [389].
+   */
+  protected readonly QUIET = { quiet: true };
   protected readonly LOW = LOW_SMS;
   protected readonly gb = gigabytes;
 

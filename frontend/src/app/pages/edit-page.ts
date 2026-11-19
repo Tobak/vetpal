@@ -734,6 +734,14 @@ export class EditPage implements MayLeave {
         this.stored.set(r.data);
         this.storedLabels.set(r.labels ?? {});
         this.childTotals.set(r.children ?? {});
+        // **Every part's first page is fetched now, in the background** [399]:
+        // marked opened, each part's list (and the files) is drawn — folded,
+        // unseen — and asks for its first page as the card opens, so a press
+        // finds its rows already in the box and the part unfolds at once
+        // (`shared/section.ts` waits only for a box that is empty). The lists
+        // in a card are `quiet` and the files ask in the background, so none
+        // of it puts the loading screen up. A record read again keeps its own.
+        if (!again) this.openedSections.set(new Set([...this.children().map(c => c.table), 'files']));
         this.mergeInto.set('');
         this.mergeOptions.set([]);
         if (m.lookup) {
