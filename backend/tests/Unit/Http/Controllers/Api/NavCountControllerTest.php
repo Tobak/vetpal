@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\AppointmentRequestService;
 use App\Services\ChatService;
 use App\Services\HospitalizationService;
+use App\Services\NotifyService;
 use App\Services\SmsService;
 use App\Services\StorageService;
 use Illuminate\Http\Request;
@@ -52,6 +53,22 @@ class NavCountControllerTest extends TestCase
         return $chat;
     }
 
+    /**
+     * How often this practice has told an owner anything [333] — the one
+     * figure on this route that the navbar draws **nothing** from: the pages
+     * carrying a «Send» button watch it and re-read themselves when it moves,
+     * so it is here to be carried and not to be shown.
+     *
+     * @return MockInterface&NotifyService
+     */
+    private function notify(int $told): MockInterface
+    {
+        $notify = Mockery::mock(NotifyService::class);
+        $notify->shouldReceive('told')->once()->andReturn($told);
+
+        return $notify;
+    }
+
     /** A request with somebody signed in, as the route's middleware leaves it. */
     private function by(?User $user): Request
     {
@@ -84,12 +101,13 @@ class NavCountControllerTest extends TestCase
         $sms->shouldReceive('leftFor')->once()->andReturn(248);
         $chat = $this->chat(unread: 3);
 
-        $response = (new NavCountController)($this->by($this->user(true)), $this->requests(3), $this->ward(7), $storage, $sms, $chat);
+        $response = (new NavCountController)($this->by($this->user(true)), $this->requests(3), $this->ward(7),
+            $storage, $sms, $chat, $this->notify(12));
 
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame([
             'appointment_requests' => 3, 'hospitalizations' => 7,
-            'space' => self::SPACE, 'sms' => 248, 'chat' => 3,
+            'space' => self::SPACE, 'sms' => 248, 'chat' => 3, 'told' => 12,
         ], $response->getData(true));
     }
 
@@ -102,12 +120,15 @@ class NavCountControllerTest extends TestCase
         $sms->shouldReceive('leftFor')->once()->andReturn(0);
 
         $answer = (new NavCountController)($this->by($this->user(true)), $this->requests(0), $this->ward(0),
-            $storage, $sms, $this->chat(unread: 0))->getData(true);
+            $storage, $sms, $this->chat(unread: 0), $this->notify(0))->getData(true);
 
         $this->assertSame(0, $answer['appointment_requests']);
         $this->assertSame(0, $answer['hospitalizations']);
         $this->assertSame(0, $answer['sms']);
         $this->assertSame(0, $answer['chat']);
+        // A practice that has told nobody anything yet is a 0 here as well,
+        // and not an absent key: the watch compares it with the figure before.
+        $this->assertSame(0, $answer['told']);
     }
 
     /**
@@ -125,9 +146,11 @@ class NavCountControllerTest extends TestCase
 
         $this->assertSame([
             'appointment_requests' => 1, 'hospitalizations' => 2,
-            'space' => null, 'sms' => null, 'chat' => 4,
+            // Told is **not** a meter: it is the practice's news, so everybody
+            // working there reads it [333].
+            'space' => null, 'sms' => null, 'chat' => 4, 'told' => 9,
         ], (new NavCountController)($this->by($this->user(false)), $this->requests(1), $this->ward(2),
-            $storage, $sms, $this->chat(unread: 4))->getData(true));
+            $storage, $sms, $this->chat(unread: 4), $this->notify(9))->getData(true));
     }
 
     /**
@@ -146,7 +169,7 @@ class NavCountControllerTest extends TestCase
         $chat->shouldNotReceive('unread');
 
         $answer = (new NavCountController)($this->by($this->user(true)), $this->requests(0), $this->ward(0),
-            $storage, $sms, $chat)->getData(true);
+            $storage, $sms, $chat, $this->notify(0))->getData(true);
 
         $this->assertNull($answer['chat']);
     }
@@ -161,11 +184,16 @@ class NavCountControllerTest extends TestCase
         $chat = Mockery::mock(ChatService::class);
         $chat->shouldNotReceive('exists');
         $chat->shouldNotReceive('unread');
+        // Nobody to have a clinic, so nothing is asked of that one either.
+        $notify = Mockery::mock(NotifyService::class);
+        $notify->shouldNotReceive('told');
 
-        $answer = (new NavCountController)($this->by(null), $this->requests(0), $this->ward(0), $storage, $sms, $chat)->getData(true);
+        $answer = (new NavCountController)($this->by(null), $this->requests(0), $this->ward(0),
+            $storage, $sms, $chat, $notify)->getData(true);
 
         $this->assertNull($answer['space']);
         $this->assertNull($answer['sms']);
         $this->assertNull($answer['chat']);
+        $this->assertNull($answer['told']);
     }
 }

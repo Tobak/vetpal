@@ -78,6 +78,8 @@ interface NavAnswer {
   sms?: number | null;
   /** Messages this reader has not read; null where there is nobody to talk to. */
   chat?: number | null;
+  /** How often this practice has told an owner anything [333]; drawn nowhere. */
+  told?: number | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -100,6 +102,15 @@ export class NavCounts {
   private smsLeft = signal<number | null>(null);
   /** And the conversation's figure; null while nothing has arrived, and in a practice of one. */
   private chatUnread = signal<number | null>(null);
+  /**
+   * And how often anybody here has told an owner anything [333] — the one
+   * figure in this answer that is **never drawn**. It is a number to compare
+   * with itself: `core/told-watch.ts` re-reads a page when it has moved, so a
+   * message one colleague sends stops being offered on everybody else's
+   * screen. Null until the first answer, which is «we do not know yet» and
+   * not «nothing has been sent».
+   */
+  private toldCount = signal<number | null>(null);
 
   /**
    * Whether this reader has counts to draw. Read by the app before asking and
@@ -123,6 +134,11 @@ export class NavCounts {
    * the dock are both drawn from this.
    */
   readonly chat = this.chatUnread.asReadonly();
+  /**
+   * How often this practice has told an owner anything [333]. Watched, never
+   * shown — see `core/told-watch.ts`, which is the only thing that reads it.
+   */
+  readonly told = this.toldCount.asReadonly();
 
   /** One table's number, 0 where there is none. */
   count(table: string): number {
@@ -145,6 +161,7 @@ export class NavCounts {
       this.spaceUsed.set(null);
       this.smsLeft.set(null);
       this.chatUnread.set(null);
+      this.toldCount.set(null);
 
       return;
     }
@@ -171,6 +188,7 @@ export class NavCounts {
     this.spaceUsed.set(answer.space ?? null);
     this.smsLeft.set(answer.sms ?? null);
     this.chatUnread.set(answer.chat ?? null);
+    this.toldCount.set(answer.told ?? null);
   }
 
   /**

@@ -9,6 +9,7 @@ import { I18n } from '../core/i18n';
 import { Meta, Option } from '../core/meta';
 import { NavCounts } from '../core/nav-counts';
 import { SLOW_POLL_MS, pollWhileVisible } from '../core/poll';
+import { watchTold } from '../core/told-watch';
 import { samePage } from '../core/same-page';
 import { PART_WORDS, URGENCY_WORDS, urgencyCss, wordFor } from '../shared/request-words';
 import { DatePicker } from '../shared/date-picker';
@@ -995,6 +996,10 @@ export class DashboardPage {
       untracked(() => this.load(date, vet));
     });
     pollWhileVisible(() => this.recheckEmail(), SLOW_POLL_MS);
+    // And whenever anybody here tells an owner anything [333] — this page is
+    // where a whole day goes out at once, so it is the likeliest page in the
+    // app to be out of date on somebody else's sending.
+    watchTold(() => void this.retold());
   }
 
   /**
@@ -1197,6 +1202,25 @@ export class DashboardPage {
       }
     } catch {
       // A question nobody asked for: the page is still right, so it says nothing.
+    }
+  }
+
+  /**
+   * The page again, because **somebody else here** has told an owner
+   * something [333]: the ticks and times beside both lists, and the two
+   * figures on the «tell everybody» buttons, are the clinic's doing and not
+   * this browser's. One read covers all of them, the same one the page makes
+   * for its own sending.
+   *
+   * Nobody asked for it, so a failure says nothing — the page on screen is
+   * still what the clinic last knew, and `core/told-watch.ts` will call again
+   * at the next move.
+   */
+  private async retold(): Promise<void> {
+    try {
+      await this.recount();
+    } catch {
+      // A question nobody asked: the page keeps what it has.
     }
   }
 

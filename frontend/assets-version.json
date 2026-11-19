@@ -1,7 +1,8 @@
 {
-  "version": 639,
-  "fingerprint": "0af659cac147ed3c",
+  "version": 640,
+  "fingerprint": "1f3985f44831f320",
   "files": [
+    "chunk-22GSNDDJ.js",
     "chunk-23XY7AHJ.js",
     "chunk-3VKC2FHE.js",
     "chunk-GFZPYE47.js",
@@ -11,8 +12,7 @@
     "chunk-TJ46EZI2.js",
     "chunk-UH3QLOFT.js",
     "chunk-UJU74DLC.js",
-    "chunk-YUOUJ36T.js",
-    "main-OKELUBZB.js",
+    "main-HLDZDKIJ.js",
     "polyfills-5CFQRCPP.js",
     "styles-CQJRRBDW.css"
   ]

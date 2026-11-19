@@ -56,6 +56,8 @@ class NavCountControllerTest extends TestCase
             'sms' => 0,
             // A practice of one person has nobody to talk to, so no figure at all.
             'chat' => null,
+            // And nobody here has told an owner anything yet [333].
+            'told' => 0,
         ];
     }
 
@@ -236,6 +238,9 @@ class NavCountControllerTest extends TestCase
             'appointment_requests' => 1, 'hospitalizations' => 0, 'space' => null, 'sms' => null,
             // A colleague is by definition not alone, so they always have a room.
             'chat' => 0,
+            // And reads the practice's telling as the owner does: it is the
+            // clinic's news and not the account holder's [333].
+            'told' => 0,
         ]);
     }
 

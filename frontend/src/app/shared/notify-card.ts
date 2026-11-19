@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
+import { watchTold } from '../core/told-watch';
 import { NotifyAbout, NotifyButton } from './notify-button';
 
 /**
@@ -101,10 +102,23 @@ export class NotifyCard {
       const [table, id] = [this.table(), this.recordId()];
       untracked(() => this.load(table, id));
     });
+    // And again whenever anybody here tells an owner anything [333]: this
+    // card is read from a record that two people can have open at once, and
+    // the part it draws is exactly what the other one has just changed.
+    // Quietly — the card is right until the answer says otherwise, and the
+    // part must not blink out and back for news of another record entirely.
+    watchTold(() => void this.load(this.table(), this.recordId(), true));
   }
 
-  private async load(table: string, id: string): Promise<void> {
-    this.state.set(null);
+  /**
+   * What the owner may be told and what they have been told. `quiet` is for a
+   * read nobody asked for: the part keeps what it is drawing until the new
+   * answer is here, where a load the reader *did* ask for (another record)
+   * empties it first, that being a different record's state and not this
+   * one's.
+   */
+  private async load(table: string, id: string, quiet = false): Promise<void> {
+    if (!quiet) this.state.set(null);
     try {
       const r = await this.api.get<{ data: NotifyState | null }>(`notify/state/${table}/${encodeURIComponent(id)}`, {}, true);
       // The card may have been left while the answer was on its way.

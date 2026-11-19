@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\AppointmentRequestService;
 use App\Services\ChatService;
 use App\Services\HospitalizationService;
+use App\Services\NotifyService;
 use App\Services\SmsService;
 use App\Services\StorageService;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +17,7 @@ use Illuminate\Http\Request;
  *
  *   GET /nav-counts   {appointment_requests: n, hospitalizations: n,
  *                      space: {used, limit, percent, warn, full}|null, sms: n|null,
- *                      chat: n|null}
+ *                      chat: n|null, told: n|null}
  *
  * All of it is asked **here** rather than each thing on an endpoint of its
  * own, because of who asks and how often: the navbar is on every page, so
@@ -47,14 +48,27 @@ use Illuminate\Http\Request;
  * where there is nobody to talk to: a practice of one person would otherwise
  * be given a door to a room with nobody in it (App\Services\ChatService).
  *
+ * `told` is the odd one: it is **drawn nowhere** [333]. It is how often this
+ * practice has told an owner anything, and it is here because a clinic's
+ * people share its records — one of them sends the day's reminders while
+ * another has the calendar open, and that calendar goes on offering «Send»
+ * for messages already gone. Nothing can be pushed to a browser here (no
+ * broadcasting, and mod_php holds a worker for a held connection), so the
+ * pages that show those buttons watch this number on the timer they already
+ * keep and re-read **their own** payload when it moves — which is why the
+ * figure itself need mean nothing, being only ever compared with the last one
+ * that browser saw.
+ *
  * Each badge is one indexed COUNT in its own feature's service — no joins, no
  * rows, no caps — which is what makes a timer worth it at all. Being so cheap
  * is the whole licence for this route, so anything added to it has to be that
  * cheap too: the SMS figure is a primary-key lookup on the clinic's own row,
  * the space is one `SUM(size)` over this clinic's `attachments` along its
  * `user_id` key — the same read the dashboard already makes on every load,
- * and made here only for the one reader who sees it — and the chat is one
- * COUNT over (user_id, id), the index that table is built on.
+ * and made here only for the one reader who sees it — the chat is one
+ * COUNT over (user_id, id), the index that table is built on, and `told` is a
+ * column on the clinic's own row, which an owner already has in hand and a
+ * colleague reaches by primary key (App\Models\User::clinicRow()).
  *
  * Thin, and the services are injected per action rather than in the
  * constructor — safe under Octane, no stale per-request state.
@@ -68,6 +82,7 @@ class NavCountController extends Controller
         StorageService $storage,
         SmsService $sms,
         ChatService $chat,
+        NotifyService $notify,
     ): JsonResponse {
         // The meters come off the clinic's own row, which for an owner is their
         // own; a colleague is handed nothing and nothing is asked for them.
@@ -82,6 +97,11 @@ class NavCountController extends Controller
             // And the conversation, which is everybody in the practice's — and
             // nobody's where the practice is one person.
             'chat' => $user === null || ! $chat->exists($user) ? null : $chat->unread($user),
+            // And the one figure here that is drawn nowhere [333]: how often
+            // this practice has told an owner anything. The pages that show a
+            // «Send» button re-read themselves when it moves, so a message one
+            // colleague sends stops being offered on everybody else's screen.
+            'told' => $user === null ? null : $notify->told($user),
         ]);
     }
 }

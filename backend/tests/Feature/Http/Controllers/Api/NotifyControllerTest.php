@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers\Api;
 
 use App\Mail\OwnerNotice;
+use App\Models\User;
 use App\Repositories\NotificationRepository;
 use App\Support\Tenant;
 use Carbon\CarbonImmutable;
@@ -902,5 +903,81 @@ class NotifyControllerTest extends TestCase
             ->assertJsonPath('email', 1)->assertJsonPath('failed', 1)
             ->assertJsonPath('message', 'Emails sent: 1. Emails not sent: 1.');
         $this->assertSame(1, Tenant::table('appointments')->whereNotNull('email_sent_at')->count());
+    }
+
+    /**
+     * **What tells everybody else's screen** [333]. A clinic's people share
+     * its records, so one of them telling an owner is news to the others: the
+     * dashboard, the calendar and a record's own card all draw a tick and a
+     * «Send» button that the sending has just changed, and a screen still
+     * offering to send is how an owner is written to twice.
+     *
+     * There is nothing to push with (SKILLS §3), so the figure rides on
+     * `GET /nav-counts`, which every open page already asks for on a timer.
+     * It is never drawn and its value means nothing — so what is tested is
+     * that it **moves**, that a colleague reads the same move (it is the
+     * practice's news and not the sender's), and that a resend moves it too,
+     * a second message being exactly the thing the other screens must not
+     * offer.
+     */
+    public function test_telling_an_owner_moves_the_figure_every_colleague_watches(): void
+    {
+        $colleague = $this->subUser();
+        $about = ['about' => 'appointment', 'id' => $this->appointment];
+
+        $this->assertSame(0, $this->toldAs($colleague));
+
+        $this->notify('email', $about)->assertOk();
+        $moved = $this->toldAs($colleague);
+        $this->assertGreaterThan(0, $moved);
+        // The one who sent it reads the same figure: the clinic's, not a person's.
+        $this->assertSame($moved, $this->toldAs());
+
+        // A resend is news as well — the tick's time changes, and a colleague
+        // looking at «sent 10:02» must not be left reading it an hour later.
+        $this->notify('email', $about)->assertOk();
+        $this->assertGreaterThan($moved, $this->toldAs($colleague));
+    }
+
+    /** A whole day sent at once is one piece of news, however many went. */
+    public function test_a_days_sending_moves_the_figure_too(): void
+    {
+        $before = $this->toldAs();
+
+        $this->sendAll('email', ['date' => $this->thisMorning()])->assertOk();
+
+        $this->assertGreaterThan($before, $this->toldAs());
+    }
+
+    /** And one practice's telling is never another's: the figure is the clinic's own. */
+    public function test_another_practices_sending_does_not_move_this_ones_figure(): void
+    {
+        $mine = $this->toldAs();
+        $other = $this->otherClinic();
+        $theirs = $this->toldAs($other);
+
+        $this->notify('email', ['about' => 'appointment', 'id' => $this->appointment])->assertOk();
+
+        $this->assertSame($theirs, $this->toldAs($other));
+        $this->assertGreaterThan($mine, $this->toldAs());
+    }
+
+    /**
+     * The figure as a **fresh request** reads it, for the clinic's owner or
+     * for anyone working there.
+     *
+     * The model is **refreshed** first, which `forgetGuards()` cannot do for
+     * it here: these tests sign in with `actingAs($user)`, so the request's
+     * own user *is* this in-memory object, and the column it is asked for is
+     * one the request before has just changed underneath it. A real request
+     * builds its user from the session and so never reads a stale row; this
+     * is the test's own artefact and nothing the app does (SKILLS §6).
+     */
+    private function toldAs(?User $who = null): int
+    {
+        $user = $who ?? $this->user;
+        $user->refresh();
+
+        return (int) $this->apiAs($user)->getJson('/api/nav-counts')->json('told');
     }
 }

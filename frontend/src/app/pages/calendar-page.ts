@@ -10,6 +10,7 @@ import { Loading } from '../core/loading';
 import { Meta, Option } from '../core/meta';
 import { NotifyOff } from '../core/notify-off';
 import { SLOW_POLL_MS, pollWhileVisible } from '../core/poll';
+import { watchTold } from '../core/told-watch';
 import { NavCounts } from '../core/nav-counts';
 import { samePage } from '../core/same-page';
 import { DatePicker } from '../shared/date-picker';
@@ -606,6 +607,9 @@ export class CalendarPage {
       untracked(() => (id !== '' && drawn > 0 ? this.bringIn(id) : undefined));
     });
     pollWhileVisible(() => this.recheckEmail(), SLOW_POLL_MS);
+    // And when anybody here tells an owner anything [333], so an appointment
+    // somebody has already written about stops offering to write again.
+    watchTold(() => void this.reread());
     // A drag holds listeners on the window and may hold a timer: leaving the
     // page mid-drag (the ‹ › links are still there) must take both away. Both
     // drags, the diary's and the ward's.
@@ -660,6 +664,26 @@ export class CalendarPage {
    */
   private async recheckEmail(): Promise<void> {
     if (!this.ready() || !this.loaded()!.week.appointments.some(a => a.email_unconfirmed)) return;
+    await this.reread();
+  }
+
+  /**
+   * The week again, from the server, keeping no cached copy of it — what is
+   * drawn on it has changed under this browser and every cached week carries
+   * the same flags.
+   *
+   * Asked by two different pieces of news, which is why it is its own method:
+   * an owner who has confirmed their address (above), and **somebody else
+   * here having told an owner something** [333] — the tick on an appointment
+   * is the clinic's doing, not this browser's, and a calendar still offering
+   * «Send» for a message already gone is how an owner is written to twice.
+   *
+   * The week on screen stays drawn while the fresh one is fetched (`loaded`
+   * is only replaced once it is here), so nothing blinks, and a failure says
+   * nothing: nobody asked for this read.
+   */
+  private async reread(): Promise<void> {
+    if (!this.ready()) return;
     const [monday, vet, room, key] = [this.monday(), this.vet(), this.room(), this.key()];
     this.cache.clear();
     this.received.clear();

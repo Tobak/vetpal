@@ -143,6 +143,32 @@ class NotifyService
     }
 
     /**
+     * **How often anybody here has told an owner anything** [333] — the one
+     * figure the other screens of a clinic need to know that they are behind.
+     *
+     * A clinic's people share its records, so a telling is somebody else's
+     * act as often as it is this reader's: reception sends the day's
+     * reminders while a vet has the calendar open, and that calendar went on
+     * offering «Send» for messages already gone. There is nothing to push
+     * with (no broadcasting, mod_php — SKILLS §3), so every page asks, on the
+     * timer it already keeps for the badges (`GET /nav-counts`), and re-reads
+     * its own payload only when this number has **moved**. While it has not,
+     * which is nearly always, nobody pays for anything.
+     *
+     * The clinic's row and not the reader's (`clinicRow()`): what is being
+     * said is «this practice told somebody», which is the same news for
+     * everybody working there, and it costs an owner no query at all. The
+     * value itself means nothing and is never shown — it is compared with the
+     * last one this browser saw and with nothing else — which is why
+     * `NotifyRepository::stamp` may bump it once per row of a whole day sent
+     * at once without anybody having to care.
+     */
+    public function told(User $user): int
+    {
+        return (int) $user->clinicRow()->told_count;
+    }
+
+    /**
      * Hand one message to the mailer: to the owner's address, in the language
      * the clinic reads, from the clinic by name and with the clinic's own
      * address to reply to (App\Mail\OwnerNotice). False when it did not go —

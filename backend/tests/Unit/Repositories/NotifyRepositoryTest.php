@@ -29,6 +29,35 @@ class NotifyRepositoryTest extends TestCase
         $this->assertSame([self::TENANT, '2026-10-21 00:00:00', '2026-10-21 23:59:59', 'scheduled'], $this->bindingsOf($q));
     }
 
+    /**
+     * A stamp is **two** writes [333]: the row's own channel column, and the
+     * clinic's counter — the one the other screens of the practice watch, so
+     * that a message one colleague sends stops being offered on everybody
+     * else's (`App\Services\NotifyService::told`).
+     *
+     * They are here rather than in the service precisely so they cannot come
+     * apart: every path that marks an owner as told, a whole day's sending
+     * included, goes through this one method. The row is narrowed by the
+     * clinic and so is the counter — `users.id` is the tenant, never a value
+     * from the request — and the time and the id are bound.
+     */
+    public function test_a_stamp_marks_the_row_and_moves_the_clinics_own_counter(): void
+    {
+        $q = $this->captureQueries(fn () => (new NotifyRepository)
+            ->stamp('appointment', "A001' OR '1'='1", 'sms', '2026-10-21 09:30:00'));
+
+        $this->assertCount(2, $q);
+        $this->assertStringContainsString('update `appointments` set `sms_sent_at` = ?', $q[0]['query']);
+        $this->assertStringContainsString('`user_id` = ?', $q[0]['query']);
+        $this->assertSame(['2026-10-21 09:30:00', self::TENANT, "A001' OR '1'='1"], $q[0]['bindings']);
+
+        // The counter: the clinic's own row, found by its primary key, and
+        // moved rather than written — two people sending at once both count.
+        $this->assertStringContainsString('update `users` set `told_count` = `told_count` + 1', $q[1]['query']);
+        $this->assertStringContainsString('where `id` = ?', $q[1]['query']);
+        $this->assertSame([self::TENANT], $q[1]['bindings']);
+    }
+
     /** Filtered to one doctor: the appointment's own vet, the value bound. */
     public function test_due_appointments_of_one_vet(): void
     {

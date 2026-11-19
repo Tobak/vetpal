@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Support\Tenant;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Whether the owner has been told about an appointment or about one
@@ -145,11 +146,24 @@ class NotifyRepository
      * as it was. Nothing is returned: the row is looked up before this
      * (find), and a count of changed rows would be 0 for a stamp that is the
      * same to the second as the one already there.
+     *
+     * **And the clinic's own counter with it** [333], which is how everybody
+     * else's open page comes to hear of it: the two moves are one act, so the
+     * bump is here rather than in the service, where a path that stamped
+     * without it (a whole day sent at once goes through this same method for
+     * every row) would leave the other screens saying «Send» for a message
+     * already gone. What it counts is of no interest — it is only ever
+     * compared with itself (App\Services\NotifyService::told).
+     *
+     * `Tenant::id()` is the clinic, so one practice's sending can never move
+     * another's figure, and the column is the clinic row's own primary key
+     * away, which is what lets `GET /nav-counts` carry it on its timer.
      */
     public function stamp(string $about, string $id, string $channel, string $at): void
     {
         [$table, $key] = self::ABOUT[$about];
 
         Tenant::table($table)->where($key, $id)->update([self::CHANNELS[$channel] => $at]);
+        DB::table('users')->where('id', Tenant::id())->increment('told_count');
     }
 }

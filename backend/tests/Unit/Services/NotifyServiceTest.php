@@ -2,8 +2,11 @@
 
 namespace Tests\Unit\Services;
 
+use App\Models\User;
+use App\Repositories\NotifyRepository;
 use App\Services\NotificationService;
 use App\Services\NotifyService;
+use App\Services\SmsService;
 use Carbon\CarbonImmutable;
 use Tests\TestCase;
 
@@ -56,5 +59,31 @@ class NotifyServiceTest extends TestCase
             $this->assertSame(['date' => '2026-11-18', 'appointments' => '2026-11-19', 'notifications' => '2026-11-25'],
                 NotifyService::windows($date), $date);
         }
+    }
+
+    /**
+     * The figure the other screens of a practice watch [333] is read off the
+     * **clinic's** row and not the reader's, which is what makes it the same
+     * news for everybody working there — an account holder is their own
+     * clinic, so it costs them no query at all.
+     *
+     * No database: what is being checked is which row is asked, and the
+     * counter moving with a real sending is
+     * Tests\Feature\Http\Controllers\Api\NotifyControllerTest.
+     */
+    public function test_the_told_figure_is_the_clinics_own_row(): void
+    {
+        $service = new NotifyService(new NotifyRepository, app(SmsService::class));
+
+        $owner = new User;
+        $owner->told_count = 4;
+        $this->assertSame(4, $service->told($owner));
+
+        // A colleague reads the clinic's, never the 0 standing on their own row.
+        $colleague = new User;
+        $colleague->clinic_id = 1;
+        $colleague->told_count = 0;
+        $colleague->setRelation('clinicOwner', $owner);
+        $this->assertSame(4, $service->told($colleague));
     }
 }
