@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\Acted;
 use App\Exceptions\RecordException;
 use App\Mail\OwnerNotice;
 use App\Models\User;
@@ -135,6 +136,13 @@ class NotifyService
         }
         $at = now()->format('Y-m-d H:i:s');
         $this->rows->stamp($about, $key, $channel, $at);
+        // Into the clinic's activity log [342]: who told whom, about what. An
+        // appointment is a record with a card to open; a reminder's occurrence
+        // is not, so it is named and nothing more.
+        Acted::dispatch($channel === 'sms' ? 'told_sms' : 'told_email',
+            $about === 'appointment' ? 'appointments' : null, $about === 'appointment' ? $key : null,
+            trim(($row->patient ?? '').' · '.substr((string) ($row->due_at ?? ''), 0, 16), ' ·'),
+            $row->detail ?? null);
 
         return [
             'about' => $about, 'id' => $key, 'channel' => $channel,
@@ -499,6 +507,12 @@ class NotifyService
             }
             $this->rows->stamp($row->about, (string) $row->id, $by, $at);
             $sent[$by]++;
+        }
+
+        // One line for the whole day's sending [342], however many went.
+        if ($sent['sms'] + $sent['email'] > 0) {
+            Acted::dispatch('told_all', detail: trim(($sent['sms'] ? 'SMS '.$sent['sms'] : '')
+                .($sent['sms'] && $sent['email'] ? ' · ' : '').($sent['email'] ? 'Email '.$sent['email'] : '')));
         }
 
         return [...$sent, 'unpaid' => $unpaid, 'failed' => $failed, 'date' => $day,

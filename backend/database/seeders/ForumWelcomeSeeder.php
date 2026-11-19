@@ -2,11 +2,10 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use App\Repositories\ForumRepository;
 use App\Services\ForumService;
+use Database\Seeders\Concerns\WritesStaffPosts;
 use Illuminate\Database\Seeder;
-use RuntimeException;
 
 /**
  * The administrator's welcome, in every language of the forum [338]:
@@ -27,9 +26,17 @@ use RuntimeException;
  * The administrator is the account `ADMIN_EMAIL` names, or else the first one
  * marked as an administrator; with neither it stops rather than signing the
  * welcome with somebody else's name.
+ *
+ * Both of those — who signs, and the write that can be run again — are
+ * `Concerns\WritesStaffPosts`, shared with `ForumHowToSeeder`.
  */
 class ForumWelcomeSeeder extends Seeder
 {
+    use WritesStaffPosts;
+
+    /** The board it goes in: «Welcome». */
+    public const BOARD = 'welcome';
+
     /** [title, body] per language. Plain text: what is here is what is drawn. */
     public const WELCOME = [
         'el' => [
@@ -109,24 +116,11 @@ class ForumWelcomeSeeder extends Seeder
     public function run(ForumService $forum, ForumRepository $posts): void
     {
         $admin = $this->administrator();
-        $written = 0;
-        foreach (self::WELCOME as $lang => [$title, $body]) {
-            if ($posts->hasStaffPost('welcome', $lang, $title)) {
-                continue;
-            }
-            $forum->write($admin, 'welcome', $lang, $title, $body);
-            $written++;
-        }
+        // One welcome per language, wrapped as the one-post list the trait writes.
+        [$written, $already] = $this->writeStaffPosts($forum, $posts, $admin, self::BOARD,
+            array_map(fn (array $welcome) => [$welcome], self::WELCOME));
+
         $this->command->info(sprintf('Welcomed in %d language(s); %d already had theirs. Written by %s.',
-            $written, count(self::WELCOME) - $written, $admin->email));
-    }
-
-    private function administrator(): User
-    {
-        $named = User::where('email', config('app.admin_email'))->where('is_admin', true)->first();
-
-        return $named
-            ?? User::where('is_admin', true)->orderBy('id')->first()
-            ?? throw new RuntimeException('ForumWelcomeSeeder: there is no administrator to sign the welcome.');
+            $written, $already, $admin->email));
     }
 }

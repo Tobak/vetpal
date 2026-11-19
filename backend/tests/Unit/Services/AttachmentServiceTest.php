@@ -34,6 +34,8 @@ class AttachmentServiceTest extends TestCase
         Storage::fake('local');
         $this->repo = Mockery::mock(AttachmentRepository::class);
         $this->repo->shouldReceive('patientExists')->andReturnUsing(fn ($id) => $id === 'P001')->byDefault();
+        // Whether a DICOM image starts its study, which is what the activity log asks [342].
+        $this->repo->shouldReceive('study')->andReturn([])->byDefault();
         $this->storage = Mockery::mock(StorageService::class);
         $this->storage->shouldReceive('checkRoomFor')->byDefault();
         // Push is off in every test unless one switches it on (Tests\Concerns\RecordsPushes),

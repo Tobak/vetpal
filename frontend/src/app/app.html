@@ -240,6 +240,8 @@
            thing wanted from VetPal while standing in a corridor with a phone.
            The dock it opens is further down, inside the page. -->
       <app-chat-button />
+      <!-- What the practice's people did, and who [342]: the chat's neighbour, and its corner's. -->
+      <app-activity-button />
       <app-theme-switch />
       <app-lang-switch (chosen)="keepLang($event)" />
     </div>
@@ -316,6 +318,7 @@
      that draws its own screen, as the arrow above is. -->
 @if (!bare()) {
   <app-chat-dock />
+  <app-activity-dock />
 }
 <!-- The app's footer [324]: who made this and the terms it is used under, on
      every page and fixed to the foot of the screen, centred.

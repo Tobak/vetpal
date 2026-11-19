@@ -523,7 +523,7 @@ class RecordService
         // address to look for elsewhere — App\Listeners\ForgetPortalAccount).
         $compared = ! empty($m['moves_stock']) || ! empty($m['ledger']) || ! empty($m['notify']['retell'])
             || ! empty($m['validity']) || Registry::confirmField($table) !== null;
-        RecordSaved::dispatch($table, $id, $compared ? $stored : []);
+        RecordSaved::dispatch($table, $id, $compared ? $stored : [], changed: self::differs($data, $stored, $m['pk']));
 
         return $this->records->find($table, $id);
     }
@@ -577,6 +577,8 @@ class RecordService
                 throw new RecordException([__($keep['message'])], 409);
             }
         }
+        // What it was called, for the activity log [342] — read now, while it is there.
+        $name = $this->records->nameOf($table, $id);
         $affected = $this->cascade($table, $id);
         $files = $this->filesOf($affected);
         $this->keepNames($affected);
@@ -598,7 +600,27 @@ class RecordService
         // reads it early for the same reason).
         $wanted = ! empty($m['moves_stock']) || ! empty($m['ledger']) || ! empty($m['validity'])
             || ! empty($m['notify']) || Registry::confirmField($table) !== null;
-        RecordDeleted::dispatch($table, $id, $files, $wanted ? $row : []);
+        RecordDeleted::dispatch($table, $id, $files, $wanted ? $row : [], $name);
+    }
+
+    /**
+     * Whether a save writes anything that was not already stored [342]. The
+     * validated values are in the stored row's own formats (a moment with its
+     * seconds, a decimal with its places), so a string comparison answers it,
+     * empty and null being the same nothing.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $stored
+     */
+    private static function differs(array $data, array $stored, string $pk): bool
+    {
+        foreach ($data as $field => $value) {
+            if ($field !== $pk && (string) ($value ?? '') !== (string) ($stored[$field] ?? '')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

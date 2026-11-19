@@ -1,4 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
+import { Activity } from '../core/activity';
 import { Chat } from '../core/chat';
 import { I18n } from '../core/i18n';
 import { Icon } from './icons';
@@ -29,7 +30,7 @@ import { Icon } from './icons';
   template: `
     @if (chat.exists()) {
       <button type="button" class="topbar-chat" [class.open]="chat.open()" [attr.aria-expanded]="chat.open()"
-              aria-controls="chat-dock" [title]="says()" [attr.aria-label]="says()" (click)="chat.toggle()">
+              aria-controls="chat-dock" [title]="says()" [attr.aria-label]="says()" (click)="press()">
         <app-icon name="chat" [size]="18" />
         <!-- The figure is capped as the rail's badges are: «9+» is the width
              this button is drawn to, and a clinic that has let a hundred pile
@@ -42,6 +43,13 @@ import { Icon } from './icons';
 export class ChatButton {
   protected i18n = inject(I18n);
   protected chat = inject(Chat);
+  private activity = inject(Activity);
+
+  /** The two panels share one corner [342]: opening the chat shuts the activity log. */
+  protected press(): void {
+    this.activity.shut();
+    this.chat.toggle();
+  }
 
   /** The figure, or '' for none: the badge is drawn only while something is waiting. */
   protected figure = computed(() => {

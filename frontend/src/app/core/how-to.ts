@@ -507,6 +507,25 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       shots: [{ name: 'chat', caption: 'The clinic’s conversation, over the page being worked on.' }],
     },
     {
+      id: 'activity', title: 'What the clinic did today',
+      intro: 'Everything the people of your clinic do in VetPal is written down as it happens — who did what, and when — so you never have to ask who booked an appointment or whether an owner was already told.',
+      steps: [
+        'The clock button at the top right, beside the chat, opens the day\'s activity. The figure on it is how many things your colleagues did since you last looked; what you did yourself is never counted.',
+        'Each line says when, who, what was done and to which record: «Maria · 10:32 · Created · Appointment «Luna · 2026-11-20 09:00»». Press the record\'s name to open it; a record that has since been deleted is shown crossed out.',
+        'While the panel is open, today\'s activity arrives by itself within a few seconds. What your colleagues did since you last looked is highlighted until you close it.',
+        'The arrows in the panel\'s head step back through earlier days and forward again to today.',
+        'Recorded: records created, changed or deleted, owners told by SMS or email, files added, deleted or shared, appointment requests booked or declined, imports, merges, messages and confirmation links to owners, and colleagues invited or removed.',
+      ],
+      tips: [
+        'A save that changed nothing is not recorded, an import is one line however many rows it brought, and the materials of a visit or the medicines of a prescription are part of saving the visit or the prescription.',
+        'Everyone in the clinic sees the same activity. It appears once there is somebody besides you: a clinic of one person has no button.',
+        'What VetPal support does while looking into your account to help you is recorded too, signed «VetPal».',
+        'Activity is kept for 90 days.',
+      ],
+      // No shot yet: an `activity` recipe in scripts/how-to-shots.mjs is still to be written and run.
+      shots: [],
+    },
+    {
       id: 'forum', title: 'The forum',
       intro: 'The forum is where the practices that use VetPal talk to each other: how something is done, what works for them, and what VetPal should do next. It is shared by every practice — unlike the clinic chat, which is yours alone.',
       steps: [
@@ -1027,6 +1046,25 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Τίποτα από αυτά δεν φτάνει στους ιδιοκτήτες. Η σελίδα των ιδιοκτητών τους δείχνει τα δικά τους ζώα και ποτέ αυτό.',
       ],
       shots: [{ name: 'chat', caption: 'Η συνομιλία του ιατρείου, πάνω από τη σελίδα που δουλεύετε.' }],
+    },
+    {
+      id: 'activity', title: 'Τι έγινε σήμερα στο ιατρείο',
+      intro: 'Ό,τι κάνουν οι άνθρωποι του ιατρείου σας στο VetPal καταγράφεται τη στιγμή που γίνεται — ποιος έκανε τι και πότε — ώστε να μη χρειάζεται να ρωτάτε ποιος έκλεισε ένα ραντεβού ή αν ενημερώθηκε ήδη ένας ιδιοκτήτης.',
+      steps: [
+        'Το κουμπί με το ρολόι πάνω δεξιά, δίπλα στη συνομιλία, ανοίγει τη δραστηριότητα της ημέρας. Ο αριθμός πάνω του είναι όσα έκαναν οι συνεργάτες σας από την τελευταία φορά που κοιτάξατε· όσα κάνατε εσείς δεν μετρούν ποτέ.',
+        'Κάθε γραμμή λέει πότε, ποιος, τι έγινε και σε ποια εγγραφή: «Μαρία · 10:32 · Δημιουργία · Ραντεβού «Λούνα · 2026-11-20 09:00»». Πατήστε το όνομα της εγγραφής για να την ανοίξετε· μια εγγραφή που διαγράφηκε στο μεταξύ φαίνεται διαγραμμένη.',
+        'Όσο το πανέλο είναι ανοιχτό, η σημερινή δραστηριότητα έρχεται μόνη της μέσα σε λίγα δευτερόλεπτα. Όσα έκαναν οι συνεργάτες σας από την τελευταία φορά που κοιτάξατε είναι τονισμένα μέχρι να το κλείσετε.',
+        'Τα βέλη στην κορυφή του πανέλου πηγαίνουν σε προηγούμενες μέρες και ξανά πίσω ως σήμερα.',
+        'Καταγράφονται: εγγραφές που δημιουργούνται, αλλάζουν ή διαγράφονται, ενημερώσεις ιδιοκτητών με SMS ή email, αρχεία που προστίθενται, διαγράφονται ή κοινοποιούνται, αιτήματα ραντεβού που κλείνονται ή απορρίπτονται, εισαγωγές, συγχωνεύσεις, μηνύματα και σύνδεσμοι επιβεβαίωσης σε ιδιοκτήτες, και συνεργάτες που προσκαλούνται ή αφαιρούνται.',
+      ],
+      tips: [
+        'Μια αποθήκευση που δεν άλλαξε τίποτα δεν καταγράφεται, μια εισαγωγή είναι μία γραμμή όσες εγγραφές κι αν έφερε, και τα υλικά μιας επίσκεψης ή τα φάρμακα μιας συνταγής είναι μέρος της αποθήκευσης της επίσκεψης ή της συνταγής.',
+        'Όλοι στο ιατρείο βλέπουν την ίδια δραστηριότητα. Εμφανίζεται μόλις υπάρχει κάποιος εκτός από εσάς: ένα ιατρείο με έναν άνθρωπο δεν έχει το κουμπί.',
+        'Ό,τι κάνει η υποστήριξη του VetPal όταν μπαίνει στον λογαριασμό σας για να σας βοηθήσει καταγράφεται κι αυτό, με την υπογραφή «VetPal».',
+        'Η δραστηριότητα κρατιέται 90 μέρες.',
+      ],
+      // No shot yet: an `activity` recipe in scripts/how-to-shots.mjs is still to be written and run.
+      shots: [],
     },
     {
       id: 'forum', title: 'Το φόρουμ',
@@ -1551,6 +1589,25 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       shots: [{ name: 'chat', caption: 'La conversación de la clínica, sobre la página en la que se trabaja.' }],
     },
     {
+      id: 'activity', title: 'Lo que hizo hoy la clínica',
+      intro: 'Todo lo que hacen las personas de su clínica en VetPal queda anotado en el momento — quién hizo qué y cuándo —, así que nunca tendrá que preguntar quién reservó una cita o si ya se avisó a un propietario.',
+      steps: [
+        'El botón del reloj, arriba a la derecha junto al chat, abre la actividad del día. La cifra que lleva es lo que hicieron sus colegas desde la última vez que miró; lo que hizo usted nunca cuenta.',
+        'Cada línea dice cuándo, quién, qué se hizo y en qué registro: «María · 10:32 · Creación · Cita «Luna · 2026-11-20 09:00»». Pulse el nombre del registro para abrirlo; un registro eliminado después aparece tachado.',
+        'Mientras el panel está abierto, la actividad de hoy llega sola en pocos segundos. Lo que hicieron sus colegas desde la última vez que miró queda resaltado hasta que lo cierre.',
+        'Las flechas de la cabecera del panel retroceden a días anteriores y vuelven hasta hoy.',
+        'Se anota: registros creados, cambiados o eliminados, avisos a propietarios por SMS o correo, archivos añadidos, eliminados o compartidos, solicitudes de cita reservadas o rechazadas, importaciones, fusiones, mensajes y enlaces de confirmación a propietarios, y colegas invitados o eliminados.',
+      ],
+      tips: [
+        'Un guardado que no cambió nada no se anota, una importación es una línea por muchas filas que traiga, y los materiales de una visita o los medicamentos de una receta forman parte de guardar la visita o la receta.',
+        'Todos en la clínica ven la misma actividad. Aparece en cuanto hay alguien además de usted: una clínica de una sola persona no tiene el botón.',
+        'Lo que hace el soporte de VetPal cuando entra en su cuenta para ayudarle también se anota, firmado «VetPal».',
+        'La actividad se conserva 90 días.',
+      ],
+      // No shot yet: an `activity` recipe in scripts/how-to-shots.mjs is still to be written and run.
+      shots: [],
+    },
+    {
       id: 'forum', title: 'El foro',
       intro: 'En el foro hablan entre sí las clínicas que usan VetPal: cómo se hace algo, qué les funciona y qué debería hacer VetPal a continuación. Es común a todas las clínicas — a diferencia del chat de la clínica, que es solo suyo.',
       steps: [
@@ -2071,6 +2128,25 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Niente di tutto questo arriva ai proprietari. Il loro portale mostra le cartelle dei propri animali e mai questo.',
       ],
       shots: [{ name: 'chat', caption: 'La conversazione della clinica, sopra la pagina su cui si lavora.' }],
+    },
+    {
+      id: 'activity', title: 'Che cosa ha fatto oggi la clinica',
+      intro: 'Tutto ciò che le persone della sua clinica fanno in VetPal viene annotato nel momento in cui accade — chi ha fatto cosa e quando — così non dovrà mai chiedere chi ha prenotato un appuntamento o se un proprietario è già stato avvisato.',
+      steps: [
+        'Il pulsante con l’orologio, in alto a destra accanto alla chat, apre l’attività del giorno. Il numero che porta è ciò che hanno fatto i suoi colleghi dall’ultima volta che ha guardato; ciò che ha fatto lei non conta mai.',
+        'Ogni riga dice quando, chi, che cosa è stato fatto e su quale record: «Maria · 10:32 · Creazione · Appuntamento «Luna · 2026-11-20 09:00»». Prema il nome del record per aprirlo; un record eliminato nel frattempo compare barrato.',
+        'Mentre il pannello è aperto, l’attività di oggi arriva da sola in pochi secondi. Ciò che i colleghi hanno fatto dall’ultima volta che ha guardato resta evidenziato finché non lo chiude.',
+        'Le frecce in cima al pannello tornano ai giorni precedenti e di nuovo fino a oggi.',
+        'Viene annotato: record creati, modificati o eliminati, proprietari avvisati via SMS o email, file aggiunti, eliminati o condivisi, richieste di appuntamento prenotate o rifiutate, importazioni, unioni, messaggi e link di conferma ai proprietari, e colleghi invitati o rimossi.',
+      ],
+      tips: [
+        'Un salvataggio che non ha cambiato nulla non viene annotato, un’importazione è una riga per quante righe abbia portato, e i materiali di una visita o i medicinali di una ricetta fanno parte del salvataggio della visita o della ricetta.',
+        'Tutti nella clinica vedono la stessa attività. Compare non appena c’è qualcuno oltre a lei: una clinica di una sola persona non ha il pulsante.',
+        'Anche ciò che fa l’assistenza di VetPal quando entra nel suo account per aiutarla viene annotato, firmato «VetPal».',
+        'L’attività viene conservata 90 giorni.',
+      ],
+      // No shot yet: an `activity` recipe in scripts/how-to-shots.mjs is still to be written and run.
+      shots: [],
     },
     {
       id: 'forum', title: 'Il forum',

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\Acted;
 use App\Exceptions\RecordException;
 use App\Repositories\MergeRepository;
 use App\Support\Registry;
@@ -87,6 +88,7 @@ class MergeService
             }
             $this->merge->delete($table, $pk, $id);
         });
+        Acted::dispatch('merged', $table, $into, (string) $to['name'], (string) $from['name']);
 
         return ['message' => __('«:from» was merged into «:into».', ['from' => $from['name'], 'into' => $to['name']]), 'id' => $into];
     }

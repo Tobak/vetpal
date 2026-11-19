@@ -67,12 +67,12 @@ export const MAX_LENGTH = 2000;
  * read that comes back **full** is the only sign there may be another page,
  * and a half-full one is the beginning of the conversation.
  *
- * Ten, because the dock **opens on one page** and fetches the next as the
+ * Twenty [351], because the dock **opens on one page** and fetches the next as the
  * reader scrolls up to it [329]: what is wanted on opening is the end of the
  * conversation, and what is wanted above that is asked for by reading
  * towards it rather than all at once.
  */
-const PAGE = 10;
+const PAGE = 20;
 
 /**
  * The clinic's own conversation [327]: what its people have said to each
@@ -151,21 +151,6 @@ export class Chat {
   readonly fetchingOlder = signal(false);
   /** Whether there may be more above what is drawn: the last read came back **full**. */
   readonly hasOlder = signal(false);
-  /**
-   * The **newest message of the page just fetched from above** — the one
-   * directly above what was oldest on screen, and so the next to read going
-   * up. The dock scrolls to it [329], and that scroll is the whole of what a
-   * lazy load says: there was never anything to press and nobody was kept
-   * waiting, so what the fetch has done is said by the room carrying on from
-   * where the reading had got to.
-   *
-   * One id and not the page's, because what the dock wants is somewhere to
-   * go, not a list of rows to mark. Replaced by the next page and dropped
-   * when the dock shuts, the list being drawn again from the top on the way
-   * back in — a scroll for a fetch nobody asked for would be the only thing
-   * in the room that moved by itself.
-   */
-  readonly arrivedAt = signal<number | null>(null);
   /** What the dock says went wrong — a refused message, and nothing else. */
   readonly failed = signal<string | null>(null);
   /** Whether a message is on its way, so the button cannot be pressed twice. */
@@ -211,10 +196,6 @@ export class Chat {
   shut(): void {
     this.open.set(false);
     this.stopAsking();
-    // Nothing has just arrived any more: the list is drawn from the top again
-    // on the way back in, and the last page fetched would be scrolled to a
-    // second time for a fetch nobody has asked for.
-    this.arrivedAt.set(null);
   }
 
   /**
@@ -265,9 +246,6 @@ export class Chat {
       const answer = await this.api.get<{ messages: ChatMessage[]; likes: ChatLike[] }>(
         'chat', this.asking({ before: oldest.id }), true);
       this.messages.update(now => [...answer.messages, ...now]);
-      // The last of the page is the newest of it, the page being sent oldest
-      // first: the message the reader's eye is about to want.
-      this.arrivedAt.set(answer.messages.at(-1)?.id ?? null);
       this.hasOlder.set(answer.messages.length >= PAGE);
       // The server windows the likes at the **lower** of what we hold and what
       // it is sending, so this answer covers the page arriving as well as

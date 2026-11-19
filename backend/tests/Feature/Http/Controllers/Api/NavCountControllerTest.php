@@ -58,6 +58,8 @@ class NavCountControllerTest extends TestCase
             'chat' => null,
             // And nobody here has told an owner anything yet [333].
             'told' => 0,
+            // A practice of one has nobody else's act to count [342].
+            'activity' => null,
         ];
     }
 
@@ -241,6 +243,8 @@ class NavCountControllerTest extends TestCase
             // And reads the practice's telling as the owner does: it is the
             // clinic's news and not the account holder's [333].
             'told' => 0,
+            // A colleague has an owner to see acting, and nothing has been done yet [342].
+            'activity' => 0,
         ]);
     }
 

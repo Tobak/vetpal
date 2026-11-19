@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\Acted;
 use App\Exceptions\RecordException;
 use App\Mail\AppointmentRequested;
 use App\Repositories\AppointmentRequestRepository;
@@ -271,6 +272,7 @@ class AppointmentRequestService
             $this->push->aboutPet((string) ($row->patient_id ?? ''), PortalNews::DECLINED,
                 (string) $row->preferred_date, 'appointment_requests:'.$id);
         }
+        Acted::dispatch($status === 'booked' ? 'request_booked' : 'request_declined', 'appointment_requests', $id);
 
         return $this->row($row);
     }

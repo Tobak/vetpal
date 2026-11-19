@@ -350,4 +350,32 @@ class RecordRepositoryTest extends TestCase
         $this->assertSame(['Λούνα — Μαρία', self::TENANT, 'P001', 'P002'], $this->bindingsOf([$q[0]]));
         $this->assertSame(["Τσάρλι' OR 1=1", self::TENANT, 'P003'], $this->bindingsOf([$q[1]]));
     }
+
+    /**
+     * What the activity log calls a record [342]: its display, and the animal
+     * it belongs to joined on the code **and** the clinic; the id bound.
+     */
+    public function test_a_record_is_named_with_its_animal(): void
+    {
+        $q = $this->captureQueries(fn () => (new RecordRepository)->nameOf('appointments', "A001' OR '1'='1"));
+        $sql = $q[0]['query'];
+
+        $this->assertStringContainsString('left join `patients` as `p` on `p`.`patient_id` = `r`.`patient_id` and `p`.`user_id` = `r`.`user_id`', $sql);
+        $this->assertStringContainsString('`r`.`user_id` = ? and `r`.`appointment_id` = ?', $sql);
+        $this->assertSame([self::TENANT, "A001' OR '1'='1"], $q[0]['bindings']);
+
+        // A record that is nobody's has no animal to join.
+        $q = $this->captureQueries(fn () => (new RecordRepository)->nameOf('rooms', 'W001'));
+        $this->assertStringNotContainsString('patients', $q[0]['query']);
+    }
+
+    /** Which of these are still there: one query, the ids bound; none asked, none run. */
+    public function test_which_records_are_still_there(): void
+    {
+        $q = $this->captureQueries(fn () => (new RecordRepository)->existing('patients', ['P001', "P002' OR 1=1"]));
+        $this->assertStringContainsString('where `patients`.`user_id` = ? and `patient_id` in (?, ?)', $q[0]['query']);
+        $this->assertSame([self::TENANT, 'P001', "P002' OR 1=1"], $q[0]['bindings']);
+
+        $this->assertSame([], $this->captureQueries(fn () => (new RecordRepository)->existing('patients', [])));
+    }
 }

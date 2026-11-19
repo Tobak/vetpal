@@ -36,6 +36,8 @@ class RecordServiceTest extends TestCase
         $this->repo->shouldReceive('labelRowsFor')->andReturn([])->byDefault();
         $this->repo->shouldReceive('pluckWhereIn')->andReturn([])->byDefault(); // nothing linked
         $this->repo->shouldReceive('parentLabels')->andReturn([])->byDefault();
+        // What a deleted record was called, read for the activity log [342] before it goes.
+        $this->repo->shouldReceive('nameOf')->andReturn(null)->byDefault();
         // What a row keeps of a record being deleted ('keeps_name'): asserted where
         // that is the point, ignored everywhere else.
         $this->repo->shouldReceive('keepNames')->andReturn(0)->byDefault();

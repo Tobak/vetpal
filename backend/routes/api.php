@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AccountingController;
+use App\Http\Controllers\Api\ActivityController;
 use App\Http\Controllers\Api\AdminAccountController;
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AdminMessageController;
@@ -249,6 +250,16 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSessi
         ->whereNumber('id')->middleware('throttle:60,1');
     Route::post('/chat/{id}/like/off', [ChatController::class, 'unlike'])
         ->whereNumber('id')->middleware('throttle:60,1');
+
+    // What the clinic's people did, and who did it [342]: read a day at a time
+    // and polled while the panel is open (App\Services\ActivityService). Every
+    // one of the practice reads it, so not behind EnsureClinicOwner; the one
+    // write is this reader's own seen mark.
+    Route::get('/activity', [ActivityController::class, 'index']);
+    // The badge's live figure [343]: asked by every open tab every few
+    // seconds, so it is one indexed COUNT and nothing more.
+    Route::get('/activity/unseen', [ActivityController::class, 'unseen']);
+    Route::post('/activity/seen', [ActivityController::class, 'seen'])->middleware('throttle:60,1');
 
     // The forum every account of the site shares [334]: boards, posts, one
     // level of replies, and a vote on each idea (App\Services\ForumService).

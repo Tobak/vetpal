@@ -23,6 +23,12 @@ use Illuminate\Foundation\Events\Dispatchable;
  * difference — a reminder's occurrences are thrown away and remade on every
  * save, so telling its owner about it a second time would be telling them
  * about nothing (App\Listeners\PushToOwner).
+ *
+ * $changed says an update **changed something** [342]: saving a card nobody
+ * touched writes the same row back and is not an act, so the activity log
+ * leaves it out (App\Listeners\LogActivity). Always true for a new record and
+ * an import's rows; worked out by RecordService::update by comparing what was
+ * validated with what was stored.
  */
 class RecordSaved
 {
@@ -34,5 +40,6 @@ class RecordSaved
         public readonly array $before = [],
         public readonly bool $bulk = false,
         public readonly bool $created = false,
+        public readonly bool $changed = true,
     ) {}
 }

@@ -80,6 +80,8 @@ interface NavAnswer {
   chat?: number | null;
   /** How often this practice has told an owner anything [333]; drawn nowhere. */
   told?: number | null;
+  /** What the others in the practice did that this reader has not seen [342]; null in a practice of one. */
+  activity?: number | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -111,6 +113,12 @@ export class NavCounts {
    * not «nothing has been sent».
    */
   private toldCount = signal<number | null>(null);
+  /**
+   * And the activity log's figure [342]: what the **others** in the practice
+   * did since this reader last looked. `null` by the chat's rule where there
+   * is nobody else, and that is also what decides whether its button exists.
+   */
+  private activityUnseen = signal<number | null>(null);
 
   /**
    * Whether this reader has counts to draw. Read by the app before asking and
@@ -139,6 +147,8 @@ export class NavCounts {
    * shown — see `core/told-watch.ts`, which is the only thing that reads it.
    */
   readonly told = this.toldCount.asReadonly();
+  /** What the others did that this reader has not seen [342]; null where there are no others. */
+  readonly activity = this.activityUnseen.asReadonly();
 
   /** One table's number, 0 where there is none. */
   count(table: string): number {
@@ -162,6 +172,7 @@ export class NavCounts {
       this.smsLeft.set(null);
       this.chatUnread.set(null);
       this.toldCount.set(null);
+      this.activityUnseen.set(null);
 
       return;
     }
@@ -189,6 +200,7 @@ export class NavCounts {
     this.smsLeft.set(answer.sms ?? null);
     this.chatUnread.set(answer.chat ?? null);
     this.toldCount.set(answer.told ?? null);
+    this.activityUnseen.set(answer.activity ?? null);
   }
 
   /**
@@ -227,6 +239,17 @@ export class NavCounts {
   setChat(unread: number): void {
     if (this.chatUnread() !== null) {
       this.chatUnread.set(unread);
+    }
+  }
+
+  /**
+   * And the activity log's [342], handed over by `core/activity.ts` with
+   * every answer the open panel gets, for the chat's reason: the panel reads
+   * far oftener than this poll does. Never written over the server's `null`.
+   */
+  setActivity(unseen: number): void {
+    if (this.activityUnseen() !== null) {
+      this.activityUnseen.set(unseen);
     }
   }
 

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\Acted;
 use App\Exceptions\RecordException;
 use App\Mail\OwnerMessage;
 use App\Repositories\OwnerEmailRepository;
@@ -96,6 +97,7 @@ class OwnerMessageService
             report($e);
             throw new RecordException([__('The email could not be sent. Please try again.')]);
         }
+        Acted::dispatch('owner_messaged', 'owners', $ownerId, detail: mb_substr($heading, 0, 200));
 
         return ['owner' => (string) $owner->name, 'email' => $address,
             'sent_at' => now()->format('Y-m-d H:i')];

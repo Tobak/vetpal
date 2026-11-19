@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\ActivityService;
 use App\Services\AppointmentRequestService;
 use App\Services\ChatService;
 use App\Services\HospitalizationService;
@@ -17,7 +18,7 @@ use Illuminate\Http\Request;
  *
  *   GET /nav-counts   {appointment_requests: n, hospitalizations: n,
  *                      space: {used, limit, percent, warn, full}|null, sms: n|null,
- *                      chat: n|null, told: n|null}
+ *                      chat: n|null, told: n|null, activity: n|null}
  *
  * All of it is asked **here** rather than each thing on an endpoint of its
  * own, because of who asks and how often: the navbar is on every page, so
@@ -47,6 +48,11 @@ use Illuminate\Http\Request;
  * reading that is being counted — and `null` by the same rule as the meters,
  * where there is nobody to talk to: a practice of one person would otherwise
  * be given a door to a room with nobody in it (App\Services\ChatService).
+ *
+ * `activity` is the activity log's unseen figure [342]: what the **others**
+ * in the practice did since this reader last looked, one indexed COUNT over
+ * (user_id, id) — and `null`, by the chat's own rule, where the practice is
+ * one person and there is nobody else's act to count.
  *
  * `told` is the odd one: it is **drawn nowhere** [333]. It is how often this
  * practice has told an owner anything, and it is here because a clinic's
@@ -83,6 +89,7 @@ class NavCountController extends Controller
         SmsService $sms,
         ChatService $chat,
         NotifyService $notify,
+        ActivityService $activity,
     ): JsonResponse {
         // The meters come off the clinic's own row, which for an owner is their
         // own; a colleague is handed nothing and nothing is asked for them.
@@ -102,6 +109,8 @@ class NavCountController extends Controller
             // «Send» button re-read themselves when it moves, so a message one
             // colleague sends stops being offered on everybody else's screen.
             'told' => $user === null ? null : $notify->told($user),
+            // And what the others did that this reader has not seen [342].
+            'activity' => $user === null || ! $activity->exists($user) ? null : $activity->unseen($user),
         ]);
     }
 }

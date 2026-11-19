@@ -26,7 +26,7 @@ use LogicException;
 final class Tenant
 {
     /** The tables holding a user's records (every table in the Registry, and these). */
-    public const OTHER_TABLES = ['notifications', 'attachments', 'import_mappings', 'chat_messages', 'chat_likes'];
+    public const OTHER_TABLES = ['notifications', 'attachments', 'import_mappings', 'chat_messages', 'chat_likes', 'activity_log'];
 
     /**
      * Links that are only cleared when the linked record is deleted. A link

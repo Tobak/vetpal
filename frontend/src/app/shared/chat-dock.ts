@@ -63,7 +63,7 @@ interface Said extends ChatMessage {
  * component.
  *
  * **It opens on the end of the conversation and is read upwards** [329]: the
- * last ten messages, with the page before them fetched as the reader scrolls
+ * last twenty messages [351], with the page before them fetched as the reader scrolls
  * near the top of what is drawn — no button, and nothing above the newest
  * message asked for until somebody goes looking for it. The two scroll
  * distances (`AT_FOOT_PX`, `NEAR_HEAD_PX`) and what the list does when a page
@@ -115,10 +115,9 @@ interface Said extends ChatMessage {
             <div class="chat-waiting"><app-spinner /></div>
           } @else {
             <!-- What was said before is fetched as the reader scrolls up to it,
-                 and nothing is drawn while it comes: there is nothing to press,
-                 nothing is kept waiting, and the reader is reading. The page
-                 says itself by the list going to it once it is here
-                 (arrivedAt, in ngAfterViewChecked). -->
+                 and nothing is drawn while it comes [350]: when it lands the
+                 reader stays on the message they were reading, and nothing
+                 scrolls [345][349]. -->
             @if (!said().length) {
               <p class="chat-empty">{{ i18n.t('Nothing has been said yet. Write the first message.') }}</p>
             }
@@ -133,7 +132,7 @@ interface Said extends ChatMessage {
                        name and a line of it, as they were copied onto the
                        reply. A **button** where that message is on screen, so
                        a reader can go and read the whole of it, and plain text
-                       where it is not — the conversation is loaded ten at a
+                       where it is not — the conversation is loaded twenty at a
                        time from the end, so what is quoted is often not drawn
                        yet, and a button that goes nowhere is worse than none.
                        The reader's own name is not swapped for «You» here: it
@@ -302,7 +301,7 @@ export class ChatDock implements AfterViewChecked {
 
   /**
    * Which messages are drawn right now, by id [331]: what a quote has to be
-   * in to be worth pressing. The room is loaded ten at a time from its end,
+   * in to be worth pressing. The room is loaded twenty at a time from its end,
    * so a reply read at the foot of a long conversation is usually quoting
    * something nobody has scrolled back to yet.
    */
@@ -333,44 +332,24 @@ export class ChatDock implements AfterViewChecked {
   }
 
   /**
-   * Go to the message a quote names, where it is drawn: the list scrolls to
-   * it and it is marked for a moment, because a panel of grey bubbles gives a
-   * reader nothing to see what has just moved under them.
+   * Go to the message a quote names, where it is drawn: the list is put
+   * there **at once**, with no scrolling effect [345], and the message is
+   * marked for a moment, because a panel of grey bubbles gives a reader
+   * nothing to see what has just changed under them.
    *
    * Takes a null and does nothing with it, so the template has nothing to
    * assert: the press is only offered for an id that is in `drawn()`.
    */
   protected jump(id: number | null): void {
-    if (id === null || !this.goTo(id, 'center')) {
+    const el = id === null ? null : document.getElementById(`chat-msg-${id}`);
+    if (!el) {
       return;
     }
+    el.scrollIntoView({ block: 'center', behavior: 'instant' });
     this.flashing.set(id);
     setTimeout(() => this.flashing.update(now => (now === id ? null : now)), FLASH_MS);
   }
 
-  /**
-   * Go to a message, where it is drawn — and **stand still** for a reader who
-   * has asked for less movement, which is the one thing `scrollIntoView` does
-   * not work out for itself.
-   *
-   * `block` is where in the panel it is put, and the two callers want
-   * different places: the middle for a quote pressed out of the blue, where
-   * what is above and below the message is the context it is read in, and the
-   * top for the page just fetched from above, where what is wanted is the
-   * next message and the room still to read over it.
-   *
-   * Answers with the element, or null where that message is not drawn: both
-   * callers have somewhere else to be in that case.
-   */
-  private goTo(id: number, block: ScrollLogicalPosition): HTMLElement | null {
-    const el = document.getElementById(`chat-msg-${id}`);
-    el?.scrollIntoView({
-      block,
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
-
-    return el;
-  }
 
   /** A day as the reader's language writes it, and «Today» or «Yesterday» for the two that have a word. */
   private dayOf(when: Date): string {
@@ -468,6 +447,15 @@ export class ChatDock implements AfterViewChecked {
     const el = this.list()?.nativeElement;
     if (el) {
       this.atFoot = el.scrollHeight - el.scrollTop - el.clientHeight < AT_FOOT_PX;
+      // A page is on its way and the reader goes on reading meanwhile: where
+      // they are **now** is what to keep when it lands [349]. Measured when the
+      // request went, it put them back where they had been then, and every
+      // line they scrolled during the wait was undone the moment it arrived.
+      // Nothing has been inserted yet, so the list's height is the old one and
+      // the distance from its end is still the right measure.
+      if (this.heldFromFoot !== null) {
+        this.heldFromFoot = el.scrollHeight - el.scrollTop;
+      }
       if (el.scrollTop < NEAR_HEAD_PX) {
         this.fetchOlder(el);
       }
@@ -518,30 +506,8 @@ export class ChatDock implements AfterViewChecked {
     if (this.heldFromFoot !== null && !this.chat.fetchingOlder()) {
       el.scrollTop = el.scrollHeight - this.heldFromFoot;
       this.heldFromFoot = null;
-      // ...and then **on up to the newest message of that page**, smoothly:
-      // the reader was at the top of the room because they were reading
-      // upwards, and the next thing they want is the message above the one
-      // they had got to, which is the one that has just landed nearest them.
-      //
-      // The put-back above is not wasted work for being scrolled away from:
-      // it is where the movement starts, and starting it from the frame the
-      // reader is already looking at is what makes it theirs to follow. Going
-      // straight to the message from wherever the browser's own anchoring had
-      // left the list would be the jump this whole method exists to avoid.
-      //
-      // Once per fetch without a flag of its own: `heldFromFoot` is written
-      // only by `fetchOlder` and dropped on the line above, so this block is
-      // the one pass that follows a page landing — `ngAfterViewChecked` runs
-      // again for every poll, and a scroll outside this gate would carry the
-      // room off every few seconds. `older()` writes `arrivedAt` on every
-      // fetch (null for a page with nothing in it), so what is read here is
-      // always this fetch's answer and never the one before.
-      const next = this.chat.arrivedAt();
-      if (next !== null) {
-        this.goTo(next, 'start');
-      }
     }
-    // Ten messages may not fill the panel, and a list with nothing to scroll
+    // A page may not fill the panel, and a list with nothing to scroll
     // fires no scroll event at all — so what is above is asked for here too,
     // until there is either a scrollbar to use or no more room behind it.
     if (!this.chat.loading() && el.scrollHeight <= el.clientHeight) {

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\Acted;
 use App\Exceptions\RecordException;
 use App\Repositories\AttachmentRepository;
 use App\Support\DicomHeader;
@@ -124,8 +125,17 @@ class AttachmentService
             throw new RecordException($errors);
         }
 
-        return $this->store($patientId, $kind, $title, $date ?: null, $recordId ?: null, $name, $mime,
+        // A DICOM study comes as one upload per image, often a hundred and more:
+        // it is one act in the activity log [342], so only its first image says so.
+        $firstOfItsStudy = $dicom === null || ($dicom['study_uid'] ?? '') === ''
+            || $this->attachments->study($patientId, mb_substr((string) $dicom['study_uid'], 0, 64)) === [];
+        $stored = $this->store($patientId, $kind, $title, $date ?: null, $recordId ?: null, $name, $mime,
             (string) file_get_contents($file->getRealPath()), $dicom !== null ? 'dcm' : self::TYPES[$mime], $userId, dicom: $dicom);
+        if ($firstOfItsStudy) {
+            Acted::dispatch('file_added', 'patients', $patientId, detail: $title);
+        }
+
+        return $stored;
     }
 
     /** "X-ray · THORAX", from the image's own details (its file name if it has none). */
@@ -162,6 +172,7 @@ class AttachmentService
         foreach ($rows as $row) {
             $this->remove($row);
         }
+        Acted::dispatch('study_deleted', 'patients', $patientId, detail: (string) ($rows[0]->title ?? ''));
 
         return count($rows);
     }
@@ -182,7 +193,10 @@ class AttachmentService
             throw new RecordException([__(':file: only JPEG, PNG or WebP images can be a photo', ['file' => $name])]);
         }
 
-        return $this->savePhoto($patientId, $file->getRealPath(), $mime, $name, $userId);
+        $saved = $this->savePhoto($patientId, $file->getRealPath(), $mime, $name, $userId);
+        Acted::dispatch('photo_set', 'patients', $patientId);
+
+        return $saved;
     }
 
     /**
@@ -219,6 +233,7 @@ class AttachmentService
     public function removePhoto(string $patientId): void
     {
         $this->remove($this->attachments->photo($patientId) ?? throw RecordException::notFound());
+        Acted::dispatch('photo_removed', 'patients', $patientId);
     }
 
     /**
@@ -268,6 +283,9 @@ class AttachmentService
         if ($shared && $changed > 0) {
             $this->push->aboutPet($patientId, PortalNews::FILE, '', 'attachments:'.$patientId);
         }
+        if ($changed > 0) {
+            Acted::dispatch($shared ? 'files_shared' : 'files_unshared', 'patients', $patientId, detail: (string) $changed);
+        }
 
         return $changed;
     }
@@ -283,7 +301,9 @@ class AttachmentService
     /** @throws RecordException 404 if unknown */
     public function delete(int $id): void
     {
-        $this->remove($this->attachments->find($id) ?? throw RecordException::notFound());
+        $row = $this->attachments->find($id) ?? throw RecordException::notFound();
+        $this->remove($row);
+        Acted::dispatch('file_deleted', 'patients', (string) ($row->patient_id ?? ''), detail: (string) ($row->title ?? ''));
     }
 
     /**

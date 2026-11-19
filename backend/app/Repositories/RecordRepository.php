@@ -164,6 +164,56 @@ class RecordRepository
         }
     }
 
+    /**
+     * What a record is called **to a person** [342] — the activity log's
+     * name for it: its display (`Registry::nameSql`, so a species or breed in
+     * the reader's language), a moment to the minute, and the animal's name in
+     * front where the record belongs to one («Λούνα · 2026-11-20 09:00»), a
+     * date alone saying nothing about whose appointment it was. Null for a
+     * record this clinic has not got.
+     */
+    public function nameOf(string $table, string $id): ?string
+    {
+        $m = Registry::get($table);
+        $hasPatient = isset($m['fields']['patient_id']) && $table !== 'patients';
+        $q = Tenant::table("$table as r")->where("r.{$m['pk']}", $id)
+            ->selectRaw(Registry::nameSql($table, 'r').' as name');
+        if ($hasPatient) {
+            $q->leftJoin('patients as p', fn ($j) => Tenant::on($j, 'p.patient_id', 'r.patient_id'))
+                ->addSelect('p.name as patient');
+        }
+        $row = $q->first();
+        if ($row === null) {
+            return null;
+        }
+        $name = (string) ($row->name ?? '');
+        // A stored moment to the minute: «2026-11-20 09:00», not «…09:00:00».
+        if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $name)) {
+            $name = substr($name, 0, 16);
+        }
+        $patient = $hasPatient ? trim((string) ($row->patient ?? '')) : '';
+
+        return $patient === '' ? $name : ($name === '' ? $patient : "$patient · $name");
+    }
+
+    /**
+     * Which of these ids are still records of this clinic's — one query, the
+     * ids bound — so the activity log [342] can link to what is there and
+     * leave as plain words what has since been deleted.
+     *
+     * @param  string[]  $ids
+     * @return array<string, true>
+     */
+    public function existing(string $table, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $pk = Registry::get($table)['pk'];
+
+        return array_fill_keys(array_map('strval', Tenant::table($table)->whereIn($pk, array_values($ids))->pluck($pk)->all()), true);
+    }
+
     public function find(string $table, string $id): ?array
     {
         $row = Tenant::table($table)->where(Registry::get($table)['pk'], $id)->first();

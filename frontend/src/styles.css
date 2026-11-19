@@ -2642,16 +2642,23 @@ body::before {
   position: fixed; z-index: 1010; top: var(--top-h); right: 0; bottom: var(--footer-reserve, 0px); left: 0;
   display: grid; place-items: center; background: transparent;
 }
-.page.has-rail .loading-screen, .page.has-rail .forum-waiting { left: var(--side-w); }
-@media (max-width: 991.98px) { .page.has-rail .loading-screen, .page.has-rail .forum-waiting { left: 0; } }
+/* **The same spot whether the menu is there or not** [352]: where the rail is
+   drawn (992px and up) the mark stands right of where it is, menu or no menu
+   — the start-up screen, a page without the rail — so it never jumps sideways
+   between one load and the next. Below that the rail is a drawer over the
+   page and the whole width is the page's. */
+@media (min-width: 992px) { .loading-screen, .forum-waiting { left: var(--side-w); } }
 .forum-waiting { pointer-events: none; }
 .loading-screen > span {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 /* Starting up there is no rail and no bar yet: the whole window, on the page's
-   own ground, so nothing half-drawn shows behind it. */
-.loading-screen.boot { inset: 0; background: var(--bg); }
+   own ground, so nothing half-drawn shows behind it — with the arrows where
+   they will stand once the app is drawn [352], centred in the room the bar,
+   the footer and (from 992px) the rail leave. */
+.loading-screen.boot { inset: 0; background: var(--bg); padding: var(--top-h) 0 var(--footer-h); }
+@media (min-width: 992px) { .loading-screen.boot { padding-left: var(--side-w); } }
 .spin-arrows { width: 2.75rem; height: 2.75rem; color: var(--accent); animation: spin-arrows 1s linear infinite; }
 @keyframes spin-arrows { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin-arrows { animation-duration: 3s; } }
@@ -2826,10 +2833,8 @@ app-scroll-top { display: contents; }
   width: min(22rem, calc(100vw - 2.5rem)); height: min(28rem, calc(100svh - 8rem));
   background: var(--card); border: 1px solid var(--line); border-radius: var(--r-xl);
   box-shadow: var(--shadow-3); overflow: hidden;
-  animation: chat-in .16s ease;
 }
-@keyframes chat-in { from { opacity: 0; transform: translateY(10px); } }
-@media (prefers-reduced-motion: reduce) { .chat-dock { animation: none; } }
+/* No fade and no slide [345]: the panel is there the moment it is asked for. */
 /* The ⬆ button shares this corner, so it steps aside while the dock is open
    — CSS alone, no JavaScript, and nothing for either of them to know about
    the other beyond this one line. */
@@ -2991,6 +2996,30 @@ button.chat-quote:hover .chat-quote-body, button.chat-quote:focus-visible .chat-
   }
   :root:has(.chat-dock) .scroll-top { display: none; }
 }
+
+/* The clinic's activity log [342] (shared/activity-dock.ts): the chat's
+   panel — same corner, same shape, same head (`.chat-dock`, `.chat-head`,
+   `.chat-list`) — with a day in its head and one line per act. Opening one
+   shuts the other, so they never stand on each other. */
+.activity-day { display: inline-flex; align-items: center; gap: .1rem; margin-left: auto; color: var(--muted); font-size: var(--t-sm); font-weight: 600; white-space: nowrap; }
+.activity-day .icon-btn { width: 26px; height: 26px; }
+.activity-next svg { transform: scaleX(-1); }
+.activity-day + .btn-close { margin-left: .25rem; }
+.activity-row { display: flex; gap: .55rem; padding: .45rem .35rem; border-bottom: 1px solid var(--line); border-radius: var(--r-sm); }
+.activity-row .avatar { width: 26px; height: 26px; font-size: .625rem; margin-top: .1rem; }
+/* What the others did since this reader last looked: a soft ground and the
+   accent down its edge — the colour that already means «yours to read». */
+.activity-row.new { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.activity-what { flex: 1 1 auto; min-width: 0; }
+.activity-what p { margin: 0; }
+.activity-who { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; font-size: var(--t-sm); }
+.activity-who strong { color: var(--heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-did { font-size: var(--t-sm); overflow-wrap: anywhere; }
+.activity-detail { font-size: var(--t-xs); overflow-wrap: anywhere; }
+/* A record since deleted: still named, no longer a way anywhere. */
+/* A page of the chat or the activity log on its way shows nothing [350]: it
+   simply arrives, the reader kept where they were. */
+.activity-gone { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--fainter); }
 
 /* The forum [334] (pages/forum/): three pages every account of the site
    shares — the boards, a board's posts, a post and its replies. Everything is

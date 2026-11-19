@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\Acted;
 use App\Exceptions\RecordException;
 use App\Mail\OwnerEmailConfirmation;
 use App\Repositories\OwnerEmailRepository;
@@ -75,7 +76,10 @@ class OwnerEmailService
             throw new RecordException([__('This address is confirmed already.')]);
         }
         try {
-            return $this->link($owner);
+            $sent = $this->link($owner);
+            Acted::dispatch('owner_link_sent', 'owners', $ownerId);
+
+            return $sent;
         } catch (Throwable $e) {
             // The clinic asked for this one and is waiting for the answer, so it is told.
             // Nothing was written: the token is only kept once the message has gone.

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\Acted;
 use App\Events\RecordSaved;
 use App\Exceptions\RecordException;
 use App\Http\Middleware\SetLocale;
@@ -396,6 +397,11 @@ class ImportService
                 array_filter(array_combine($file['columns'], array_map(fn ($i) => $columns[$i] ?? '', array_keys($file['columns'])))));
         }
         Storage::disk('local')->delete(self::STAGING."/$token.json");
+        // One line in the activity log for the whole file [342], its rows
+        // being none (RecordSaved::$bulk): which list, and how many came in.
+        if ($stats['inserted'] + $stats['updated'] > 0) {
+            Acted::dispatch('imported', $table, detail: '+'.$stats['inserted'].' / ~'.$stats['updated']);
+        }
 
         return ['stats' => $stats, 'errors' => $errors, 'errors_total' => $total];
     }

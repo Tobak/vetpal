@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\Acted;
 use App\Exceptions\RecordException;
 use App\Mail\ClinicInvitation;
 use App\Models\User;
@@ -98,7 +99,10 @@ class ClinicUserService
             throw new RecordException([__('Someone already uses that email address. Ask them for another one.')]);
         }
         try {
-            return $this->link($owner, $address);
+            $sent = $this->link($owner, $address);
+            Acted::dispatch('colleague_invited', name: $address);
+
+            return $sent;
         } catch (Throwable $e) {
             // The owner asked for this one and is waiting for the answer, so they are told.
             // Nothing was written: the token is only kept once the message has gone.
@@ -159,6 +163,7 @@ class ClinicUserService
             $this->invitations->forget((int) $owner->id, (string) $person->email);
             $person->delete();
         });
+        Acted::dispatch('colleague_removed', name: $name);
 
         return $name;
     }
