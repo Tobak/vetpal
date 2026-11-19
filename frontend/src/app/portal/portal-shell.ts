@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { leaving } from '../core/arrive';
 import { Dialog } from '../core/dialog';
 import { Flash } from '../core/flash';
 import { I18n, Lang } from '../core/i18n';
@@ -232,8 +233,7 @@ export class PortalShell {
    * manager see the next login happen (core/portal-auth.ts).
    */
   protected async signOut(): Promise<void> {
-    await this.auth.logout();
-    this.flash.close();
-    goToPortalLogin();
+    leaving(true); // the login fades in over this page [371][379]
+    await this.auth.logout(() => goToPortalLogin());
   }
 }

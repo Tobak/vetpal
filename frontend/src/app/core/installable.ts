@@ -121,7 +121,7 @@ function isPortal(url: string): boolean {
  * `portalHost` has answered already — which is exactly why it can be this
  * simple.
  */
-function isPortalAddress(): boolean {
+export function isPortalAddress(): boolean {
   const base = new URL(document.baseURI).pathname;
   const path = location.pathname.startsWith(base)
     ? location.pathname.slice(base.length)

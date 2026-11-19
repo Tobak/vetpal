@@ -1,4 +1,6 @@
 import { ApplicationRef, Injectable, inject, signal } from '@angular/core';
+import { isPortalAddress } from './installable';
+import { portalHost } from './portal-host';
 
 /**
  * Light or dark, and nothing else. **Light is what VetPal is** until the
@@ -23,7 +25,20 @@ export const THEMES: { code: Theme; name: string }[] = [
 const KEY = 'vetpal.theme';
 const dark = () => window.matchMedia('(prefers-color-scheme: dark)');
 
-/** What is stored, or light when nothing is chosen or storage is shut. */
+/**
+ * What a reader who has chosen nothing is given: light for the clinic, and
+ * **dark for the owners' portal** [366] — an owner reads it on their own phone,
+ * often in the evening, where the clinic's bright-room reason does not hold.
+ * Read off the address as the page starts, as `Installable` reads it.
+ */
+function defaultTheme(): Theme {
+  return portalHost || isPortalAddress() ? 'dark' : 'light';
+}
+
+/**
+ * What is stored, or the default when nothing is chosen or storage is shut.
+ * `public/boot.js` repeats this before the first frame [370]: change them together.
+ */
 export function storedTheme(): Theme {
   try {
     const saved = localStorage.getItem(KEY);
@@ -37,10 +52,9 @@ export function storedTheme(): Theme {
       return dark().matches ? 'dark' : 'light';
     }
   } catch {
-    // storage unavailable (private mode): the same as a reader who has not
-    // chosen, which is what the stylesheet draws without being told anything
+    // storage unavailable (private mode): the same as a reader who has not chosen
   }
-  return 'light';
+  return defaultTheme();
 }
 
 /**

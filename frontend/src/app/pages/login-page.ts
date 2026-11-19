@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api, BACKEND, apiErrors } from '../core/api';
+import { leaving } from '../core/arrive';
 import { Auth } from '../core/auth';
 import { safeReturn } from '../core/flash';
 import { I18n } from '../core/i18n';
@@ -132,6 +133,7 @@ export class LoginPage {
   protected async submit(event: Event, email: string, password: HTMLInputElement, remember: boolean): Promise<void> {
     this.showAsText(false, password); // never leave the password readable on screen
     this.busy.set(true);
+    leaving(); // whichever page answers fades in over this one [371]
     this.error.set(null);
     // With a token the browser posts the form itself: it signs in, lands on the app,
     // and the password manager has seen a login happen. Nothing else to do here.

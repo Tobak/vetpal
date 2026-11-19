@@ -96,10 +96,11 @@ class PortalService
     public function home(PortalOwner $who): array
     {
         $week = $this->theWeek();
+        $inHospital = $this->inHospital($who, null);
 
         return [
             'clinics' => $who->clinics(),
-            'pets' => array_map(fn (object $pet) => $this->pet($pet), $this->portal->pets($who)),
+            'pets' => array_map(fn (object $pet) => $this->pet($pet, $inHospital), $this->portal->pets($who)),
             'appointments' => array_map(fn (object $row) => $this->appointment($row),
                 $this->portal->appointments($who, null, ahead: true, limit: self::AHEAD)),
             'reminders' => array_map(fn (object $row) => $this->reminder($row),
@@ -128,7 +129,7 @@ class PortalService
         $week = $this->theWeek();
 
         return [
-            'pet' => $this->pet($pet),
+            'pet' => $this->pet($pet, $this->inHospital($at, $patientId)),
             'clinic' => $this->clinicOf($who, $clinicId),
             'appointments' => array_map(fn (object $row) => $this->appointment($row),
                 $this->portal->appointments($at, $patientId, ahead: true, limit: self::ROWS)),
@@ -246,10 +247,40 @@ class PortalService
         return $this->accounts->who($user);
     }
 
-    /** @return array<string, mixed> */
-    private function pet(object $row): array
+    /**
+     * The stays still going, by animal: the newest one of each, keyed as a pet
+     * is (clinic and code together — every practice numbers from P001).
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function inHospital(PortalOwner $who, ?string $patientId): array
+    {
+        $out = [];
+        foreach ($this->portal->currentStays($who, $patientId, limit: self::ROWS) as $row) {
+            $out[$row->user_id.':'.$row->patient_id] ??= [
+                'id' => (string) $row->stay_id,
+                'admitted_at' => (string) $row->admitted_at,
+                'reason' => $row->reason === null ? null : (string) $row->reason,
+                'expected_discharge' => $row->expected_discharge === null ? null : (string) $row->expected_discharge,
+                'vet' => $row->vet === null ? null : (string) $row->vet,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * One pet, as the portal names it. `in_hospital` is its stay still going
+     * [367] — when it came in, why, when it is expected home and who is looking
+     * after it — or null; the history sheet, which reads every stay, passes none.
+     *
+     * @param  array<string, array<string, mixed>>  $inHospital  inHospital()'s answer
+     * @return array<string, mixed>
+     */
+    private function pet(object $row, array $inHospital = []): array
     {
         return [
+            'in_hospital' => $inHospital[$row->user_id.':'.$row->patient_id] ?? null,
             'clinic_id' => (int) $row->user_id,
             'id' => (string) $row->patient_id,
             'name' => (string) $row->name,

@@ -33,6 +33,9 @@
        only way iOS (16.4+) delivers a push notification at all — see core/push.ts.
        Relative start_url and scope, so the one file serves both layouts. -->
   <meta name="theme-color" content="#e67e22">
+  <!-- The theme and which kind of page this is, before the first frame [370]:
+       blocking on purpose, and a file because the CSP forbids inline script. -->
+  <script src="boot.js?v=11"></script>
 </head>
 <body>
   <!-- Start-up screen while the app downloads; Angular replaces it when it starts. -->

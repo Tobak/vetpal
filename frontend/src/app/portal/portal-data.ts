@@ -34,6 +34,22 @@ export interface PortalPet {
   died_on: string | null;
   /** The attachment id of the animal's picture, if the clinic has one; null: none. */
   photo_id: number | null;
+  /**
+   * Its stay **still going** [367], or null: when it came in, why, when the
+   * clinic expects it home and who is looking after it. Never the cage, the
+   * ward's orders or the clinic's notes (PortalRepository::currentStays).
+   * Not sent with the history sheet's pet, which lists every stay itself.
+   */
+  in_hospital?: PortalCurrentStay | null;
+}
+
+export interface PortalCurrentStay {
+  id: string;
+  admitted_at: string;
+  reason: string | null;
+  /** A date: what the owner is told to expect. */
+  expected_discharge: string | null;
+  vet: string | null;
 }
 
 export interface PortalAppointment {

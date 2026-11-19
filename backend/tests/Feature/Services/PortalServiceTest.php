@@ -9,6 +9,7 @@ use App\Services\PortalService;
 use App\Support\PortalOwner;
 use App\Support\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\CreatesClinicRecords;
 use Tests\Concerns\MakesDicom;
@@ -247,6 +248,32 @@ class PortalServiceTest extends TestCase
 
         $this->assertArrayNotHasKey('room_id', $ahead);
         $this->assertStringNotContainsString('room', json_encode($ahead));
+    }
+
+    /**
+     * In hospital now [367]: the pet's page and the first page both say so,
+     * with what the owner is told to expect — and never the ward's standing
+     * orders or the clinic's own notes. Once it has gone home, neither does.
+     */
+    public function test_a_pet_in_hospital_says_so_without_the_wards_orders(): void
+    {
+        $stay = $this->create('hospitalizations', ['patient_id' => $this->pet->patient_id, 'reason' => 'Γαστρεντερίτιδα',
+            'admitted_at' => '2026-11-18 21:30:00', 'status' => 'in', 'expected_discharge' => '2026-11-21',
+            'instructions' => 'Νηστεία ως το πρωί', 'notes' => 'Ανήσυχος ιδιοκτήτης']);
+
+        $pet = $this->portal->petPage($this->who(), (int) $this->user->id, $this->pet->patient_id)['pet'];
+        $home = $this->portal->home($this->who())['pets'][0];
+
+        $this->assertSame('Γαστρεντερίτιδα', $pet['in_hospital']['reason']);
+        $this->assertSame('2026-11-21', $pet['in_hospital']['expected_discharge']);
+        $this->assertSame($pet['in_hospital'], $home['in_hospital']);
+        $this->assertStringNotContainsString('Νηστεία', json_encode($pet, JSON_UNESCAPED_UNICODE));
+        $this->assertStringNotContainsString('Ανήσυχος', json_encode($pet, JSON_UNESCAPED_UNICODE));
+
+        DB::table('hospitalizations')->where('stay_id', $stay->stay_id)
+            ->update(['status' => 'discharged', 'discharged_at' => '2026-11-20 12:00:00']);
+
+        $this->assertNull($this->portal->home($this->who())['pets'][0]['in_hospital']);
     }
 
     public function test_a_clinic_they_are_no_client_of_is_a_404(): void

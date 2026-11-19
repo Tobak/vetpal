@@ -54,6 +54,9 @@ import { watchPortalPage } from './portal-watch';
               <small class="muted">{{ about(pet) }}</small>
               <small class="muted">{{ clinicName(pet.clinic_id) }}</small>
               @if (pet.died_on) { <small class="muted">{{ i18n.t('Died on %s', longDate(pet.died_on, i18n.lang())) }}</small> }
+              <!-- In hospital now [367]: said on the card, where the owner looks
+                   first; the pet's own page says since when and why. -->
+              @if (pet.in_hospital) { <span class="badge portal-stay-badge">{{ i18n.t('In hospital') }}</span> }
             </span>
           </a>
         }

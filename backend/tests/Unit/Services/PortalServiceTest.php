@@ -78,12 +78,15 @@ class PortalServiceTest extends TestCase
         // What they have asked for, across every practice: the first page's
         // other half of «what is coming».
         $this->requests->shouldReceive('theirs')->once()->with($who)->andReturn([]);
+        // Who is in hospital now, across every practice [367].
+        $this->portal->shouldReceive('currentStays')->once()->with($who, null, PortalService::ROWS)->andReturn([]);
 
         $home = $this->service->home($who);
 
         $this->assertSame('Λούνα', $home['pets'][0]['name']);
         $this->assertSame(1, $home['pets'][0]['clinic_id']);
         $this->assertSame(19, $home['pets'][0]['photo_id']);
+        $this->assertNull($home['pets'][0]['in_hospital']);
         $this->assertSame([['id' => 1, 'name' => 'A', 'email' => 'a@example.com'],
             ['id' => 7, 'name' => 'B', 'email' => 'b@example.com']], $home['clinics']);
     }
@@ -111,11 +114,40 @@ class PortalServiceTest extends TestCase
         $this->portal->shouldReceive('sharedFiles')->once()->with($atB, 'P003', PortalService::FILES)->andReturn([]);
         // The requests are narrowed to the one clinic and the one pet as well.
         $this->requests->shouldReceive('theirs')->once()->with($atB, 'P003')->andReturn([]);
+        $this->portal->shouldReceive('currentStays')->once()->with($atB, 'P003', PortalService::ROWS)->andReturn([]);
 
         $page = $this->service->petPage($who, 7, 'P003');
 
         $this->assertSame('P003', $page['pet']['id']);
         $this->assertSame(['id' => 7, 'name' => 'B', 'email' => 'b@example.com'], $page['clinic']);
+    }
+
+    /**
+     * A pet in hospital now says so on the first page [367] — its stay, and
+     * only on the animal it is of: the key is the clinic and the code together,
+     * so P001 at another practice is not in hospital because this one is.
+     */
+    public function test_a_pet_in_hospital_now_carries_its_stay(): void
+    {
+        $who = $this->who();
+        $this->portal->shouldReceive('pets')->once()->andReturn([$this->pet(1, 'P001'), $this->pet(7, 'P001')]);
+        $this->portal->shouldReceive('appointments')->once()->andReturn([]);
+        $this->portal->shouldReceive('dueReminders')->once()->andReturn([]);
+        $this->portal->shouldReceive('sharedFiles')->once()->andReturn([]);
+        $this->requests->shouldReceive('theirs')->once()->andReturn([]);
+        $this->portal->shouldReceive('currentStays')->once()->andReturn([
+            (object) ['user_id' => 1, 'stay_id' => 'Y002', 'patient_id' => 'P001', 'admitted_at' => '2026-11-18 21:30:00',
+                'reason' => 'Γαστρεντερίτιδα', 'expected_discharge' => '2026-11-21', 'vet' => 'Δρ. Νικολάου'],
+            // An older one still open is not the one shown: the newest is.
+            (object) ['user_id' => 1, 'stay_id' => 'Y001', 'patient_id' => 'P001', 'admitted_at' => '2026-10-01 09:00:00',
+                'reason' => 'Παλιά', 'expected_discharge' => null, 'vet' => null],
+        ]);
+
+        $pets = $this->service->home($who)['pets'];
+
+        $this->assertSame(['id' => 'Y002', 'admitted_at' => '2026-11-18 21:30:00', 'reason' => 'Γαστρεντερίτιδα',
+            'expected_discharge' => '2026-11-21', 'vet' => 'Δρ. Νικολάου'], $pets[0]['in_hospital']);
+        $this->assertNull($pets[1]['in_hospital']);
     }
 
     /**

@@ -1321,6 +1321,9 @@ export const LANG_EL: Record<string, string> = {
   "1 night": "1 νύχτα",
   "%d nights": "%d νύχτες",
   "In hospital since %s": "Νοσηλεύεται από %s",
+  // The portal: a pet in hospital now [367].
+  "Expected home on %s": "Αναμένεται να επιστρέψει σπίτι: %s",
+  "Vet in charge: %s": "Υπεύθυνος κτηνίατρος: %s",
   // The cages' own list: what is in each cage now (Registry 'occupant'),
   // and an animal whose record has gone without leaving even its name.
   "In it now": "Μέσα τώρα",

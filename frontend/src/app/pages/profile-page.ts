@@ -5,7 +5,7 @@ import { Api, apiErrors } from '../core/api';
 import { Auth } from '../core/auth';
 import { offerToSavePassword } from '../core/credentials';
 import { Dialog } from '../core/dialog';
-import { toTop } from '../core/fold';
+import { glideToTop } from '../core/fold';
 import { I18n, LANGS, Lang } from '../core/i18n';
 import { Loading } from '../core/loading';
 import { Bill, BillTable, money } from '../shared/bill-table';
@@ -52,6 +52,10 @@ const CARDS = ['people', 'plan', 'space', 'sms', 'bills'];
 const LOOK_EVERY_MS = 50;
 const MAX_WAIT_MS = 8000;
 const HOLDS = 6;
+/** How long the glide to the card takes [389]. */
+const GLIDE_MS = 900;
+/** The page's own fade-in as it opens (app.ts's `fadeInPage`, [387]): the glide waits it out. */
+const PAGE_FADE_MS = 900;
 
 /**
  * /profile — the signed-in user's settings: name and email (a new email
@@ -475,6 +479,8 @@ export class ProfilePage {
 
   /** Which ask for a card is the current one (`show`): a newer one takes over from the one before. */
   private showing = 0;
+  /** When the page was opened: the glide waits for its fade-in to be over [389]. */
+  private readonly openedAt = Date.now();
 
   /** Who can sign in to this clinic, and the addresses still being waited on (the owner's card only). */
   protected people = signal<Person[] | null>(null);
@@ -508,49 +514,43 @@ export class ProfilePage {
    * not half a screen of the card above. The top of the **page** rather than
    * of the window, since the navbar is stuck over the latter.
    *
-   * **It waits for the card, and then holds it there while the rest of the
-   * page arrives**, which is the half a single `setTimeout` could not do.
-   * The cards are drawn as their own figures come in, so there are two
-   * different waits and a fixed one is wrong for both: the card asked for may
-   * not be in the page yet at all (`MAX_WAIT_MS`), and when it does appear
-   * the cards **under** it are still to come — the page is a screen shorter
-   * than it will be, the browser can only scroll as far as the page then
-   * goes, and the card is left part of the way up. So it is put there again
-   * on every go until the page has **stopped growing** — `HOLDS` goes with
-   * nothing being fetched — rather than for a guessed number of
-   * milliseconds: this page's own four requests are what make it grow, and on
-   * a slow morning the last of them lands well after any figure that would be
-   * short enough to be worth having.
+   * **It waits for the whole page, and then glides** [389]: the card's place
+   * is final only once the cards under it have come (the page is a screen
+   * shorter until then, and the browser can only scroll as far as the page
+   * goes), so nothing is moved until nothing has been fetched for a moment
+   * and the page's fade-in is over — and then the card is brought up slowly,
+   * where it used to be put there at once and held while the page grew.
    *
    * Two things end it early: a newer ask (`showing`, so two fragments in a
-   * row never fight), and the page being anywhere other than where our own
-   * last scroll left it — which is the reader scrolling, and from that moment
-   * it is their page and not ours [290].
+   * row never fight), and the reader scrolling — from that moment it is
+   * their page and not ours [290].
    */
   private show(id: string | null): void {
     if (id === null || !CARDS.includes(id)) {
       return;
     }
+    // **The page loads first, then it glides to the card** [389] — where it
+    // used to jump to the card at once and hold it there while the rest came
+    // in. Nothing is moved until the card is drawn, nothing has been fetched
+    // for `HOLDS` looks (the page has stopped growing, so the card's place is
+    // final) and the page's own fade-in is over; then one slow glide. A newer
+    // ask, or the reader scrolling meanwhile or during it, ends it.
     const mine = ++this.showing;
     const until = Date.now() + MAX_WAIT_MS;
-    let left = -1;
-    let held = 0;
+    const notBefore = this.openedAt + PAGE_FADE_MS;
+    const startY = window.scrollY;
+    let quiet = 0;
     const look = (): void => {
-      // A newer ask has taken over, or the page is somewhere other than where
-      // our own last scroll left it — which is the reader, and it is their
-      // page from that moment on.
-      if (mine !== this.showing || (left >= 0 && Math.abs(window.scrollY - left) > 1)) {
+      if (mine !== this.showing || Math.abs(window.scrollY - startY) > 1) {
         return;
       }
       const card = document.getElementById(id);
-      if (card !== null) {
-        toTop(card);
-        left = window.scrollY;
-        // Still fetching: the page has more to grow, so this go does not count
-        // towards the quiet ones that end it.
-        held = this.loading.busy() ? 0 : held + 1;
+      quiet = card !== null && !this.loading.busy() ? quiet + 1 : 0;
+      if ((quiet >= HOLDS && Date.now() >= notBefore) || (card !== null && Date.now() >= until)) {
+        glideToTop(card!, GLIDE_MS, () => mine === this.showing);
+        return;
       }
-      if (Date.now() < until && (card === null || held < HOLDS)) {
+      if (Date.now() < until) {
         setTimeout(look, LOOK_EVERY_MS);
       }
     };

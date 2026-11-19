@@ -1321,6 +1321,9 @@ export const LANG_ES: Record<string, string> = {
   "1 night": "1 noche",
   "%d nights": "%d noches",
   "In hospital since %s": "Hospitalizado desde %s",
+  // The portal: a pet in hospital now [367].
+  "Expected home on %s": "Vuelta a casa prevista: %s",
+  "Vet in charge: %s": "Veterinario a cargo: %s",
   // The cages' own list: what is in each cage now (Registry 'occupant'),
   // and an animal whose record has gone without leaving even its name.
   "In it now": "Dentro ahora",

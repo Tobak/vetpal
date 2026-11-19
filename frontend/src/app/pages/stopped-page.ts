@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
+import { leaving } from '../core/arrive';
 import { Auth } from '../core/auth';
 import { I18n } from '../core/i18n';
 import { PlanCards } from '../shared/plan-cards';
@@ -81,8 +82,8 @@ export class StoppedPage {
   }
 
   protected async signOut(): Promise<void> {
-    await this.auth.logout();
-    location.assign(new URL('login', document.baseURI).href);
+    leaving(true); // the login fades in over this page [371][379]
+    await this.auth.logout(() => location.assign(new URL('login', document.baseURI).href));
   }
 
   /** How full the clinic is — open to everyone in it, stopped or not. */

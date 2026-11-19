@@ -1418,14 +1418,27 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 .lang-current .caret { font-size: .65rem; color: var(--muted); }
 /* On the bars drawn in the rail's green [363] — the portal's and the two login
    screens' — the pill is dark too, rather than a light chip on the green. */
-.portal-bar .lang-current:not(.theme-current), .login-bar .lang-current:not(.theme-current), .page:has(.login-screen) .topbar .lang-current:not(.theme-current) {
+.portal-bar .lang-current:not(.theme-current), .login-bar .lang-current:not(.theme-current), .login-address .page .topbar .lang-current:not(.theme-current) {
   background: rgba(0, 0, 0, .25); border-color: rgba(255, 255, 255, .14); color: var(--side-fg);
 }
-.portal-bar .lang-current:not(.theme-current):hover, .login-bar .lang-current:not(.theme-current):hover, .page:has(.login-screen) .topbar .lang-current:not(.theme-current):hover { border-color: var(--side-ink); }
-.portal-bar .lang-current:not(.theme-current) .caret, .login-bar .lang-current:not(.theme-current) .caret, .page:has(.login-screen) .topbar .lang-current:not(.theme-current) .caret { color: var(--side-ink); }
+.portal-bar .lang-current:not(.theme-current):hover, .login-bar .lang-current:not(.theme-current):hover, .login-address .page .topbar .lang-current:not(.theme-current):hover { border-color: var(--side-ink); }
+.portal-bar .lang-current:not(.theme-current) .caret, .login-bar .lang-current:not(.theme-current) .caret, .login-address .page .topbar .lang-current:not(.theme-current) .caret { color: var(--side-ink); }
 .lang-switch .dropdown-menu { position: absolute; top: calc(100% + 4px); right: 0; min-width: 10rem; }
 .lang-switch .dropdown-item { display: flex; align-items: center; gap: .5rem; font-size: var(--t-base); }
 .lang-switch .dropdown-item.active { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+/* **And its open list the same** [388]: on those three bars the list is the
+   pill's own dark — the wash over the rail's green, made opaque (#0e1f19, as
+   the login card's autofill) since it hangs over the page — with the rail's
+   letters, hairline, hover and the language in use as the rail's quiet pill. */
+:is(.portal-bar, .login-bar, .login-address .page .topbar) .lang-switch .dropdown-menu {
+  --bs-dropdown-bg: #0e1f19; --bs-dropdown-border-color: rgba(255, 255, 255, .14); --bs-dropdown-link-color: var(--side-ink);
+  --bs-dropdown-link-hover-bg: var(--side-hover); --bs-dropdown-link-hover-color: #fff;
+  background: #0e1f19; border-color: rgba(255, 255, 255, .14); box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+}
+:is(.portal-bar, .login-bar, .login-address .page .topbar) .lang-switch .dropdown-item { color: var(--side-ink); }
+:is(.portal-bar, .login-bar, .login-address .page .topbar) .lang-switch .dropdown-item:hover,
+:is(.portal-bar, .login-bar, .login-address .page .topbar) .lang-switch .dropdown-item:focus-visible { background: var(--side-hover); color: #fff; }
+:is(.portal-bar, .login-bar, .login-address .page .topbar) .lang-switch .dropdown-item.active { background: var(--side-hover); color: #fff; }
 /* Light or dark (shared/theme-switch.ts): a bare icon and not a bordered pill
    like the flag beside it — two of those side by side read as heavier than
    the bar can carry, and the ~45px a second one costs is width the Greek menu
@@ -2666,9 +2679,111 @@ body::before {
    they will stand once the app is drawn [352], centred in the room the bar,
    the footer and (from 992px) the rail leave. */
 .loading-screen.boot { inset: 0; background: var(--bg); padding: var(--top-h) 0 var(--footer-h); }
+.login-address .loading-screen.boot { background: var(--login-bg); }
+/* **No logo while the app starts** [365]: the bars stand over the start-up
+   screen (1030 to its 1010), so the clinic's logo, the portal's and the login
+   bars' were drawn above the arrows before anything else was. They take their
+   place, unseen, and appear with the page. */
+app-root.booting :is(.brand-logo, .portal-brand) { visibility: hidden; }
+/* **Nor while a login screen loads** [368]: the page asks for its CSRF token
+   (and the clinic's, whether it is being maintained) as it opens, which puts
+   the arrows up after start-up is over; the logo waits for them to go. */
+.login-address:not(.revealed) app-root:has(.loading-screen) .brand-logo { visibility: hidden; }
 @media (min-width: 992px) { .loading-screen.boot { padding-left: var(--side-w); } }
+/* **But the portal has no rail, ever** [369]: its arrows stand in the middle. */
+@media (min-width: 992px) {
+  .portal-address .loading-screen { left: 0; }
+  .portal-address .loading-screen.boot { padding-left: 0; }
+}
 .spin-arrows { width: 2.75rem; height: 2.75rem; color: var(--accent); animation: spin-arrows 1s linear infinite; }
 @keyframes spin-arrows { to { transform: rotate(360deg); } }
+/* **No arrows on a login screen, ever** [374]: not while it starts, not while
+   it fetches its token — the screen stays still, in its own green, and the
+   arrows' screen still holds the page from clicks meanwhile. */
+.login-address .loading-screen .spin-arrows { visibility: hidden; }
+/* **Signing in or out loads the next page unseen, then fades it in** [371]
+   (core/arrive.ts, public/boot.js): while `arriving` nothing of the app is
+   drawn, so the browser keeps the page that was left on screen — and **no
+   arrows**, however long it takes [373]: the process is one fade, not a load. */
+html.arriving app-root { visibility: hidden; }
+html.arrived app-root { animation: arrive .3s ease-out both; }
+@keyframes arrive { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { html.arrived app-root { animation: none; } }
+/* **Left from a login screen, the login stays on screen** [372]: its ground,
+   its bar and the logo where the bar holds it (both login bars measure the
+   same: 80px and a hairline, the logo 70 × 56 at 12px down and 32px in — 16px
+   below 992px). **Over** the page, opaque, while it builds underneath, and
+   then it fades out **into** the page, which is already whole beneath it — a
+   crossfade [373], where fading one in as the other went out passed through
+   the ground halfway. Above everything (bars, dialogs) and clicked through. */
+html.login-cover:is(.arriving, .arrived)::after, html.signing-out::after {
+  --bar: calc(80px + env(safe-area-inset-top));
+  content: ""; position: fixed; inset: 0; z-index: 2147483000; pointer-events: none;
+  background:
+    url(../public/logo2.png) 32px calc(12px + env(safe-area-inset-top)) / 70px 56px no-repeat,
+    linear-gradient(var(--side-line), var(--side-line)) 0 var(--bar) / 100% 1px no-repeat,
+    linear-gradient(var(--side-bg), var(--side-bg)) 0 0 / 100% var(--bar) no-repeat,
+    var(--login-bg);
+}
+@media (max-width: 991.98px) {
+  html.login-cover:is(.arriving, .arrived)::after, html.signing-out::after { background-position: 16px calc(12px + env(safe-area-inset-top)), 0 var(--bar), 0 0; }
+}
+/* **The page left's frame, where it stood** [376][377] (public/boot.js,
+   core/arrive.ts): its menu, bar and footer on a refresh, and a login's card
+   and bar leaving it. Over everything while the page builds unseen. Leaving
+   a login it fades out with the login's cover, into the page whole beneath;
+   on a refresh it stays **opaque while the page fades in under it** and then
+   goes — the frame underneath is the same frame, so the menu, the bar and
+   the footer never move and only what is between them fades in. The holder
+   holds a box wearing the page's classes (so `.page.has-rail .app-footer`
+   and the like still hold), and itself wears `login-address` when the copies
+   are a login's (so its green bar and footer stay green over a page that is
+   no login [382]). */
+#vp-cover-card > .page { margin: 0; min-height: 0; }
+#vp-cover-card {
+  position: fixed; inset: 0; z-index: 2147483001; pointer-events: none; margin: 0; padding: 0; min-height: 0; background: none;
+  /* Outside <body>, so given the body's type by hand (Bootstrap's reboot). */
+  font-family: var(--bs-body-font-family); font-size: var(--bs-body-font-size); font-weight: var(--bs-body-font-weight);
+  line-height: var(--bs-body-line-height); color: var(--bs-body-color); text-align: var(--bs-body-text-align);
+  -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased;
+}
+@media (prefers-reduced-motion: reduce) { html.arrived #vp-cover-card { display: none; } }
+/* **The login is not faded out: the page fades in over it** [392]. Revealed,
+   the cover and the copies go **under** the page — the cover at -2, the
+   copies at -1, both in the root's stacking context, so beneath the body's
+   own content (and the copies over the cover, the copied card being the
+   login's) — and the page fades in on top. Most of the page has no ground of
+   its own (it is the body's, which is under the cover), so while it fades
+   `app-root` carries it: the page's ground and the corner glow of
+   `body::before`, fixed as that is — or the login's green when what arrives is
+   a login — and hands it back unchanged when the classes go. */
+html.login-cover.arrived::after { z-index: -2; }
+html.login-cover.arrived #vp-cover-card { z-index: -1; }
+html.login-cover.arrived app-root {
+  display: block;
+  background: radial-gradient(circle at 75% 0%, var(--page-glow), transparent 28rem) fixed, var(--bg);
+}
+html.login-address.login-cover.arrived app-root { background: var(--login-bg); }
+/* **No white from behind the login** [378]: a cover pinned to the window
+   (`inset: 0`) stops at the scrollbar, which is the page's — the light theme's
+   white track down the right edge of the green, on the login itself and on
+   the page building under its cover. The scrollbar wears the login's colours
+   wherever the login is what is seen. */
+html.login-address, html.login-cover, html.signing-out { scrollbar-color: var(--side-dim) var(--login-bg); }
+@keyframes depart { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { html.login-cover.arrived::after { display: none; } }
+/* **The page left fades out into the next one** [375]: a cross-document view
+   transition, which the browser draws from a picture of the old page — the
+   one way to fade out a page that is gone, as signing out leaves the app. It
+   fades into the next page's first frame, which while `arriving` is the
+   login's cover, or the page's own ground. Not on a refresh (browsers do not
+   run one there), and not under reduced motion. */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .3s; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+/* **Signing out, the page goes at once** [384] (core/arrive.ts): pressed,
+   it is covered by the login's own cover (`html.signing-out::after`, beside
+   the login cover's rule), the picture the login's first frame draws. */
 @media (prefers-reduced-motion: reduce) { .spin-arrows { animation-duration: 3s; } }
 .cal-slot:nth-of-type(even) { border-bottom-style: solid; }
 .cal-slot span { display: none; font-size: var(--t-xs); padding-left: .3rem; color: var(--accent); line-height: var(--slot-h); }
@@ -3260,17 +3375,22 @@ button.chat-quote:hover .chat-quote-body, button.chat-quote:focus-visible .chat-
    the logo has no edge in it, and the page under it a shade lighter, with the
    card light on it. Said with :has() so neither page reaches outside itself.
    The clinic's login has the app's bar; the portal's is bare and draws its own
-   (`.login-bar`), fixed where the app's sticks. */
-body:has(.login-screen) { background: var(--login-bg); }
-body:has(.login-screen)::before { display: none; }
-.page:has(.login-screen) .topbar { border-bottom-color: var(--side-line); }
-.page:has(.login-screen) .topbar::before { background: var(--side-bg); backdrop-filter: none; }
-.page:has(.login-screen) .app-footer { background: var(--login-bg); border-top-color: var(--side-line); color: var(--side-dim); }
-.page:has(.login-screen) .app-footer a { color: var(--side-ink); }
-.page:has(.login-screen) .app-footer a:hover, .page:has(.login-screen) .app-footer a:focus-visible { color: var(--side-fg); }
+   (`.login-bar`), fixed where the app's sticks.
+   **Said by the address now** [368], `html.login-address` (core/login-address.ts),
+   and not by :has(.login-screen): checking the password is a page load, and
+   while the app starts again there is no card to find — the start-up screen
+   and the clinic's bar were drawn in the page's own ground, white in the light
+   theme, between the post and the answer. */
+.login-address body { background: var(--login-bg); }
+.login-address body::before { display: none; }
+.login-address .page .topbar { border-bottom-color: var(--side-line); }
+.login-address .page .topbar::before { background: var(--side-bg); backdrop-filter: none; }
+.login-address .page .app-footer { background: var(--login-bg); border-top-color: var(--side-line); color: var(--side-dim); }
+.login-address .page .app-footer a { color: var(--side-ink); }
+.login-address .page .app-footer a:hover, .login-address .page .app-footer a:focus-visible { color: var(--side-fg); }
 /* No theme switch on a login screen [364]: the screen is the rail's colours in
    both themes, so it would switch nothing that shows. */
-.page:has(.login-screen) .topbar app-theme-switch { display: none; }
+.login-address .page .topbar app-theme-switch { display: none; }
 /* **The card is the rail too** [364]: its green on the lighter page, its letters,
    and the fields a dark wash with a hairline, as the language pill is — the
    same in both themes, as the rest of the screen is. The button stays the
@@ -3294,7 +3414,13 @@ body:has(.login-screen)::before { display: none; }
 .login-screen .input-group .btn-outline-secondary:hover, .login-screen .input-group .btn-outline-secondary:focus-visible { color: #fff; background: var(--side-hover); border-color: var(--side-ink); }
 .login-screen .form-check-input { background-color: rgba(0, 0, 0, .25); border-color: rgba(255, 255, 255, .25); }
 .login-screen .form-check-input:checked { background-color: var(--accent); border-color: var(--side-mark); }
-.login-screen .alert { color: var(--fg); }
+/* **Its messages are the dark theme's** [370] in both themes, as the card is:
+   the alert's own tokens, set to their dark values on it. */
+.login-screen .alert {
+  --card: var(--d-card); --fg: var(--d-fg); --line: var(--d-line); --shadow-1: var(--d-shadow-1);
+  --accent: var(--d-accent); --on-accent: var(--d-on-accent); --danger: var(--d-danger); --warn: var(--d-warn);
+  color: var(--fg);
+}
 .login-bar {
   position: fixed; z-index: 1030; top: 0; left: 0; right: 0;
   min-height: var(--top-h); display: flex; align-items: center; justify-content: space-between; gap: 1rem;
@@ -3656,6 +3782,14 @@ a.portal-who.active { background: var(--side-hover); color: #fff; }
 .portal-pet-what { display: flex; flex-direction: column; min-width: 0; }
 .portal-pet-what strong { font-size: .875rem; }
 .portal-pet-what small { overflow-wrap: anywhere; }
+/* In hospital now [367]: the card's badge and the pet page's notice, in the
+   warning's sand — something is going on, nothing has gone wrong. */
+.portal-stay-badge { align-self: flex-start; margin-top: .25rem; color: var(--warn-text); background: var(--warn-soft); }
+.portal-stay {
+  display: flex; flex-direction: column; gap: .15rem; margin: 0 0 1rem; padding: .75rem 1rem;
+  border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: var(--r-md);
+  background: var(--warn-soft); color: var(--fg);
+}
 .portal-pet-photo { flex: none; width: 72px; height: 72px; border-radius: var(--r-md); object-fit: cover; box-shadow: 0 0 0 1px var(--line); }
 .portal-pet-photo.big { width: 120px; height: 120px; }
 .portal-pet-photo.empty { display: flex; align-items: center; justify-content: center; background: var(--bg); border: 1px dashed var(--line); font-size: 1.5rem; }

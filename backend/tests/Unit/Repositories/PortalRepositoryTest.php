@@ -127,6 +127,7 @@ class PortalRepositoryTest extends TestCase
             'file' => fn () => $this->portal->findSharedFile($this->nobody(), 3),
             'prescriptions' => fn () => $this->portal->prescriptions($this->nobody(), null, 50),
             'stays' => fn () => $this->portal->stays($this->nobody(), null, 50),
+            'current stays' => fn () => $this->portal->currentStays($this->nobody(), null, 50),
             'medications' => fn () => $this->portal->medications($this->nobody(), null, 50),
             'letterhead' => fn () => $this->portal->letterhead($this->nobody(), 1)] as $what => $read) {
             $queries = $this->captureQueries($read);
@@ -194,6 +195,24 @@ class PortalRepositoryTest extends TestCase
         $this->assertStringContainsString('from `hospitalizations` as `y`', $sql);
         $this->assertStringContainsString('`y`.`discharge_notes`', $sql);
         $this->assertStringContainsString('COALESCE(v.name, y.veterinarian_name) as vet', $sql);
+        $this->assertStringNotContainsString('cage', $sql);
+        $this->assertStringNotContainsString('`y`.`instructions`', $sql);
+        $this->assertStringNotContainsString('`y`.`notes`', $sql);
+    }
+
+    /**
+     * A stay still going [367]: asked for by the ward's own status, bound, and
+     * read without the cage, the standing orders or the notes — as the
+     * sheet's stays are — and with what the owner is told to expect.
+     */
+    public function test_a_current_stay_is_asked_by_status_without_the_cage(): void
+    {
+        $queries = $this->captureQueries(fn () => $this->portal->currentStays($this->who(), null, 50));
+        $sql = $this->sqlOf($queries);
+
+        $this->assertStringContainsString('`y`.`status` = ?', $sql);
+        $this->assertContains('in', $this->bindingsOf($queries));
+        $this->assertStringContainsString('`y`.`expected_discharge`', $sql);
         $this->assertStringNotContainsString('cage', $sql);
         $this->assertStringNotContainsString('`y`.`instructions`', $sql);
         $this->assertStringNotContainsString('`y`.`notes`', $sql);
@@ -272,6 +291,7 @@ class PortalRepositoryTest extends TestCase
             'appointments past' => fn () => $this->portal->appointments($who, 'P001', false, 20),
             'reminders' => fn () => $this->portal->dueReminders($who, null, '2026-03-01', '2026-03-07', 20),
             'stays' => fn () => $this->portal->stays($who, null, 20),
+            'current stays' => fn () => $this->portal->currentStays($who, 'P001', 20),
             'medications' => fn () => $this->portal->medications($who, null, 20),
             'visits' => fn () => $this->portal->visits($who, null, 50),
             'shared files' => fn () => $this->portal->sharedFiles($who, null, 50),

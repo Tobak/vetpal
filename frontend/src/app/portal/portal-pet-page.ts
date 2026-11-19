@@ -55,6 +55,21 @@ import { watchPortalPage } from './portal-watch';
         </div>
       </div>
 
+      <!-- **In hospital now** [367], above every part: it is the one thing on
+           the page that is happening at this moment. Since when, why, when the
+           clinic expects it home and who is looking after it — what the stay
+           itself carries for an owner, and never where in the building. -->
+      @if (d.pet.in_hospital; as stay) {
+        <div class="portal-stay" role="status">
+          <strong>{{ i18n.t('In hospital since %s', dayAndTime(stay.admitted_at, i18n.lang())) }}</strong>
+          @if (stay.reason) { <span>{{ stay.reason }}</span> }
+          @if (stay.expected_discharge) {
+            <span>{{ i18n.t('Expected home on %s', longDate(stay.expected_discharge, i18n.lang())) }}</span>
+          }
+          @if (stay.vet) { <span class="muted">{{ i18n.t('Vet in charge: %s', stay.vet) }}</span> }
+        </div>
+      }
+
       <!-- **The page is a list of its parts, folded** [293], exactly as a
            record's card is: eight headlines with what is behind each of them
            counted, and the reader opens what they came for instead of

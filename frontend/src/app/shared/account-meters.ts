@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Auth } from '../core/auth';
-import { toTop } from '../core/fold';
+import { glideToTop } from '../core/fold';
 import { I18n } from '../core/i18n';
 import { NavCounts } from '../core/nav-counts';
 import { Icon } from './icons';
@@ -47,6 +47,9 @@ const LOW_SMS = 20;
  * one fact told in three places and a reader should not have to learn it
  * twice.
  */
+/** How long the glide to a card takes, as the profile page's own [389]. */
+const GLIDE_MS = 900;
+
 @Component({
   selector: 'app-account-meters',
   imports: [Icon, RouterLink],
@@ -87,6 +90,7 @@ export class AccountMeters {
   protected i18n = inject(I18n);
   private auth = inject(Auth);
   private counts = inject(NavCounts);
+  private router = inject(Router);
   protected readonly LOW = LOW_SMS;
   protected readonly gb = gigabytes;
 
@@ -129,15 +133,23 @@ export class AccountMeters {
    * when the address **changes**. A reader already on `/profile`, scrolled
    * down to the bills, pressing this meter writes the very fragment that is
    * there already: no navigation, no event, nothing moves. So the scroll is
-   * asked for here as well, by the same `toTop` and to the same place, which
-   * is a no-op on the way in (the card is not in the page until its figures
-   * arrive) and the whole of it on a second press.
+   * asked for here as well, to the same place.
+   *
+   * **A slow glide, and only from the page itself** [390]: already on the
+   * profile page, the card is brought up over `GLIDE_MS` as the page's own
+   * glide does [389] (it was an instant jump); coming from another page this
+   * does nothing, the page loading first and gliding by itself. When the
+   * fragment does change (#sms to #space), the page's own ask sees the page
+   * moving and stands down, so the two never fight.
    */
   protected nudge(id: 'space' | 'sms'): void {
+    if (this.router.url.split(/[?#]/)[0] !== '/profile') {
+      return;
+    }
     setTimeout(() => {
       const card = document.getElementById(id);
       if (card !== null) {
-        toTop(card);
+        glideToTop(card, GLIDE_MS);
       }
     });
   }

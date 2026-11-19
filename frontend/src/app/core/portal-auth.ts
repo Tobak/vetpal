@@ -78,11 +78,21 @@ export class PortalAuth {
     this.signedIn(user);
   }
 
-  async logout(): Promise<void> {
+  /**
+   * Signs out. Handed `then` — the page load that takes the tab away — it
+   * leaves what is on screen as it is and goes, rather than redrawing the
+   * page signed out for the moment before it leaves, which was a flash [371].
+   */
+  async logout(then?: () => void): Promise<void> {
     try {
-      await this.api.post('portal/logout');
+      // Leaving, it shows no arrows: the page goes as it is [373].
+      await this.api.post('portal/logout', {}, undefined, !!then);
     } finally {
-      this.user.set(null);
+      if (then) {
+        then();
+      } else {
+        this.user.set(null);
+      }
     }
   }
 

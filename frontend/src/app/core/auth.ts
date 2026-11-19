@@ -152,12 +152,22 @@ export class Auth {
     this.signedIn((await this.api.post<{ user: User }>('impersonate/stop', {})).user);
   }
 
-  async logout(): Promise<void> {
+  /**
+   * Signs out. Handed `then` — the page load that takes the tab away — it
+   * leaves what is on screen as it is and goes, rather than redrawing the
+   * page signed out for the moment before it leaves, which was a flash [371].
+   */
+  async logout(then?: () => void): Promise<void> {
     try {
-      await this.api.post('logout');
+      // Leaving, it shows no arrows: the page goes as it is [373].
+      await this.api.post('logout', {}, undefined, !!then);
     } finally {
-      this.meta.forgetAll();
-      this.user.set(null);
+      if (then) {
+        then();
+      } else {
+        this.meta.forgetAll();
+        this.user.set(null);
+      }
     }
   }
 

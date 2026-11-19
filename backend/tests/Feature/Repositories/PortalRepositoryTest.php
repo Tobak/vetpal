@@ -249,6 +249,25 @@ class PortalRepositoryTest extends TestCase
     }
 
     /** The letterhead comes through the owner row, so only a clinic of theirs has one. */
+    /**
+     * In hospital now [367]: a stay of theirs still going, and not one that
+     * has ended nor a neighbour's animal in the next cage.
+     */
+    public function test_only_their_pets_stays_still_going_are_current(): void
+    {
+        $this->create('hospitalizations', ['patient_id' => $this->mine->patient_id, 'reason' => 'Παρακολούθηση',
+            'admitted_at' => '2026-11-02 10:00:00', 'status' => 'discharged', 'discharged_at' => '2026-11-04 12:00:00']);
+        $this->create('hospitalizations', ['patient_id' => $this->mine->patient_id, 'reason' => 'Γαστρεντερίτιδα',
+            'admitted_at' => '2026-11-18 21:30:00', 'status' => 'in', 'expected_discharge' => '2026-11-21']);
+        $this->create('hospitalizations', ['patient_id' => $this->neighbours->patient_id, 'reason' => 'Του γείτονα',
+            'admitted_at' => '2026-11-18 10:00:00', 'status' => 'in']);
+
+        $stays = $this->portal->currentStays($this->who(), null, 50);
+
+        $this->assertSame(['Γαστρεντερίτιδα'], array_map(fn (object $r) => $r->reason, $stays));
+        $this->assertSame('2026-11-21', $stays[0]->expected_discharge);
+    }
+
     public function test_a_letterhead_is_only_a_clinic_that_lists_them(): void
     {
         $head = $this->portal->letterhead($this->who(), $this->otherId);

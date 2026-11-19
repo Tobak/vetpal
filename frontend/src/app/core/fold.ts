@@ -108,6 +108,36 @@ export function toTop(el: HTMLElement): void {
   page.by(el.getBoundingClientRect().top - page.top() - CLEAR_PX);
 }
 
+/**
+ * **Glide `el` to the top of the page** [389] — where `toTop` puts it, but
+ * over `ms` and easing in and out, for the one place a scroll of ours is
+ * asked to be seen: a meter in the bar opening its card on the profile page.
+ * Stops the moment the page is anywhere other than where its own last step
+ * left it — the reader scrolling takes it over — or `ours()` says a newer
+ * ask has. Instant under reduced motion.
+ */
+export function glideToTop(el: HTMLElement, ms: number, ours: () => boolean = () => true): void {
+  const page = pageBand();
+  const from = window.scrollY;
+  const most = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  const to = Math.min(Math.max(0, from + el.getBoundingClientRect().top - page.top() - CLEAR_PX), most);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(to - from) < 2) {
+    window.scrollTo({ top: to, behavior: 'instant' });
+    return;
+  }
+  const start = performance.now();
+  let left = from;
+  const step = (now: number): void => {
+    if (!ours() || Math.abs(window.scrollY - left) > 1) return;
+    const t = Math.min(1, (now - start) / ms);
+    const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    window.scrollTo({ top: Math.round(from + (to - from) * eased), behavior: 'instant' });
+    left = window.scrollY;
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 /** One movement: what is opening, what is folding away with it, and where both are read. */
 export interface Folding {
   /** What is opening: the heading that was pressed and the box growing under it. */

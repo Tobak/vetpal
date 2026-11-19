@@ -218,6 +218,29 @@ class PortalRepository
     }
 
     /**
+     * The stays still going — an animal of theirs **in hospital now** [367],
+     * which the portal's pages say beside the animal's name. Read by the
+     * status the ward's own list is split by (`in`, Registry `queue`), with
+     * the same columns as stays() above and for the same reasons none of the
+     * cage, the standing orders or the notes — plus `expected_discharge`, the
+     * Registry's «what the owner is told to expect». No discharge columns: a
+     * stay still going has none.
+     *
+     * @return array<int, object>
+     */
+    public function currentStays(PortalOwner $who, ?string $patientId, int $limit): array
+    {
+        return $this->ofTheirPets(DB::table('hospitalizations as y'), 'y', $who, $patientId)
+            ->leftJoin('veterinarians as v', fn ($j) => Tenant::on($j, 'v.veterinarian_id', 'y.veterinarian_id'))
+            ->where('y.status', 'in')
+            ->orderByDesc('y.admitted_at')->orderByDesc('y.stay_id')
+            ->limit($limit)
+            ->select('y.user_id', 'y.stay_id', 'y.patient_id', 'y.admitted_at', 'y.reason',
+                'y.expected_discharge', DB::raw('COALESCE(v.name, y.veterinarian_name) as vet'))
+            ->get()->all();
+    }
+
+    /**
      * Every medication of their pets, current or finished, newest first: the
      * treatment record, which is what a history sheet is for
      * (App\Services\PortalService::history).

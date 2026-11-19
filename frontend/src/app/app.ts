@@ -8,6 +8,8 @@ import { I18n, Lang } from './core/i18n';
 import { Installable } from './core/installable';
 import { ARROWS, covered, editing, owned, railRing, step, typing } from './core/key-nav';
 import { Loading } from './core/loading';
+import { markLoginAddress } from './core/login-address';
+import { arrived, arriving, keepFrame, leaving, takeOver } from './core/arrive';
 import { Meta } from './core/meta';
 import { NavBack } from './core/nav-back';
 import { NavCounts } from './core/nav-counts';
@@ -54,18 +56,6 @@ const ENTER_STOP_WAIT_MS = 1500;
 const LOOK_EVERY_MS = 100;
 
 /**
- * How long the mouse rests on a group's heading before it opens [316].
- *
- * Long enough that a pointer **crossing** the rail — on its way to the account
- * at the foot, or out into the page — passes the five headings without
- * unfolding any of them, and short enough that a pointer which has stopped on
- * one has not had time to reach for the button. The rail's groups open **in
- * place** and push everything under them down, so an open nobody asked for
- * moves the very rows the hand is travelling towards.
- */
-const HOVER_OPEN_MS = 180;
-
-/**
  * One of the rail's folding groups: the heading, what opens under it, and
  * whether the page now being read is one of them. `tables` is a function and
  * not a list because the Registry arrives from the server after the app has
@@ -88,6 +78,8 @@ interface NavGroup {
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, AccountMeters, ChatButton, ChatDock, ActivityButton, ActivityDock, GlobalSearch, ScrollTop, Spinner, ConfirmDialog, Lightbox],
   templateUrl: './app.html',
+  // Starting up, no logo is drawn [365] (styles.css, `app-root.booting`).
+  host: { '[class.booting]': 'booting()' },
 })
 export class App {
   protected auth = inject(Auth);
@@ -131,8 +123,6 @@ export class App {
    */
   protected shuttingMenu = signal<NavMenu>('');
   private shutTimer?: ReturnType<typeof setTimeout>;
-  /** The rest on a group's heading that is about to open it [316]. */
-  private hoverTimer?: ReturnType<typeof setTimeout>;
   /** For `afterNextRender` outside the constructor: the rail's own scrolling [286]. */
   private injector = inject(Injector);
   protected url = signal('');
@@ -211,6 +201,33 @@ export class App {
   /** The tables standing with the calendar, and the rest of the main ones after them. */
   protected calendarTables = (): string[] => this.WITH_CALENDAR.filter(t => this.meta.table(t));
   protected mainTables = (): string[] => this.meta.names(false).filter(t => !this.WITH_CALENDAR.includes(t));
+  /** The path of the page last faded in, so a change of query alone (a sort, a filter) fades nothing. */
+  private fadedPath: string | null = null;
+
+  /**
+   * **Going to another page, it fades in** [385]: the page's own element —
+   * the routed component under `.app-main`, or under the portal's
+   * `.portal-page` so the portal's bar stays put — from transparent over
+   * 900ms (200 at first, slowed on asking [386][387]), and then its contents load as they always have (the
+   * loading screen, its own parts). Done with the Web Animations API on every
+   * navigation rather than a CSS animation on insertion, because the router
+   * reuses the component when only a parameter changes (one list to another)
+   * and nothing would be inserted. Not the first page (start-up has its own
+   * reveal [371]), not a change of query alone, not under reduced motion.
+   */
+  private fadeInPage(url: string): void {
+    const path = url.split(/[?#]/)[0];
+    const first = this.fadedPath === null;
+    const same = path === this.fadedPath;
+    this.fadedPath = path;
+    if (first || same || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    afterNextRender(() => {
+      const page = document.querySelector<HTMLElement>('.portal-page > :not(router-outlet)')
+        ?? document.querySelector<HTMLElement>('.app-main > :not(router-outlet):not(.loading-screen)');
+      page?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' });
+    }, { injector: this.injector });
+  }
+
   /** Until the first page is ready (sign-in check, table definitions), the start-up screen stays up. */
   protected booting = signal(true);
   /**
@@ -339,10 +356,53 @@ export class App {
       this.openMenu.set(this.groups().find(g => g.here())?.key ?? this.openMenu());
       // Installable where the portal is read and nowhere else [226].
       this.installable.forUrl(e.urlAfterRedirects);
+      // A login screen's colours, before and after its card is drawn [368].
+      markLoginAddress(e.urlAfterRedirects);
+      // The page opened fades in [385]; what it fetches then loads as ever.
+      this.fadeInPage(e.urlAfterRedirects);
     });
     this.router.events
       .pipe(filter(e => e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError))
       .subscribe(() => this.booting.set(false));
+    // A page leaves a copy of its frame as it goes [376][377].
+    window.addEventListener('pagehide', () => keepFrame());
+    // Opened by a sign-in, a sign-out or a refresh [371][375] (core/arrive.ts):
+    // unseen until the first page and what it fetched are in, then faded in.
+    // A login screen is whole without its token, which can take a second or
+    // more, so it waits for start-up alone; the loading screen still holds
+    // clicks off it until the token is there.
+    //
+    // **Every** page is whole only once nothing at all is being fetched and
+    // has not been for a moment [380]: right after start-up there is a gap
+    // before the page asks for anything, which read as «done» and showed the
+    // menu, bar and footer round an empty page; and a page's own parts fetch
+    // in the background, which the loading screen does not wait for. So the
+    // test is `busy` (any request), held quiet for `SETTLE_MS`, each new
+    // request starting the wait again — the frame and the page's content then
+    // shown together, in one fade [381].
+    if (arriving()) {
+      takeOver(); // the app waits for the page now, not boot.js's clock [381]
+      const SETTLE_MS = 300;
+      let shown = false;
+      let settle: ReturnType<typeof setTimeout> | undefined;
+      const root = document.documentElement.classList;
+      const login = root.contains('login-address');
+      // **After a sign-in, the page is not waited for** [391]: the login fades
+      // into it as soon as the app has started and drawn it, and what it
+      // fetches then loads as on any page. (A refresh still waits for all of
+      // it [380].) Arriving from a login is the cover on a page that is no login.
+      const signedIn = root.contains('login-cover') && !login;
+      const quick = login || signedIn;
+      effect(() => {
+        const waiting = this.booting() || (!quick && (this.loading.visible() || this.loading.busy()));
+        clearTimeout(settle);
+        if (shown || waiting) return;
+        settle = setTimeout(() => {
+          shown = true;
+          requestAnimationFrame(() => arrived());
+        }, signedIn ? 0 : SETTLE_MS);
+      });
+    }
 
     // The badges' numbers. Asked the moment there is somebody with records to
     // count — and again when that changes, so signing out clears them and
@@ -833,44 +893,6 @@ export class App {
     requestAnimationFrame(look);
   }
 
-  /**
-   * **A group opens under the mouse that rests on it** [316], after
-   * `HOVER_OPEN_MS` — the pointer's half of what ↑/↓ were given in [315],
-   * and the same idea: the five headings are the one place in the rail where
-   * what you want is a press away from what you are on, and a menu should
-   * open where the hand already is.
-   *
-   * The wait is what makes it a *rest* and not a *crossing*: a pointer on its
-   * way to the account at the foot of the rail, or out into the page, goes by
-   * five headings and must unfold none of them — these groups open in place
-   * and push everything under them down, so an open nobody asked for moves
-   * the rows the hand is travelling towards. Leaving the heading cancels it,
-   * so nothing opens behind a pointer that has gone.
-   *
-   * It opens and never closes: leaving a group does not fold it away, because
-   * the one thing worse than a menu that will not open is one that shuts while
-   * you are reading it, and a reader whose mouse has left the rail is reading
-   * the page with the menu as they left it. Whichever group is open closes
-   * when the next one opens, as it always has — one signal, one open group.
-   *
-   * **Opening what is already open is nothing**, which is also what makes a
-   * tap safe: a touch sends `mouseenter` and then the click, and without that
-   * check the timer would arrive after the click had opened the group and
-   * toggle it shut again.
-   */
-  protected hoverMenu(menu: NavMenu): void {
-    clearTimeout(this.hoverTimer);
-    if (this.openMenu() === menu) return;
-    this.hoverTimer = setTimeout(() => {
-      if (this.openMenu() !== menu) this.toggleMenu(menu);
-    }, HOVER_OPEN_MS);
-  }
-
-  /** The pointer has gone before the rest was long enough: nothing opens. */
-  protected unhoverMenu(): void {
-    clearTimeout(this.hoverTimer);
-  }
-
   /** The one that was clicked opens, and whichever was open closes with it; clicked again it closes itself. */
   protected toggleMenu(menu: NavMenu): void {
     const leaving = this.openMenu();
@@ -981,8 +1003,8 @@ export class App {
   }
 
   protected async logout(): Promise<void> {
-    await this.auth.logout();
-    goToLogin();
+    leaving(true);
+    await this.auth.logout(() => goToLogin());
   }
 
   /** Leave an impersonated account and go back to the administration pages. */
