@@ -5,6 +5,7 @@ import { Api, apiErrors } from '../core/api';
 import { Auth } from '../core/auth';
 import { offerToSavePassword } from '../core/credentials';
 import { Dialog } from '../core/dialog';
+import { toTop } from '../core/fold';
 import { I18n, LANGS, Lang } from '../core/i18n';
 import { Loading } from '../core/loading';
 import { Bill, BillTable, money } from '../shared/bill-table';
@@ -473,6 +474,12 @@ export class ProfilePage {
    * page already open, which is what a second press of a meter is. One
    * watcher on the address answers all of it.
    *
+   * The card goes to the **top** of the page and not the middle of it
+   * (`core/fold.ts`'s `toTop`): what the reader came for is the form in it,
+   * and a form read from its first line downwards wants the screen under it,
+   * not half a screen of the card above. The top of the **page** rather than
+   * of the window, since the navbar is stuck over the latter.
+   *
    * **It waits for the card, and then holds it there while the rest of the
    * page arrives**, which is the half a single `setTimeout` could not do.
    * The cards are drawn as their own figures come in, so there are two
@@ -480,12 +487,12 @@ export class ProfilePage {
    * not be in the page yet at all (`MAX_WAIT_MS`), and when it does appear
    * the cards **under** it are still to come — the page is a screen shorter
    * than it will be, the browser can only scroll as far as the page then
-   * goes, and the card is left at the bottom edge instead of in the middle.
-   * So it is centred again on every go until the page has **stopped
-   * growing** — `HOLDS` goes with nothing being fetched — rather than for a
-   * guessed number of milliseconds: this page's own four requests are what
-   * make it grow, and on a slow morning the last of them lands well after any
-   * figure that would be short enough to be worth having.
+   * goes, and the card is left part of the way up. So it is put there again
+   * on every go until the page has **stopped growing** — `HOLDS` goes with
+   * nothing being fetched — rather than for a guessed number of
+   * milliseconds: this page's own four requests are what make it grow, and on
+   * a slow morning the last of them lands well after any figure that would be
+   * short enough to be worth having.
    *
    * Two things end it early: a newer ask (`showing`, so two fragments in a
    * row never fight), and the page being anywhere other than where our own
@@ -509,7 +516,7 @@ export class ProfilePage {
       }
       const card = document.getElementById(id);
       if (card !== null) {
-        card.scrollIntoView({ block: 'center' });
+        toTop(card);
         left = window.scrollY;
         // Still fetching: the page has more to grow, so this go does not count
         // towards the quiet ones that end it.

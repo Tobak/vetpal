@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Auth } from '../core/auth';
+import { toTop } from '../core/fold';
 import { I18n } from '../core/i18n';
 import { NavCounts } from '../core/nav-counts';
 import { Icon } from './icons';
@@ -123,15 +124,21 @@ export class AccountMeters {
     this.i18n.t('You have %d SMS left to send.', this.sms() ?? 0) + ' ' + this.i18n.t('Order more SMS'));
 
   /**
-   * The card is brought into view by the settings page itself, which watches
-   * the address for it (`pages/profile-page.ts`) — but only when the address
-   * **changes**. A reader already on `/profile`, scrolled down to the bills,
-   * pressing this meter writes the very fragment that is there already: no
-   * navigation, no event, nothing moves. So the scroll is asked for here as
-   * well, which is a no-op on the way in (the card is not in the page until
-   * its figures arrive) and the whole of it on a second press.
+   * The card is brought to the top of the page by the settings page itself,
+   * which watches the address for it (`pages/profile-page.ts`) — but only
+   * when the address **changes**. A reader already on `/profile`, scrolled
+   * down to the bills, pressing this meter writes the very fragment that is
+   * there already: no navigation, no event, nothing moves. So the scroll is
+   * asked for here as well, by the same `toTop` and to the same place, which
+   * is a no-op on the way in (the card is not in the page until its figures
+   * arrive) and the whole of it on a second press.
    */
   protected nudge(id: 'space' | 'sms'): void {
-    setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'center' }));
+    setTimeout(() => {
+      const card = document.getElementById(id);
+      if (card !== null) {
+        toTop(card);
+      }
+    });
   }
 }

@@ -90,6 +90,24 @@ export function pageBand(): Band {
   };
 }
 
+/** The gap a box brought to the top of the page keeps between itself and the bar over it. */
+const CLEAR_PX = 12;
+
+/**
+ * **Put `el` at the top of the page** — under the bar stuck over it and not
+ * behind it, which is the whole reason this is not `scrollIntoView({ block:
+ * 'start' })`: that holds an element at the **window's** top edge, and here
+ * the window's top edge is the navbar. `pageBand()` already knows where the
+ * page really begins, so the two readings cannot drift apart.
+ *
+ * Instant, as every scroll of ours is (see `followFold`), and it clamps by
+ * itself where there is not page enough below to bring the box that far up.
+ */
+export function toTop(el: HTMLElement): void {
+  const page = pageBand();
+  page.by(el.getBoundingClientRect().top - page.top() - CLEAR_PX);
+}
+
 /** One movement: what is opening, what is folding away with it, and where both are read. */
 export interface Folding {
   /** What is opening: the heading that was pressed and the box growing under it. */
