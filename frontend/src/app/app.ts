@@ -98,6 +98,14 @@ export class App {
   private installable = inject(Installable);
   private router = inject(Router);
   protected readonly petGovUrl = PET_GOV_URL;
+  /**
+   * The year in the footer's line [324]. Read off the clock rather than
+   * written into the string, so «Created by VetPal 2026» is not still saying
+   * 2026 in January — it is the one word of that line that goes stale by
+   * itself, and the reason the line is one key with a %s in it in all three
+   * dictionaries instead of a new key every year.
+   */
+  protected readonly year = new Date().getFullYear();
   protected menuOpen = signal(false);
   /**
    * Which of the bar's five dropdowns is open, '' when none is: one signal

@@ -167,7 +167,7 @@
 }
 }
 
-<div class="page" [class.has-rail]="rail()">
+<div class="page" [class.has-rail]="rail()" [class.has-footer]="!bare()">
 @if (!bare()) {
 <div class="app-top">
   <header class="topbar">
@@ -291,6 +291,23 @@
      its own way about it. -->
 @if (!bare()) {
   <app-scroll-top />
+}
+<!-- The app's footer [324]: who made this and the terms it is used under, on
+     every page and fixed to the foot of the screen, centred.
+     In the shell and not on a page, because it is on all of them — and inside
+     `.page`, so the rail's own column is not something it has to know about
+     twice: `.page.has-rail` already says where the page's left edge is and the
+     fixed bar takes the same offset from one rule (styles.css).
+     Left off a page that draws its own screen (`bare()`), as the arrow above
+     is: the payment page stands in for the gateway the clinic was sent to,
+     and the owners' portal brings a shell of its own. The space it covers is
+     given back by `.page.has-footer`, which puts the bar's own height into
+     `.app-main`'s bottom gutter, so nothing is ever read from under it. -->
+@if (!bare()) {
+  <footer class="app-footer no-print">
+    <span>{{ i18n.t('Created by VetPal %s', year) }},</span>
+    <a routerLink="/terms">{{ i18n.t('Terms of use') }}</a>
+  </footer>
 }
 </div>
 <!-- Confirmations (core/dialog.ts) -->

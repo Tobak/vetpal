@@ -189,6 +189,12 @@
      still takes two lines, which is a label to shorten and not 42px of page
      to spend. */
   --side-w: 268px; --top-h: 76px;
+  /* And the footer's [324]. It is `fixed`, so it covers whatever the page has
+     at the foot of the screen: the one place its height is written is here,
+     read by the bar itself and by the gutter that gives the space back
+     (`--footer-reserve` on `.page.has-footer`). 36px is the 11px line plus
+     the .4rem either side of it and the hairline over it. */
+  --footer-h: 36px;
   /* How long a group of the rail takes to fold open and to fold away again
      [288]. **One time for every group, whatever is in it**: a menu that opened
      at the same speed however many items it held read as faster the more there
@@ -1692,6 +1698,27 @@ th.sorted > a { color: var(--fg); }
    opens it at its own size. */
 .howto-shot img { display: block; width: 100%; height: auto; max-height: 26rem; object-fit: contain; object-position: top center; }
 .howto-shot figcaption { margin-top: .35rem; color: var(--muted); font-size: var(--t-md); }
+/* Terms of use (pages/terms-page.ts): one card of prose, numbered as the
+   guide's sections are — the same mark, so the two pages of writing in the app
+   are read as the same kind of thing. The measure is held to 48rem: a line of
+   text eighty characters long is read, one running the width of a 1320px page
+   is scanned, and this is a page that has to be read.
+   No contents list: eleven parts fit on a screen and a half, where the guide's
+   two dozen do not. Each part still has an id, so a sentence of it can be
+   linked to (/terms#payment). */
+.terms { max-width: 48rem; }
+.terms-updated { margin-bottom: 1rem; color: var(--faint); font-size: var(--t-md); }
+.terms-intro { margin-bottom: 1.5rem; color: var(--muted); }
+.terms-section { scroll-margin-top: 5rem; }
+.terms-section + .terms-section { margin-top: 1.5rem; }
+.terms-section h2 { display: flex; align-items: center; gap: .6rem; margin-bottom: .6rem; }
+.terms-section p:last-child { margin-bottom: 0; }
+.terms-num {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 1.8rem; height: 1.8rem; border-radius: 50%;
+  background: var(--accent-fill); color: var(--on-fill); font-size: var(--t-md);
+}
+
 /* DICOM viewer (pages/dicom-viewer-page.ts): dark, filling the page under the menu. */
 .attach-type.dicom { background: var(--dicom-badge); color: var(--on-bar); }
 .dicom-viewer { position: relative; display: flex; flex-direction: column; height: calc(100dvh - 7rem); min-height: 22rem; border-radius: var(--r-lg); overflow: hidden; background: var(--dv-bg); color: var(--dv-fg); }
@@ -2416,6 +2443,44 @@ body::before {
 .page { min-height: 100svh; }
 .page.has-rail { margin-left: var(--side-w); }
 @media (max-width: 991.98px) { .page.has-rail { margin-left: 0; } }
+
+/* The app's footer [324] (app.html): who made this and the terms it is used
+   under, on every page that is not drawing its own screen.
+   **Fixed to the foot of the screen and centred**, which is what makes it
+   furniture rather than the end of an article. A line in the flow would be at
+   the bottom of 400 patients on one page and a finger under the heading on
+   the next — read by nobody on the first and in the way on the second — and
+   this is a line nobody comes to the app for and everybody should be able to
+   find. Centred for the same reason: the work is ranged left, so the middle
+   of the bar is the one place on the screen no page is using.
+   It is drawn **inside** `.page`, so the rail's column goes on being said in
+   one place — a `fixed` box is laid out against the viewport and not against
+   its parent, so the margin that moves every other page past the rail does
+   nothing here and the same offset is taken from `has-rail` by hand.
+   Over the page but under everything that is about to be read: the button
+   above it (1020), the bar (1030), the drawer (1035) and the dialogs (1080).
+   It is the quietest thing on the screen and must never be in front of an
+   answer. The page's own colour and a hairline over it, because a transparent
+   strip with a list scrolling through it reads as a fault. */
+.app-footer {
+  position: fixed; z-index: 1010; left: 0; right: 0; bottom: 0;
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: .3rem;
+  min-height: var(--footer-h); padding: .4rem 1rem;
+  color: var(--faint); font-size: var(--t-xs);
+  background: var(--bg); border-top: 1px solid var(--line);
+}
+.page.has-rail .app-footer { left: var(--side-w); }
+@media (max-width: 991.98px) { .page.has-rail .app-footer { left: 0; } }
+.app-footer a { color: var(--faint); }
+.app-footer a:hover, .app-footer a:focus-visible { color: var(--fg); text-decoration: underline; }
+/* The space it covers is given back: the page's own bottom gutter grows by
+   the bar's height wherever the bar is drawn, so the last row of a list is
+   never left under it. A **variable** and not a rule of its own, so that the
+   print block's `.app-main { padding: 0 }` still wins on paper, where neither
+   the bar nor the space it wants exists. */
+.page.has-footer { --footer-reserve: var(--footer-h); }
+/* And the way back to the top stands on the bar rather than over it. */
+.page.has-footer .scroll-top { bottom: calc(1.25rem + var(--footer-h)); }
 /* And again on the one box every page is drawn in, because on an iPhone the
    rule above does nothing at all [222]. `body`'s overflow is the one value a
    browser is meant to hand to the **viewport**, and WebKit has never done it:
@@ -2444,8 +2509,11 @@ body::before {
    [205]'s and [207]'s safe-area insets among them — lost to it silently and had
    been doing nothing at all; and the portal's top could not be let out of it.
    The same 1rem, said once, where it can be answered. */
-.app-main { position: relative; min-height: calc(100svh - var(--top-h)); padding: 1.5rem 2rem 2.5rem; }
-@media (max-width: 991.98px) { .app-main { padding: 1.25rem 1rem 2rem; } }
+/* The gutter at the foot is the app's own plus whatever the fixed footer
+   covers (`--footer-reserve`, 0 where there is no footer — a bare page, and
+   paper). */
+.app-main { position: relative; min-height: calc(100svh - var(--top-h)); padding: 1.5rem 2rem calc(2.5rem + var(--footer-reserve, 0px)); }
+@media (max-width: 991.98px) { .app-main { padding: 1.25rem 1rem calc(2rem + var(--footer-reserve, 0px)); } }
 /* On a portal route this box gives up its own width and gutter [223]: the top
    below is the app's navbar for an owner and is the **window's** width, as the
    clinic's is, and it could never be while it was drawn inside a box capped at
@@ -2661,15 +2729,22 @@ app-scroll-top { display: contents; }
   .app-main {
     padding-left: calc(1rem + env(safe-area-inset-left));
     padding-right: calc(1rem + env(safe-area-inset-right));
-    padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(2rem + var(--footer-reserve, 0px) + env(safe-area-inset-bottom));
   }
   @media (min-width: 992px) {
     .app-main {
       padding-left: calc(2rem + env(safe-area-inset-left));
       padding-right: calc(2rem + env(safe-area-inset-right));
-      padding-bottom: calc(2.5rem + env(safe-area-inset-bottom));
+      padding-bottom: calc(2.5rem + var(--footer-reserve, 0px) + env(safe-area-inset-bottom));
     }
   }
+  /* The footer runs to the foot of the screen, so the home bar is over it:
+     its own line is lifted clear, and the space the page gives back grows by
+     the same amount. Scoped to the installed app with everything else here —
+     in a browser tab this inset moves as the URL bar collapses [207]. */
+  .app-footer { padding-bottom: calc(.4rem + env(safe-area-inset-bottom)); }
+  .page.has-footer { --footer-reserve: calc(var(--footer-h) + env(safe-area-inset-bottom)); }
+  .page.has-footer .scroll-top { bottom: calc(1.25rem + var(--footer-h) + env(safe-area-inset-bottom)); }
   /* The rail runs to the edges of the screen, so the notch is over its top
      and the home bar over its foot. */
   .sidebar { padding-top: env(safe-area-inset-top); padding-bottom: calc(18px + env(safe-area-inset-bottom)); }

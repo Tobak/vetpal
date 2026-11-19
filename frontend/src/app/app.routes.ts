@@ -28,6 +28,12 @@ export const routes: Routes = [
   // To reopen, restore this route (component: SignUpPage) and the API route.
   // The public contact form (for the landing page; no account).
   { path: 'contact', loadComponent: () => import('./pages/contact-page').then(m => m.ContactPage), title: 'VetPal' },
+  // The terms of use, linked from the footer at the foot of the dashboard.
+  // Public like the contact form, and for the same kind of reason: terms are
+  // what somebody is asked to agree to, so they have to be readable without
+  // an account. A reader who has one still sees them inside the app's frame
+  // (app.ts's rail() asks who is signed in, not where the route sits).
+  { path: 'terms', loadComponent: () => import('./pages/terms-page').then(m => m.TermsPage), title: 'VetPal' },
   // An animal's owner confirming their email address, out of the message their
   // vet sent them: public, since they have no account here, and the token in the
   // address is the whole of it.

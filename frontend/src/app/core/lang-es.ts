@@ -1416,4 +1416,8 @@ export const LANG_ES: Record<string, string> = {
   // The report of one stay: the sheet drawn as diagrams and said in numbers.
   "Hospitalization report": "Informe de hospitalización",
   "This stay has more checks than one sheet prints: only the %d most recent are on it, and the oldest are left off.": "Esta hospitalización tiene más controles de los que imprime una hoja: solo se imprimen los %d más recientes, y los más antiguos quedan fuera.",
+  // The line at the foot of the dashboard, and the page it links to. The year
+  // is a %s because it is read off the clock (dashboard-page.ts).
+  "Created by VetPal %s": "Creado por VetPal %s",
+  "Terms of use": "Condiciones de uso",
 };
