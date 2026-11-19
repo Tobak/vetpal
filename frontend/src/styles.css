@@ -3066,13 +3066,22 @@ button.chat-quote:hover .chat-quote-body, button.chat-quote:focus-visible .chat-
 .forum-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .forum-replies-head { margin: 1.5rem 0 .25rem; }
 .forum-said + .forum-form, .forum-replies-head + .forum-form { margin-top: 1.25rem; }
+/* On a phone a row is two lines [341]: the mark (or the vote) **beside the
+   name**, its top on the name's top, and the figures under them. The name's
+   block is told to take the rest of the first line outright — left to its
+   own width it asked for the whole of its description on one line, did not
+   fit beside the mark, and wrapped onto a line of its own, leaving the icon
+   alone above it. */
 @media (max-width: 767.98px) {
-  .forum-board { flex-wrap: wrap; }
+  .forum-board, .forum-row { flex-wrap: wrap; align-items: flex-start; }
+  .forum-board-what { flex: 1 1 calc(100% - 38px - .9rem); }
   .forum-board-count { flex: 0 0 auto; margin-left: calc(38px + .9rem); text-align: left; }
-  .forum-board-count strong { display: inline; font-size: inherit; }
-  .forum-board-last { flex: 1 1 auto; text-align: right; }
-  .forum-row { flex-wrap: wrap; }
+  .forum-board-count strong { display: inline; margin-right: .25rem; font-size: inherit; }
+  .forum-board-last { flex: 1 1 0; min-width: 0; text-align: right; }
+  .forum-row-what { flex: 1 1 100%; }
+  .forum-ideas .forum-row-what { flex-basis: calc(100% - 46px - .9rem); }
   .forum-row-replies { flex: 1 1 100%; }
+  .forum-ideas .forum-row-replies { margin-left: calc(46px + .9rem); }
 }
 
 /* Installed on a phone's home screen, the app runs **edge to edge**
