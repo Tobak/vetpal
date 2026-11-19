@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
-import { I18n } from '../core/i18n';
+import { I18n, onLanguageChange } from '../core/i18n';
 import { PortalAuth } from '../core/portal-auth';
 import { Flash } from '../core/flash';
 import { PortalHomePayload, PortalPet, dayAndTime, longDate, petPhotoUrl } from './portal-data';
@@ -203,6 +203,8 @@ export class PortalHome {
   constructor() {
     void this.load();
     watchPortalPage(() => this.data(), () => this.reread());
+    // The species and breed are the server's words in the reader's language.
+    onLanguageChange(() => void this.reread());
   }
 
   protected clinicName(id: number): string {

@@ -74,6 +74,8 @@ export interface TableMeta {
   singular: string;
   pk: string;
   display: string;
+  /** The column a row is named by to an English reader (species, breeds): the server says which. */
+  display_en?: string;
   lookup?: boolean;
   /**
    * The fields the card's heading is followed by: «Σκύλος · Λαμπραντόρ ·

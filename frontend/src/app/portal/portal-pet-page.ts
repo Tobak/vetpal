@@ -3,7 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Api, apiErrors } from '../core/api';
 import { Flash } from '../core/flash';
-import { I18n } from '../core/i18n';
+import { I18n, onLanguageChange } from '../core/i18n';
 import { Section } from '../shared/section';
 import { PortalMedication, PortalMedicine, PortalPetPayload, ROUTE, SEX, dayAndTime, daysFromToday, longDate, petPhotoUrl } from './portal-data';
 import { PortalFiles } from './portal-files';
@@ -341,6 +341,8 @@ export class PortalPetPage {
       untracked(() => void this.load(clinic, pet));
     });
     watchPortalPage(() => this.data(), () => this.reread(), () => `${this.clinicId()}|${this.petId()}`);
+    // The species and breed are the server's words in the reader's language.
+    onLanguageChange(() => void this.reread());
   }
 
   protected photo(): string {

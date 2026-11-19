@@ -1,4 +1,4 @@
-import { Injectable, effect, signal } from '@angular/core';
+import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
 export type Lang = 'en' | 'el' | 'es' | 'it';
 
@@ -77,6 +77,26 @@ export class I18n {
     loaded();
     return DICTIONARIES[this.lang()]?.['table:' + label] ?? this.t(label);
   }
+}
+
+/**
+ * Read a page again when the language is changed during the visit — never on
+ * the first run, the page's own load being the first read. For what the
+ * **server** words in the reader's language and no dictionary redraws: a
+ * species or breed by its English name (Registry::nameSql — «Dog», not
+ * «Σκύλος», on every patient a clinic reads in English), a `described` row.
+ * X-Locale is read off the signal as the request goes, so the read is already
+ * in the new language. Call it from a constructor (an injection context).
+ */
+export function onLanguageChange(reload: () => void): void {
+  const i18n = inject(I18n);
+  let shown = i18n.lang();
+  effect(() => {
+    const lang = i18n.lang();
+    if (lang === shown) return;
+    shown = lang;
+    untracked(reload);
+  });
 }
 
 /** The language this visit opens in: the last choice in this browser, else the browser's own. */

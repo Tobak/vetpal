@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
 import { Flash } from '../core/flash';
 import { RecordDelete } from '../core/record-delete';
-import { I18n } from '../core/i18n';
+import { I18n, onLanguageChange } from '../core/i18n';
 import { covered, editing } from '../core/key-nav';
 import { ComputedMeta, FieldMeta, Meta } from '../core/meta';
 import { CONFIRM_POLL_MS, pollWhileVisible } from '../core/poll';
@@ -337,15 +337,15 @@ export class RecordTable {
     // reading Greek until the page is loaded over. The same shape as the open
     // card's and the dropdown caches' (core/meta.ts, pages/edit-page.ts), and
     // in the background, since the rows are on screen: a list already drawn is
-    // never covered by the loading screen.
-    let shown = this.i18n.lang();
-    effect(() => {
-      const lang = this.i18n.lang();
-      if (lang === shown) return;
-      shown = lang;
-      untracked(() => {
-        if (this.meta.table(this.table())?.described) this.reload();
-      });
+    // never covered by the loading screen. The same holds for a **link** to a
+    // table that keeps an English name — a patient's species and breed are
+    // «Dog · Labrador» to an English reader and «Σκύλος · Λαμπραντόρ» to a
+    // Greek one, both said by the server (Registry::nameSql).
+    onLanguageChange(() => {
+      const m = this.meta.table(this.table());
+      if (m?.described || Object.values(m?.fields ?? {}).some(f => f.ref && this.meta.table(f.ref)?.display_en)) {
+        this.reload();
+      }
     });
     this.watchConfirmation();
   }

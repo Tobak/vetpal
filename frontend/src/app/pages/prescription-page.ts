@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
-import { I18n } from '../core/i18n';
+import { I18n, onLanguageChange } from '../core/i18n';
 import { Meta } from '../core/meta';
 import { ageText } from '../shared/age-text';
 
@@ -240,13 +240,17 @@ export class PrescriptionPage {
       const id = this.id();
       untracked(() => this.load(id));
     });
+    // The species and breed are the server's words in the reader's language.
+    onLanguageChange(() => this.load(this.id(), true));
   }
 
-  private async load(id: string): Promise<void> {
-    this.errors.set([]);
+  /** In the background (a change of language): no loading screen, and the sheet left standing if it fails. */
+  private async load(id: string, background = false): Promise<void> {
+    if (!background) this.errors.set([]);
     try {
-      this.data.set(await this.api.get<Sheet>(`prescriptions/${encodeURIComponent(id)}/document`));
+      this.data.set(await this.api.get<Sheet>(`prescriptions/${encodeURIComponent(id)}/document`, {}, background));
     } catch (e) {
+      if (background) return;
       this.data.set(null);
       this.errors.set(apiErrors(e));
     }
