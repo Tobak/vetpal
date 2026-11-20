@@ -148,6 +148,34 @@ function paint(change: () => void): void {
 /** Settle the theme before Angular draws anything (main.ts). */
 export function startTheme(): void {
   applyTheme(storedTheme());
+  printLight();
+}
+
+/**
+ * **Paper is always the light theme**, whatever the screen is read in. The
+ * print block in styles.css resets the ink and the ground, but the dark theme
+ * is far more than those — the accent, the reds and greens of the books, the
+ * stat cards, every token with a `--d-` twin — and Bootstrap's own
+ * `[data-bs-theme=dark]` on top, so a report printed from a dark page came out
+ * in the mint and the pale red meant for a black card. Rather than say every
+ * one of them a second time for paper, the page simply **is** light while it
+ * prints: both attributes are put to light as the print dialog opens and put
+ * back as it closes, with no crossing (`paint`) — nobody is watching it.
+ */
+function printLight(): void {
+  const root = document.documentElement;
+  let was: string | null = null;
+  window.addEventListener('beforeprint', () => {
+    if (root.getAttribute('data-theme') !== 'dark') return;
+    was = 'dark';
+    applyTheme('light');
+  });
+  window.addEventListener('afterprint', () => {
+    // Only what this put to light: a reader who switched theme meanwhile has
+    // nothing to be undone.
+    if (was && root.getAttribute('data-theme') === 'light') applyTheme(was as Theme);
+    was = null;
+  });
 }
 
 /**

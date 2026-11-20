@@ -3940,8 +3940,10 @@ a.portal-who.active { background: var(--side-hover); color: #fff; }
    it — the prescription, the consents and the clinical history keep the light
    theme's ink under [data-theme="dark"] too. The values are the print block's
    own, written once there and once here because the two are the same paper.
-   Only these three do it: the register and the two accounting reports are the
-   **page** printed, and a page follows the theme it is read in. The tokens are
+   Only these three do it on the screen: the register and the two accounting
+   reports are the **page** printed, and a page follows the theme it is read
+   in — until it prints, when `core/theme.ts`'s printLight() makes the whole
+   page light for the length of the print. The tokens are
    redefined on `.sheet` itself, so every `.sheet-*` rule inside it — the rules,
    not the colours — goes on being the single description of how a sheet looks.
    `color-scheme: light` keeps what the browser draws itself (a scrollbar in an
