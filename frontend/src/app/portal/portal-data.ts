@@ -15,6 +15,11 @@ export interface PortalClinic {
   id: number;
   name: string;
   email: string;
+  /** The practice's letterhead details; null where it has not filled one in. */
+  phone: string | null;
+  address: string | null;
+  town: string | null;
+  postal_code: string | null;
 }
 
 export interface PortalPet {

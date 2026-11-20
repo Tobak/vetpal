@@ -57,6 +57,9 @@ class PortalServiceTest extends TestCase
 
     public function test_the_first_page_names_the_pet_its_breed_and_its_practice(): void
     {
+        // How to reach the practice, from its letterhead; an empty column is null.
+        $this->user->forceFill(['phone' => '2101234567', 'address' => 'Οδός 1', 'town' => '', 'postal_code' => '11111'])->save();
+
         $home = $this->portal->home($this->who());
 
         $this->assertSame('Λούνα', $home['pets'][0]['name']);
@@ -74,7 +77,8 @@ class PortalServiceTest extends TestCase
         $this->assertSame('2021-04-12', $home['pets'][0]['date_of_birth']);
         $this->assertNull($home['pets'][0]['photo_id']);
         $this->assertSame([['id' => (int) $this->user->id, 'name' => $this->user->name,
-            'email' => (string) $this->user->email]], $home['clinics']);
+            'email' => (string) $this->user->email, 'phone' => '2101234567', 'address' => 'Οδός 1',
+            'town' => null, 'postal_code' => '11111']], $home['clinics']);
     }
 
     public function test_a_photo_is_found_once_the_clinic_has_one(): void

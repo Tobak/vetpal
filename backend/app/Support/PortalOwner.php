@@ -100,10 +100,12 @@ final class PortalOwner
 
     /**
      * The practices this reader is a client of, as the portal names them: the
-     * clinic's own name, and the address to write to when they want to ask
-     * something — the portal itself sends nothing to a clinic.
+     * clinic's own name, and how to reach it when they want to ask something —
+     * its email, phone and street address, as on its letterhead. The portal
+     * itself sends nothing to a clinic. A detail the clinic has not filled in
+     * is null and never invented.
      *
-     * @return list<array{id: int, name: string, email: string}>
+     * @return list<array{id: int, name: string, email: string, phone: ?string, address: ?string, town: ?string, postal_code: ?string}>
      */
     public function clinics(): array
     {
@@ -113,9 +115,21 @@ final class PortalOwner
                 'id' => (int) $row->user_id,
                 'name' => (string) $row->clinic,
                 'email' => (string) ($row->clinic_email ?? ''),
+                'phone' => self::filled($row->clinic_phone ?? null),
+                'address' => self::filled($row->clinic_address ?? null),
+                'town' => self::filled($row->clinic_town ?? null),
+                'postal_code' => self::filled($row->clinic_postal_code ?? null),
             ];
         }
 
         return array_values($clinics);
+    }
+
+    /** A letterhead column as said, or null where it is empty. */
+    private static function filled(mixed $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return $value === '' ? null : $value;
     }
 }

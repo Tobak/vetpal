@@ -20,6 +20,8 @@ class PortalOwnerTest extends TestCase
     {
         return PortalOwner::of($email, array_map(fn (array $r) => (object) [
             'user_id' => $r[0], 'owner_id' => $r[1], 'clinic' => $r[2], 'clinic_email' => 'clinic@example.com',
+            'clinic_phone' => $r[0] === 1 ? ' 2101234567 ' : '', 'clinic_address' => $r[0] === 1 ? 'Οδός 1' : null,
+            'clinic_town' => $r[0] === 1 ? 'Αθήνα' : null, 'clinic_postal_code' => null,
             'name' => $r[3] ?? 'Μαρία Παπαδοπούλου',
         ], $rows));
     }
@@ -86,8 +88,11 @@ class PortalOwnerTest extends TestCase
         $who = $this->who('maria@example.com', [[1, 'O001', 'A'], [1, 'O009', 'A'], [7, 'O004', 'B']]);
 
         $this->assertSame([
-            ['id' => 1, 'name' => 'A', 'email' => 'clinic@example.com'],
-            ['id' => 7, 'name' => 'B', 'email' => 'clinic@example.com'],
+            // How to reach each, trimmed; what a clinic has not filled in is null.
+            ['id' => 1, 'name' => 'A', 'email' => 'clinic@example.com',
+                'phone' => '2101234567', 'address' => 'Οδός 1', 'town' => 'Αθήνα', 'postal_code' => null],
+            ['id' => 7, 'name' => 'B', 'email' => 'clinic@example.com',
+                'phone' => null, 'address' => null, 'town' => null, 'postal_code' => null],
         ], $who->clinics());
         // Both rows still count as theirs, so both are read.
         $this->assertCount(3, $who->pairs());

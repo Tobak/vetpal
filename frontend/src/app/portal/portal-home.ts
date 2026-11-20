@@ -4,7 +4,7 @@ import { Api, apiErrors } from '../core/api';
 import { I18n, onLanguageChange } from '../core/i18n';
 import { PortalAuth } from '../core/portal-auth';
 import { Flash } from '../core/flash';
-import { PortalHomePayload, PortalPet, dayAndTime, longDate, petPhotoUrl } from './portal-data';
+import { PortalClinic, PortalHomePayload, PortalPet, dayAndTime, longDate, petPhotoUrl } from './portal-data';
 import { PortalFiles } from './portal-files';
 import { PortalRequestDialog } from './portal-request';
 import { PortalRequests } from './portal-requests';
@@ -162,7 +162,9 @@ import { watchPortalPage } from './portal-watch';
           @for (c of d.clinics; track c.id) {
             <li>
               <strong>{{ c.name }}</strong>
+              @if (c.phone) { <a [href]="'tel:' + c.phone">{{ c.phone }}</a> }
               @if (c.email) { <a [href]="'mailto:' + c.email">{{ c.email }}</a> }
+              @if (where(c); as w) { <span class="muted">{{ w }}</span> }
             </li>
           }
         </ul>
@@ -212,6 +214,12 @@ export class PortalHome {
 
   protected clinicName(id: number): string {
     return this.clinics().get(id) ?? '';
+  }
+
+  /** Where the practice is, as its letterhead says it: «Street 1, 11111 Town». */
+  protected where(c: PortalClinic): string {
+    const town = [c.postal_code, c.town].filter(Boolean).join(' ');
+    return [c.address, town].filter(Boolean).join(', ');
   }
 
   /** The species and breed as the clinic wrote them: data, never translated. */

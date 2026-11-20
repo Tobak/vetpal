@@ -87,8 +87,9 @@ class PortalServiceTest extends TestCase
         $this->assertSame(1, $home['pets'][0]['clinic_id']);
         $this->assertSame(19, $home['pets'][0]['photo_id']);
         $this->assertNull($home['pets'][0]['in_hospital']);
-        $this->assertSame([['id' => 1, 'name' => 'A', 'email' => 'a@example.com'],
-            ['id' => 7, 'name' => 'B', 'email' => 'b@example.com']], $home['clinics']);
+        $none = ['phone' => null, 'address' => null, 'town' => null, 'postal_code' => null];
+        $this->assertSame([['id' => 1, 'name' => 'A', 'email' => 'a@example.com'] + $none,
+            ['id' => 7, 'name' => 'B', 'email' => 'b@example.com'] + $none], $home['clinics']);
     }
 
     public function test_a_pets_page_asks_about_that_clinic_alone(): void
@@ -119,7 +120,8 @@ class PortalServiceTest extends TestCase
         $page = $this->service->petPage($who, 7, 'P003');
 
         $this->assertSame('P003', $page['pet']['id']);
-        $this->assertSame(['id' => 7, 'name' => 'B', 'email' => 'b@example.com'], $page['clinic']);
+        $this->assertSame(['id' => 7, 'name' => 'B', 'email' => 'b@example.com', 'phone' => null,
+            'address' => null, 'town' => null, 'postal_code' => null], $page['clinic']);
     }
 
     /**
@@ -186,7 +188,8 @@ class PortalServiceTest extends TestCase
         $sheet = $this->service->history($who, 7, 'P003');
 
         $this->assertSame('Λούνα', $sheet['pet']['name']);
-        $this->assertSame(['id' => 7, 'name' => 'B', 'email' => 'b@example.com'], $sheet['clinic']);
+        $this->assertSame(['id' => 7, 'name' => 'B', 'email' => 'b@example.com', 'phone' => null,
+            'address' => null, 'town' => null, 'postal_code' => null], $sheet['clinic']);
         // The owner as **that** clinic writes them, and the address they signed in with.
         $this->assertSame(['name' => 'Μ. Παπαδοπούλου', 'email' => 'maria@example.com'], $sheet['owner']);
         $this->assertSame('Κτηνιατρείο Β', $sheet['practice']['name']);

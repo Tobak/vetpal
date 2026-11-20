@@ -67,7 +67,10 @@ class PortalRepository
                 ->where(fn (Builder $w) => $w->whereNull('u.ends_at')->orWhere('u.ends_at', '>', now())))
             ->orderByRaw(User::nameSql('u'))->orderBy('o.owner_id')
             ->select('o.user_id', 'o.owner_id', 'o.name', 'o.email',
-                'u.email as clinic_email', 'u.locale as clinic_locale')
+                'u.email as clinic_email', 'u.locale as clinic_locale',
+                // How the portal tells them to reach the practice (PortalOwner::clinics).
+                'u.phone as clinic_phone', 'u.address as clinic_address',
+                'u.town as clinic_town', 'u.postal_code as clinic_postal_code')
             // The practice as it calls itself, the account's name where it has
             // not said [330] — and the order is by the same name, so the list
             // is alphabetical by what the reader is shown.
