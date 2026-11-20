@@ -1,5 +1,5 @@
 import { AfterViewInit, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HOW_TO, HowToSection, shotUrl } from '../core/how-to';
 import { I18n } from '../core/i18n';
 import { Lightbox } from '../core/lightbox';
@@ -19,10 +19,14 @@ import { Lightbox } from '../core/lightbox';
  */
 @Component({
   selector: 'app-how-to-page',
+  imports: [RouterLink],
   template: `
     <div class="toolbar">
       <h1 class="h3">{{ i18n.t('How to') }}</h1>
     </div>
+    <!-- The short answers beside the long ones: a question the guide answers in
+         ten steps is often asked in one line, and the FAQ is that line. -->
+    <p class="howto-faq">{{ i18n.t('Looking for a quick answer?') }} <a routerLink="/faq">{{ i18n.t('Frequently asked questions') }} →</a></p>
     <div class="howto">
       <nav class="howto-toc" [attr.aria-label]="i18n.t('Contents')">
         <strong>{{ i18n.t('Contents') }}</strong>

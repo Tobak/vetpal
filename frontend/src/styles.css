@@ -1403,16 +1403,14 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
    wrapped over two it reads as two things to press. */
 .quick-more, .quick-more:hover, .quick-more:focus { font-weight: 600; text-decoration: none; white-space: nowrap; }
 .update-bar { display: flex; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--accent-fill); color: var(--on-fill); font-size: var(--t-base); }
-/* Floating at the foot of the screen on every page (app.html): fixed, so in
-   view however far down the page is read; over the footer's strip rather than
-   on it (`--footer-reserve`, 0 on a bare page), centred over the page and not
-   the rail beside it, and under every dialog (1080). */
+/* On a page with no top of ours to carry it (app.html, `bare()`): in view
+   however far down the page is read, under every dialog (1080). Elsewhere the
+   bar is inside the sticky .app-top, edge to edge under the header. */
 .update-float {
   position: fixed; z-index: 1070; left: 50%; bottom: calc(1rem + var(--footer-reserve, 0px) + env(safe-area-inset-bottom));
   transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2rem);
   flex-wrap: wrap; padding: .5rem .6rem .5rem 1rem; border-radius: var(--r-xl); box-shadow: var(--shadow-3);
 }
-@media (min-width: 992px) { .page.has-rail .update-float { left: calc(50% + var(--side-w) / 2); } }
 /* An administrator is viewing another account ("log in as"): a standing reminder with the way back. */
 /* Inside .app-top, which is what sticks: the bar only has to look like a bar. */
 .impersonation-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--bar-stopped); color: var(--on-bar); font-size: var(--t-base); }
@@ -1835,6 +1833,19 @@ th.sorted > a { color: var(--fg); }
   width: 1.8rem; height: 1.8rem; border-radius: 50%;
   background: var(--accent-fill); color: var(--on-fill); font-size: var(--t-md);
 }
+
+/* FAQ (pages/faq-page.ts): the terms' card and measure, each question a
+   <details> that opens in place — a page of questions is read by its
+   questions, and only the one asked is opened. */
+.faq { max-width: 48rem; }
+.faq-intro { margin-bottom: 1rem; color: var(--muted); }
+.faq-intro a { white-space: nowrap; }
+.faq-item { scroll-margin-top: 5rem; border-top: 1px solid var(--line); }
+.faq-item:last-child { border-bottom: 1px solid var(--line); }
+.faq-item summary { padding: .75rem 0; font-weight: 600; cursor: pointer; }
+.faq-item summary:hover { color: var(--accent-strong); }
+.faq-item p { margin: 0 0 .75rem; }
+.howto-faq { margin: -.25rem 0 1rem; color: var(--muted); }
 
 /* DICOM viewer (pages/dicom-viewer-page.ts): dark, filling the page under the menu. */
 .attach-type.dicom { background: var(--dicom-badge); color: var(--on-bar); }

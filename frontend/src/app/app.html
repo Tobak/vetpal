@@ -273,6 +273,15 @@
     <a class="btn btn-light btn-sm" routerLink="/profile" fragment="plan">{{ i18n.t('Your plan') }}</a>
   </div>
 }
+@if (updates.available()) {
+  <!-- A newer build is out, and it stays said until Reload (core/updates.ts):
+       a bar edge to edge under the header, inside .app-top, which sticks — so
+       it is in view however far down the page is read. -->
+  <div class="update-bar no-print" role="status">
+    <span>{{ i18n.t('A new version of VetPal is available.') }}</span>
+    <button type="button" class="btn btn-light btn-sm" (click)="updates.reload()">{{ i18n.t('Reload') }}</button>
+  </div>
+}
 @if (flash.message(); as f) {
   <!-- What was just saved, deleted or refused: green for done, red for refused.
        It sits under the header for a few seconds and fades out by itself
@@ -284,11 +293,10 @@
 }
 </div>
 }
-@if (updates.available()) {
-  <!-- A newer build is out, and it stays said until Reload (core/updates.ts):
-       floating at the foot of the screen, fixed there, so it is in view however
-       far down the page is read and on every page alike — the owners' portal,
-       the stopped page and a payment have no top of ours to carry it. -->
+@if (bare() && updates.available()) {
+  <!-- A page with no top of ours (the owners' portal, the stopped page, a
+       payment) still hears of a new build: the same bar, floating at the foot
+       of the screen — their own heads already stick to the top. -->
   <div class="update-bar update-float no-print" role="status">
     <span>{{ i18n.t('A new version of VetPal is available.') }}</span>
     <button type="button" class="btn btn-light btn-sm" (click)="updates.reload()">{{ i18n.t('Reload') }}</button>
@@ -336,6 +344,8 @@
   <footer class="app-footer no-print">
     <span class="app-footer-made">{{ i18n.t('Created by VetPal %s', year) }}</span>
     <span class="app-footer-links">
+      <a routerLink="/faq">{{ i18n.t('FAQ') }}</a>
+      <span aria-hidden="true">·</span>
       <a routerLink="/terms">{{ i18n.t('Terms of use') }}</a>
       <!-- The forum [334], where every practice on VetPal talks to the others:
            offered to whoever is signed in, since signed in is who writes there —

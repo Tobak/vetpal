@@ -34,6 +34,10 @@ export const routes: Routes = [
   // an account. A reader who has one still sees them inside the app's frame
   // (app.ts's rail() asks who is signed in, not where the route sits).
   { path: 'terms', loadComponent: () => import('./pages/terms-page').then(m => m.TermsPage), title: 'VetPal' },
+  // The frequently asked questions, from the footer and the guide: public like
+  // the terms, since what a practice asks before it has an account (what it
+  // costs, whose the records are) is what most needs answering.
+  { path: 'faq', loadComponent: () => import('./pages/faq-page').then(m => m.FaqPage), title: 'VetPal' },
   // An animal's owner confirming their email address, out of the message their
   // vet sent them: public, since they have no account here, and the token in the
   // address is the whole of it.

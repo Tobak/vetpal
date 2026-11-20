@@ -1444,6 +1444,11 @@ export const LANG_EL: Record<string, string> = {
   // The line at the foot of the dashboard, and the page it links to. The year
   // is a %s because it is read off the clock (dashboard-page.ts).
   "Created by VetPal %s": "Δημιουργήθηκε από το VetPal %s",
+  "FAQ": "Συχνές ερωτήσεις",
+  "Frequently asked questions": "Συχνές ερωτήσεις",
+  "More in the guide": "Περισσότερα στις Οδηγίες",
+  "Every step is in the How to guide": "Όλα τα βήματα στις Οδηγίες",
+  "Looking for a quick answer?": "Ψάχνετε μια γρήγορη απάντηση;",
   "Terms of use": "Όροι χρήσης",
   // The forum every account of the site shares [334] (pages/forum/), and its
   // five boards, which the server names in English (ForumService::BOARDS).
