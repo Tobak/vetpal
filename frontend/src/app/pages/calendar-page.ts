@@ -47,6 +47,8 @@ interface Appointment {
   reach_email: boolean;
   /** The owner has an address but has not confirmed it: why the email button is greyed out. */
   email_unconfirmed: boolean;
+  /** The owner has said no to these messages on their card: why both buttons are greyed out. */
+  opted_out: boolean;
 }
 
 interface Week {
@@ -1308,6 +1310,7 @@ export class CalendarPage {
       reach_sms: s.reach_sms,
       reach_email: s.reach_email,
       email_unconfirmed: s.email_unconfirmed,
+      opted_out: s.opted_out,
     });
     this.loaded.set({ key: shown.key, week: { ...shown.week, appointments: shown.week.appointments.map(apply) } });
   }

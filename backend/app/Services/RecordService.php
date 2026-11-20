@@ -1029,6 +1029,16 @@ class RecordService
             }
             $data[$name] = $keep;
         }
+        // A field another one decides (the Registry's 'forced'): while that one
+        // holds the value named — in this save, or as stored where the save
+        // leaves it out — this one is that value, whatever was sent. An owner
+        // who wants no messages is invited to nothing (owners.portal_invite).
+        foreach ($m['fields'] as $name => $field) {
+            $forced = $field['forced'] ?? null;
+            if ($forced !== null && ($data[$forced['by']] ?? $stored[$forced['by']] ?? null) === $forced['when']) {
+                $data[$name] = $forced['value'];
+            }
+        }
         foreach ($m['fields'] as $name => $field) {
             if (! empty($field['required']) && ! array_key_exists($name, $data)) {
                 $errors[] = __('The field «:field» is required', ['field' => Registry::fieldLabel($table, $name)]);

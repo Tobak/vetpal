@@ -26,6 +26,8 @@ export interface NotifyState {
   reach_sms: boolean;
   reach_email: boolean;
   email_unconfirmed: boolean;
+  /** The owner has said no to these messages on their card. */
+  opted_out: boolean;
 }
 
 /**
@@ -59,7 +61,7 @@ export interface NotifyState {
             <span class="tell-channel">
               <span class="muted">SMS</span>
               <app-notify-button channel="sms" [about]="s.about" [id]="s.id" [sentAt]="s.sms_sent_at"
-                                 [can]="s.can_sms" [reach]="s.reach_sms" [label]="label(s)"
+                                 [can]="s.can_sms" [reach]="s.reach_sms" [optedOut]="s.opted_out" [label]="label(s)"
                                  (sent)="told('sms_sent_at', $event)" />
             </span>
           }
@@ -67,7 +69,7 @@ export interface NotifyState {
             <span class="tell-channel">
               <span class="muted">Email</span>
               <app-notify-button channel="email" [about]="s.about" [id]="s.id" [sentAt]="s.email_sent_at"
-                                 [can]="s.can_email" [reach]="s.reach_email" [unconfirmed]="s.email_unconfirmed"
+                                 [can]="s.can_email" [reach]="s.reach_email" [unconfirmed]="s.email_unconfirmed" [optedOut]="s.opted_out"
                                  [label]="label(s)" (sent)="told('email_sent_at', $event)" />
             </span>
           }

@@ -18,6 +18,8 @@ use Carbon\CarbonImmutable;
  *   nothing is sent to an email address the owner hasn't confirmed — the
  *     clinic types an address in, the owner is the one who can say it is
  *     theirs (App\Services\OwnerEmailService)
+ *   nothing is sent to an owner who has said no to these messages
+ *     (owners.notify, one answer for both channels — `$wants`)
  *
  * That last one is why byEmail() asks about two addresses: the one in the row
  * and the one the owner confirmed. The row keeps the address that was
@@ -45,9 +47,9 @@ final class Notifiable
      * so no caller can leave it out and quietly write to an address nobody has
      * confirmed.
      */
-    public static function can(string $channel, ?string $dueAt, ?string $email, ?string $confirmedAs, ?string $phone): bool
+    public static function can(string $channel, ?string $dueAt, ?string $email, ?string $confirmedAs, ?string $phone, bool $wants): bool
     {
-        if (self::hasPassed($dueAt)) {
+        if (! $wants || self::hasPassed($dueAt)) {
             return false;
         }
 
@@ -83,17 +85,33 @@ final class Notifiable
      * the same thing wherever it is drawn — and asked here rather than spelt
      * out a fourth time, so the four can't drift apart.
      *
-     * @return array{can_sms: bool, can_email: bool, reach_sms: bool, reach_email: bool, email_unconfirmed: bool}
+     * `opted_out` is the third reason a button is grey: the owner has said no
+     * to these messages (owners.notify), which the tooltip names before either
+     * of the others.
+     *
+     * @return array{can_sms: bool, can_email: bool, reach_sms: bool, reach_email: bool, email_unconfirmed: bool, opted_out: bool}
      */
-    public static function state(?string $dueAt, ?string $email, ?string $confirmedAs, ?string $phone): array
+    public static function state(?string $dueAt, ?string $email, ?string $confirmedAs, ?string $phone, bool $wants): array
     {
         return [
-            'can_sms' => self::can('sms', $dueAt, $email, $confirmedAs, $phone),
-            'can_email' => self::can('email', $dueAt, $email, $confirmedAs, $phone),
+            'can_sms' => self::can('sms', $dueAt, $email, $confirmedAs, $phone, $wants),
+            'can_email' => self::can('email', $dueAt, $email, $confirmedAs, $phone, $wants),
             'reach_sms' => self::reaches('sms', $email, $phone),
             'reach_email' => self::reaches('email', $email, $phone),
             'email_unconfirmed' => self::hasEmail($email) && ! self::byEmail($email, $confirmedAs),
+            'opted_out' => ! $wants,
         ];
+    }
+
+    /**
+     * Whether the owner wants appointment and reminder messages at all: what
+     * owners.notify says, read off a row as the repositories select it. Only
+     * an explicit «no» says no — a row older than the column, or a query that
+     * did not read it, keeps what every owner had before.
+     */
+    public static function wants(mixed $notify): bool
+    {
+        return $notify !== 'no';
     }
 
     /**

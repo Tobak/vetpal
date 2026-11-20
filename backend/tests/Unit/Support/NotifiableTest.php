@@ -116,18 +116,18 @@ class NotifiableTest extends TestCase
         $ahead = '2026-10-30 09:00:00';
         $gone = '2026-10-28 09:00:00';
 
-        $this->assertTrue(Notifiable::can('sms', $ahead, null, null, '6900000001'));
-        $this->assertTrue(Notifiable::can('email', $ahead, 'maria@example.com', 'maria@example.com', null));
+        $this->assertTrue(Notifiable::can('sms', $ahead, null, null, '6900000001', true));
+        $this->assertTrue(Notifiable::can('email', $ahead, 'maria@example.com', 'maria@example.com', null, true));
         // The owner is reachable, but it has already happened.
-        $this->assertFalse(Notifiable::can('sms', $gone, 'maria@example.com', 'maria@example.com', '6900000001'));
-        $this->assertFalse(Notifiable::can('email', $gone, 'maria@example.com', 'maria@example.com', '6900000001'));
+        $this->assertFalse(Notifiable::can('sms', $gone, 'maria@example.com', 'maria@example.com', '6900000001', true));
+        $this->assertFalse(Notifiable::can('email', $gone, 'maria@example.com', 'maria@example.com', '6900000001', true));
         // It is ahead, but there is nothing to reach them on.
-        $this->assertFalse(Notifiable::can('sms', $ahead, 'maria@example.com', 'maria@example.com', '2109876543'));
-        $this->assertFalse(Notifiable::can('email', $ahead, null, null, '6900000001'));
+        $this->assertFalse(Notifiable::can('sms', $ahead, 'maria@example.com', 'maria@example.com', '2109876543', true));
+        $this->assertFalse(Notifiable::can('email', $ahead, null, null, '6900000001', true));
         // It is ahead and they have an address, but it is not one they have confirmed.
-        $this->assertFalse(Notifiable::can('email', $ahead, 'maria@example.com', null, '6900000001'));
+        $this->assertFalse(Notifiable::can('email', $ahead, 'maria@example.com', null, '6900000001', true));
         // An SMS doesn't care either way: the address has nothing to do with it.
-        $this->assertTrue(Notifiable::can('sms', $ahead, 'maria@example.com', null, '6900000001'));
+        $this->assertTrue(Notifiable::can('sms', $ahead, 'maria@example.com', null, '6900000001', true));
     }
 
     /**
@@ -147,13 +147,13 @@ class NotifiableTest extends TestCase
 
         // The time it is about doesn't come into it: can() says no about something
         // gone, reaches() still says the owner could be told about something else.
-        $this->assertFalse(Notifiable::can('sms', $gone, null, null, '6900000001'));
+        $this->assertFalse(Notifiable::can('sms', $gone, null, null, '6900000001', true));
         $this->assertTrue(Notifiable::reaches('sms', null, '6900000001'));
 
         // Nor does the confirmation: an address waiting to be confirmed draws the
         // button (reaches), and can() is what disables it.
         $this->assertTrue(Notifiable::reaches('email', 'maria@example.com', null));
-        $this->assertFalse(Notifiable::can('email', '2026-10-30', 'maria@example.com', null, null));
+        $this->assertFalse(Notifiable::can('email', '2026-10-30', 'maria@example.com', null, null, true));
     }
 
     /**
@@ -168,23 +168,46 @@ class NotifiableTest extends TestCase
 
         // A mobile and a confirmed address: everything on offer.
         $this->assertSame(
-            ['can_sms' => true, 'can_email' => true, 'reach_sms' => true, 'reach_email' => true, 'email_unconfirmed' => false],
-            Notifiable::state($ahead, 'maria@example.com', 'maria@example.com', '6900000001'));
+            ['can_sms' => true, 'can_email' => true, 'reach_sms' => true, 'reach_email' => true, 'email_unconfirmed' => false, 'opted_out' => false],
+            Notifiable::state($ahead, 'maria@example.com', 'maria@example.com', '6900000001', true));
 
         // An address the owner has not confirmed: the button is drawn (reach) and
         // disabled (can), and says which of its two reasons it is.
         $this->assertSame(
-            ['can_sms' => false, 'can_email' => false, 'reach_sms' => false, 'reach_email' => true, 'email_unconfirmed' => true],
-            Notifiable::state($ahead, 'maria@example.com', null, '2109876543'));
+            ['can_sms' => false, 'can_email' => false, 'reach_sms' => false, 'reach_email' => true, 'email_unconfirmed' => true, 'opted_out' => false],
+            Notifiable::state($ahead, 'maria@example.com', null, '2109876543', true));
 
         // Gone by: nothing can be pressed, and both channels still reach the owner.
         $this->assertSame(
-            ['can_sms' => false, 'can_email' => false, 'reach_sms' => true, 'reach_email' => true, 'email_unconfirmed' => false],
-            Notifiable::state('2026-10-28 09:00:00', 'maria@example.com', 'maria@example.com', '6900000001'));
+            ['can_sms' => false, 'can_email' => false, 'reach_sms' => true, 'reach_email' => true, 'email_unconfirmed' => false, 'opted_out' => false],
+            Notifiable::state('2026-10-28 09:00:00', 'maria@example.com', 'maria@example.com', '6900000001', true));
 
         // Neither way to reach them: no buttons at all.
         $this->assertSame(
-            ['can_sms' => false, 'can_email' => false, 'reach_sms' => false, 'reach_email' => false, 'email_unconfirmed' => false],
-            Notifiable::state($ahead, null, null, '2109876543'));
+            ['can_sms' => false, 'can_email' => false, 'reach_sms' => false, 'reach_email' => false, 'email_unconfirmed' => false, 'opted_out' => false],
+            Notifiable::state($ahead, null, null, '2109876543', true));
+    }
+
+    /**
+     * An owner who has said no to these messages (owners.notify): neither
+     * channel may be pressed, however well they could be reached, while both
+     * buttons are still drawn and say why (`opted_out`).
+     */
+    public function test_an_owner_who_said_no_is_told_nothing_either_way(): void
+    {
+        Carbon::setTestNow('2026-10-29 14:30:00');
+        $ahead = '2026-10-30 09:00:00';
+
+        $this->assertFalse(Notifiable::can('sms', $ahead, 'maria@example.com', 'maria@example.com', '6900000001', false));
+        $this->assertFalse(Notifiable::can('email', $ahead, 'maria@example.com', 'maria@example.com', '6900000001', false));
+        $this->assertSame(
+            ['can_sms' => false, 'can_email' => false, 'reach_sms' => true, 'reach_email' => true, 'email_unconfirmed' => false, 'opted_out' => true],
+            Notifiable::state($ahead, 'maria@example.com', 'maria@example.com', '6900000001', false));
+
+        // Only an explicit «no» says no: a row read without the column keeps what
+        // every owner had before it.
+        $this->assertFalse(Notifiable::wants('no'));
+        $this->assertTrue(Notifiable::wants('yes'));
+        $this->assertTrue(Notifiable::wants(null));
     }
 }

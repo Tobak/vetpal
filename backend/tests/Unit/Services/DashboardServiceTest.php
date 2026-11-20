@@ -122,7 +122,7 @@ class DashboardServiceTest extends TestCase
         // to reach (App\Support\Notifiable).
         $this->assertSame([['id' => 'A001', 'start_time' => '2026-10-22 10:15', 'patient_id' => 'P001', 'patient' => 'Λούνα', 'reason' => 'Έλεγχος',
             'vet' => null, 'room' => null, 'can_sms' => false, 'can_email' => false, 'reach_sms' => false, 'reach_email' => false,
-            'email_unconfirmed' => false, 'sms_sent_at' => null, 'email_sent_at' => '2026-10-21 08:30']], $summary['upcoming']);
+            'email_unconfirmed' => false, 'opted_out' => false, 'sms_sent_at' => null, 'email_sent_at' => '2026-10-21 08:30']], $summary['upcoming']);
         // The day the page opens on: its appointments and visits, what came in
         // and what is still owed — in that order, which is the order they are read.
         $this->assertSame(self::DAY, $summary['day']);

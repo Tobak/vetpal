@@ -152,6 +152,81 @@ class OwnerEmailServiceTest extends TestCase
         $this->assertSame(['maria@example.com'], array_map(fn ($a) => $a->getAddress(), $sent->getTo()));
     }
 
+    /**
+     * The clinic has said not to invite this owner (owners.portal_invite):
+     * the address is confirmed all the same, and nothing about the portal
+     * goes — neither a link nor the word to an owner who has an account.
+     */
+    public function test_an_owner_the_clinic_does_not_invite_is_sent_nothing_about_the_portal(): void
+    {
+        $owner = $this->save(['name' => 'Μαρία Παπαδοπούλου', 'email' => 'maria@example.com', 'portal_invite' => 'no']);
+
+        $this->assertTrue($this->emails->confirm($this->tokenSent())['confirmed']);
+
+        $this->assertSame('maria@example.com', $this->row($owner)['email_confirmed_as']);
+        $this->assertSame([], $this->portalOffers());
+        $this->assertCount(1, $this->sent(), 'the confirmation link alone');
+    }
+
+    /**
+     * And not when the address changes either: a new address is a new
+     * confirmation, and confirming it invites nobody the card says not to —
+     * whether «No» was there from the start or chosen in the same save as the
+     * new address.
+     */
+    public function test_a_changed_address_confirmed_again_still_invites_nobody_the_clinic_said_not_to(): void
+    {
+        $owner = $this->save(['name' => 'Μαρία Παπαδοπούλου', 'email' => 'maria@example.com', 'portal_invite' => 'no']);
+        $this->emails->confirm($this->tokenSent());
+
+        $this->records->update('owners', $owner, ['name' => 'Μαρία Παπαδοπούλου',
+            'email' => 'maria@work.example.com', 'portal_invite' => 'no']);
+        $this->assertCount(2, $this->confirmations(), 'the new address is asked about');
+        $this->emails->confirm($this->tokenSent());
+
+        $this->assertSame('maria@work.example.com', $this->row($owner)['email_confirmed_as']);
+        $this->assertSame([], $this->portalOffers());
+        $this->assertCount(2, $this->sent(), 'the two confirmation links and nothing else');
+
+        // Said «No» in the very save that changes the address.
+        $other = $this->save(['name' => 'Γιώργος Δήμου', 'email' => 'giorgos@example.com']);
+        $this->records->update('owners', $other, ['name' => 'Γιώργος Δήμου',
+            'email' => 'giorgos@work.example.com', 'portal_invite' => 'no']);
+        $this->emails->confirm($this->tokenSent());
+
+        $this->assertSame([], $this->portalOffers());
+        $this->assertCount(4, $this->sent(), 'two more confirmation links and still no invitation');
+    }
+
+    /**
+     * An owner whose card says no to messages (owners.notify) is not asked to
+     * confirm either: nothing on saving, nothing on changing the address, and
+     * the button refused. Said «Yes» again, the next save sends the link.
+     */
+    public function test_an_owner_who_wants_no_messages_is_not_asked_to_confirm(): void
+    {
+        $owner = $this->save(['name' => 'Μαρία Παπαδοπούλου', 'email' => 'maria@example.com', 'notify' => 'no']);
+        $this->assertSame([], $this->sent(), 'nothing on saving');
+
+        $this->records->update('owners', $owner, ['name' => 'Μαρία Παπαδοπούλου',
+            'email' => 'maria@work.example.com', 'notify' => 'no']);
+        $this->assertSame([], $this->sent(), 'nothing on changing the address');
+
+        try {
+            $this->emails->send($owner);
+            $this->fail('a link was sent to an owner who wants no messages');
+        } catch (RecordException $e) {
+            $this->assertSame(422, $e->status);
+            $this->assertSame(['This owner does not want emails, so no confirmation link is sent.'], $e->errors);
+        }
+        $this->assertSame([], $this->sent());
+        $this->assertNull($this->row($owner)['email_token']);
+
+        $this->records->update('owners', $owner, ['name' => 'Μαρία Παπαδοπούλου',
+            'email' => 'maria@work.example.com', 'notify' => 'yes']);
+        $this->assertCount(1, $this->confirmations(), 'switched back, the link goes');
+    }
+
     /** A confirmation that did not happen offers nothing. */
     public function test_an_address_changed_since_the_link_went_out_offers_nothing(): void
     {

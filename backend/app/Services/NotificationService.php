@@ -170,8 +170,10 @@ class NotificationService
             'owner_phone' => $n->owner_phone,
             // Whether the owner can be told about it at all, and whether each channel
             // reaches them at all: not once the day is gone, not without an email or a
-            // mobile number, and not at an address the owner hasn't confirmed.
-            ...Notifiable::state($n->due_date, $n->owner_email, $n->owner_confirmed_email, $n->owner_phone),
+            // mobile number, not at an address the owner hasn't confirmed, and not to
+            // an owner who has said no to these messages.
+            ...Notifiable::state($n->due_date, $n->owner_email, $n->owner_confirmed_email, $n->owner_phone,
+                Notifiable::wants($n->owner_notify ?? null)),
             // When the owner was told about this occurrence, per channel (null: not yet).
             'sms_sent_at' => $n->sms_sent_at === null ? null : substr((string) $n->sms_sent_at, 0, 16),
             'email_sent_at' => $n->email_sent_at === null ? null : substr((string) $n->email_sent_at, 0, 16),

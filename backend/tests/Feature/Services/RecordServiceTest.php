@@ -458,4 +458,29 @@ class RecordServiceTest extends TestCase
         Tenant::set($this->user->id); // (the next request's user)
         $this->assertCount(2, app(RecordService::class)->optionLabels('owners'));
     }
+
+    /**
+     * A field another one decides (the Registry's 'forced'): an owner who
+     * wants no messages is invited to nothing, whatever the save says —
+     * «No» chosen in it, or already stored and left out of it. Said «Yes»
+     * again, the invitation is the clinic's to choose once more.
+     */
+    public function test_an_owner_who_wants_no_messages_is_invited_to_nothing(): void
+    {
+        $invite = fn (string $id) => Tenant::table('owners')->where('owner_id', $id)->value('portal_invite');
+
+        $owner = $this->service->create('owners', ['name' => 'Μαρία', 'notify' => 'no', 'portal_invite' => 'yes'])['id'];
+        $this->assertSame('no', $invite($owner));
+
+        // «No» stored and the save leaving it out (an API call, an import).
+        $this->service->update('owners', $owner, ['name' => 'Μαρία', 'portal_invite' => 'yes']);
+        $this->assertSame('no', $invite($owner));
+
+        $this->service->update('owners', $owner, ['name' => 'Μαρία', 'notify' => 'yes', 'portal_invite' => 'yes']);
+        $this->assertSame('yes', $invite($owner));
+
+        // «No» chosen in the same save as an invitation.
+        $this->service->update('owners', $owner, ['name' => 'Μαρία', 'notify' => 'no', 'portal_invite' => 'yes']);
+        $this->assertSame('no', $invite($owner));
+    }
 }

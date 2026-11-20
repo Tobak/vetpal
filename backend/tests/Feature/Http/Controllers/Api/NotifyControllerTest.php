@@ -248,6 +248,50 @@ class NotifyControllerTest extends TestCase
         $this->assertSame([true, false], [$upcoming[0]['reach_sms'], $upcoming[0]['reach_email']]);
     }
 
+    /**
+     * An owner who has said no on their card (owners.notify) is told nothing
+     * either way, however well they could be reached: a single message is
+     * refused, the buttons are drawn disabled and say why, and a whole day's
+     * sending passes them by without counting them.
+     */
+    public function test_an_owner_who_said_no_is_told_nothing(): void
+    {
+        $today = $this->thisMorning();
+        $this->buySms(100);
+        $this->sayOnTheCard('no');
+
+        foreach (['sms', 'email'] as $channel) {
+            $this->notify($channel, ['about' => 'appointment', 'id' => $this->appointment])->assertUnprocessable()
+                ->assertJsonPath('message', 'This owner does not want SMS or email notifications.');
+        }
+        $this->assertSame(0, (int) $this->user->fresh()->sms_used);
+        $this->assertNull($this->stamp('sms_sent_at'));
+
+        $state = $this->state();
+        $this->assertSame([false, false, true, true, true],
+            [$state['can_sms'], $state['can_email'], $state['reach_sms'], $state['reach_email'], $state['opted_out']]);
+        $upcoming = $this->api()->getJson('/api/dashboard?date='.$today)->assertOk()->json('upcoming');
+        $this->assertSame([false, true], [$upcoming[0]['can_sms'], $upcoming[0]['opted_out']]);
+
+        $this->assertSame(['messages' => 0, 'fallback' => 0], $this->pending($today)['sms']);
+        $this->sendAll('email', ['date' => $today, 'fallback' => true])->assertOk()
+            ->assertJsonPath('sms', 0)->assertJsonPath('email', 0);
+
+        // Said yes again, and everything is back as it was.
+        $this->sayOnTheCard('yes');
+        $this->assertFalse($this->state()['opted_out']);
+        $this->notify('sms', ['about' => 'appointment', 'id' => $this->appointment])->assertOk();
+    }
+
+    /** The owner's card saved as the form saves it, whole, with what they said about messages. */
+    private function sayOnTheCard(string $notify): void
+    {
+        $owner = Tenant::table('owners')->where('owner_id', $this->patient->owner_id)->first();
+        $this->api()->putJson('/api/records/owners/'.$owner->owner_id, ['name' => $owner->name,
+            'email' => $owner->email, 'phone' => $owner->phone, 'notify' => $notify])->assertOk();
+        $this->assertSame($notify, Tenant::table('owners')->where('owner_id', $owner->owner_id)->value('notify'));
+    }
+
     /** Only this clinic's own rows, only the two things we can send about, and only with a login. */
     public function test_nothing_else_can_be_notified(): void
     {

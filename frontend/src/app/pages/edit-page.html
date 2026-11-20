@@ -97,7 +97,8 @@
                         [value]="values()[fd.name] ?? ''" (input)="set(fd.name, $any($event.target).value)"></textarea>
             }
             @case ('enum') {
-              <select class="form-select" [id]="'f-' + fd.name" [required]="!!fd.f.required"
+              <!-- Locked while another field decides it (the Registry's 'forced'). -->
+              <select class="form-select" [id]="'f-' + fd.name" [required]="!!fd.f.required" [disabled]="forced(fd.f)"
                       (change)="set(fd.name, $any($event.target).value || null)">
                 <!-- «—» is an answer, and a list that must be answered has no such
                      answer to offer [252]: a required choice opens on its default
@@ -212,11 +213,19 @@
                the link we send them, nothing is emailed to it. -->
           @if (fd.f.confirm && emailState(); as email) {
             @if (email.changed) {
-              <div class="form-text">{{ i18n.t('Saving a new address asks the owner to confirm it.') }}</div>
+              <div class="form-text">{{ i18n.t(email.willOptOut
+                ? 'The owner does not want emails, so no confirmation link is sent.'
+                : 'Saving a new address asks the owner to confirm it.') }}</div>
             } @else if (email.confirmed) {
               <div class="form-text confirmed">
                 <app-icon name="check" />
                 {{ email.at ? i18n.t('Confirmed by the owner on %s', day(email.at)) : i18n.t('Confirmed by the owner') }}
+              </div>
+            } @else if (email.optedOut) {
+              <!-- No link goes to an owner who wants no messages, so no button to send one. -->
+              <div class="form-text unconfirmed-note">
+                <app-icon name="alert" />
+                <span>{{ i18n.t('The owner does not want emails, so no confirmation link is sent.') }}</span>
               </div>
             } @else {
               <div class="form-text unconfirmed-note">

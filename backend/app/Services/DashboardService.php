@@ -97,9 +97,11 @@ class DashboardService
                 'room' => $a->room->name ?? $a->room_name,
                 // Whether the owner can be told at all, and whether each channel reaches
                 // them at all: not about a time that has gone, not without an email or a
-                // mobile number, and not at an address the owner hasn't confirmed.
+                // mobile number, not at an address the owner hasn't confirmed, and not
+                // to an owner who has said no to these messages.
                 ...Notifiable::state($a->start_time->format('Y-m-d H:i'), $a->patient?->owner?->email,
-                    $a->patient?->owner?->email_confirmed_as, $a->patient?->owner?->phone),
+                    $a->patient?->owner?->email_confirmed_as, $a->patient?->owner?->phone,
+                    Notifiable::wants($a->patient?->owner?->notify)),
                 // When the owner was told about it, per channel (null: not yet).
                 'sms_sent_at' => $a->sms_sent_at?->format('Y-m-d H:i'),
                 'email_sent_at' => $a->email_sent_at?->format('Y-m-d H:i'),

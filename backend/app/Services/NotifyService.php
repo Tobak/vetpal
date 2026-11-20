@@ -25,8 +25,9 @@ use Throwable;
  * purpose rather than by accident. Sending again overwrites the stamp: it is
  * the last time we told them, not the first.
  *
- * Nothing goes out about something that has already passed, and nothing goes
- * out where the owner can't be reached that way — no email means no email, an
+ * Nothing goes out about something that has already passed, nothing to an
+ * owner who has said no to these messages (owners.notify, both channels at
+ * once), and nothing where the owner can't be reached that way — no email means no email, an
  * email the owner hasn't confirmed means no email either
  * (App\Services\OwnerEmailService), and no Greek or Cypriot mobile number
  * means no SMS (App\Support\Notifiable, which the calendar and the dashboard
@@ -128,6 +129,10 @@ class NotifyService
         $row = $this->rows->find($about, $key) ?? throw RecordException::notFound();
         if (Notifiable::hasPassed($row->due_at)) {
             throw new RecordException([__('That has already passed: nothing is sent about it now.')]);
+        }
+        // Their own say comes before how they could be reached (owners.notify).
+        if (! Notifiable::wants($row->owner_notify ?? null)) {
+            throw new RecordException([__('This owner does not want SMS or email notifications.')]);
         }
         if ($channel === 'sms' && ! Notifiable::bySms($row->owner_phone)) {
             throw new RecordException([__('This owner has no Greek or Cypriot mobile number, so no SMS can be sent.')]);
@@ -333,7 +338,7 @@ class NotifyService
      * hasn't got, and for one no message is due about — the card then has no
      * such part at all rather than an empty one.
      *
-     * @return array{about: string, id: string, due_at: string|null, patient: string|null, owner: string|null, detail: string|null, sms_sent_at: string|null, email_sent_at: string|null, can_sms: bool, can_email: bool, reach_sms: bool, reach_email: bool, email_unconfirmed: bool}|null
+     * @return array{about: string, id: string, due_at: string|null, patient: string|null, owner: string|null, detail: string|null, sms_sent_at: string|null, email_sent_at: string|null, can_sms: bool, can_email: bool, reach_sms: bool, reach_email: bool, email_unconfirmed: bool, opted_out: bool}|null
      */
     public function state(string $table, string $id): ?array
     {
@@ -353,7 +358,8 @@ class NotifyService
             'detail' => $row->detail,
             'sms_sent_at' => self::toMinute($row->sms_sent_at),
             'email_sent_at' => self::toMinute($row->email_sent_at),
-            ...Notifiable::state($row->due_at, $row->owner_email, $row->owner_confirmed_email, $row->owner_phone),
+            ...Notifiable::state($row->due_at, $row->owner_email, $row->owner_confirmed_email, $row->owner_phone,
+                Notifiable::wants($row->owner_notify ?? null)),
         ];
     }
 
@@ -432,10 +438,11 @@ class NotifyService
             return ['sms' => false, 'email' => false];
         }
         $due = $at ?? $row->due_at;
+        $wants = Notifiable::wants($row->owner_notify ?? null);
 
         return [
-            'sms' => Notifiable::can('sms', $due, $row->owner_email, $row->owner_confirmed_email, $row->owner_phone),
-            'email' => Notifiable::can('email', $due, $row->owner_email, $row->owner_confirmed_email, $row->owner_phone),
+            'sms' => Notifiable::can('sms', $due, $row->owner_email, $row->owner_confirmed_email, $row->owner_phone, $wants),
+            'email' => Notifiable::can('email', $due, $row->owner_email, $row->owner_confirmed_email, $row->owner_phone, $wants),
         ];
     }
 
@@ -601,7 +608,8 @@ class NotifyService
     private function through(object $row, string $channel, bool $fallback): ?string
     {
         $other = $channel === 'sms' ? 'email' : 'sms';
-        $can = fn (string $by) => Notifiable::can($by, $row->due_at, $row->owner_email, $row->owner_confirmed_email, $row->owner_phone);
+        $wants = Notifiable::wants($row->owner_notify ?? null);
+        $can = fn (string $by) => Notifiable::can($by, $row->due_at, $row->owner_email, $row->owner_confirmed_email, $row->owner_phone, $wants);
         $told = fn (string $by) => $row->{NotifyRepository::CHANNELS[$by]} !== null;
 
         if ($can($channel)) {

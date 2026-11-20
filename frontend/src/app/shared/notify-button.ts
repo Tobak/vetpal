@@ -97,6 +97,13 @@ export class NotifyButton {
    */
   readonly unconfirmed = input(false);
 
+  /**
+   * The owner has said no to these messages on their card (`opted_out`, from
+   * owners.notify): the button is still drawn, since the channel reaches them,
+   * and its tooltip names this reason before either of the others.
+   */
+  readonly optedOut = input(false);
+
   /** The stamp the server wrote, for a page that keeps its own copy of the row. */
   readonly sent = output<string>();
 
@@ -117,9 +124,11 @@ export class NotifyButton {
     if (!this.can()) {
       // Nothing to offer: the one thing worth saying is why — and for an email there
       // are two reasons, one of which the clinic can do something about.
-      const why = !sms && this.unconfirmed()
-        ? this.i18n.t('The owner has not confirmed this email address yet')
-        : this.i18n.t(sms ? 'No SMS can be sent for this' : 'No email can be sent for this');
+      const why = this.optedOut()
+        ? this.i18n.t('The owner does not want notifications')
+        : !sms && this.unconfirmed()
+          ? this.i18n.t('The owner has not confirmed this email address yet')
+          : this.i18n.t(sms ? 'No SMS can be sent for this' : 'No email can be sent for this');
 
       return [why, this.label()].filter(part => !!part).join(' · ');
     }

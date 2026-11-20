@@ -76,10 +76,13 @@
                 </span>
                 <!-- …and the link sent again from here, so the list is where it is done rather
                      than one card at a time. Disabled while one is on its way. -->
-                <button type="button" class="icon-btn resend-link" [disabled]="!!resending()"
-                        [title]="i18n.t('Send the link again')"
-                        [attr.aria-label]="i18n.t('Send the link again') + ' — ' + (row[c.name] ?? '')"
-                        (click)="resendConfirmation(row)"><app-icon name="email" /></button>
+                <!-- Not to an owner who wants no messages (owners.notify): no link goes to them. -->
+                @if (row['notify'] !== 'no') {
+                  <button type="button" class="icon-btn resend-link" [disabled]="!!resending()"
+                          [title]="i18n.t('Send the link again')"
+                          [attr.aria-label]="i18n.t('Send the link again') + ' — ' + (row[c.name] ?? '')"
+                          (click)="resendConfirmation(row)"><app-icon name="email" /></button>
+                }
               } @else {
                 {{ cell(row, c.name, c.f) }}
               }

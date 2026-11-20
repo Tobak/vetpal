@@ -100,7 +100,8 @@ class AppointmentRepository
         // nothing and no email can be sent to anybody.
         return Appointment::query()->with([
             'patient:user_id,patient_id,name,owner_id',
-            'patient.owner:user_id,owner_id,email,email_confirmed_as,phone',
+            // And whether they want to be written to at all (owners.notify).
+            'patient.owner:user_id,owner_id,email,email_confirmed_as,phone,notify',
             'veterinarian:veterinarian_id,name',
             'room:room_id,name',
         ]);

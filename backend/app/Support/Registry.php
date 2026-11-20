@@ -234,6 +234,24 @@ final class Registry
                 'address' => ['type' => 'text', 'list' => false, 'hint' => 'Street and number', 'section' => 'Address'],
                 'municipality' => ['type' => 'text', 'label' => 'Municipality', 'list' => false, 'section' => 'Address'],
                 'postal_code' => ['type' => 'text', 'label' => 'Postal code', 'list' => false, 'section' => 'Address'],
+                // What the owner has said about being written to. One answer for both
+                // channels, and only about appointments and reminders
+                // (App\Support\Notifiable): the confirmation link, the clinic's own
+                // emails and answers to their portal requests still go.
+                // Not 'required': a save that leaves it out (an import, the API) keeps
+                // the column's 'yes' rather than being refused, and «—» is that too.
+                'notify' => ['type' => 'enum', 'default' => 'yes', 'list' => false,
+                    'label' => 'SMS and email notifications', 'hint' => 'Appointment and reminder messages',
+                    'section' => 'Preferences', 'options' => ['yes' => 'Yes', 'no' => 'No']],
+                // Whether confirming their address invites them to the portal
+                // (App\Services\OwnerEmailService::confirm). «No» sends no invitation;
+                // they can still ask for a link on the portal's own page. And «No»
+                // whatever is sent while the owner wants no messages: an invitation is
+                // one ('forced' — RecordService::normalize, and the card locks the box).
+                'portal_invite' => ['type' => 'enum', 'default' => 'yes', 'list' => false,
+                    'forced' => ['by' => 'notify', 'when' => 'no', 'value' => 'no'],
+                    'label' => 'Invite to the owners’ portal', 'hint' => 'Sent once the owner confirms their email address',
+                    'section' => 'Preferences', 'options' => ['yes' => 'Yes', 'no' => 'No']],
             ],
         ],
         'species' => [

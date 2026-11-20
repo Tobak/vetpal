@@ -28,7 +28,7 @@ class OwnerEmailRepository
         return Tenant::table('owners')
             ->where('owner_id', $ownerId)
             ->select('owner_id', 'name', 'email', 'email_confirmed_as', 'email_confirmed_at',
-                'email_token', 'email_token_for', 'email_token_at')
+                'email_token', 'email_token_for', 'email_token_at', 'notify')
             ->first();
     }
 
@@ -43,7 +43,7 @@ class OwnerEmailRepository
         return DB::table('owners as o')
             ->join('users as u', 'u.id', '=', 'o.user_id')
             ->where('o.email_token', $hash)
-            ->select('o.user_id', 'o.owner_id', 'o.name', 'o.email', 'o.email_token_for', 'o.email_token_at',
+            ->select('o.user_id', 'o.owner_id', 'o.name', 'o.email', 'o.email_token_for', 'o.email_token_at', 'o.portal_invite',
                 'u.email as clinic_email', 'u.locale as clinic_locale')
             // What the practice calls itself, falling back to the account's
             // name [330]: the clinic as the owner reading the message knows it.

@@ -65,7 +65,7 @@ class NotifyRepository
             ->select('r.sms_sent_at', 'r.email_sent_at', "r.$due as due_at",
                 'p.name as patient', $detail['column'].' as detail',
                 'o.name as owner', 'o.email as owner_email', 'o.email_confirmed_as as owner_confirmed_email',
-                'o.phone as owner_phone');
+                'o.phone as owner_phone', 'o.notify as owner_notify');
         $joined = [];
         self::alsoJoin($query, $detail, $joined);
         if ($onlyDue && $only !== []) {
@@ -99,7 +99,7 @@ class NotifyRepository
             ->select("r.$key as id", 'r.sms_sent_at', 'r.email_sent_at', "r.$due as due_at",
                 'p.name as patient', $detail['column'].' as detail',
                 'o.name as owner', 'o.email as owner_email', 'o.email_confirmed_as as owner_confirmed_email',
-                'o.phone as owner_phone');
+                'o.phone as owner_phone', 'o.notify as owner_notify');
         $joined = [];
         self::alsoJoin($query, $detail, $joined);
         if ($vetId !== null) {

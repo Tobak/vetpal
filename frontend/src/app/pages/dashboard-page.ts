@@ -45,7 +45,9 @@ interface Dashboard {
     /** Whether either reaches the owner whatever the time (an email, a Greek or Cypriot mobile). */
     reach_sms: boolean; reach_email: boolean;
     /** An address the owner has not confirmed: why the email button is greyed out. */
-    email_unconfirmed: boolean }[];
+    email_unconfirmed: boolean;
+    /** The owner has said no to these messages on their card. */
+    opted_out: boolean }[];
   /**
    * What the two «tell everyone» buttons would send from this date, counted
    * by the very rules that would send it (the backend's NotifyService): for
@@ -89,6 +91,8 @@ interface Dashboard {
     reach_sms: boolean; reach_email: boolean;
     /** An address the owner has not confirmed: why the email button is greyed out. */
     email_unconfirmed: boolean;
+    /** The owner has said no to these messages on their card. */
+    opted_out: boolean;
   }[];
   /**
    * What the owners' portal has asked for and nobody has answered: a day and
@@ -566,11 +570,11 @@ type Channel = 'sms' | 'email';
                 <!-- Telling the owner about this occurrence: a tick and «Resend» once they have been told. -->
                 <td class="text-nowrap">
                   <app-notify-button channel="sms" about="notification" [id]="n.id" (sent)="recount()"
-                                     [sentAt]="n.sms_sent_at" [can]="n.can_sms" [reach]="n.reach_sms" [label]="n.patient + ' · ' + n.title" />
+                                     [sentAt]="n.sms_sent_at" [can]="n.can_sms" [reach]="n.reach_sms" [optedOut]="n.opted_out" [label]="n.patient + ' · ' + n.title" />
                 </td>
                 <td class="text-nowrap">
                   <app-notify-button channel="email" about="notification" [id]="n.id" (sent)="recount()"
-                                     [sentAt]="n.email_sent_at" [can]="n.can_email" [reach]="n.reach_email" [unconfirmed]="n.email_unconfirmed" [label]="n.patient + ' · ' + n.title" />
+                                     [sentAt]="n.email_sent_at" [can]="n.can_email" [reach]="n.reach_email" [unconfirmed]="n.email_unconfirmed" [optedOut]="n.opted_out" [label]="n.patient + ' · ' + n.title" />
                 </td>
               </tr>
             } @empty {
@@ -634,11 +638,11 @@ type Channel = 'sms' | 'email';
                 <!-- Telling the owner about this appointment: a tick and «Resend» once they have been told. -->
                 <td class="text-nowrap">
                   <app-notify-button channel="sms" about="appointment" [id]="a.id" (sent)="recount()"
-                                     [sentAt]="a.sms_sent_at" [can]="a.can_sms" [reach]="a.reach_sms" [label]="(a.patient ?? '') + ' · ' + a.start_time" />
+                                     [sentAt]="a.sms_sent_at" [can]="a.can_sms" [reach]="a.reach_sms" [optedOut]="a.opted_out" [label]="(a.patient ?? '') + ' · ' + a.start_time" />
                 </td>
                 <td class="text-nowrap">
                   <app-notify-button channel="email" about="appointment" [id]="a.id" (sent)="recount()"
-                                     [sentAt]="a.email_sent_at" [can]="a.can_email" [reach]="a.reach_email" [unconfirmed]="a.email_unconfirmed" [label]="(a.patient ?? '') + ' · ' + a.start_time" />
+                                     [sentAt]="a.email_sent_at" [can]="a.can_email" [reach]="a.reach_email" [unconfirmed]="a.email_unconfirmed" [optedOut]="a.opted_out" [label]="(a.patient ?? '') + ' · ' + a.start_time" />
                 </td>
               </tr>
             } @empty {

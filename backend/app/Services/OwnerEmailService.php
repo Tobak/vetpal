@@ -40,12 +40,17 @@ use Throwable;
  * Imported addresses arrive unconfirmed, and the button on the owner's card
  * sends the link.
  *
+ * Nor does an owner whose card says no to messages (owners.notify) get one,
+ * by a save or by the button: the confirmation is a message like any other.
+ *
  * Confirming is also the moment the owners' portal is offered: the owner has
  * just proved they read mail at an address a clinic lists, which is the whole
  * of what the portal asks of anybody, so the link that sets a password goes
  * out by itself rather than waiting to be discovered
  * (App\Services\PortalAuthService::offerThePortal — nothing to an owner who
  * already has an account, and never a reason for the confirmation to fail).
+ * Unless the owner's card says not to invite them (owners.portal_invite):
+ * then nothing goes, and the portal is theirs to find and ask a link of.
  */
 class OwnerEmailService
 {
@@ -74,6 +79,10 @@ class OwnerEmailService
         }
         if (Notifiable::byEmail($owner->email, $owner->email_confirmed_as)) {
             throw new RecordException([__('This address is confirmed already.')]);
+        }
+        // An owner who wants no messages is not written to for this either.
+        if (! Notifiable::wants($owner->notify ?? null)) {
+            throw new RecordException([__('This owner does not want emails, so no confirmation link is sent.')]);
         }
         try {
             $sent = $this->link($owner);
@@ -149,15 +158,24 @@ class OwnerEmailService
         // is offered here rather than left for them to discover. It sends nothing
         // to an owner who already has an account, and never throws — the address
         // is confirmed either way (App\Services\PortalAuthService::offerThePortal).
-        $this->portal->offerThePortal((string) $link->email_token_for);
+        // Not where the clinic has said not to invite this owner (owners.portal_invite):
+        // they can still ask for a link on the portal's own page.
+        if (($link->portal_invite ?? 'yes') !== 'no') {
+            $this->portal->offerThePortal((string) $link->email_token_for);
+        }
 
         return self::answer($link, true);
     }
 
-    /** Whether a saved owner is waiting for a link: an address, unconfirmed, and no live link out for it. */
+    /**
+     * Whether a saved owner is waiting for a link: an address, unconfirmed,
+     * no live link out for it — and an owner who wants to be written to at
+     * all (owners.notify). Switched back to «Yes», the next save sends it.
+     */
     private function needsLink(object $owner): bool
     {
-        if (! Notifiable::hasEmail($owner->email) || Notifiable::byEmail($owner->email, $owner->email_confirmed_as)) {
+        if (! Notifiable::wants($owner->notify ?? null)
+            || ! Notifiable::hasEmail($owner->email) || Notifiable::byEmail($owner->email, $owner->email_confirmed_as)) {
             return false;
         }
 

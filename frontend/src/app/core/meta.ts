@@ -9,6 +9,8 @@ export type FieldType = 'text' | 'textarea' | 'email' | 'date' | 'datetime' | 'e
 export interface FieldMeta {
   type: FieldType;
   required?: boolean;
+  /** Decided by another field: while `by` holds `when`, this one is `value` and can't be changed. */
+  forced?: { by: string; when: string; value: string };
   ref?: string;
   options?: Record<string, string>;
   label?: string;

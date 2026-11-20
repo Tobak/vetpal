@@ -463,6 +463,10 @@ export class EditPage implements MayLeave {
       at: stored[field + '_confirmed_at'],
       // When the link was last sent, and only while it was for the address still stored.
       sentAt: stored[field + '_token_for'] === stored[field] ? stored[field + '_token_at'] : null,
+      // The owner said no to messages (owners.notify), the link among them: as
+      // stored, for the button, and as about to be saved, for a changed address.
+      optedOut: stored['notify'] === 'no',
+      willOptOut: this.values()['notify'] === 'no',
     };
   });
 
@@ -791,7 +795,17 @@ export class EditPage implements MayLeave {
   }
 
   protected set(name: string, value: string | null): void {
-    this.values.update(v => ({ ...v, [name]: value }));
+    this.values.update(v => {
+      const next = { ...v, [name]: value };
+      // A field this one decides (the Registry's 'forced') takes its value with it:
+      // «No» to messages is «No» to the portal's invitation, there and then, as
+      // the server would save it anyway (RecordService::normalize).
+      for (const [other, f] of Object.entries(this.m().fields)) {
+        if (f.forced?.by === name && value === f.forced.when) next[other] = f.forced.value;
+      }
+
+      return next;
+    });
     // Typing into a refused field takes the message away: it was about what
     // was in the box, and the box has changed.
     if (this.badFields().has(name)) {
@@ -802,6 +816,11 @@ export class EditPage implements MayLeave {
         return left;
       });
     }
+  }
+
+  /** Whether another field decides this one right now (the Registry's 'forced'), so its box is locked. */
+  protected forced(f: FieldMeta): boolean {
+    return !!f.forced && this.values()[f.forced.by] === f.forced.when;
   }
 
   /** A linked box left holding text that names no record (shared/combobox.ts). */

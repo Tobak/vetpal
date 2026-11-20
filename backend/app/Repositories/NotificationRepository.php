@@ -84,7 +84,7 @@ class NotificationRepository
             ->orderBy('n.due_date')->orderBy('p.name')->orderBy('n.id')
             ->select('n.id', 'n.due_date', 'n.reminder_id', 'r.title', 'r.notes', 'v.name as vet', 'n.patient_id',
                 'p.name as patient', 'o.owner_id', 'o.name as owner', 'o.phone as owner_phone', 'o.email as owner_email',
-                'o.email_confirmed_as as owner_confirmed_email',
+                'o.email_confirmed_as as owner_confirmed_email', 'o.notify as owner_notify',
                 'n.sms_sent_at', 'n.email_sent_at')
             ->selectSub(fn ($q) => $q->from('notifications as s')->selectRaw('count(*)')
                 ->whereColumn('s.user_id', 'n.user_id')->whereColumn('s.reminder_id', 'n.reminder_id')->whereColumn('s.due_date', '<=', 'n.due_date'), 'number')
