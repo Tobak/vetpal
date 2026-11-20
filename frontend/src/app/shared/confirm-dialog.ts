@@ -42,6 +42,9 @@ import { Icon } from './icons';
                     <strong>{{ d.choicesTitle }}</strong>
                   }
                   @for (c of d.choices; track c.key) {
+                    @if (c.heading) {
+                      <strong class="dialog-choices-heading">{{ c.heading }}</strong>
+                    }
                     <label class="form-check">
                       <input class="form-check-input" type="checkbox"
                              [checked]="dialog.picked().includes(c.key)" (change)="dialog.toggle(c.key)">

@@ -127,9 +127,9 @@ class CalendarServiceTest extends TestCase
     public function test_appointments_are_flattened_with_patient_vet_and_room_names(): void
     {
         $a = new Appointment(['appointment_id' => 'A001', 'start_time' => '2026-10-20 09:00:00', 'end_time' => null, 'status' => 'completed',
-            'reason' => 'Εμβόλιο', 'sms_sent_at' => '2026-10-19 18:04:11']);
+            'reason' => 'Εμβόλιο', 'sms_sent_at' => '2026-10-19 18:04:11', 'vet_invited_at' => '2026-10-19 18:05:00']);
         $a->setRelation('patient', new Patient(['patient_id' => 'P001', 'name' => 'Λούνα']));
-        $a->setRelation('veterinarian', new Veterinarian(['name' => 'Δρ. Κ']));
+        $a->setRelation('veterinarian', new Veterinarian(['name' => 'Δρ. Κ', 'email' => 'k@example.com']));
         $a->setRelation('room', new Room(['name' => 'Χειρουργείο']));
         // Its pet, its vet and its room have all been deleted: the appointment stands,
         // under the names it kept of them (the Registry's 'keeps_name') — and with no
@@ -149,12 +149,15 @@ class CalendarServiceTest extends TestCase
             ['id' => 'A001', 'start_time' => '2026-10-20 09:00:00', 'end_time' => null, 'status' => 'completed', 'reason' => 'Εμβόλιο',
                 'patient_id' => 'P001', 'patient' => 'Λούνα', 'vet' => 'Δρ. Κ', 'room' => 'Χειρουργείο', 'can_sms' => false, 'can_email' => false,
                 'reach_sms' => false, 'reach_email' => false, 'email_unconfirmed' => false, 'opted_out' => false,
-                'sms_sent_at' => '2026-10-19 18:04', 'email_sent_at' => null],
+                'sms_sent_at' => '2026-10-19 18:04', 'email_sent_at' => null,
+                // Its vet has an address, and was sent it; it is past, so not again.
+                'invite_reach' => true, 'can_invite' => false, 'vet_invited_at' => '2026-10-19 18:05'],
             ['id' => 'A002', 'start_time' => '2026-10-21 10:00:00', 'end_time' => '2026-10-21 10:30:00', 'status' => 'scheduled', 'reason' => null,
                 'patient_id' => null, 'patient' => 'Μίλο — Γιώργος Δήμου', 'vet' => 'Δρ. Π', 'room' => 'Αίθουσα 2',
                 'can_sms' => false, 'can_email' => false,
                 'reach_sms' => false, 'reach_email' => false, 'email_unconfirmed' => false, 'opted_out' => false,
-                'sms_sent_at' => null, 'email_sent_at' => null],
+                'sms_sent_at' => null, 'email_sent_at' => null,
+                'invite_reach' => false, 'can_invite' => false, 'vet_invited_at' => null],
         ], $week['appointments']);
     }
 

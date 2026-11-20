@@ -23,6 +23,8 @@ const SAYS: Record<string, string> = {
   told_sms: 'Told the owner by SMS',
   told_email: 'Told the owner by email',
   told_all: 'Told the day’s owners',
+  vet_invited: 'Sent the vet a calendar invitation',
+  vet_cancelled: 'Sent the vet a cancellation',
   file_added: 'Added a file',
   file_deleted: 'Deleted a file',
   study_deleted: 'Deleted an imaging study',

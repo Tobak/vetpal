@@ -12,6 +12,7 @@ import { covered, editing } from '../core/key-nav';
 import { ageText } from '../shared/age-text';
 import { FieldMeta, Meta, Option } from '../core/meta';
 import { NotifyOff } from '../core/notify-off';
+import { VET_CHOICES, VetRetell } from '../core/vet-retell';
 import { CONFIRM_POLL_MS, pollWhileVisible } from '../core/poll';
 import { Combobox } from '../shared/combobox';
 import { CurrentMedications } from '../shared/current-medications';
@@ -22,6 +23,7 @@ import { Attachments } from '../shared/attachments';
 import { Icon } from '../shared/icons';
 import { PatientPhoto } from '../shared/patient-photo';
 import { NotifyCard } from '../shared/notify-card';
+import { VetInviteCard } from '../shared/vet-invite';
 import { BillPayments, Entry } from '../shared/bill-payments';
 import { Charges } from '../shared/charges';
 import { RecordTable } from '../shared/record-table';
@@ -59,7 +61,7 @@ interface Saved {
  */
 @Component({
   selector: 'app-edit-page',
-  imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
+  imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, VetInviteCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
     PetGovSummary, WeightChart, Charges, BillPayments, PrescriptionItems, MedicationOrigin, HospitalSheet, InHospital],
   templateUrl: './edit-page.html',
 })
@@ -74,6 +76,9 @@ export class EditPage implements MayLeave {
   private deleter = inject(RecordDelete);
   private dialog = inject(Dialog);
   private off = inject(NotifyOff);
+  private vetRetell = inject(VetRetell);
+  /** Bumped when the vet is sent a change from the save, so the vet's card reads its state again. */
+  private vetSent = signal(0);
   private counts = inject(NavCounts);
 
   private params = toSignal(this.route.paramMap, { requireSync: true });
@@ -393,6 +398,18 @@ export class EditPage implements MayLeave {
   protected tellOwner = computed(() => (!this.isNew() && this.m().notify ? this.id() : null));
 
   /**
+   * A saved appointment with a vet: the card sending it to them as a calendar
+   * invitation (shared/vet-invite.ts), read again whenever the vet, the hour or
+   * the status saved on it changes.
+   */
+  protected tellVet = computed(() => {
+    const stored = this.stored();
+    const id = this.id();
+    if (this.isNew() || !id || this.table() !== 'appointments' || !stored?.['veterinarian_id']) return null;
+    return { id, stored: [stored['veterinarian_id'], stored['start_time'], stored['end_time'], stored['status'], this.vetSent()].join('|') };
+  });
+
+  /**
    * A saved **appointment request** the clinic may still book [205]: the same
    * button the dashboard's queue carries, on the record's own card, because a
    * request opened from a list or from the search box is where a clinic is
@@ -551,6 +568,48 @@ export class EditPage implements MayLeave {
     const target = event.target as HTMLElement | null;
     if (this.isNew() || this.saving() || covered() || document.querySelector('.combo-list, .sidebar-veil')) return;
     if (target?.closest('aside.sidebar') || target?.closest('.app-top')) return;
+    await this.reloadStored();
+  }
+
+  /**
+   * A new card emptied [437], after asking: every box back to what a blank
+   * card of this table opens with — its default where the Registry names one,
+   * the first word of a list that must be answered, and nothing otherwise.
+   * What the address filled in (a pet passed from its card, an hour from the
+   * calendar) goes too: the reader asked for the fields to be cleared. A
+   * visit's materials and a prescription's medicines go back to the empty
+   * list they opened with.
+   */
+  protected async clearFields(): Promise<void> {
+    if (!this.isNew() || this.saving()) return;
+    if (!(await this.dialog.confirm({
+      title: this.i18n.t('Clear all the fields?'),
+      message: this.i18n.t('What you typed will be lost.'),
+      confirm: this.i18n.t('Clear'),
+      danger: true,
+    }))) return;
+    const blank: Values = {};
+    for (const [name, f] of Object.entries(this.m().fields)) {
+      if (name === this.m().pk) continue;
+      if (f.default !== undefined) blank[name] = String(f.default);
+      else if (f.type === 'enum' && f.required) blank[name] = Object.keys(f.options ?? {})[0] ?? '';
+    }
+    this.values.set(blank);
+    this.errors.set([]);
+    this.badFields.set(new Map());
+    this.unmatchedFields.set(new Set());
+    if (this.isVisit()) this.materials.set(this.materialsBaseline());
+    if (this.isPrescription()) this.items.set(this.itemsBaseline());
+  }
+
+  /**
+   * The card read again as it is stored — what Escape does, and what the
+   * «Revert» button beside Cancel does [436], so the one rule is in one place:
+   * it asks before throwing typed work away, and with nothing typed it reloads
+   * at once.
+   */
+  protected async reloadStored(): Promise<void> {
+    if (this.isNew() || this.saving()) return;
     if (this.dirty() && !(await this.dialog.confirm({
       title: this.i18n.t('Reload the saved record?'),
       message: this.i18n.t('What you typed will be lost.'),
@@ -870,6 +929,17 @@ export class EditPage implements MayLeave {
     if (this.isVisit()) this.materialsBaseline.set(this.materials());
     if (this.isPrescription()) this.itemsBaseline.set(this.items());
     this.leaving = false;
+  }
+
+  /**
+   * The question before saving was cancelled [427]: nothing is saved, and the
+   * boxes go back to what the record holds — the saved row, as it was loaded
+   * or last saved (`baseline`) — rather than keeping a change the clinic has
+   * just said no to.
+   */
+  private revert(): void {
+    this.values.set({ ...this.baseline() });
+    this.errors.set([]);
   }
 
   /** Date-and-time fields are held as "YYYY-MM-DDTHH:mm" and edited as a date plus a time. */
@@ -1231,11 +1301,11 @@ export class EditPage implements MayLeave {
       // owner while there is still a chance to say no. Cancelling the question
       // saves nothing at all.
       const tell = await this.askCalledOff();
-      if (tell === null) return;
+      if (tell === null) return this.revert();
       // Moved to another time, and not called off at the same moment: the owner
       // heard the old time, so offer to write to them about the new one.
       const retell = this.beingCalledOff() ? [] : await this.askMoved();
-      if (retell === null) return;
+      if (retell === null) return this.revert();
       // A visit goes with its materials, and a prescription with its medicines
       // (one transaction either way: a refused row saves nothing).
       const [path, body] = this.isVisit()
@@ -1261,12 +1331,22 @@ export class EditPage implements MayLeave {
         ['prescription_items', 'medications'].forEach(t => this.meta.invalidate(t));
       }
       // Only now that it really is off: the record is still there to be marked.
-      const told = await this.off.tell(this.m().notify?.about, this.id()!, [...tell, ...retell]);
+      const picked = [...tell, ...retell];
+      const told = await this.off.tell(this.m().notify?.about, this.id()!, picked.filter(c => !VET_CHOICES.includes(c)));
+      // And the vets, where their boxes were left ticked: the change, the
+      // cancellation, or both for an appointment given to another vet.
+      const vet = this.isNew() ? { said: [] as string[], failed: false, sent: false } : await this.vetRetell.send(this.id()!, picked);
+      if (vet.sent) this.vetSent.update(n => n + 1);
+      // A new appointment with a vet who has an email: whether to invite them [434].
+      const invited = this.isNew() && table === 'appointments'
+        ? await this.vetRetell.offerNew(String(r.data?.[this.m().pk] ?? ''), String(this.values()['veterinarian_id'] ?? ''),
+          String(this.values()['start_time'] ?? ''))
+        : { said: [] as string[], failed: false };
       // Saved, and still worth a word: a room booked twice over is a warning,
       // never a refusal, so it rides with the message in amber.
       const warned = r.warnings ?? [];
-      this.flash.next([r.message, ...warned, ...told.said].join(' '),
-        warned.length || told.failed ? 'warning' : 'success');
+      this.flash.next([r.message, ...warned, ...told.said, ...vet.said, ...invited.said].join(' '),
+        warned.length || told.failed || vet.failed || invited.failed ? 'warning' : 'success');
       this.leaving = true; // saved: nothing left to ask about on the way out
       // **Saving never takes the reader off the record.** A new one opens on
       // its own card — what was just created is what they are working on, and
@@ -1319,12 +1399,15 @@ export class EditPage implements MayLeave {
    */
   private async askCalledOff(): Promise<string[] | null> {
     if (!this.beingCalledOff()) return [];
-    const choices = this.off.choices(await this.off.offer(this.table(), this.id()!, this.m().notify!.about));
+    // The owner's boxes, and the vet's where the vet had it in their calendar.
+    const owner = this.off.choices(await this.off.offer(this.table(), this.id()!, this.m().notify!.about));
+    const choices = [...owner, ...(this.table() === 'appointments' ? await this.vetRetell.cancelChoices(this.id()!) : [])];
     if (!choices.length) return [];
     const answer = await this.dialog.ask({
       title: this.i18n.t(`Cancel the ${this.m().singular.toLowerCase()} «%s»?`, this.describeStored()),
       choices,
-      choicesTitle: this.off.title(),
+      // The owner's heading only over the owner's boxes: the vet's carries its own.
+      choicesTitle: owner.length ? this.off.title() : undefined,
       confirm: this.i18n.t('Save'),
     });
 
@@ -1355,15 +1438,35 @@ export class EditPage implements MayLeave {
     if (!notify || this.isNew() || !stored) return [];
     // The form holds a date and time as "YYYY-MM-DDTHH:mm", the stored row to the second.
     const at = (v: Values[string]): string => String(v ?? '').slice(0, 16).replace('T', ' ');
-    const moved = at(this.values()[notify.due]);
-    if (moved === '' || moved === at(stored[notify.due])) return [];
-    const choices = this.off.choices(await this.off.offer(this.table(), this.id()!, notify.about, moved));
+    const at2 = at(this.values()[notify.due]);
+    const moved = at2 !== '' && at2 !== at(stored[notify.due]) ? at2 : '';
+    // The owner is told about the hour only; the vet's calendar holds the
+    // event's end, its animal and its reason as well, so any of them changing
+    // leaves the vet's copy out of date [419].
+    const values = this.values();
+    const text = (f: string): string => String(values[f] ?? '').trim();
+    // Given to another vet (or to none) [421]: the one who has it is sent the
+    // cancellation and the new one the invitation, whatever else changed.
+    const vetChanged = text('veterinarian_id') !== String(stored['veterinarian_id'] ?? '').trim();
+    const vetStale = this.table() === 'appointments' && (vetChanged || !!moved || at(values['end_time']) !== at(stored['end_time'])
+      // The room too [426]: it is in the event's place and in its details.
+      || ['patient_id', 'reason', 'room_id'].some(f => text(f) !== String(stored[f] ?? '').trim()));
+    const owner = moved ? this.off.choices(await this.off.offer(this.table(), this.id()!, notify.about, moved)) : [];
+    // Given a vet for the first time, still scheduled: whether to invite them [435].
+    const firstVet = vetChanged && !String(stored['veterinarian_id'] ?? '').trim() && !!text('veterinarian_id')
+      && text('status') === 'scheduled';
+    const vet = this.table() !== 'appointments' ? []
+      : firstVet ? await this.vetRetell.firstChoices(text('veterinarian_id'), text('start_time'))
+        : vetStale ? await this.vetRetell.changeChoices(this.id()!, vetChanged ? text('veterinarian_id') : undefined) : [];
+    const choices = [...owner, ...vet];
     if (!choices.length) return [];
     const answer = await this.dialog.ask({
-      title: this.i18n.t('Move the appointment to %s?', moved),
-      message: this.describeStored(),
+      // An edit on the card is an update, whatever it changed [422]; the new
+      // hour, where there is one, is said under it.
+      title: this.i18n.t('Update the appointment?'),
+      message: [this.describeStored(), moved ? this.i18n.t('New time: %s', moved) : ''].filter(part => !!part).join(' · '),
       choices,
-      choicesTitle: this.off.movedTitle(),
+      choicesTitle: owner.length ? this.off.movedTitle() : undefined,
       confirm: this.i18n.t('Save'),
     });
 

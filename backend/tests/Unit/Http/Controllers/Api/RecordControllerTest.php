@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\RecordController;
 use App\Models\User;
 use App\Services\NotifyService;
 use App\Services\RecordService;
+use App\Services\VetInviteService;
 use Illuminate\Http\Request;
 use Mockery;
 use Mockery\MockInterface;
@@ -80,14 +81,14 @@ class RecordControllerTest extends TestCase
         $this->service->shouldReceive('delete')->once()->with('owners', 'O002');
         $this->notify->shouldReceive('calledOff')->once()->andReturn(['sent' => [], 'unpaid' => false, 'failed' => [], 'sms_left' => null]);
         $this->assertSame(['message' => 'Owner deleted.', 'sent' => [], 'unpaid' => false, 'failed' => [], 'sms_left' => null],
-            $this->controller->destroy($this->deleteRequest(), $this->service, $this->notify, 'owners', 'O002')->getData(true));
+            $this->controller->destroy($this->deleteRequest(), $this->service, $this->notify, $this->invites(), 'owners', 'O002')->getData(true));
     }
 
     public function test_service_exceptions_are_not_swallowed(): void
     {
         $this->service->shouldReceive('delete')->andThrow(new RecordException(['blocked'], 409));
         $this->expectException(RecordException::class);
-        $this->controller->destroy($this->deleteRequest(), $this->service, $this->notify, 'owners', 'O001');
+        $this->controller->destroy($this->deleteRequest(), $this->service, $this->notify, $this->invites(), 'owners', 'O001');
     }
 
     /**
@@ -119,7 +120,7 @@ class RecordControllerTest extends TestCase
 
         $this->assertSame(['message' => 'Appointment deleted. SMS sent. 7 left. Email sent.',
             'sent' => ['sms', 'email'], 'unpaid' => false, 'failed' => [], 'sms_left' => 7],
-            $this->controller->destroy($request, $this->service, $this->notify, 'appointments', 'A001')->getData(true));
+            $this->controller->destroy($request, $this->service, $this->notify, $this->invites(), 'appointments', 'A001')->getData(true));
         $this->assertSame(['read', 'deleted', 'told'], $order);
     }
 
@@ -134,7 +135,7 @@ class RecordControllerTest extends TestCase
             ->andReturn(['sent' => [], 'unpaid' => false, 'failed' => [], 'sms_left' => null]);
         $this->service->shouldReceive('delete')->once()->with('appointments', 'A001');
         $this->assertSame('Appointment deleted.',
-            $this->controller->destroy($this->deleteRequest(), $this->service, $this->notify, 'appointments', 'A001')->getData(true)['message']);
+            $this->controller->destroy($this->deleteRequest(), $this->service, $this->notify, $this->invites(), 'appointments', 'A001')->getData(true)['message']);
     }
 
     /**
@@ -148,7 +149,7 @@ class RecordControllerTest extends TestCase
         $this->notify->shouldReceive('calledOff')->once()->andReturn(['sent' => [], 'unpaid' => true, 'failed' => [], 'sms_left' => 0]);
         $this->service->shouldReceive('delete')->once()->with('appointments', 'A001');
         $this->assertSame('Appointment deleted. No SMS left to send. Order a package in your settings.',
-            $this->controller->destroy($this->deleteRequest('sms'), $this->service, $this->notify, 'appointments', 'A001')->getData(true)['message']);
+            $this->controller->destroy($this->deleteRequest('sms'), $this->service, $this->notify, $this->invites(), 'appointments', 'A001')->getData(true)['message']);
     }
 
     /**
@@ -172,5 +173,21 @@ class RecordControllerTest extends TestCase
 
         $this->service->shouldReceive('nextId')->once()->with('species')->andReturn('S009');
         $this->assertSame(['id' => 'S009'], $this->controller->nextId($this->service, 'species')->getData(true));
+    }
+
+    /**
+     * The vet's side of a delete [421]: asked about nothing here (no `vet=1`),
+     * so it reads nothing and has nothing to send.
+     *
+     * @return MockInterface&VetInviteService
+     */
+    private function invites(): VetInviteService
+    {
+        /** @var MockInterface&VetInviteService $invites */
+        $invites = Mockery::mock(VetInviteService::class);
+        $invites->shouldNotReceive('before');
+        $invites->shouldReceive('deleted')->with(Mockery::any(), null)->andReturn(null);
+
+        return $invites;
     }
 }

@@ -33,6 +33,11 @@ export interface ConfirmChoice {
   key: string;
   label: string;
   checked?: boolean;
+  /**
+   * A heading of its own over this box, for a question asking about two
+   * people at once — the owner (under `choicesTitle`) and the vet.
+   */
+  heading?: string;
 }
 
 /** Confirmed or not, and which boxes were ticked (none when it was cancelled). */

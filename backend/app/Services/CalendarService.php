@@ -63,6 +63,13 @@ class CalendarService
                 // When the owner was told about it, per channel (null: not yet).
                 'sms_sent_at' => $a->sms_sent_at?->format('Y-m-d H:i'),
                 'email_sent_at' => $a->email_sent_at?->format('Y-m-d H:i'),
+                // Sending it to its vet as a calendar invitation: whether the vet has an
+                // address at all, whether it may be sent now, and when it last went.
+                ...self::invite(VetInviteService::stateOf((object) [
+                    'start_time' => $a->start_time->format('Y-m-d H:i:s'), 'status' => $a->status,
+                    'vet' => $a->veterinarian?->name, 'vet_email' => $a->veterinarian?->email,
+                    'vet_invited_at' => $a->vet_invited_at?->format('Y-m-d H:i'),
+                ])),
             ])->all();
 
         return ['monday' => $monday->format('Y-m-d'), 'date' => $d->format('Y-m-d'), 'appointments' => $appointments];
@@ -128,6 +135,18 @@ class CalendarService
         }
 
         return [$d, $d->modify('-'.((int) $d->format('N') - 1).' days')];
+    }
+
+    /**
+     * The vet's invitation as a week's row carries it, beside the owner's
+     * two channels.
+     *
+     * @param  array{vet: ?string, reach: bool, can: bool, cancel: bool, invited_at: ?string}  $state
+     * @return array{invite_reach: bool, can_invite: bool, vet_invited_at: ?string}
+     */
+    private static function invite(array $state): array
+    {
+        return ['invite_reach' => $state['reach'], 'can_invite' => $state['can'], 'vet_invited_at' => $state['invited_at']];
     }
 
     private static function text(mixed $value): ?string

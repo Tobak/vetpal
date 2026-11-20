@@ -10,6 +10,9 @@ export interface Booked {
   warnings: string[];
   /** The appointment's own code, for a caller that has to say what became of what. */
   id: string;
+  /** Its vet and its start, for offering to invite the vet [434]. */
+  vet: string | null;
+  start: string;
 }
 
 /**
@@ -196,7 +199,9 @@ export class QuickAppointment {
         'records/appointments', this.values());
       this.meta.invalidate('appointments');
       this.returnFocus = null;
-      this.booked.emit({ message: r.message, warnings: r.warnings ?? [], id: r.data.appointment_id });
+      const values = this.values();
+      this.booked.emit({ message: r.message, warnings: r.warnings ?? [], id: r.data.appointment_id,
+        vet: values['veterinarian_id'] ?? null, start: values['start_time'] });
     } catch (e) {
       this.errors.set(apiErrors(e));
     } finally {

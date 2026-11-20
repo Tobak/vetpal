@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\CalendarService;
 use App\Services\NotifyService;
 use App\Services\RecordService;
+use App\Services\VetInviteService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -45,7 +46,7 @@ class CalendarController extends Controller
     }
 
     public function move(Request $request, CalendarService $calendar, RecordService $records,
-        NotifyService $notify, string $id): JsonResponse
+        NotifyService $notify, VetInviteService $invites, string $id): JsonResponse
     {
         [$start, $end] = [$request->input('start_time'), $request->input('end_time')];
         $data = $calendar->move($id, is_string($start) ? $start : '', is_string($end) ? $end : null);
@@ -62,7 +63,11 @@ class CalendarController extends Controller
         // the week being read over again. Null where nothing is sent about it.
         return response()->json(['message' => $message, 'data' => $data,
             'warnings' => $records->warnings('appointments', $data),
-            'notify' => $notify->state('appointments', $id)]);
+            'notify' => $notify->state('appointments', $id),
+            // And the vet's invitation the same way [429]: whether it may be sent
+            // at the hour it has landed at, so the card's calendar icon is right
+            // the moment it lands too.
+            'vet_invite' => $invites->state($id)]);
     }
 
     /**

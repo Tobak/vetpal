@@ -5,6 +5,7 @@ import { Flash } from './flash';
 import { I18n } from './i18n';
 import { Meta } from './meta';
 import { NotifyOff } from './notify-off';
+import { VET_CANCEL, VET_CHOICES, VetRetell } from './vet-retell';
 import { NavCounts } from './nav-counts';
 
 /**
@@ -26,6 +27,7 @@ export class RecordDelete {
   private i18n = inject(I18n);
   private meta = inject(Meta);
   private off = inject(NotifyOff);
+  private vetRetell = inject(VetRetell);
   private counts = inject(NavCounts);
 
   /**
@@ -36,14 +38,17 @@ export class RecordDelete {
     const url = `records/${table}/${encodeURIComponent(id)}`;
     // What else goes, and whether the owner may be told it is off: the
     // question waits for both anyway, so they are asked for together.
-    const [also, offer] = await Promise.all([
+    const [also, offer, vet] = await Promise.all([
       this.api.get<{ counts: Record<string, number>; files: number }>(`${url}/delete-preview`, {}, true)
         .catch(() => ({ counts: {}, files: 0 })), // no preview: the question without the list
       this.off.offer(table, id, this.meta.table(table)?.notify?.about),
+      // An appointment's vet who has it in their calendar [421]: the cancellation goes with the delete.
+      table === 'appointments' ? this.vetRetell.cancelChoices(id) : Promise.resolve([]),
     ]);
     const parts = Object.entries(also.counts).map(([t, n]) => `${n} ${n === 1 ? this.meta.singular(t) : this.meta.tableLabel(t)}`);
     if (also.files) parts.push(also.files === 1 ? this.i18n.t('1 file') : this.i18n.t('%d files', also.files));
-    const choices = this.off.choices(offer);
+    const owner = this.off.choices(offer);
+    const choices = [...owner, ...vet];
     const answer = await this.dialog.ask({
       // What it is and which one: «Delete the patient «Λούνα»?» — by name, never
       // by code (`describe()` reads the name column, and the name a row kept of a
@@ -55,12 +60,16 @@ export class RecordDelete {
         : this.i18n.t('Delete this record?'),
       details: parts,
       choices,
-      choicesTitle: choices.length ? this.off.title() : undefined,
+      choicesTitle: owner.length ? this.off.title() : undefined,
       confirm: this.i18n.t('Delete'),
       danger: true,
     });
     if (!answer.ok) return false;
-    const r = await this.api.delete<{ message: string }>(url, answer.picked.length ? { notify: answer.picked.join(',') } : {});
+    const channels = answer.picked.filter(c => !VET_CHOICES.includes(c));
+    const r = await this.api.delete<{ message: string }>(url, {
+      ...(channels.length ? { notify: channels.join(',') } : {}),
+      ...(answer.picked.includes(VET_CANCEL) ? { vet: '1' } : {}),
+    });
     this.flash.next(r.message);
     // Every table this went through: its dropdown choices are stale, and a
     // badge on the menu may have been counting one of the rows just deleted —

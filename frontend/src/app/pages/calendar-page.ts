@@ -9,6 +9,7 @@ import { I18n } from '../core/i18n';
 import { Loading } from '../core/loading';
 import { Meta, Option } from '../core/meta';
 import { NotifyOff } from '../core/notify-off';
+import { VET_CANCEL, VET_CHOICES, VetRetell } from '../core/vet-retell';
 import { SLOW_POLL_MS, pollWhileVisible } from '../core/poll';
 import { watchTold } from '../core/told-watch';
 import { NavCounts } from '../core/nav-counts';
@@ -17,6 +18,7 @@ import { DatePicker } from '../shared/date-picker';
 import { TopScroll } from '../shared/directives';
 import { Icon } from '../shared/icons';
 import { NotifyButton } from '../shared/notify-button';
+import { VetInviteButton } from '../shared/vet-invite';
 import { NotifyState } from '../shared/notify-card';
 import { Booked, QuickAppointment } from '../shared/quick-appointment';
 
@@ -49,6 +51,12 @@ interface Appointment {
   email_unconfirmed: boolean;
   /** The owner has said no to these messages on their card: why both buttons are greyed out. */
   opted_out: boolean;
+  /** Its vet has an email: whether the calendar-invitation button is drawn at all. */
+  invite_reach: boolean;
+  /** It may be sent to the vet now (App\Services\VetInviteService). */
+  can_invite: boolean;
+  /** When the vet was last sent it ('Y-m-d H:i'); null: never. */
+  vet_invited_at: string | null;
 }
 
 interface Week {
@@ -73,6 +81,8 @@ interface Placed extends Appointment {
   // could never send): the corner buttons sit in a row, so the email one moves
   // up into its place for an owner with no mobile number.
   smsIcon: boolean;
+  /** And whether the email one is, for the vet's invitation that comes after it. */
+  emailIcon: boolean;
 }
 
 /** One stay as the ward tab receives it (GET /calendar/ward). */
@@ -166,7 +176,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  */
 @Component({
   selector: 'app-calendar-page',
-  imports: [RouterLink, TopScroll, DatePicker, Icon, NotifyButton, QuickAppointment],
+  imports: [RouterLink, TopScroll, DatePicker, Icon, NotifyButton, VetInviteButton, QuickAppointment],
   templateUrl: './calendar-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -181,6 +191,7 @@ export class CalendarPage {
   /** The navbar's badge, which an ask booked here has just made one shorter. */
   private counts = inject(NavCounts);
   private off = inject(NotifyOff);
+  private vetRetell = inject(VetRetell);
   private query = toSignal(this.route.queryParamMap, { requireSync: true });
 
   protected vet = computed(() => this.query().get('vet') ?? '');
@@ -448,6 +459,7 @@ export class CalendarPage {
         deletable: this.meta.canDelete('appointments', { ...a }),
         movable: a.status === 'scheduled',
         smsIcon: a.reach_sms || !!a.sms_sent_at,
+        emailIcon: a.reach_email || !!a.email_sent_at,
         href: this.router.serializeUrl(this.router.createUrlTree(['/records/appointments', a.id], { queryParams: this.returnTo(a.id) })).slice(1),
         tooltip: `${time} ${a.patient ?? ''} — ${a.reason ?? ''} (${this.statusLabel(a.status)}${a.vet ? ', ' + a.vet : ''}`
           + `${rooms && a.room ? ', ' + a.room : ''})`,
@@ -1204,8 +1216,6 @@ export class CalendarPage {
     const start = `${g.date} ${hhmm(g.start)}:00`;
     const end = g.mode === 'resize' ? `${g.date} ${hhmm(g.start + g.duration)}:00` : undefined;
     const retimed = start !== a.start_time; // a resize leaves the time they were told of alone
-    const retell = retimed ? await this.askMoved(a, start) : [];
-    if (retell === null) return; // the question itself was cancelled: nothing moves
     const shift = (x: Appointment): Appointment => (x.id !== a.id ? x : {
       ...x,
       start_time: start,
@@ -1228,8 +1238,21 @@ export class CalendarPage {
       const next = list.some(x => x.id === a.id) ? list.map(shift) : [...list, shift(a)];
       this.loaded.set({ key: before.key, week: { ...before.week, appointments: next } });
     }
+    // Asked with the card already where it was dropped [424], so the clinic
+    // answers about what it can see: the owner and the vet are offered the new
+    // hour, and the card standing at the old one read as though the drag had
+    // not taken. `a` is the card as it was, which is what the question needs
+    // (what was sent, and when it was).
+    // The vet's calendar holds the end as well, so a resize asks about the vet too [419].
+    const retell = retimed || end ? await this.askMoved(a, start, retimed, end) : [];
+    if (retell === null) {
+      // The question itself was cancelled: nothing moves, and the card goes back.
+      if (here && this.loaded()?.key === before.key) this.loaded.set(before);
+      return;
+    }
     try {
-      const r = await this.api.patch<{ message: string; warnings?: string[]; data: Appointment; notify: NotifyState | null }>(
+      const r = await this.api.patch<{ message: string; warnings?: string[]; data: Appointment; notify: NotifyState | null;
+        vet_invite: { reach: boolean; can: boolean; invited_at: string | null } | null }>(
         `calendar/appointments/${encodeURIComponent(a.id)}`,
         end ? { start_time: start, end_time: end } : { start_time: start });
       // What may be sent about it now that it is there, as the server says of the
@@ -1237,14 +1260,20 @@ export class CalendarPage {
       // written about again, and its buttons have to come alive where it lands
       // rather than staying grey until the week is read over.
       if (here && r.notify) this.restate(a.id, r.notify);
+      // The vet's calendar icon likewise [429]: may it be sent at the new hour,
+      // and when it last went.
+      if (here && r.vet_invite) this.restateInvite(a.id, r.vet_invite);
       // Only now that it really has moved: the owner is written to about the
       // time it is at, and the card says so again.
-      const told = await this.off.tell('appointment', a.id, retell);
+      const told = await this.off.tell('appointment', a.id, retell.filter(c => !VET_CHOICES.includes(c)));
+      // And its vet, where that box was left ticked: the same event, at its new hour.
+      const vet = await this.vetRetell.send(a.id, retell);
+      if (vet.at) this.invited(a, vet.at);
       // Moved, and still worth a word: the room it has landed in may be taken at
       // that hour, which is said in amber and never a reason to put it back.
       const warned = r.warnings ?? [];
-      this.flash.next([r.message, ...warned, ...told.said].join(' '),
-        warned.length || told.failed ? 'warning' : 'success');
+      this.flash.next([r.message, ...warned, ...told.said, ...vet.said].join(' '),
+        warned.length || told.failed || vet.failed ? 'warning' : 'success');
       // Other cached weeks, vets and rooms may show it too: refetch those when visited.
       for (const key of [...this.cache.keys()]) {
         if (key !== before.key || !here) {
@@ -1291,6 +1320,61 @@ export class CalendarPage {
     }
   }
 
+  /** The vet's invitation as the server answers of the hour the card has landed at (PATCH's `vet_invite`). */
+  private restateInvite(id: string, s: { reach: boolean; can: boolean; invited_at: string | null }): void {
+    const shown = this.loaded();
+    if (!shown) return;
+    const apply = (x: Appointment): Appointment => (x.id !== id ? x
+      : { ...x, invite_reach: s.reach, can_invite: s.can, vet_invited_at: s.invited_at });
+    this.loaded.set({ key: shown.key, week: { ...shown.week, appointments: shown.week.appointments.map(apply) } });
+  }
+
+  /**
+   * The card whose icons stay shown after one of them was pressed [431]: the
+   * button loses its focus while it sends, and the question a press opens
+   * covers the card, and the icons would fade out from under the answer. They
+   * go as soon as the pointer leaves the card [433] — or, where a question
+   * was open, once it closes with the pointer no longer on the card.
+   */
+  protected held = signal<string | null>(null);
+
+  /** The pointer has left the card: its icons go, unless a question it opened is still being answered. */
+  protected leave(id: string): void {
+    if (this.held() === id && !this.dialog.open()) this.held.set(null);
+  }
+
+  /** The question closed: a held card whose group the pointer is not over lets its icons go. */
+  private releaseAfterQuestion = effect(() => {
+    if (this.dialog.open()) return;
+    untracked(() => {
+      if (this.held() === null) return;
+      const over = [...document.querySelectorAll('.cal-group.held > *')].some(el => el.matches(':hover'));
+      if (!over) this.held.set(null);
+    });
+  });
+
+  protected hold(event: Event, id: string): void {
+    if ((event.target as Element | null)?.closest('.cal-notify')) this.held.set(id);
+  }
+
+  protected release(id: string): void {
+    if (this.held() !== null && this.held() !== id) this.held.set(null);
+  }
+
+  /** Its vet has been sent it: kept in the week on screen and in every cached one, as the owner's ticks are. */
+  protected invited(a: Placed, at: string): void {
+    const mark = (x: Appointment): Appointment => (x.id === a.id ? { ...x, vet_invited_at: at } : x);
+    for (const [key, week] of this.received) {
+      const marked = { ...week, appointments: week.appointments.map(mark) };
+      this.received.set(key, marked);
+      this.cache.set(key, Promise.resolve(marked));
+    }
+    const shown = this.loaded();
+    if (shown) {
+      this.loaded.set({ key: shown.key, week: { ...shown.week, appointments: shown.week.appointments.map(mark) } });
+    }
+  }
+
   /**
    * What may be sent about a moved appointment, and whether the owner has been
    * told, as the server answers of the time it has landed at (PATCH's
@@ -1326,15 +1410,23 @@ export class CalendarPage {
    * nobody was told about asks nothing and waits for nothing; what may then be
    * offered is the server's to say, of the time it is being moved to.
    */
-  private async askMoved(a: Placed, start: string): Promise<string[] | null> {
-    if (!a.sms_sent_at && !a.email_sent_at) return [];
-    const choices = this.off.choices(await this.off.offer('appointments', a.id, 'appointment', start.slice(0, 16)));
+  private async askMoved(a: Placed, start: string, retimed: boolean, end?: string): Promise<string[] | null> {
+    // The owner only about a new hour, and only one who was told the old one.
+    const owner = retimed && (a.sms_sent_at || a.email_sent_at)
+      ? this.off.choices(await this.off.offer('appointments', a.id, 'appointment', start.slice(0, 16)))
+      : [];
+    // The vet about any new hour or end, where they have the event already: the
+    // week says whether it was ever sent, so one never sent asks nothing.
+    const vet = a.vet_invited_at ? await this.vetRetell.changeChoices(a.id) : [];
+    const choices = [...owner, ...vet];
     if (!choices.length) return [];
     const answer = await this.dialog.ask({
-      title: this.i18n.t('Move the appointment to %s?', `${start.slice(0, 10)} ${start.slice(11, 16)}`),
+      title: retimed
+        ? this.i18n.t('Move the appointment to %s?', `${start.slice(0, 10)} ${start.slice(11, 16)}`)
+        : this.i18n.t('End the appointment at %s?', (end ?? '').slice(11, 16)),
       message: a.patient ?? undefined,
       choices,
-      choicesTitle: this.off.movedTitle(),
+      choicesTitle: owner.length ? this.off.movedTitle() : undefined,
       confirm: this.i18n.t('Move'),
     });
 
@@ -1587,7 +1679,9 @@ export class CalendarPage {
    */
   protected async remove(a: Placed): Promise<void> {
     const told = !!a.sms_sent_at || !!a.email_sent_at;
-    const choices = this.off.choices({ sms: told && a.can_sms, email: told && a.can_email });
+    const owner = this.off.choices({ sms: told && a.can_sms, email: told && a.can_email });
+    // And the vet who has it in their calendar [421]: the cancellation goes with the delete.
+    const choices = [...owner, ...(a.vet_invited_at ? await this.vetRetell.cancelChoices(a.id) : [])];
     const answer = await this.dialog.ask({
       // By the pet and the hour — and, where the pet is not known at all (its
       // record deleted and the appointment saved before there was a name to keep),
@@ -1597,14 +1691,17 @@ export class CalendarPage {
         : this.i18n.t('Delete appointment: %s?', `${a.start_time.slice(0, 10)} ${a.time}`),
       message: a.reason ?? undefined,
       choices,
-      choicesTitle: choices.length ? this.off.title() : undefined,
+      choicesTitle: owner.length ? this.off.title() : undefined,
       confirm: this.i18n.t('Delete'),
       danger: true,
     });
     if (!answer.ok) return;
     try {
-      const r = await this.api.delete<{ message: string }>(`records/appointments/${encodeURIComponent(a.id)}`,
-        answer.picked.length ? { notify: answer.picked.join(',') } : {});
+      const channels = answer.picked.filter(c => !VET_CHOICES.includes(c));
+      const r = await this.api.delete<{ message: string }>(`records/appointments/${encodeURIComponent(a.id)}`, {
+        ...(channels.length ? { notify: channels.join(',') } : {}),
+        ...(answer.picked.includes(VET_CANCEL) ? { vet: '1' } : {}),
+      });
       this.flash.next(r.message);
     } catch (e) {
       this.flash.next(apiErrors(e)[0], 'danger');
@@ -1650,8 +1747,10 @@ export class CalendarPage {
     // and tells the owner in the portal that it was booked. Said in the same
     // flash as the booking, so there is one message and not two.
     const answered = await this.stampRequest(booked.id);
-    this.flash.next([booked.message, ...answered, ...booked.warnings].join(' '),
-      booked.warnings.length ? 'warning' : 'success');
+    // Booked with a vet who has an email: whether to invite them [434].
+    const invited = await this.vetRetell.offerNew(booked.id, booked.vet, booked.start);
+    this.flash.next([booked.message, ...answered, ...booked.warnings, ...invited.said].join(' '),
+      booked.warnings.length || invited.failed ? 'warning' : 'success');
     const [monday, vet, room, key] = [this.monday(), this.vet(), this.room(), this.key()];
     // Every cached week may now be out of date for this one's appointment —
     // another vet's and another room's included, as a move already does.

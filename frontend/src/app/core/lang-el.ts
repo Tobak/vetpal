@@ -1527,4 +1527,36 @@ export const LANG_EL: Record<string, string> = {
   "Back to sign in": "Πίσω στη σύνδεση",
   "Ask for a new link": "Ζητήστε νέο σύνδεσμο",
   "Your password was changed. Sign in with the new one.": "Ο κωδικός σας άλλαξε. Συνδεθείτε με τον νέο.",
+  // Sending an appointment to its vet as a calendar invitation.
+  "Tell the vet": "Ενημέρωση κτηνιάτρου",
+  "Invite the vet": "Πρόσκληση κτηνιάτρου",
+  "Send the cancellation": "Αποστολή ακύρωσης",
+  "Calendar invitation sent %s": "Η πρόσκληση ημερολογίου στάλθηκε %s",
+  "No invitation can be sent for this": "Δεν μπορεί να σταλεί πρόσκληση για αυτό",
+  "Send the cancellation to the vet": "Αποστολή της ακύρωσης στον κτηνίατρο",
+  "Send the vet a calendar invitation": "Αποστολή πρόσκλησης ημερολογίου στον κτηνίατρο",
+  "Sent the vet a calendar invitation": "Πρόσκληση ημερολογίου στον κτηνίατρο",
+  // Telling the vet about a change, in the question before it is saved.
+  "The vet has this appointment in their calendar. Send them the change?": "Ο κτηνίατρος έχει αυτό το ραντεβού στο ημερολόγιό του. Να του σταλεί η αλλαγή;",
+  "The vet has this appointment in their calendar. Take it off?": "Ο κτηνίατρος έχει αυτό το ραντεβού στο ημερολόγιό του. Να αφαιρεθεί;",
+  "Update the vet’s calendar": "Ενημέρωση του ημερολογίου του κτηνιάτρου",
+  "Save the changes to the appointment?": "Αποθήκευση των αλλαγών στο ραντεβού;",
+  "End the appointment at %s?": "Λήξη του ραντεβού στις %s;",
+  // Changing the vet, cancelling or deleting: the vets' calendars.
+  "Send the cancellation to %s": "Αποστολή ακύρωσης στον/στην %s",
+  "Send the invitation to %s": "Αποστολή πρόσκλησης στον/στην %s",
+  "Update %s’s calendar": "Ενημέρωση του ημερολογίου: %s",
+  "The vet has changed. Update their calendars?": "Ο κτηνίατρος άλλαξε. Να ενημερωθούν τα ημερολόγιά τους;",
+  "Sent the vet a cancellation": "Ακύρωση στον κτηνίατρο",
+  // Updating an appointment, and cancelling the vet's event before the update.
+  "Update the appointment?": "Ενημέρωση του ραντεβού;",
+  "New time: %s": "Νέα ώρα: %s",
+  // Inviting the vet to an appointment just created.
+  "Send %s a calendar invitation?": "Αποστολή πρόσκλησης ημερολογίου στον/στην %s;",
+  "The appointment goes into their calendar, and moves with it when it changes.": "Το ραντεβού μπαίνει στο ημερολόγιό του και μετακινείται μαζί του όταν αλλάζει.",
+  // A card back the way it is stored, beside Cancel.
+  "Revert": "Επαναφορά",
+  // A new card emptied, beside Cancel.
+  "Clear the fields": "Καθαρισμός πεδίων",
+  "Clear all the fields?": "Καθαρισμός όλων των πεδίων;",
 };

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\NotifyService;
 use App\Services\RecordService;
+use App\Services\VetInviteService;
 use App\Support\Registry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -72,14 +73,25 @@ class RecordController extends Controller
      * been told about): the row is read while it is still there, and the
      * message goes only once the delete has gone through — so nobody is ever
      * told about a delete that was refused.
+     *
+     * `vet=1` does the same for an appointment's vet [421]: the calendar
+     * invitation they were sent is withdrawn once the appointment is gone.
      */
-    public function destroy(Request $request, RecordService $records, NotifyService $notify, string $table, string $id): JsonResponse
+    public function destroy(Request $request, RecordService $records, NotifyService $notify, VetInviteService $invites,
+        string $table, string $id): JsonResponse
     {
         $channels = $request->query('notify');
         $row = $channels ? $notify->before($table, $id) : null;
+        $invited = $table === 'appointments' && $request->query('vet') === '1' ? $invites->before($id) : null;
         $records->delete($table, $id);
         $told = $notify->calledOff($request->user()->clinicRow(), $row, $channels);
+        $vetTold = $invites->deleted($request->user()->clinicRow(), $invited);
         $said = [__(':kind deleted.', ['kind' => Registry::kind($table)])];
+        if ($vetTold === true) {
+            $said[] = __('The cancellation was sent to :email.', ['email' => trim((string) ($invited->vet_invited_to ?? $invited->vet_email ?? ''))]);
+        } elseif ($vetTold === false) {
+            $said[] = __('The email could not be sent. Please try again.');
+        }
         if (in_array('sms', $told['sent'], true)) {
             $said[] = __('SMS sent. :left left.', ['left' => $told['sms_left']]);
         }

@@ -35,7 +35,7 @@ class ActivityService
     /** Everything the log can say was done. The browser has a label for each. */
     public const ACTIONS = [
         'created', 'updated', 'deleted',
-        'told_sms', 'told_email', 'told_all',
+        'told_sms', 'told_email', 'told_all', 'vet_invited', 'vet_cancelled',
         'file_added', 'file_deleted', 'study_deleted', 'files_shared', 'files_unshared', 'photo_set', 'photo_removed',
         'request_booked', 'request_declined',
         'imported', 'merged',

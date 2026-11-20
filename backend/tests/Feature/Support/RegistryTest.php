@@ -27,7 +27,7 @@ class RegistryTest extends TestCase
      * Registry table must be a field.
      */
     private const APP_COLUMNS = [
-        'appointments' => ['sms_sent_at', 'email_sent_at'],
+        'appointments' => ['sms_sent_at', 'email_sent_at', 'vet_invited_at', 'vet_invited_to', 'vet_invited_name'],
         // When the owner asked and when the clinic answered: stamps the app
         // writes, as the two above are, and nothing types into them.
         'appointment_requests' => ['requested_at', 'answered_at'],

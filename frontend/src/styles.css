@@ -1352,7 +1352,9 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
    than one per part, so a part added later is covered by being inside it.
    `overscroll-behavior: contain` keeps a drag that reaches the end of a tall
    dialog from going on to scroll the page underneath it. */
-.dialog { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .25rem 1rem; width: min(30rem, 100%); max-height: 100%; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; overflow-wrap: anywhere; padding: 1.4rem 1.5rem 1.2rem; border-radius: var(--r-xl); background: var(--card); color: var(--fg); box-shadow: var(--shadow-3); }
+.dialog { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .25rem 1rem; width: min(30rem, 100%); max-height: 100%; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; overflow-wrap: anywhere; padding: 1.4rem 1.5rem 1.2rem; border-radius: 0; background: var(--card); color: var(--fg); box-shadow: var(--shadow-3); }
+/* Every question that comes up over the page [438] (a delete, a save that asks,
+   the calendar's quick booking) has square corners — the boxes inside it too. */
 /* A phone gives the card every pixel it can [220]: 1rem of padding instead of
    1.5, and **one column** — the round mark goes above the title instead of
    beside it, which hands the words the 2.6rem of mark and the 1rem of gap as
@@ -1365,12 +1367,14 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 .dialog-icon.danger { background: var(--danger-soft); color: var(--danger); }
 .dialog-text h2 { margin: .45rem 0 .35rem; }
 .dialog-message { margin: 0 0 .5rem; color: var(--muted); }
-.dialog-details { margin: .25rem 0 .25rem; padding: .55rem .8rem; border-radius: var(--r-md); background: var(--danger-face); border: 1px solid var(--danger-line); font-size: var(--t-base); }
+.dialog-details { margin: .25rem 0 .25rem; padding: .55rem .8rem; border-radius: 0; background: var(--danger-face); border: 1px solid var(--danger-line); font-size: var(--t-base); }
 .dialog-details strong { color: var(--danger); }
 .dialog-details ul { margin: .25rem 0 0; padding-left: 1.1rem; }
 /* Boxes a question carries as well: telling the owner that it is off. */
-.dialog-choices { margin: .5rem 0 .25rem; padding: .55rem .8rem; border-radius: var(--r-md); background: var(--bg); border: 1px solid var(--line); font-size: var(--t-base); }
+.dialog-choices { margin: .5rem 0 .25rem; padding: .55rem .8rem; border-radius: 0; background: var(--bg); border: 1px solid var(--line); font-size: var(--t-base); }
 /* A tick spends an SMS, so the box is big and its edge dark enough to be seen before it is clicked. */
+.dialog-choices-heading { display: block; margin-top: .6rem; }
+.dialog-choices > .dialog-choices-heading:first-child { margin-top: 0; }
 .dialog-choices .form-check { display: flex; align-items: center; margin: .45rem 0 0; padding-left: 0; }
 .dialog-choices .form-check-input { flex: none; float: none; margin: 0; width: 1.3rem; height: 1.3rem; border: 2px solid var(--muted); cursor: pointer; }
 /* Bootstrap draws the tick inside a checked box as a white SVG, so this is a
@@ -2873,7 +2877,9 @@ html.login-address, html.login-cover, html.signing-out { scrollbar-color: var(--
 .cal-event:hover + .cal-delete, .cal-event:focus-visible + .cal-delete,
 .cal-event:hover + .cal-delete + .cal-notify, .cal-event:focus-visible + .cal-delete + .cal-notify,
 .cal-event:hover + .cal-delete + .cal-notify + .cal-notify,
-.cal-event:focus-visible + .cal-delete + .cal-notify + .cal-notify { z-index: 7; }
+.cal-event:focus-visible + .cal-delete + .cal-notify + .cal-notify,
+.cal-event:hover + .cal-delete + .cal-notify + .cal-notify + .cal-notify,
+.cal-event:focus-visible + .cal-delete + .cal-notify + .cal-notify + .cal-notify { z-index: 7; }
 /* If a long name or reason still doesn't fit, hovering/focusing a block grows
    it to show everything (min-height keeps at least its normal size). */
 .cal-event.placed:hover, .cal-event.placed:focus-visible { height: auto !important; }
@@ -3658,6 +3664,38 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
 .notify-row:disabled, .notify-card:disabled, .notify-again:disabled { opacity: .55; }
 /* Its place on the card: left of the delete button, on the top-right corner. */
 .cal-notify { position: absolute; z-index: 4; }
+/* The owner's and the vet's icons only on the card being looked at [430]: a
+   week of cards each wearing three squares in its corner read as noise. The
+   group (the card and its buttons) is what is hovered, so the pointer can go
+   from the card onto an icon without it vanishing; keyboard focus shows them
+   too. A screen with no hover (a tablet, a phone) keeps them, having no other
+   way to reach them. */
+.cal-group { display: contents; }
+/* A card sharing its hour with others is drawn in a lane of the day; hovered,
+   it widens to the whole day [432], easing out from where it stands, and its
+   corner buttons travel with its right edge (each says how far from that edge
+   it sits, `--from-right`). A card already the whole day's width does not
+   move. Not while it is being dragged: the ghost is what is read then. */
+.cal-event.placed { transition: left .22s cubic-bezier(.2, .8, .2, 1), width .22s cubic-bezier(.2, .8, .2, 1), box-shadow .15s; }
+.cal-delete, .cal-notify { transition: left .22s cubic-bezier(.2, .8, .2, 1), opacity .12s; }
+@media (hover: hover) {
+  .cal-group:hover .cal-event.placed:not(.dragging), .cal-group.held .cal-event.placed:not(.dragging) {
+    left: 0 !important; width: calc(100% - 3px) !important;
+    z-index: 6; /* still over its neighbours while the pointer is on one of its icons */
+  }
+  .cal-group:hover .cal-delete, .cal-group:hover .cal-notify,
+  .cal-group.held .cal-delete, .cal-group.held .cal-notify { z-index: 7; }
+  .cal-group:hover .cal-delete, .cal-group:hover .cal-notify,
+  .cal-group.held .cal-delete, .cal-group.held .cal-notify { left: calc(100% - var(--from-right)) !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cal-event.placed, .cal-delete, .cal-notify { transition: none; }
+}
+@media (hover: hover) {
+  .cal-group .cal-notify { opacity: 0; pointer-events: none; }
+  .cal-group:hover .cal-notify, .cal-group:focus-within .cal-notify,
+  .cal-group.held .cal-notify { opacity: 1; pointer-events: auto; }
+}
 /* On a record's own card (shared/notify-card.ts): the same button under the name
    of its channel, there being no column heading there to say which is which. */
 .tell-channel { display: inline-flex; gap: .4rem; align-items: center; }

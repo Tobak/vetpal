@@ -270,6 +270,16 @@
     <div class="card-actions mt-3">
       <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? i18n.t('Saving…') : i18n.t('Save') }}</button>
       <a class="btn btn-outline-secondary" [routerLink]="returnLink()">{{ i18n.t('Cancel') }}</a>
+      <!-- Escape's own button [436]: the card back the way it is stored, asking
+           first where something was typed. Only on a saved record — a new one
+           has nothing stored to go back to, as Escape knows. -->
+      @if (!isNew()) {
+        <button class="btn btn-outline-secondary" type="button" [disabled]="saving()" (click)="reloadStored()">{{ i18n.t('Revert') }}</button>
+      } @else {
+        <!-- A new card's own way back to the start [437]: every box emptied,
+             after asking. -->
+        <button class="btn btn-outline-secondary" type="button" [disabled]="saving()" (click)="clearFields()">{{ i18n.t('Clear the fields') }}</button>
+      }
       <!-- A saved appointment: the calendar, on the week it is in — and on the
            appointment itself (`?at=`), which the week brings into view and
            rings, so a card opened in a full week is not left to be found. -->
@@ -355,6 +365,10 @@
        the calendar's cards and the dashboard's lists carry. -->
   @if (tellOwner(); as record) {
     <app-notify-card [table]="table()" [recordId]="record" />
+  }
+  <!-- Sending the appointment to its vet as a calendar invitation. -->
+  @if (tellVet(); as v) {
+    <app-vet-invite-card [recordId]="v.id" [stored]="v.stored" />
   }
 
   <!-- The monitoring sheet of a stay: below the card and not inside its

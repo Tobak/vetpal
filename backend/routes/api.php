@@ -34,6 +34,7 @@ use App\Http\Controllers\Api\RecordController;
 use App\Http\Controllers\Api\SearchController;
 use App\Http\Controllers\Api\StatusController;
 use App\Http\Controllers\Api\StockController;
+use App\Http\Controllers\Api\VetInviteController;
 use App\Http\Controllers\Api\VisitController;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsureAdmin;
@@ -233,6 +234,12 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSessi
     // nothing is ever sent about): the same answers the calendar and the dashboard
     // get for their rows, for the one record the card is showing.
     Route::get('/notify/state/{table}/{id}', [NotifyController::class, 'state'])->whereIn('table', array_keys(Registry::TABLES));
+
+    // Sending an appointment to its vet as a calendar invitation (the calendar's
+    // card and the appointment's own), and what the card draws the button from.
+    Route::get('/appointments/{id}/vet-invite', [VetInviteController::class, 'state']);
+    Route::post('/appointments/{id}/vet-invite', [VetInviteController::class, 'send'])->middleware('throttle:30,1');
+    Route::post('/appointments/{id}/vet-invite/withdraw', [VetInviteController::class, 'withdraw'])->middleware('throttle:30,1');
 
     // Sending an owner the link that confirms their email address again (their card's own button).
     Route::post('/owners/{id}/email-confirmation', [OwnerEmailController::class, 'send']);

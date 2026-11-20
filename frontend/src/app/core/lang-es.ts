@@ -1527,4 +1527,36 @@ export const LANG_ES: Record<string, string> = {
   "Back to sign in": "Volver a iniciar sesión",
   "Ask for a new link": "Pida un enlace nuevo",
   "Your password was changed. Sign in with the new one.": "Su contraseña se ha cambiado. Inicie sesión con la nueva.",
+  // Sending an appointment to its vet as a calendar invitation.
+  "Tell the vet": "Avisar al veterinario",
+  "Invite the vet": "Invitar al veterinario",
+  "Send the cancellation": "Enviar la cancelación",
+  "Calendar invitation sent %s": "Invitación de calendario enviada %s",
+  "No invitation can be sent for this": "No se puede enviar ninguna invitación para esto",
+  "Send the cancellation to the vet": "Enviar la cancelación al veterinario",
+  "Send the vet a calendar invitation": "Enviar al veterinario una invitación de calendario",
+  "Sent the vet a calendar invitation": "Invitación de calendario al veterinario",
+  // Telling the vet about a change, in the question before it is saved.
+  "The vet has this appointment in their calendar. Send them the change?": "El veterinario tiene esta cita en su calendario. ¿Enviarle el cambio?",
+  "The vet has this appointment in their calendar. Take it off?": "El veterinario tiene esta cita en su calendario. ¿Quitarla?",
+  "Update the vet’s calendar": "Actualizar el calendario del veterinario",
+  "Save the changes to the appointment?": "¿Guardar los cambios de la cita?",
+  "End the appointment at %s?": "¿Terminar la cita a las %s?",
+  // Changing the vet, cancelling or deleting: the vets' calendars.
+  "Send the cancellation to %s": "Enviar la cancelación a %s",
+  "Send the invitation to %s": "Enviar la invitación a %s",
+  "Update %s’s calendar": "Actualizar el calendario de %s",
+  "The vet has changed. Update their calendars?": "El veterinario ha cambiado. ¿Actualizar sus calendarios?",
+  "Sent the vet a cancellation": "Cancelación al veterinario",
+  // Updating an appointment, and cancelling the vet's event before the update.
+  "Update the appointment?": "¿Actualizar la cita?",
+  "New time: %s": "Nueva hora: %s",
+  // Inviting the vet to an appointment just created.
+  "Send %s a calendar invitation?": "¿Enviar a %s una invitación de calendario?",
+  "The appointment goes into their calendar, and moves with it when it changes.": "La cita entra en su calendario y se mueve con ella cuando cambia.",
+  // A card back the way it is stored, beside Cancel.
+  "Revert": "Restablecer",
+  // A new card emptied, beside Cancel.
+  "Clear the fields": "Vaciar los campos",
+  "Clear all the fields?": "¿Vaciar todos los campos?",
 };

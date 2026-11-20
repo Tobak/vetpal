@@ -27,7 +27,9 @@ class Appointment extends Model
     // channel (App\Services\NotifyService). Not Registry fields, so the record
     // forms neither show nor write them.
     protected $casts = ['start_time' => 'datetime:Y-m-d H:i:s', 'end_time' => 'datetime:Y-m-d H:i:s',
-        'sms_sent_at' => 'datetime:Y-m-d H:i', 'email_sent_at' => 'datetime:Y-m-d H:i'];
+        'sms_sent_at' => 'datetime:Y-m-d H:i', 'email_sent_at' => 'datetime:Y-m-d H:i',
+        // When its vet was last sent it as a calendar invitation (App\Services\VetInviteService).
+        'vet_invited_at' => 'datetime:Y-m-d H:i'];
 
     /** @return BelongsTo<Patient, $this> */
     public function patient(): BelongsTo

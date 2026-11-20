@@ -6,8 +6,10 @@ use App\Http\Controllers\Api\CalendarController;
 use App\Services\CalendarService;
 use App\Services\NotifyService;
 use App\Services\RecordService;
+use App\Services\VetInviteService;
 use Illuminate\Http\Request;
 use Mockery;
+use Mockery\MockInterface;
 use Tests\TestCase;
 
 class CalendarControllerTest extends TestCase
@@ -46,7 +48,7 @@ class CalendarControllerTest extends TestCase
 
         $response = (new CalendarController)->move(
             Request::create('/api/calendar/appointments/A001', 'PATCH', ['start_time' => '2026-11-02 11:00']),
-            $calendar, $records, $notify, 'A001');
+            $calendar, $records, $notify, $this->invites(), 'A001');
 
         $this->assertSame(['taken'], $response->getData(true)['warnings']);
         $this->assertNull($response->getData(true)['notify']);
@@ -69,8 +71,39 @@ class CalendarControllerTest extends TestCase
 
         $response = (new CalendarController)->move(
             Request::create('/api/calendar/appointments/A001', 'PATCH', ['start_time' => '2026-11-02 11:00']),
-            $calendar, $records, $notify, 'A001');
+            $calendar, $records, $notify, $this->invites(), 'A001');
 
         $this->assertSame($state, $response->getData(true)['notify']);
+    }
+
+    /** The vet's invitation after a move [429]: read of the hour it has landed at, like the owner's. */
+    public function test_a_move_carries_the_vets_invitation_now(): void
+    {
+        $calendar = Mockery::mock(CalendarService::class);
+        $calendar->shouldReceive('move')->once()->andReturn(['appointment_id' => 'A001', 'start_time' => '2026-11-02 11:00:00', 'end_time' => null]);
+        $records = Mockery::mock(RecordService::class);
+        $records->shouldReceive('warnings')->once()->andReturn([]);
+        $notify = Mockery::mock(NotifyService::class);
+        $notify->shouldReceive('state')->once()->andReturn(null);
+        $state = ['vet' => 'Γιώργος', 'reach' => true, 'can' => true, 'invited_at' => '2026-11-01 09:00'];
+
+        $response = (new CalendarController)->move(
+            Request::create('/api/calendar/appointments/A001', 'PATCH', ['start_time' => '2026-11-02 11:00']),
+            $calendar, $records, $notify, $this->invites($state), 'A001');
+
+        $this->assertSame($state, $response->getData(true)['vet_invite']);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $state
+     * @return MockInterface&VetInviteService
+     */
+    private function invites(?array $state = null): VetInviteService
+    {
+        /** @var MockInterface&VetInviteService $invites */
+        $invites = Mockery::mock(VetInviteService::class);
+        $invites->shouldReceive('state')->once()->with('A001')->andReturn($state);
+
+        return $invites;
     }
 }

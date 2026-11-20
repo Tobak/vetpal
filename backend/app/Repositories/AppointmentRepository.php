@@ -102,7 +102,9 @@ class AppointmentRepository
             'patient:user_id,patient_id,name,owner_id',
             // And whether they want to be written to at all (owners.notify).
             'patient.owner:user_id,owner_id,email,email_confirmed_as,phone,notify',
-            'veterinarian:veterinarian_id,name',
+            // And the vet's address: whether the appointment can be sent to them as
+            // a calendar invitation (App\Services\VetInviteService).
+            'veterinarian:veterinarian_id,name,email',
             'room:room_id,name',
         ]);
     }
