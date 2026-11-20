@@ -11,15 +11,67 @@ export interface HowToSection {
   shots: { name: string; caption: string }[];
 }
 
+/** Where a section's page is on the rail: the menu's own labels, outermost first, and the page they open. */
+export interface HowToMenu {
+  trail: string[];
+  link: string;
+}
+
+/**
+ * Each section's way there through the menu, drawn under its heading as links
+ * («Materials › Batches»). Kept apart from HOW_TO because it is the same in
+ * every language: the trail is the rail's own English labels, put through
+ * i18n.t() as the rail puts them, so it reads exactly what the menu reads.
+ * A section done from inside a card (a visit, a prescription, a file), or from
+ * the top bar (the search, the chat), has no entry — there is no menu row to
+ * name. Keep it in step with app.ts's groups() when the rail changes.
+ */
+export const HOW_TO_MENU: Record<string, HowToMenu[]> = {
+  start: [{ trail: ['Dashboard'], link: '/' }],
+  dashboard: [{ trail: ['Dashboard'], link: '/' }],
+  calendar: [
+    { trail: ['Calendar'], link: '/calendar' },
+    { trail: ['Appointment Requests'], link: '/records/appointment_requests' },
+  ],
+  patients: [
+    { trail: ['Owners'], link: '/records/owners' },
+    { trail: ['Patients'], link: '/records/patients' },
+  ],
+  'pet-gov': [{ trail: ['Patients'], link: '/records/patients' }],
+  hospital: [{ trail: ['Hospitalizations'], link: '/records/hospitalizations' }],
+  reminders: [{ trail: ['Reminders'], link: '/records/reminders' }],
+  materials: [
+    { trail: ['Materials', 'Materials'], link: '/records/products' },
+    { trail: ['Materials', 'Batches'], link: '/records/stock_batches' },
+  ],
+  register: [{ trail: ['Materials', 'Controlled drugs register'], link: '/stock/register' }],
+  books: [
+    { trail: ['Income and expenses', 'Services'], link: '/records/services' },
+    { trail: ['Income and expenses', 'Income and expenses'], link: '/records/ledger_entries' },
+  ],
+  debtors: [
+    { trail: ['Income and expenses', 'Income and expenses report'], link: '/accounting/report' },
+    { trail: ['Income and expenses', 'Debtors'], link: '/accounting/debtors' },
+  ],
+  import: [{ trail: ['More', 'Import'], link: '/import' }],
+  account: [{ trail: ['Profile'], link: '/profile' }],
+  forum: [{ trail: ['Forum'], link: '/forum' }],
+};
+
 /**
  * Bumped whenever the screenshots are retaken: the files are copied by the
  * build without content hashes, so their links carry this instead.
  */
-export const HOW_TO_SHOTS_VERSION = 8;
+export const HOW_TO_SHOTS_VERSION = 9;
 
-/** Greek screenshots for the Greek guide; the others show the English interface. */
-export function shotUrl(lang: Lang, name: string): string {
-  return `how-to/${lang === 'el' ? 'el' : 'en'}-${name}.webp?v=${HOW_TO_SHOTS_VERSION}`;
+/**
+ * Greek screenshots for the Greek guide; the others show the English interface.
+ * The dark theme has its own set under how-to/dark, the same names taken with
+ * THEME=dark (scripts/how-to-shots.mjs): a white page dropped into a dark guide
+ * glares, and is a picture of a VetPal that reader is not looking at.
+ */
+export function shotUrl(lang: Lang, name: string, dark = false): string {
+  return `how-to/${dark ? 'dark/' : ''}${lang === 'el' ? 'el' : 'en'}-${name}.webp?v=${HOW_TO_SHOTS_VERSION}`;
 }
 
 /** The guide, per language (same sections, same order, same screenshots). */

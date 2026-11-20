@@ -8,6 +8,8 @@ export interface FaqItem {
   a: string[];
   /** A section of the How to guide (core/how-to.ts) — linked only for a reader who is signed in. */
   guide?: string;
+  /** The answer sends the reader to Help & feedback (/support): linked under it. */
+  support?: boolean;
 }
 
 /** The questions in one language: the opening line, then the questions. */
@@ -83,7 +85,7 @@ export const FAQ: Record<Lang, Faq> = {
         a: ['Greek, English, Spanish and Italian. The flag at the top changes the language of the page; under Profile you choose the one VetPal opens in. Owners choose their own language in the portal, whatever your practice works in.'],
       },
       {
-        id: 'help', guide: 'forum', q: 'Where do I ask for help?',
+        id: 'help', guide: 'forum', support: true, q: 'Where do I ask for help?',
         a: ['Inside VetPal, under Help & feedback — the answer appears on the same page. Without an account, use the contact form. And the forum is where practices on VetPal share questions, tips and ideas with each other.'],
       },
     ],
@@ -146,7 +148,7 @@ export const FAQ: Record<Lang, Faq> = {
         a: ['Ελληνικά, Αγγλικά, Ισπανικά και Ιταλικά. Η σημαία στην κορυφή αλλάζει τη γλώσσα της σελίδας· στο Προφίλ διαλέγετε σε ποια ανοίγει το VetPal. Οι ιδιοκτήτες διαλέγουν τη δική τους γλώσσα στην πύλη, όποια κι αν μιλά το ιατρείο σας.'],
       },
       {
-        id: 'help', guide: 'forum', q: 'Πού ζητώ βοήθεια;',
+        id: 'help', guide: 'forum', support: true, q: 'Πού ζητώ βοήθεια;',
         a: ['Μέσα στο VetPal, στη Βοήθεια & σχόλια — η απάντηση εμφανίζεται στην ίδια σελίδα. Χωρίς λογαριασμό, από τη φόρμα επικοινωνίας. Και στο φόρουμ τα ιατρεία του VetPal μοιράζονται ερωτήσεις, συμβουλές και ιδέες μεταξύ τους.'],
       },
     ],
@@ -209,7 +211,7 @@ export const FAQ: Record<Lang, Faq> = {
         a: ['Griego, inglés, español e italiano. La bandera de arriba cambia el idioma de la página; en Perfil elige en cuál se abre VetPal. Los propietarios eligen su propio idioma en el portal, sea cual sea el de su clínica.'],
       },
       {
-        id: 'help', guide: 'forum', q: '¿Dónde pido ayuda?',
+        id: 'help', guide: 'forum', support: true, q: '¿Dónde pido ayuda?',
         a: ['Dentro de VetPal, en Ayuda y comentarios — la respuesta aparece en la misma página. Sin cuenta, con el formulario de contacto. Y en el foro las clínicas de VetPal comparten preguntas, consejos e ideas entre sí.'],
       },
     ],
@@ -272,7 +274,7 @@ export const FAQ: Record<Lang, Faq> = {
         a: ['Greco, inglese, spagnolo e italiano. La bandiera in alto cambia la lingua della pagina; nel Profilo si sceglie quella in cui VetPal si apre. I proprietari scelgono la propria lingua nel portale, qualunque sia quella della vostra clinica.'],
       },
       {
-        id: 'help', guide: 'forum', q: 'Dove chiedo aiuto?',
+        id: 'help', guide: 'forum', support: true, q: 'Dove chiedo aiuto?',
         a: ['Dentro VetPal, in Aiuto e suggerimenti — la risposta compare nella stessa pagina. Senza account, con il modulo di contatto. E nel forum le cliniche di VetPal condividono domande, consigli e idee tra loro.'],
       },
     ],

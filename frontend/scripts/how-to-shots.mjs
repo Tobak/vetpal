@@ -17,6 +17,10 @@
 // The owners' portal shot wants a portal account as well, since it is a session of its
 // own: PORTAL_EMAIL=… PORTAL_PASSWORD=… for an owner this clinic lists (see the recipe
 // itself for how to make one). Without them that one shot is left out.
+// THEME=dark takes the same shots in the dark theme, for public/how-to/dark (same names):
+//   THEME=dark VETPAL_EMAIL=… node scripts/how-to-shots.mjs public/how-to/dark <dicomIds> el en
+// Unset it is light — set on purpose, not left to the default, since the owners' portal
+// defaults to dark and its shot would otherwise come out dark in the light set.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -26,6 +30,7 @@ const [outDir, dicomIds, ...langs] = process.argv.slice(2);
 const BASE = 'http://localhost/vetpal';
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const PORT = 9333;
+const THEME = process.env.THEME === 'dark' ? 'dark' : 'light';
 const profile = join(process.env.TEMP ?? '.', 'vetpal-shots-profile');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -260,6 +265,8 @@ try {
     const name = n => `${lang}-${n}`;
     await setAccountLocale(lang);
     await evaluate(`localStorage.setItem('vetpal.lang', '${lang}')`);
+    // Read by public/boot.js before the first frame of every page go() opens.
+    await evaluate(`localStorage.setItem('vetpal.theme', '${THEME}')`);
     await go('/'); await shot(name('dashboard'));
     await scrollTo(heading(lang === 'el' ? 'Χαμηλό απόθεμα' : 'Low stock')); await sleep(300); await shot(name('dashboard-stock'));
     // One box for the whole clinic: the bar's own field, with a pet's name typed

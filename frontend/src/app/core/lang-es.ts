@@ -1447,6 +1447,8 @@ export const LANG_ES: Record<string, string> = {
   "FAQ": "Preguntas frecuentes",
   "Frequently asked questions": "Preguntas frecuentes",
   "More in the guide": "Más en la guía",
+  "Didn’t find your answer?": "¿No ha encontrado su respuesta?",
+  "In the menu": "En el menú",
   "Every step is in the How to guide": "Todos los pasos en Cómo se usa",
   "Looking for a quick answer?": "¿Busca una respuesta rápida?",
   "Terms of use": "Condiciones de uso",

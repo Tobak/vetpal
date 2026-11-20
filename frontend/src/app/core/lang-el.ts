@@ -1447,6 +1447,8 @@ export const LANG_EL: Record<string, string> = {
   "FAQ": "Συχνές ερωτήσεις",
   "Frequently asked questions": "Συχνές ερωτήσεις",
   "More in the guide": "Περισσότερα στις Οδηγίες",
+  "Didn’t find your answer?": "Δεν βρήκατε την απάντησή σας;",
+  "In the menu": "Στο μενού",
   "Every step is in the How to guide": "Όλα τα βήματα στις Οδηγίες",
   "Looking for a quick answer?": "Ψάχνετε μια γρήγορη απάντηση;",
   "Terms of use": "Όροι χρήσης",

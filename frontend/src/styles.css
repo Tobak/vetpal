@@ -1845,7 +1845,17 @@ th.sorted > a { color: var(--fg); }
 .faq-item summary { padding: .75rem 0; font-weight: 600; cursor: pointer; }
 .faq-item summary:hover { color: var(--accent-strong); }
 .faq-item p { margin: 0 0 .75rem; }
+.faq-links { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; }
+.faq-more { margin: 1.25rem 0 0; color: var(--muted); }
 .howto-faq { margin: -.25rem 0 1rem; color: var(--muted); }
+/* A section's way there through the rail (pages/how-to-page.ts): the menu's
+   own words, each trail a link that opens the page. */
+.howto-menu { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; margin: -.2rem 0 .7rem; font-size: var(--t-md); }
+.howto-menu-label { color: var(--muted); }
+/* Each trail a chip of its own, so two of them never read as one long path. */
+.howto-menu a { display: inline-flex; align-items: center; padding: .15rem .6rem; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-weight: 600; text-decoration: none; }
+.howto-menu a:hover, .howto-menu a:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
+.howto-menu-sep { margin: 0 .3rem; color: var(--faint); font-weight: 400; }
 
 /* DICOM viewer (pages/dicom-viewer-page.ts): dark, filling the page under the menu. */
 .attach-type.dicom { background: var(--dicom-badge); color: var(--on-bar); }
