@@ -1574,6 +1574,7 @@ export const LANG_IT: Record<string, string> = {
   "Cancel the invitation": "Annulla l’invito",
   "This vet has an account in the clinic.": "Questo veterinario ha un account nella clinica.",
   "This vet has no account in the clinic. Ask the clinic’s account holder to invite them.": "Questo veterinario non ha un account nella clinica. Chieda al titolare dell’account della clinica di invitarlo.",
+  "This vet has been invited to the clinic and has not answered yet.": "Questo veterinario è stato invitato nella clinica e non ha ancora risposto.",
   "I am this vet": "Sono questo veterinario",
   "Link to %s’s login": "Collega all'accesso di %s",
   "Signs in as the vet %s": "Accede come il veterinario %s",

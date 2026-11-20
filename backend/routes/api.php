@@ -229,9 +229,10 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSessi
         });
     });
 
-    // Whether a vet has an active login in the clinic [443]: a yes or no for
-    // everybody in it, so a colleague knows whom to ask the holder about.
-    Route::get('/veterinarians/{id}/has-account', [ClinicUserController::class, 'vetHasAccount']);
+    // Whether a vet has an active login in the clinic, or an invitation waiting
+    // [443][446]: one word for everybody in it, so a colleague knows whom to ask
+    // the holder about.
+    Route::get('/veterinarians/{id}/standing', [ClinicUserController::class, 'vetStanding']);
 
     // Telling an owner about an appointment or a reminder's occurrence, from the
     // calendar and the dashboard: an SMS off the clinic's own, or an email.

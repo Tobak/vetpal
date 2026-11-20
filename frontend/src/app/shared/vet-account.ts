@@ -31,13 +31,17 @@ export interface VetAccountState {
 @Component({
   selector: 'app-vet-account-card',
   template: `
-    <!-- A colleague [443]: whether the vet has a login here, and whom to ask if not. -->
-    @if (!owner() && hasAccount() !== null) {
+    <!-- A colleague [443][446]: whether the vet has a login here, has been invited
+         and not answered yet, or neither, and then whom to ask. -->
+    @if (!owner() && standing(); as st) {
       <div class="card card-body mb-3">
         <h2 class="h6">{{ i18n.t('Signing in') }}</h2>
         <p class="muted mb-0">
-          {{ hasAccount() ? i18n.t('This vet has an account in the clinic.')
-            : i18n.t('This vet has no account in the clinic. Ask the clinic’s account holder to invite them.') }}
+          @switch (st) {
+            @case ('account') { {{ i18n.t('This vet has an account in the clinic.') }} }
+            @case ('invited') { {{ i18n.t('This vet has been invited to the clinic and has not answered yet.') }} }
+            @default { {{ i18n.t('This vet has no account in the clinic. Ask the clinic’s account holder to invite them.') }} }
+          }
         </p>
       </div>
     }
@@ -96,8 +100,8 @@ export class VetAccountCard {
 
   protected state = signal<VetAccountState | null>(null);
   protected busy = signal(false);
-  /** What a colleague is told [443]: an active login here or not; null until read. */
-  protected hasAccount = signal<boolean | null>(null);
+  /** What a colleague is told [443][446]: an active login here, an invitation waiting, or neither; null until read. */
+  protected standing = signal<'account' | 'invited' | 'none' | null>(null);
   /** The account holder: the only one with the whole card and its buttons. */
   protected owner = computed(() => this.auth.user()?.is_owner !== false);
 
@@ -105,16 +109,16 @@ export class VetAccountCard {
     effect(() => {
       const id = this.vetId();
       this.stored();
-      // A colleague is asked only the yes or no; the whole state is the holder's (403 to them).
+      // A colleague is asked only the one word; the whole state is the holder's (403 to them).
       const owner = this.owner();
-      untracked(() => (owner ? this.load(id) : this.loadHasAccount(id)));
+      untracked(() => (owner ? this.load(id) : this.loadStanding(id)));
     });
   }
 
-  private async loadHasAccount(id: string): Promise<void> {
+  private async loadStanding(id: string): Promise<void> {
     try {
-      const r = await this.api.get<{ account: boolean }>(`veterinarians/${encodeURIComponent(id)}/has-account`, {}, true);
-      if (this.vetId() === id) this.hasAccount.set(r.account);
+      const r = await this.api.get<{ standing: 'account' | 'invited' | 'none' }>(`veterinarians/${encodeURIComponent(id)}/standing`, {}, true);
+      if (this.vetId() === id) this.standing.set(r.standing);
     } catch {
       // As above: the card is right without the part.
     }

@@ -229,21 +229,29 @@ class ClinicUserService
     }
 
     /**
-     * Whether a vet has an active login in the clinic [443] — the one thing a
-     * colleague is told about it: linked to the vet, or signing in here with
-     * the address on the vet's card. Not whether they are signed in now, and
-     * nothing of who, which address or any invitation.
+     * What a colleague is told of a vet's signing in [443][446], and nothing
+     * more: `account` — an active login in the clinic, linked to the vet or
+     * signing in with the address on the vet's card (not whether they are
+     * signed in now); else `invited` — an invitation to the card's address is
+     * waiting and has not run out; else `none`. Never who, which address, or
+     * when.
+     *
+     * @return 'account'|'invited'|'none'
      *
      * @throws RecordException 404 not one of this clinic's vets
      */
-    public function vetHasAccount(int $clinicId, string $vetId): bool
+    public function vetStanding(int $clinicId, string $vetId): string
     {
         $vet = $this->vets->vet($vetId) ?? throw RecordException::notFound();
         $address = self::vetAddress($vet);
         $person = $this->users->byVet($clinicId, $vetId)
             ?? ($address === '' ? null : $this->users->memberByEmail($clinicId, $address));
+        if ($person !== null && (bool) $person->active) {
+            return 'account';
+        }
+        $waiting = $address === '' ? null : $this->invitations->pendingFor($clinicId, $address);
 
-        return $person !== null && (bool) $person->active;
+        return $waiting !== null && ! self::tooOld($waiting->token_at) ? 'invited' : 'none';
     }
 
     /**

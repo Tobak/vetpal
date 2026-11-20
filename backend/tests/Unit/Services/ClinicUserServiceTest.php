@@ -267,11 +267,18 @@ class ClinicUserServiceTest extends TestCase
         $active->active = true;
         $off = new User(['name' => 'Ελένη']);
         $off->active = false;
-        $this->users->shouldReceive('memberByEmail')->with(7, 'eleni@example.com')->andReturn($active, $off, null);
+        $this->users->shouldReceive('memberByEmail')->with(7, 'eleni@example.com')->andReturn($active, $off, null, null);
+        // Asked only where there is no active login: a waiting invitation, then one run out.
+        $this->invitations->shouldReceive('pendingFor')->with(7, 'eleni@example.com')->times(3)->andReturn(
+            null,
+            (object) ['id' => 3, 'token_at' => now()->format('Y-m-d H:i:s')],
+            (object) ['id' => 3, 'token_at' => now()->subDays(ClinicUserService::DAYS + 1)->format('Y-m-d H:i:s')],
+        );
 
-        $this->assertTrue($this->service->vetHasAccount(7, 'V001'));
-        $this->assertFalse($this->service->vetHasAccount(7, 'V001'));
-        $this->assertFalse($this->service->vetHasAccount(7, 'V001'));
+        $this->assertSame('account', $this->service->vetStanding(7, 'V001'));
+        $this->assertSame('none', $this->service->vetStanding(7, 'V001'));
+        $this->assertSame('invited', $this->service->vetStanding(7, 'V001'));
+        $this->assertSame('none', $this->service->vetStanding(7, 'V001'));
     }
 
     /** Resending keeps the vet the invitation was sent for. */

@@ -1574,6 +1574,7 @@ export const LANG_EL: Record<string, string> = {
   "Cancel the invitation": "Ακύρωση πρόσκλησης",
   "This vet has an account in the clinic.": "Ο κτηνίατρος έχει λογαριασμό στο ιατρείο.",
   "This vet has no account in the clinic. Ask the clinic’s account holder to invite them.": "Ο κτηνίατρος δεν έχει λογαριασμό στο ιατρείο. Ζητήστε από τον διαχειριστή του ιατρείου να τον προσκαλέσει.",
+  "This vet has been invited to the clinic and has not answered yet.": "Ο κτηνίατρος έχει προσκληθεί στο ιατρείο και δεν έχει απαντήσει ακόμη.",
   "I am this vet": "Είμαι αυτός ο κτηνίατρος",
   "Link to %s’s login": "Σύνδεση με τον λογαριασμό του/της %s",
   "Signs in as the vet %s": "Συνδέεται ως ο κτηνίατρος %s",

@@ -22,8 +22,8 @@ use Illuminate\Http\Request;
  *   GET    /veterinarians/{id}/account                      a vet's card [441][442]
  *   POST   /veterinarians/{id}/account/invite|cancel|link
  *
- * and one everybody in the clinic reads, a yes or no and nothing else [443]:
- *   GET    /veterinarians/{id}/has-account
+ * and one everybody in the clinic reads, a single word and nothing else [443][446]:
+ *   GET    /veterinarians/{id}/standing      account | invited | none
  *
  * The other two are **public**, and have to be: whoever opens the link out
  * of their mail has no account here — that is the point of the link. They
@@ -96,10 +96,10 @@ class ClinicUserController extends Controller
         return response()->json($people->vetAccount($request->user()->clinicId(), $id));
     }
 
-    /** Whether the vet has an active login here [443] — all a colleague is told of it. */
-    public function vetHasAccount(Request $request, ClinicUserService $people, string $id): JsonResponse
+    /** An account, an invitation waiting, or neither [443][446] — all a colleague is told of it. */
+    public function vetStanding(Request $request, ClinicUserService $people, string $id): JsonResponse
     {
-        return response()->json(['account' => $people->vetHasAccount($request->user()->clinicId(), $id)]);
+        return response()->json(['standing' => $people->vetStanding($request->user()->clinicId(), $id)]);
     }
 
     /** Invite the vet at the address on their card — never one from the request. */

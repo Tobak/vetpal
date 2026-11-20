@@ -192,20 +192,27 @@ class ClinicUserControllerTest extends TestCase
         $this->assertSame($id, $nurse->fresh()->veterinarian_id);
     }
 
-    /** A colleague is told whether a vet has an active login here [443], and nothing else. */
-    public function test_a_colleague_is_told_whether_a_vet_has_an_account(): void
+    /** A colleague is told one word of a vet [443][446]: an account, an invitation waiting, or neither. */
+    public function test_a_colleague_is_told_whether_a_vet_has_an_account_or_is_invited(): void
     {
         $nurse = $this->subUser();
         $hers = $this->create('veterinarians', ['name' => 'Νοσηλεύτρια', 'email' => 'nurse@example.com', 'status' => 'active'])->veterinarian_id;
         $none = $this->create('veterinarians', ['name' => 'Κανείς', 'email' => 'nobody@example.com', 'status' => 'active'])->veterinarian_id;
 
-        $this->apiAs($nurse)->getJson("/api/veterinarians/$hers/has-account")->assertOk()->assertExactJson(['account' => true]);
-        $this->apiAs($nurse)->getJson("/api/veterinarians/$none/has-account")->assertOk()->assertExactJson(['account' => false]);
+        $this->apiAs($nurse)->getJson("/api/veterinarians/$hers/standing")->assertOk()->assertExactJson(['standing' => 'account']);
+        $this->apiAs($nurse)->getJson("/api/veterinarians/$none/standing")->assertOk()->assertExactJson(['standing' => 'none']);
+
+        // Invited and not answered: said as such, and nothing of when or to which address.
+        $this->api()->postJson("/api/veterinarians/$none/account/invite")->assertOk();
+        $this->apiAs($nurse)->getJson("/api/veterinarians/$none/standing")->assertOk()->assertExactJson(['standing' => 'invited']);
+        // Run out, it is no invitation any more.
+        DB::table('clinic_invitations')->update(['token_at' => now()->subDays(ClinicUserService::DAYS + 1)]);
+        $this->apiAs($nurse)->getJson("/api/veterinarians/$none/standing")->assertOk()->assertExactJson(['standing' => 'none']);
 
         // A login switched off is no account to ask the vet through.
         $nurse->forceFill(['active' => false])->save();
-        $this->api()->getJson("/api/veterinarians/$hers/has-account")->assertOk()->assertExactJson(['account' => false]);
-        $this->apiAs($this->otherClinic())->getJson("/api/veterinarians/$hers/has-account")->assertNotFound();
+        $this->api()->getJson("/api/veterinarians/$hers/standing")->assertOk()->assertExactJson(['standing' => 'none']);
+        $this->apiAs($this->otherClinic())->getJson("/api/veterinarians/$hers/standing")->assertNotFound();
     }
 
     public function test_another_clinics_vet_card_is_not_found(): void
