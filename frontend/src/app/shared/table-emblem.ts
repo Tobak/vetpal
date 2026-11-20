@@ -1,4 +1,5 @@
 import { Component, computed, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 
 /**
  * The mark of a record type, for the counters on the dashboard: a solid
@@ -10,6 +11,7 @@ import { Component, computed, input } from '@angular/core';
  */
 @Component({
   selector: 'app-table-emblem',
+  imports: [NgTemplateOutlet],
   template: `
     <svg class="emblem" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
       <defs>
@@ -21,9 +23,15 @@ import { Component, computed, input } from '@angular/core';
           </feComponentTransfer>
           <feComposite in="SourceGraphic" in2="holes" operator="out"/>
         </filter>
-        <!-- Cut-outs (a calendar's days, a clipboard's lines) are subpaths of
-             the shape holding them, so fill-rule="evenodd" punches them through. -->
-        <g [attr.id]="ids().glyph" fill="currentColor">
+      </defs>
+      <!-- The shape is drawn three times over rather than once and pointed at
+           by <use href="#…">: a fragment link is read against <base href>, so
+           the moment the address moves on (leaving the dashboard, with it still
+           on screen while the next page loads) it can point at another page
+           and the icons go blank. Cut-outs (a calendar's days, a clipboard's
+           lines) are subpaths of the shape holding them, so
+           fill-rule="evenodd" punches them through. -->
+      <ng-template #glyph>
           @switch (table()) {
             @case ('owners') {
               <!-- Two people: the owner and the next of kin. -->
@@ -111,12 +119,11 @@ import { Component, computed, input } from '@angular/core';
               <path d="M20 9h24a6 6 0 0 1 6 6v40l-18-9.5L14 55V15a6 6 0 0 1 6-6z"/>
             }
           }
-        </g>
-      </defs>
+      </ng-template>
       <g [attr.filter]="'url(#' + ids().worn + ')'">
-        <use class="em-a" x="-2.2" y="-2.2" [attr.href]="'#' + ids().glyph"/>
-        <use class="em-b" x="2.2" y="2.2" [attr.href]="'#' + ids().glyph"/>
-        <use class="em-c" [attr.href]="'#' + ids().glyph"/>
+        <g class="em-a" fill="currentColor" transform="translate(-2.2 -2.2)"><ng-container [ngTemplateOutlet]="glyph" /></g>
+        <g class="em-b" fill="currentColor" transform="translate(2.2 2.2)"><ng-container [ngTemplateOutlet]="glyph" /></g>
+        <g class="em-c" fill="currentColor"><ng-container [ngTemplateOutlet]="glyph" /></g>
       </g>
     </svg>
   `,
@@ -124,9 +131,9 @@ import { Component, computed, input } from '@angular/core';
 export class TableEmblem {
   /** The record type, as the backend names it ('patients'). */
   readonly table = input.required<string>();
-  /** Own ids per instance: two emblems of the same type on a page would collide. */
+  /** Own filter id per instance: two emblems on a page would collide. */
   private readonly seq = ++count;
-  protected ids = computed(() => ({ glyph: `em-${this.table()}-${this.seq}`, worn: `em-worn-${this.seq}` }));
+  protected ids = computed(() => ({ worn: `em-worn-${this.seq}` }));
 }
 
 let count = 0;

@@ -4,7 +4,6 @@ import { maintenanceGuard } from './core/maintenance';
 import { stoppedGuard, whileStoppedGuard } from './core/stopped';
 import { metaResolver } from './core/meta';
 import { unsavedGuard } from './core/unsaved';
-import { CalendarPage } from './pages/calendar-page';
 import { DashboardPage } from './pages/dashboard-page';
 import { EditPage } from './pages/edit-page';
 import { ListPage } from './pages/list-page';
@@ -77,7 +76,7 @@ export const routes: Routes = [
       // this group on purpose — signed in is its whole door, and it is the
       // one page here an administrator and a clinic both write on.
       { path: 'forum', loadChildren: () => import('./pages/forum/forum.routes').then(m => m.FORUM_ROUTES) },
-      { path: 'calendar', component: CalendarPage, title: 'VetPal' },
+      { path: 'calendar', loadComponent: () => import('./pages/calendar-page').then(m => m.CalendarPage), title: 'VetPal' },
       { path: 'stock/register', component: RegisterPage, title: 'VetPal' },
       // The books' two reports: big pages with a chart, opened now and then.
       { path: 'accounting/report', loadComponent: () => import('./pages/accounting-page').then(m => m.AccountingPage), title: 'VetPal' },

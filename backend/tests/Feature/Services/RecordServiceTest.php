@@ -469,18 +469,23 @@ class RecordServiceTest extends TestCase
     {
         $invite = fn (string $id) => Tenant::table('owners')->where('owner_id', $id)->value('portal_invite');
 
+        // Each read in its own variable: PHPStan takes two identical calls for one value.
         $owner = $this->service->create('owners', ['name' => 'Μαρία', 'notify' => 'no', 'portal_invite' => 'yes'])['id'];
-        $this->assertSame('no', $invite($owner));
+        $created = $invite($owner);
+        $this->assertSame('no', $created);
 
         // «No» stored and the save leaving it out (an API call, an import).
         $this->service->update('owners', $owner, ['name' => 'Μαρία', 'portal_invite' => 'yes']);
-        $this->assertSame('no', $invite($owner));
+        $leftOut = $invite($owner);
+        $this->assertSame('no', $leftOut);
 
         $this->service->update('owners', $owner, ['name' => 'Μαρία', 'notify' => 'yes', 'portal_invite' => 'yes']);
-        $this->assertSame('yes', $invite($owner));
+        $again = $invite($owner);
+        $this->assertSame('yes', $again);
 
         // «No» chosen in the same save as an invitation.
         $this->service->update('owners', $owner, ['name' => 'Μαρία', 'notify' => 'no', 'portal_invite' => 'yes']);
-        $this->assertSame('no', $invite($owner));
+        $chosen = $invite($owner);
+        $this->assertSame('no', $chosen);
     }
 }

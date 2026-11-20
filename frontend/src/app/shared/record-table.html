@@ -67,22 +67,21 @@
                 <span class="gone" [title]="i18n.t('No longer in the records.')">{{ kept(row, c.name) }}</span>
               } @else if (c.f.type === 'enum' && row[c.name] && !c.f.list_shows?.[row[c.name]!]) {
                 <span class="tag {{ row[c.name] }}">{{ cell(row, c.name, c.f) }}</span>
-              } @else if (meta.unconfirmed(table(), c.name, row)) {
+              } @else if (meta.unconfirmed(table(), c.name, row) && row['notify'] !== 'no') {
                 <!-- An address the owner hasn't confirmed: nothing is emailed to it, and the
-                     list says so at a glance rather than leaving the clinic to find out. -->
+                     list says so at a glance rather than leaving the clinic to find out.
+                     Not for an owner who wants no messages (owners.notify): no link goes to
+                     them, so there is nothing to wait for and the address is drawn plainly. -->
                 {{ cell(row, c.name, c.f) }}
                 <span class="unconfirmed" [title]="i18n.t('Not confirmed yet: nothing is sent to this address until the owner follows the link.')">
                   <app-icon name="alert" />
                 </span>
                 <!-- …and the link sent again from here, so the list is where it is done rather
                      than one card at a time. Disabled while one is on its way. -->
-                <!-- Not to an owner who wants no messages (owners.notify): no link goes to them. -->
-                @if (row['notify'] !== 'no') {
-                  <button type="button" class="icon-btn resend-link" [disabled]="!!resending()"
-                          [title]="i18n.t('Send the link again')"
-                          [attr.aria-label]="i18n.t('Send the link again') + ' — ' + (row[c.name] ?? '')"
-                          (click)="resendConfirmation(row)"><app-icon name="email" /></button>
-                }
+                <button type="button" class="icon-btn resend-link" [disabled]="!!resending()"
+                        [title]="i18n.t('Send the link again')"
+                        [attr.aria-label]="i18n.t('Send the link again') + ' — ' + (row[c.name] ?? '')"
+                        (click)="resendConfirmation(row)"><app-icon name="email" /></button>
               } @else {
                 {{ cell(row, c.name, c.f) }}
               }
