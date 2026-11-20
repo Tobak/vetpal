@@ -171,6 +171,11 @@ class CalendarService
         if ($stored['status'] !== 'scheduled') {
             throw new RecordException([__('Only scheduled appointments can be moved.')], 409);
         }
+        // Its pet deleted (or with its owner): the appointment stands as the day it
+        // was booked on, kept by name, and is no longer something to rearrange.
+        if (empty($stored['patient_id'])) {
+            throw new RecordException([__('An appointment whose pet has been deleted cannot be moved.')], 409);
+        }
         $from = $this->time($start, 'start_time');
         $old = new DateTimeImmutable($stored['start_time']);
         $to = match (true) {

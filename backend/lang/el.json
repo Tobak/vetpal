@@ -144,6 +144,7 @@
     ":field: invalid VAT number ':value' (9 digits)": ":field: μη έγκυρο ΑΦΜ «:value» (9 ψηφία)",
     "«:field» can only be :choices while «:when» is in the future": "Το πεδίο «:field» μπορεί να είναι μόνο :choices όσο η «:when» είναι στο μέλλον",
     "Only scheduled appointments can be moved.": "Μόνο τα προγραμματισμένα ραντεβού μπορούν να μετακινηθούν.",
+    "An appointment whose pet has been deleted cannot be moved.": "Ένα ραντεβού του οποίου το ζώο έχει διαγραφεί δεν μπορεί να μετακινηθεί.",
     "Room 1": "Αίθουσα 1",
     "The first room is the one an appointment is put in when no room is chosen, so it can't be deleted. Rename it instead, or delete one of the others.": "Η πρώτη αίθουσα είναι αυτή στην οποία μπαίνει ένα ραντεβού όταν δεν επιλεγεί άλλη, γι' αυτό δεν διαγράφεται. Μετονομάστε την, ή διαγράψτε κάποια από τις υπόλοιπες.",
     "Room «:room» is taken :from–:to.": "Η αίθουσα «:room» είναι κατειλημμένη :from–:to.",

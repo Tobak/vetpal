@@ -144,6 +144,7 @@
     ":field: invalid VAT number ':value' (9 digits)": ":field: NIF no válido «:value» (9 dígitos)",
     "«:field» can only be :choices while «:when» is in the future": "«:field» solo puede ser :choices mientras «:when» esté en el futuro",
     "Only scheduled appointments can be moved.": "Solo se pueden mover las citas programadas.",
+    "An appointment whose pet has been deleted cannot be moved.": "No se puede mover una cita cuya mascota ha sido eliminada.",
     "Room 1": "Sala 1",
     "The first room is the one an appointment is put in when no room is chosen, so it can't be deleted. Rename it instead, or delete one of the others.": "La primera sala es aquella en la que se pone una cita cuando no se elige ninguna, así que no se puede eliminar. Cámbiele el nombre, o elimine alguna de las otras.",
     "Room «:room» is taken :from–:to.": "La sala «:room» está ocupada :from–:to.",

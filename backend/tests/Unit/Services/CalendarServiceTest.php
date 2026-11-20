@@ -69,6 +69,8 @@ class CalendarServiceTest extends TestCase
         $stored = ['status' => 'scheduled', 'start_time' => '2026-10-23 10:00:00', 'end_time' => '2026-10-23 11:00:00'];
         $cases = [
             [['status' => 'completed'] + $stored, '2026-10-24 10:00', 409, 'Only scheduled appointments can be moved.'],
+            // Its pet deleted (or with its owner): kept by name, no longer moved.
+            [['patient_id' => null] + $stored, '2026-10-24 10:00', 409, 'An appointment whose pet has been deleted cannot be moved.'],
             [$stored, '2026-10-24 10:10', 422, 'Appointments can only be moved to 08:00–20:00, every 15 minutes.'],
             [$stored, '2026-10-24 07:45', 422, 'Appointments can only be moved to 08:00–20:00, every 15 minutes.'],
             [$stored, '2026-10-24 19:15', 422, 'Appointments can only be moved to 08:00–20:00, every 15 minutes.'], // would end 20:15

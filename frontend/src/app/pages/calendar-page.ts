@@ -75,7 +75,7 @@ interface Placed extends Appointment {
   time: string;
   tooltip: string;
   deletable: boolean; // upcoming and scheduled (Meta.canDelete)
-  movable: boolean; // scheduled: can be dragged to another time
+  movable: boolean; // scheduled, and its pet still there: can be dragged to another time
   href: string; // the appointment's page, relative to <base href>
   // Whether the SMS icon is drawn at all (shared/notify-button hides it where it
   // could never send): the corner buttons sit in a row, so the email one moves
@@ -457,7 +457,9 @@ export class CalendarPage {
       (byDay[a.start_time.slice(0, 10)] ??= []).push({
         ...a, start, end, time, top: 0, height: 0, left: 0, width: 100, short: end - start < 20,
         deletable: this.meta.canDelete('appointments', { ...a }),
-        movable: a.status === 'scheduled',
+        // Not once its pet is gone (deleted, or with its owner): the day it was
+        // booked on stands as it was, and nobody is left to tell or to see.
+        movable: a.status === 'scheduled' && !!a.patient_id,
         smsIcon: a.reach_sms || !!a.sms_sent_at,
         emailIcon: a.reach_email || !!a.email_sent_at,
         href: this.router.serializeUrl(this.router.createUrlTree(['/records/appointments', a.id], { queryParams: this.returnTo(a.id) })).slice(1),
