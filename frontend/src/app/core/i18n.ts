@@ -77,6 +77,18 @@ export class I18n {
     loaded();
     return DICTIONARIES[this.lang()]?.['table:' + label] ?? this.t(label);
   }
+
+  /**
+   * A 'plural:…' entry: the word for **all** of them where the language says it
+   * differently from one (a ledger entry is «Έσοδο», the report's total is
+   * «Έσοδα»). The keys are English and English often has the one word for both
+   * — «Income» — so the plural cannot be a key of its own; `english` is what
+   * an English reader sees, the label itself unless that differs too.
+   */
+  plural(label: string, english = label): string {
+    loaded();
+    return DICTIONARIES[this.lang()]?.['plural:' + label] ?? DICTIONARIES[this.lang()]?.[english] ?? english;
+  }
 }
 
 /**

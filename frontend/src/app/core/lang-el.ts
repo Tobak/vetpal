@@ -922,6 +922,8 @@ export const LANG_EL: Record<string, string> = {
   "Kind": "Είδος",
   "Income": "Έσοδο",
   "Expense": "Έξοδο",
+  "plural:Income": "Έσοδα",
+  "plural:Expense": "Έξοδα",
   "Amount": "Ποσό",
   "VAT": "ΦΠΑ",
   "Net": "Καθαρά",

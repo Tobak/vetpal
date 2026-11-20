@@ -1896,23 +1896,26 @@ th.sorted > a { color: var(--fg); }
 .qty-out { color: var(--danger); font-weight: 600; }
 .register-stock { max-width: 30rem; }
 /* The books (pages/accounting-page.ts, pages/debtors-page.ts, shared/charges.ts):
-   money in is the accent, money out the warm orange of the brand mark — not
-   red against green, which is the one pair a colour-blind reader cannot
-   separate; red stays for what is wrong. */
+   money in is the accent, money out red (#ff1616), asked for over the warm
+   orange it was. Red against green is the one pair a colour-blind reader
+   cannot separate, so the colour is never all that says it: a loss carries
+   its minus sign, and every figure sits under a heading naming which it is. */
 .money-in { color: var(--accent); font-weight: 600; }
-.money-out { color: var(--orange-deep); font-weight: 600; }
+.money-out { color: #ff1616; font-weight: 600; } /* the chart's expense red (.mc-out), the same in both themes */
 /* A chart as wide as its months, scrolled sideways rather than squeezed. */
 .money-chart-box { overflow-x: auto; }
 .money-chart { display: block; height: 240px; min-width: 100%; }
 .mc-grid { stroke: var(--line); stroke-width: 1; }
 .mc-base { stroke: var(--muted); stroke-width: 1; }
 .mc-axis { fill: var(--muted); font-size: 10px; font-family: inherit; }
-.mc-in { fill: var(--ok); }
-.mc-out { fill: var(--brand-orange); }
+/* Income the dark green of the brand, expenses a plain red (#ff1616, asked
+   for as such, the same in both themes): money in and money out at a glance. */
+.mc-in { fill: var(--accent); }
+.mc-out { fill: #ff1616; }
 .mc-key { margin-top: .4rem; }
 .mc-swatch { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; vertical-align: baseline; }
-.mc-swatch-in { background: var(--ok); }
-.mc-swatch-out { background: var(--brand-orange); }
+.mc-swatch-in { background: var(--accent); }
+.mc-swatch-out { background: #ff1616; }
 /* A stay's vitals (shared/vitals-chart.ts): one panel per vital, each on the
    same hours. SVG and not a canvas for the same reason the money chart is —
    this one is on a page that is **printed** — so every colour here is a
@@ -2273,7 +2276,7 @@ th.sorted > a { color: var(--fg); }
 /* The books' Έσοδο / Έξοδο ride on the same two tints as the states, in the
    same plain black letters: which way the money went is read off the colour of
    the pill at a glance and off the word in it for certain. The figures beside
-   it keep the accent and the orange of .money-in/.money-out below — those are
+   it keep the accent and the red of .money-in/.money-out below — those are
    a colour and nothing else, with no word to fall back on. */
 .tag.completed, .tag.active, .tag.paid, .tag.income { background: var(--tint-ok); }
 .tag.scheduled { background: var(--tint-info); }
@@ -2320,7 +2323,7 @@ th.sorted > a { color: var(--fg); }
    one selector more specific than .money-in/.money-out on their own, so an
    expense (and a loss) would be drawn in the income's green without this. */
 .stat strong.money-in { color: var(--accent); }
-.stat strong.money-out { color: var(--orange-deep); }
+.stat strong.money-out { color: #ff1616; }
 /* And one figure that is neither: what the clinic is still owed, which is not
    a way money went but a thing to do. Red, as everything on the dashboard that
    wants doing today is — the due badge, a material at zero — and only while
@@ -2395,7 +2398,7 @@ th.sorted > a { color: var(--fg); }
   font-variant-numeric: tabular-nums;
 }
 .stat-card strong.money-in { color: var(--accent); }
-.stat-card strong.money-out { color: var(--orange-deep); }
+.stat-card strong.money-out { color: #ff1616; }
 /* What is still owed is not a way money went but a thing to do, so it is red
    — as everything on this page that wants doing today is — and only while
    there is anything owed, so the colour is never decoration. */

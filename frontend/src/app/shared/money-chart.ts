@@ -56,8 +56,8 @@ const GAP = 6; // between the two bars of a month
               [attr.y1]="height - pad.bottom" [attr.y2]="height - pad.bottom" />
       </svg>
       <p class="mc-key muted small mb-0">
-        <span class="mc-swatch mc-swatch-in" aria-hidden="true"></span> {{ i18n.t('Income') }}
-        <span class="mc-swatch mc-swatch-out ms-3" aria-hidden="true"></span> {{ i18n.t('Expense') }}
+        <span class="mc-swatch mc-swatch-in" aria-hidden="true"></span> {{ i18n.plural('Income') }}
+        <span class="mc-swatch mc-swatch-out ms-3" aria-hidden="true"></span> {{ i18n.plural('Expense', 'Expenses') }}
       </p>
     }
   `,

@@ -922,6 +922,8 @@ export const LANG_IT: Record<string, string> = {
   "Kind": "Tipo",
   "Income": "Entrata",
   "Expense": "Uscita",
+  "plural:Income": "Entrate",
+  "plural:Expense": "Uscite",
   "Amount": "Importo",
   "VAT": "IVA",
   "Net": "Netto",

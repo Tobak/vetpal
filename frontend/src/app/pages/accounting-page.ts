@@ -102,12 +102,12 @@ interface Report {
       <div class="row g-3 mb-4">
         <div class="col-6 col-lg-3">
           <div class="card card-body stat"><strong class="money-in">{{ euro(d.income_eur) }}</strong>
-            <span>{{ i18n.t('Income') }}</span>
+            <span>{{ i18n.plural('Income') }}</span>
             <span class="muted small">{{ i18n.t('Net %s', euro(d.income_net_eur)) }}</span></div>
         </div>
         <div class="col-6 col-lg-3">
           <div class="card card-body stat"><strong class="money-out">{{ euro(d.expense_eur) }}</strong>
-            <span>{{ i18n.t('Expense') }}</span>
+            <span>{{ i18n.plural('Expense', 'Expenses') }}</span>
             <span class="muted small">{{ i18n.t('Net %s', euro(d.expense_net_eur)) }}</span></div>
         </div>
         <div class="col-6 col-lg-3">
@@ -135,8 +135,8 @@ interface Report {
           <table class="table table-sm table-hover align-middle mb-0">
             <thead><tr>
               <th>{{ i18n.t('Month') }}</th>
-              <th class="text-end">{{ i18n.t('Income') }}</th>
-              <th class="text-end">{{ i18n.t('Expense') }}</th>
+              <th class="text-end">{{ i18n.plural('Income') }}</th>
+              <th class="text-end">{{ i18n.plural('Expense', 'Expenses') }}</th>
               <th class="text-end">{{ i18n.t('Result') }}</th>
               <th class="text-end d-none d-md-table-cell">{{ i18n.t('VAT payable') }}</th>
               <th class="text-end d-none d-md-table-cell">{{ i18n.t('Net result') }}</th>
@@ -263,7 +263,8 @@ interface Report {
                         <a [routerLink]="['/records', 'owners', e.owner_id]" [queryParams]="{ return: returnUrl() }">{{ e.owner }}</a>
                       } @else { <span class="muted">–</span> }
                     </td>
-                    <td class="text-end text-nowrap" [class]="e.kind === 'income' ? 'money-in' : 'money-out'">{{ euro(e.amount_eur) }}</td>
+                    <!-- An expense is money out, and says so with its sign as well as its colour. -->
+                    <td class="text-end text-nowrap" [class]="e.kind === 'income' ? 'money-in' : 'money-out'">{{ euro(e.kind === 'income' ? e.amount_eur : -e.amount_eur) }}</td>
                     <td class="text-end text-nowrap d-none d-xl-table-cell">
                       @if (e.vat_eur > 0) { {{ euro(e.vat_eur) }} } @else { <span class="muted">–</span> }
                     </td>

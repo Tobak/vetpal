@@ -10,9 +10,15 @@
  * one line of formatting.
  */
 
-/** Euro with the cents, and the separators of the language the app is in. */
+/**
+ * Euro with the cents, and the separators of the language the app is in. A
+ * negative figure is signed **before** the euro (-€50,00, not €-50,00), and a
+ * figure that rounds to nothing carries no sign at all.
+ */
 export function money(eur: number, lang: string): string {
-  return '€' + eur.toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const shown = Math.abs(eur).toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  return (eur < 0 && Math.round(Math.abs(eur) * 100) > 0 ? '-€' : '€') + shown;
 }
 
 /**
