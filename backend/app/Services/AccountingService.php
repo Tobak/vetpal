@@ -13,9 +13,11 @@ use Illuminate\Support\Carbon;
  * The date handling is App\Services\StockService::register's, down to the
  * strict parse and the swap, because the page that reads this one
  * (frontend/src/app/pages/accounting-page.ts) is the register page's twin and
- * binds its two date pickers to the range this hands back. The default is a
- * **year**, not a month: the summary is broken down by month, and a month's
- * worth of that is one bar.
+ * binds its two date pickers to the range this hands back. The default is
+ * **this calendar year**, 1 January to 31 December, not a month — the summary
+ * is broken down by month, and a month's worth of that is one bar — and not
+ * the last twelve months either: a clinic's books, its accountant and its tax
+ * return all count the year from January.
  *
  * Every figure leaves here as a number of euros rounded to the cent, like
  * App\Services\BillingService's *_eur keys, so the browser can hand it
@@ -31,9 +33,6 @@ use Illuminate\Support\Carbon;
  */
 class AccountingService
 {
-    /** Months the summary covers when no range is asked for. */
-    public const MONTHS = 12;
-
     /** Most entries listed in one report; the count says how many there really are. */
     public const MAX_ENTRIES = 1000;
 
@@ -51,8 +50,8 @@ class AccountingService
     public function __construct(private AccountingRepository $accounting, private LedgerService $ledger) {}
 
     /**
-     * Income and expenses between two dates (Y-m-d, inclusive; the last
-     * AccountingService::MONTHS months by default).
+     * Income and expenses between two dates (Y-m-d, inclusive; this calendar
+     * year by default).
      *
      * @return array<string, mixed>
      */
@@ -273,7 +272,8 @@ class AccountingService
     }
 
     /**
-     * The range asked for, or the last MONTHS months. Reversed dates are
+     * The range asked for, or this calendar year: a missing start is 1 January,
+     * a missing end 31 December. Reversed dates are
      * swapped rather than refused, and anything that is not a real Y-m-d date
      * is ignored — '2026-02-30' among them (the strict '!Y-m-d' parse).
      *
@@ -284,9 +284,9 @@ class AccountingService
         $start = self::date($from);
         $end = self::date($to);
         if ($start === null || $end === null) {
-            $month = Carbon::now()->startOfMonth();
-            $start ??= $month->copy()->subMonths(self::MONTHS - 1)->toDateTimeImmutable();
-            $end ??= $month->copy()->endOfMonth()->toDateTimeImmutable();
+            $year = Carbon::now()->startOfYear();
+            $start ??= $year->toDateTimeImmutable();
+            $end ??= $year->copy()->endOfYear()->startOfDay()->toDateTimeImmutable();
         }
         if ($end < $start) {
             [$start, $end] = [$end, $start];

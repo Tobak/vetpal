@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 /**
  * The books' two reports:
  *   GET /accounting/report?from=YYYY-MM-DD&to=YYYY-MM-DD — income and expenses
- *     over a period (the last year by default);
+ *     over a period (this calendar year by default);
  *   GET /accounting/debtors — who owes the clinic money, aged as of today.
  *
  * Open to everyone in the clinic, not only the account holder: the person at

@@ -94,12 +94,12 @@ class AccountingControllerTest extends TestCase
         $this->assertSame(-120.5, $report['result_net_eur']);
     }
 
-    public function test_the_report_defaults_to_the_last_twelve_months(): void
+    public function test_the_report_defaults_to_this_calendar_year(): void
     {
         $report = $this->api()->getJson('/api/accounting/report')->assertOk()->json();
 
-        $this->assertSame('2025-11-01', $report['from']);
-        $this->assertSame('2026-10-31', $report['to']);
+        $this->assertSame('2026-01-01', $report['from']);
+        $this->assertSame('2026-12-31', $report['to']);
         $this->assertCount(12, $report['months']);
     }
 

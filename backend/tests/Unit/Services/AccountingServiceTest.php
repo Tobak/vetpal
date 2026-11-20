@@ -62,19 +62,20 @@ class AccountingServiceTest extends TestCase
         $this->assertSame('Ενοίκιο Οκτωβρίου', $entries[1]['description']);
     }
 
-    public function test_with_no_range_it_covers_the_last_twelve_months(): void
+    public function test_with_no_range_it_covers_this_calendar_year(): void
     {
-        $this->expectRange('2025-11-01', '2026-10-31');
+        $this->expectRange('2026-01-01', '2026-12-31');
 
         $report = $this->service->report();
 
-        // Twelve months to the end of the month we are in — a report broken down
-        // by month would be one bar if it defaulted to one month.
-        $this->assertSame('2025-11-01', $report['from']);
-        $this->assertSame('2026-10-31', $report['to']);
-        $this->assertCount(AccountingService::MONTHS, $report['months']);
-        $this->assertSame('2025-11', $report['months'][0]['month']);
-        $this->assertSame('2026-10', $report['months'][11]['month']);
+        // January to December of the year we are in, the months still ahead
+        // included — the year a clinic's books are kept by, and a report broken
+        // down by month would be one bar if it defaulted to one month.
+        $this->assertSame('2026-01-01', $report['from']);
+        $this->assertSame('2026-12-31', $report['to']);
+        $this->assertCount(12, $report['months']);
+        $this->assertSame('2026-01', $report['months'][0]['month']);
+        $this->assertSame('2026-12', $report['months'][11]['month']);
     }
 
     public function test_a_range_given_is_kept_and_a_reversed_one_is_swapped(): void
@@ -93,11 +94,11 @@ class AccountingServiceTest extends TestCase
     {
         // '2026-02-30' parses loosely to 2 March; the strict '!Y-m-d' refuses it,
         // so the default end of the range is used instead.
-        $this->expectRange('2026-03-01', '2026-10-31');
+        $this->expectRange('2026-03-01', '2026-12-31');
 
         $report = $this->service->report('2026-03-01', '2026-02-30');
 
-        $this->assertSame('2026-10-31', $report['to']);
+        $this->assertSame('2026-12-31', $report['to']);
     }
 
     public function test_the_months_are_filled_in_so_a_chart_has_no_gaps(): void
