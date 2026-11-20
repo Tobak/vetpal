@@ -291,6 +291,15 @@
 }
 </div>
 }
+@if (bare() && updates.available()) {
+  <!-- A page with no top of ours (the owners' portal, the stopped page, a
+       payment) still hears of a new build: the same bar, floating at the foot
+       of the screen — their own heads already stick to the top. -->
+  <div class="update-bar update-float no-print" role="status">
+    <span>{{ i18n.t('A new version of VetPal is available.') }}</span>
+    <button type="button" class="btn btn-light btn-sm" (click)="updates.reload()">{{ i18n.t('Reload') }}</button>
+  </div>
+}
 <main class="app-main container-xxl">
   <router-outlet />
   <!-- Covers the page content (not the menu) while it or its data loads. -->

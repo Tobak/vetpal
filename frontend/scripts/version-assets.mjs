@@ -25,9 +25,14 @@ if (!files.length) {
   process.exit(0);
 }
 
-// The release's fingerprint: every linked file's name and content.
+// The release's fingerprint: every linked file's name and content — and the page
+// itself and boot.js, which a release can change on their own (a new meta, a
+// boot.js?v= bump): with only the bundles hashed, such a build kept its number
+// and no open tab was told of it.
 const hash = createHash('sha256');
 for (const file of files) hash.update(file).update(readFileSync(resolve(dist, file)));
+hash.update('index.html').update(html);
+if (existsSync(resolve(dist, 'boot.js'))) hash.update('boot.js').update(readFileSync(resolve(dist, 'boot.js')));
 const fingerprint = hash.digest('hex').slice(0, 16);
 
 const previous = existsSync(recordFile) ? JSON.parse(readFileSync(recordFile, 'utf8')) : { version: 0, fingerprint: '' };

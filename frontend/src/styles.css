@@ -1403,6 +1403,13 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
    wrapped over two it reads as two things to press. */
 .quick-more, .quick-more:hover, .quick-more:focus { font-weight: 600; text-decoration: none; white-space: nowrap; }
 .update-bar { display: flex; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--accent-fill); color: var(--on-fill); font-size: var(--t-base); }
+/* On a page with no top of ours to carry it (app.html, `bare()`): in view
+   however far down the page is read, under every dialog (1080). */
+.update-float {
+  position: fixed; z-index: 1070; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2rem);
+  flex-wrap: wrap; padding: .5rem .6rem .5rem 1rem; border-radius: var(--r-xl); box-shadow: var(--shadow-3);
+}
 /* An administrator is viewing another account ("log in as"): a standing reminder with the way back. */
 /* Inside .app-top, which is what sticks: the bar only has to look like a bar. */
 .impersonation-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--bar-stopped); color: var(--on-bar); font-size: var(--t-base); }
@@ -2215,6 +2222,23 @@ th.sorted > a { color: var(--fg); }
 .lightbox-backdrop { z-index: 1090; background: var(--veil-dark); }
 .lightbox { margin: 0; max-width: 100%; padding: .6rem; border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow-3); }
 .lightbox-frame { position: relative; }
+/* **It zooms in as it opens and out as it closes**: the picture grows out of
+   the middle of the screen over a darkening page, and shrinks back into it as
+   the page clears. The backdrop carries the timing (`animate.leave` waits on
+   its own animation), the card rides the same clock; stepping ‹ › keeps the
+   one card and so plays nothing. */
+.lightbox-backdrop.lb-in { animation: lb-veil-in .28s ease-out both; }
+.lightbox-backdrop.lb-in > .lightbox { animation: lb-zoom-in .28s cubic-bezier(.2, .8, .2, 1) both; }
+.lightbox-backdrop.lb-out { animation: lb-veil-out .22s ease-in both; pointer-events: none; }
+.lightbox-backdrop.lb-out > .lightbox { animation: lb-zoom-out .22s ease-in both; }
+@keyframes lb-veil-in { from { opacity: 0; } }
+@keyframes lb-veil-out { to { opacity: 0; } }
+@keyframes lb-zoom-in { from { opacity: 0; transform: scale(.6); } }
+@keyframes lb-zoom-out { to { opacity: 0; transform: scale(.6); } }
+@media (prefers-reduced-motion: reduce) {
+  .lightbox-backdrop.lb-in, .lightbox-backdrop.lb-out,
+  .lightbox-backdrop.lb-in > .lightbox, .lightbox-backdrop.lb-out > .lightbox { animation: none; }
+}
 /* **The picture is as wide as its card and never wider** [221]: `90vw` was
    measured against the screen while the card is measured against the screen
    *less* the backdrop's padding and its own — so on anything narrower than

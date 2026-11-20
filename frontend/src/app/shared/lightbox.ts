@@ -13,7 +13,9 @@ import { Icon } from './icons';
   imports: [Icon],
   template: `
     @if (lightbox.current(); as img) {
-      <div class="dialog-backdrop lightbox-backdrop" (click)="lightbox.close()">
+      <!-- Zooms in as it opens and out as it closes; Angular holds it in the
+           page until the zoom out is over (styles.css, «lb-in»/«lb-out»). -->
+      <div class="dialog-backdrop lightbox-backdrop" animate.enter="lb-in" animate.leave="lb-out" (click)="lightbox.close()">
         <figure class="lightbox" role="dialog" aria-modal="true" [attr.aria-label]="img.title" (click)="$event.stopPropagation()">
           <div class="lightbox-frame">
             <img [src]="img.src" [alt]="img.title">

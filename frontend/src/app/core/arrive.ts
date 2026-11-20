@@ -99,7 +99,10 @@ export function keepFrame(): void {
         input.setAttribute('value', from.value);
       }
     });
-    copy.querySelectorAll('.flash, .loading-screen').forEach(el => el.remove());
+    // Nor the new-version bar: the reload is what it asked for, and a copy of
+    // it drawn over the page while the new version builds read as the reload
+    // not having happened.
+    copy.querySelectorAll('.flash, .loading-screen, .update-bar').forEach(el => el.remove());
     for (const el of [copy, ...Array.from(copy.querySelectorAll('[id], [name], [for], [autofocus]'))]) {
       for (const attr of ['id', 'name', 'for', 'autofocus']) el.removeAttribute(attr);
     }
