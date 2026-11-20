@@ -3695,6 +3695,9 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
   .cal-group .cal-notify { opacity: 0; pointer-events: none; }
   .cal-group:hover .cal-notify, .cal-group:focus-within .cal-notify,
   .cal-group.held .cal-notify { opacity: 1; pointer-events: auto; }
+  /* The card the week was opened on keeps the focus it was given, but that
+     focus does not show its icons: only the pointer does, until a key is pressed. */
+  .cal-group.quiet:not(:hover):not(.held) .cal-notify { opacity: 0; pointer-events: none; }
 }
 /* On a record's own card (shared/notify-card.ts): the same button under the name
    of its channel, there being no column heading there to say which is which. */

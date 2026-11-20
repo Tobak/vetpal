@@ -179,6 +179,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
   imports: [RouterLink, TopScroll, DatePicker, Icon, NotifyButton, VetInviteButton, QuickAppointment],
   templateUrl: './calendar-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // A key pressed is the keyboard being used: the card it is on shows its icons again (`quiet`).
+  host: { '(document:keydown)': 'quiet.set("")' },
 })
 export class CalendarPage {
   protected i18n = inject(I18n);
@@ -828,7 +830,10 @@ export class CalendarPage {
       // scrolling is ours, done or deliberately not done just above, so the
       // focus is told to leave it alone.
       const live = document.activeElement;
-      if (!live || live === document.body) el.focus({ preventScroll: true });
+      if (!live || live === document.body) {
+        el.focus({ preventScroll: true });
+        this.quiet.set(id);
+      }
       this.found.set(id);
       clearTimeout(this.ringOff);
       this.ringOff = setTimeout(() => this.found.set(''), FOUND_MS);
@@ -1339,6 +1344,12 @@ export class CalendarPage {
    * was open, once it closes with the pointer no longer on the card.
    */
   protected held = signal<string | null>(null);
+  /**
+   * The card focused for the reader on arriving (`?at=`): a focused group shows
+   * its icons, and this one was focused by the page, not by the reader — so they
+   * show only under the pointer, as every other card's do, until a key is pressed.
+   */
+  protected quiet = signal('');
 
   /** The pointer has left the card: its icons go, unless a question it opened is still being answered. */
   protected leave(id: string): void {

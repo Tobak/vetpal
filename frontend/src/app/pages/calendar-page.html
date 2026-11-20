@@ -138,7 +138,7 @@
                of them is hovering the card [430]: the owner's and the vet's
                icons show only then. `display: contents` — it draws nothing and
                moves nothing; every one of them is still placed in the day. -->
-          <div class="cal-group" [class.held]="held() === a.id" (click)="hold($event, a.id)" (mouseenter)="release(a.id)" (mouseleave)="leave(a.id)">
+          <div class="cal-group" [class.held]="held() === a.id" [class.quiet]="quiet() === a.id" (click)="hold($event, a.id)" (mouseenter)="release(a.id)" (mouseleave)="leave(a.id)">
           <!-- A link (opens the appointment; ctrl/middle-click: new tab) that scheduled appointments can also be dragged by. -->
           <!-- `data-at` and `found`: the row the week was opened on (?at=A001),
                which is brought into view and ringed once it is drawn. -->
