@@ -185,8 +185,17 @@ type Channel = 'sms' | 'email';
           <p class="welcome-sub">{{ i18n.t('Here’s what’s happening at your practice today.') }}</p>
         }
       </div>
+      <div class="welcome-controls">
+        <!-- The two records a morning most often starts by writing — the owner
+             at the desk and the animal they brought — a press away from the
+             first page, where they used to be the rail and then the list's own
+             button. Each says what it opens, as the list's button does
+             (SKILLS §4, newLabel), and a save or Cancel comes back here.
+             Not behind the answer: they need nothing of it. -->
+        @for (n of newLinks(); track n.table) {
+          <a class="btn btn-primary btn-sm" [routerLink]="['/records', n.table, 'new']" [queryParams]="returnParams()">+ {{ n.label }}</a>
+        }
       @if (data(); as d) {
-        <div class="welcome-controls">
           <!-- The day both lists start from; today by default. -->
           <app-date-picker [small]="true" [required]="true" [value]="d.date" [ariaLabel]="i18n.t('From date')"
                            (valueChange)="setDate($event ?? '')" />
@@ -206,8 +215,8 @@ type Channel = 'sms' | 'email';
               <option [value]="v.id" [selected]="v.id === d.vet">{{ v.label }}</option>
             }
           </select>
-        </div>
       }
+      </div>
     </section>
     @if (data(); as d) {
       <!-- Said once the space is nearly gone, so nobody meets the limit only when an upload is refused. -->
@@ -845,6 +854,16 @@ export class DashboardPage {
     'controlled',
     'ledger_entries',
   ].filter(t => t === DashboardPage.CONTROLLED || !!this.meta.table(t));
+  /**
+   * The «+ New …» buttons in the heading: an owner and a patient, each
+   * labelled with its new card's own heading (`New {singular}`, a key every
+   * table carries in all three dictionaries) — a template literal, as
+   * list-page's newLabel is, since the dictionary test reads quoted strings.
+   */
+  protected newLinks = computed(() => ['owners', 'patients']
+    .map(table => ({ table, singular: this.meta.table(table)?.singular }))
+    .filter(n => !!n.singular)
+    .map(n => ({ table: n.table, label: this.i18n.t(`New ${n.singular}`) })));
   protected readonly today = ymd(new Date());
   /**
    * Whether the page is showing today. Three things read it [228]: the

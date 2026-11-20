@@ -602,5 +602,9 @@
     "A post can be at most :max characters.": "Una publicación puede tener como máximo :max caracteres.",
     "A reply can be at most :max characters.": "Una respuesta puede tener como máximo :max caracteres.",
     "Only whoever wrote it can delete it.": "Solo quien lo escribió puede eliminarlo.",
-    "You are viewing this account: nothing is written to the forum in its name.": "Está viendo esta cuenta: no se escribe nada en el foro en su nombre."
+    "You are viewing this account: nothing is written to the forum in its name.": "Está viendo esta cuenta: no se escribe nada en el foro en su nombre.",
+    "If an account signs in with that address, a link is on its way to it.": "Si alguna cuenta inicia sesión con esa dirección, le estamos enviando un enlace.",
+    "Your password was changed. Sign in with the new one.": "Su contraseña se ha cambiado. Inicie sesión con la nueva.",
+    "This link is older than an hour. Ask for a new one.": "Este enlace tiene más de una hora. Pida uno nuevo.",
+    "The link works once, and only for the next :minutes minutes. Did you not ask for this message? Then ignore it: your password stays as it is.": "El enlace funciona una sola vez y solo durante los próximos :minutes minutos. ¿No ha pedido este mensaje? Entonces ignórelo: su contraseña sigue siendo la misma."
 }

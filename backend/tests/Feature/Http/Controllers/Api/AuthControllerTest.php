@@ -38,6 +38,13 @@ class AuthControllerTest extends TestCase
         $this->postJson('/api/logout', [], $this->stateful)->assertNoContent();
     }
 
+    public function test_login_keeps_the_pages_language_with_the_account(): void
+    {
+        $this->postJson('/api/login', ['email' => 'vet@example.com', 'password' => 'secret-pass'], $this->stateful + ['X-Locale' => 'es'])
+            ->assertOk()->assertJsonPath('user.locale', 'es');
+        $this->assertSame('es', $this->user->fresh()->locale);
+    }
+
     public function test_login_validates_input(): void
     {
         $this->postJson('/api/login', ['email' => 'not-an-email'], $this->stateful)->assertStatus(422)

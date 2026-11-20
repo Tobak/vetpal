@@ -64,6 +64,7 @@ const FAILED: Record<string, string> = {
         <!-- The session's token, and where the app is served from, for the redirect back. -->
         <input type="hidden" name="_token" [value]="token() ?? ''">
         <input type="hidden" name="base" [value]="base">
+        <input type="hidden" name="locale" [value]="i18n.lang()">
         <input type="hidden" name="return" [value]="next">
         <div class="mb-3">
           <label class="form-label" for="portal-email">Email</label>

@@ -117,6 +117,21 @@ class SetLocaleTest extends TestCase
         }
     }
 
+    public function test_a_posted_forms_locale_field_says_the_language_too(): void
+    {
+        $request = Request::create('/login', 'POST', ['locale' => 'it']);
+        $request->headers->set('Accept-Language', 'el-GR');
+        $this->assertSame('it', SetLocale::asked($request));
+
+        $request->headers->set('X-Locale', 'es');
+        $this->assertSame('es', SetLocale::asked($request)); // the app's header first
+
+        $this->assertNull(SetLocale::asked(Request::create('/login', 'POST', ['locale' => 'fr'])));
+        $guess = Request::create('/login', 'POST');
+        $guess->headers->set('Accept-Language', 'el-GR');
+        $this->assertNull(SetLocale::asked($guess)); // a browser's guess is no choice
+    }
+
     public function test_unsupported_values_are_ignored(): void
     {
         $this->assertSame('en', $this->localeFor(['X-Locale' => 'fr']));

@@ -1005,8 +1005,17 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
   flex: 0 0 auto; display: flex; align-items: center; gap: 10px;
   padding-top: 13px; border-top: 1px solid var(--side-line);
 }
-.side-profile-link { min-width: 0; flex: 1 1 auto; display: flex; align-items: center; gap: 10px; color: inherit; font-weight: 400; }
-.side-profile-link:hover .side-profile-name, .side-profile-link:focus-visible .side-profile-name { color: #fff; }
+/* Lit as the rail's items are [321] while the profile is the page: the same
+   pill, drawn 6px out on three sides by a padding the margin takes back, so
+   the avatar stays where it was and the pill does not crowd it. */
+.side-profile-link {
+  min-width: 0; flex: 1 1 auto; display: flex; align-items: center; gap: 10px;
+  margin: -6px 0 -6px -6px; padding: 6px; border-radius: var(--r-md);
+  color: inherit; font-weight: 400;
+}
+.side-profile-link:hover .side-profile-name, .side-profile-link:focus-visible .side-profile-name,
+.side-profile-link.active .side-profile-name { color: #fff; }
+.side-profile-link:hover, .side-profile-link:focus-visible, .side-profile-link.active { background: var(--side-hover); }
 .avatar {
   width: 36px; height: 36px; flex: 0 0 auto; display: grid; place-items: center;
   color: var(--brand-mark-fg); background: var(--side-fg); border-radius: 50%;

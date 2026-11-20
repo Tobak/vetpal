@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\NotifyController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\OwnerEmailController;
 use App\Http\Controllers\Api\OwnerMessageController;
+use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PortalAuthController;
 use App\Http\Controllers\Api\PortalController;
 use App\Http\Controllers\Api\PortalPushController;
@@ -65,6 +66,17 @@ Route::post('/contact', [MessageController::class, 'contact']);
 Route::middleware('throttle:30,1')->group(function () {
     Route::get('/owner-email/{token}', [OwnerEmailController::class, 'show'])->where('token', '[0-9a-f]{64}');
     Route::post('/owner-email/{token}/confirm', [OwnerEmailController::class, 'confirm'])->where('token', '[0-9a-f]{64}');
+});
+
+// A clinic account's forgotten password, from the login page: no session —
+// that is what the person lacks — so the token is the whole of the last two,
+// pinned to the shape it is minted in. Reading a link and spending it are
+// apart, so that a mail scanner following it can't spend it. Throttled like
+// the portal's link: there is an account at the end of it.
+Route::middleware('throttle:10,1')->group(function () {
+    Route::post('/password-link', [PasswordResetController::class, 'link']);
+    Route::get('/password-reset/{token}', [PasswordResetController::class, 'look'])->where('token', '[0-9a-f]{64}');
+    Route::post('/password-reset/{token}', [PasswordResetController::class, 'reset'])->where('token', '[0-9a-f]{64}');
 });
 
 // Someone a clinic has asked to join it, opening the link out of their mail:

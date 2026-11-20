@@ -217,6 +217,11 @@ class PortalAuthService
         }
         $user = $this->current();
         $this->startSession($request);
+        // In the login page's language, as a clinic's login (AuthService::keepLocale).
+        $locale = SetLocale::asked($request);
+        if ($locale !== null && $locale !== $user->locale) {
+            $this->accounts->update($user, ['locale' => $locale]);
+        }
 
         return $this->publicUser($user);
     }

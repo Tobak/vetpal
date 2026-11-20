@@ -193,6 +193,15 @@ class PortalAuthControllerTest extends TestCase
         $this->getJson('/api/portal/me', self::FROM_APP)->assertUnauthorized();
     }
 
+    public function test_signing_in_keeps_the_pages_language_with_the_account(): void
+    {
+        $this->owner();
+
+        $this->postJson('/api/portal/login', ['email' => self::EMAIL, 'password' => self::PASSWORD], self::FROM_APP + ['X-Locale' => 'it'])
+            ->assertOk()->assertJsonPath('user.locale', 'it');
+        $this->assertSame('it', PortalUser::firstWhere('email', self::EMAIL)->locale);
+    }
+
     public function test_the_wrong_password_signs_nobody_in(): void
     {
         $this->owner();

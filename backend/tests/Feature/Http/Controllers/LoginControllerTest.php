@@ -30,6 +30,22 @@ class LoginControllerTest extends TestCase
             ->assertRedirect('/vetpal/records/patients/P001');
     }
 
+    public function test_the_account_takes_the_login_pages_language(): void
+    {
+        User::where('email', 'vet@example.com')->update(['locale' => 'el']);
+
+        $this->post('/login', ['email' => 'vet@example.com', 'password' => 'not-it', 'base' => '/vetpal/', 'locale' => 'it']);
+        $this->assertSame('el', User::firstWhere('email', 'vet@example.com')->locale); // nobody signed in, nothing kept
+
+        $this->post('/login', ['email' => 'vet@example.com', 'password' => 'secret-pass', 'base' => '/vetpal/', 'locale' => 'it']);
+        $taken = User::firstWhere('email', 'vet@example.com')->locale;
+        $this->assertSame('it', $taken);
+
+        $this->post('/login', ['email' => 'vet@example.com', 'password' => 'secret-pass', 'base' => '/vetpal/', 'locale' => 'fr']);
+        $kept = User::firstWhere('email', 'vet@example.com')->locale;
+        $this->assertSame('it', $kept); // not one of ours: left as it was
+    }
+
     public function test_wrong_credentials_go_back_to_the_login_page_with_the_reason(): void
     {
         $this->post('/login', ['email' => 'vet@example.com', 'password' => 'not-it', 'base' => '/vetpal/'])

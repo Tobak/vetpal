@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /** Login accounts. (Checking a password during login is done by Laravel's auth guard.) */
 class UserRepository
@@ -72,6 +73,18 @@ class UserRepository
     {
         unset($values['email']);
         $user->fill($values)->save();
+    }
+
+    /**
+     * A new password out of a one-time link (App\Services\PasswordResetService),
+     * hashed by the model's cast — and a new «remember me» token, so a browser
+     * remembered by the old password does not sign itself back in.
+     */
+    public function resetPassword(User $user, string $password): void
+    {
+        $user->password = $password;
+        $user->setRememberToken(Str::random(60));
+        $user->save();
     }
 
     /**

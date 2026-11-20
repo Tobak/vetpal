@@ -1521,4 +1521,10 @@ export const LANG_IT: Record<string, string> = {
   "Sent a confirmation link": "Link di conferma inviato",
   "Invited a colleague": "Collega invitato",
   "Removed a colleague": "Collega rimosso",
+  // A forgotten password, from the login page.
+  "Forgot your password?": "Ha dimenticato la password?",
+  "Give the email address you sign in with and we will send you a link to choose a new password.": "Scriva l’email con cui accede e le invieremo un link per scegliere una nuova password.",
+  "Back to sign in": "Torna all’accesso",
+  "Ask for a new link": "Chieda un nuovo link",
+  "Your password was changed. Sign in with the new one.": "La password è stata cambiata. Acceda con quella nuova.",
 };

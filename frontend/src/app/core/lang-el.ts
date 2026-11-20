@@ -1521,4 +1521,10 @@ export const LANG_EL: Record<string, string> = {
   "Sent a confirmation link": "Αποστολή συνδέσμου επιβεβαίωσης",
   "Invited a colleague": "Πρόσκληση συνεργάτη",
   "Removed a colleague": "Αφαίρεση συνεργάτη",
+  // A forgotten password, from the login page.
+  "Forgot your password?": "Ξεχάσατε τον κωδικό σας;",
+  "Give the email address you sign in with and we will send you a link to choose a new password.": "Γράψτε το email με το οποίο συνδέεστε και θα σας στείλουμε σύνδεσμο για να επιλέξετε νέο κωδικό.",
+  "Back to sign in": "Πίσω στη σύνδεση",
+  "Ask for a new link": "Ζητήστε νέο σύνδεσμο",
+  "Your password was changed. Sign in with the new one.": "Ο κωδικός σας άλλαξε. Συνδεθείτε με τον νέο.",
 };

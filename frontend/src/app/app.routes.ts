@@ -52,6 +52,11 @@ export const routes: Routes = [
   // public, since the account is what the link is for, and the token is the
   // whole of it. They are signed in once they have filled the form in.
   { path: 'join/:token', loadComponent: () => import('./pages/join-page').then(m => m.JoinPage), title: 'VetPal' },
+  // A forgotten password, from the login page: public, whoever is here being
+  // unable to sign in. The second is the page the emailed link opens, and the
+  // token in the address is the whole of it (App\Services\PasswordResetService).
+  { path: 'forgot-password', loadComponent: () => import('./pages/forgot-password-page').then(m => m.ForgotPasswordPage), title: 'VetPal' },
+  { path: 'reset-password/:token', loadComponent: () => import('./pages/reset-password-page').then(m => m.ResetPasswordPage), title: 'VetPal' },
   {
     // Everything else needs a signed-in user and the table definitions.
     path: '',

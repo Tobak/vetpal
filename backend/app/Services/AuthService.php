@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\RecordException;
+use App\Http\Middleware\SetLocale;
 use App\Models\User;
 use App\Repositories\UserRepository;
 use App\Support\Tenant;
@@ -33,8 +34,22 @@ class AuthService
         }
         $request->session()->regenerate(); // new session ID after login (session fixation)
         $this->markSession($request, $request->user());
+        $this->keepLocale($request, $request->user());
 
         return $this->publicUser($request->user());
+    }
+
+    /**
+     * The app opens in the language the login page was in: what was chosen
+     * there becomes the account's, rather than the account's older choice
+     * taking the page back from under whoever just picked it.
+     */
+    private function keepLocale(Request $request, User $user): void
+    {
+        $locale = SetLocale::asked($request);
+        if ($locale !== null && $locale !== $user->locale) {
+            $this->users->update($user, ['locale' => $locale]);
+        }
     }
 
     /**

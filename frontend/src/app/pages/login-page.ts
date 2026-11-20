@@ -46,6 +46,9 @@ const FAILED: Record<string, string> = {
             : i18n.t('Your session has ended. Please sign in again.') }}
         </div>
       }
+      @if (reset) {
+        <div class="alert alert-success">{{ i18n.t('Your password was changed. Sign in with the new one.') }}</div>
+      }
       @if (error()) {
         <div class="alert alert-danger">{{ i18n.t(error()!) }}</div>
       }
@@ -53,6 +56,8 @@ const FAILED: Record<string, string> = {
         <!-- The session's token, and where the app is served from, for the redirect back. -->
         <input type="hidden" name="_token" [value]="token() ?? ''">
         <input type="hidden" name="base" [value]="base">
+        <!-- The page's language, which the account then opens in (no X-Locale rides on a form post). -->
+        <input type="hidden" name="locale" [value]="i18n.lang()">
         <input type="hidden" name="return" [value]="next">
         <div class="mb-3">
           <label class="form-label" for="login-email">Email</label>
@@ -75,6 +80,7 @@ const FAILED: Record<string, string> = {
               <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" />
             </button>
           </div>
+          <div class="text-end small mt-1"><a routerLink="/forgot-password">{{ i18n.t('Forgot your password?') }}</a></div>
         </div>
         <div class="form-check mb-3">
           <input #remember class="form-check-input" id="login-remember" name="remember" type="checkbox" value="1">
@@ -105,6 +111,8 @@ export class LoginPage {
   /** '1' for a session that ran out, 'elsewhere' for one another device ended [285], null for neither. */
   protected expired = signal(this.route.snapshot.queryParamMap.get('expired'));
   protected showPassword = signal(false);
+  /** Back from /reset-password/:token with a new password, which every session of the account had to give way to. */
+  protected readonly reset = this.route.snapshot.queryParamMap.has('reset');
   /** Where the form posts: the backend's own login, same origin as this page. */
   protected readonly action = `${BACKEND}/login`;
   /** Where the app is served from ("/vetpal/", or "/" under `ng serve`). */

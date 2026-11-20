@@ -602,5 +602,9 @@
     "A post can be at most :max characters.": "Μια ανάρτηση μπορεί να έχει το πολύ :max χαρακτήρες.",
     "A reply can be at most :max characters.": "Μια απάντηση μπορεί να έχει το πολύ :max χαρακτήρες.",
     "Only whoever wrote it can delete it.": "Μόνο όποιος το έγραψε μπορεί να το διαγράψει.",
-    "You are viewing this account: nothing is written to the forum in its name.": "Βλέπετε αυτόν τον λογαριασμό: τίποτα δεν γράφεται στο φόρουμ με το όνομά του."
+    "You are viewing this account: nothing is written to the forum in its name.": "Βλέπετε αυτόν τον λογαριασμό: τίποτα δεν γράφεται στο φόρουμ με το όνομά του.",
+    "If an account signs in with that address, a link is on its way to it.": "Αν κάποιος λογαριασμός συνδέεται με αυτή τη διεύθυνση, ένας σύνδεσμος είναι καθ’ οδόν προς αυτήν.",
+    "Your password was changed. Sign in with the new one.": "Ο κωδικός σας άλλαξε. Συνδεθείτε με τον νέο.",
+    "This link is older than an hour. Ask for a new one.": "Αυτός ο σύνδεσμος είναι παλαιότερος από μία ώρα. Ζητήστε νέον.",
+    "The link works once, and only for the next :minutes minutes. Did you not ask for this message? Then ignore it: your password stays as it is.": "Ο σύνδεσμος λειτουργεί μία φορά και μόνο για τα επόμενα :minutes λεπτά. Δεν ζητήσατε εσείς αυτό το μήνυμα; Τότε αγνοήστε το: ο κωδικός σας μένει ως έχει."
 }
