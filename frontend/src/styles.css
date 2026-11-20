@@ -2297,7 +2297,7 @@ th.sorted > a { color: var(--fg); }
    `vh` at all. `svh` less the padding, and less the insets, is what is there. */
 .lightbox-frame img { display: block; max-width: min(100%, 1200px); max-height: calc(100svh - 7rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border-radius: var(--r-md); object-fit: contain; background: var(--bg); }
 .lightbox-tools { position: absolute; top: .5rem; right: .5rem; display: flex; gap: .35rem; }
-.lightbox-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--r-btn); background: var(--glass); color: var(--fg); box-shadow: var(--shadow-1); cursor: pointer; font-size: 1.25rem; line-height: 1; }
+.lightbox-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--glass); color: var(--fg); box-shadow: var(--shadow-1); cursor: pointer; font-size: 1.25rem; line-height: 1; }
 .lightbox-btn:hover, .lightbox-btn:focus-visible { background: var(--accent-fill); color: var(--on-fill); }
 .lightbox-prev, .lightbox-next { position: absolute; top: 50%; transform: translateY(-50%); }
 .lightbox-prev { left: .5rem; }

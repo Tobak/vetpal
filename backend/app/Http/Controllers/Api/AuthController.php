@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\AuthService;
 use App\Services\ImpersonationService;
+use App\Support\ClearCachedFiles;
 use App\Support\PasswordPolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,7 +30,7 @@ class AuthController extends Controller
             return response()->json(['message' => __('These credentials do not match our records.')], 422);
         }
 
-        return response()->json(['user' => $user]);
+        return ClearCachedFiles::on(response()->json(['user' => $user]));
     }
 
     /** A new account, with an empty clinic of its own; signed in on success. */
@@ -54,7 +55,7 @@ class AuthController extends Controller
     {
         $this->auth->logout($request);
 
-        return response()->noContent();
+        return ClearCachedFiles::on(response()->noContent());
     }
 
     public function user(Request $request): JsonResponse

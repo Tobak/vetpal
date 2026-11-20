@@ -64,7 +64,7 @@ class AttachmentController extends Controller
 
     public function show(Request $request, AttachmentService $attachments, int $id): StreamedResponse
     {
-        return $this->sendFile($attachments->file($id), $request->boolean('download'), immutable: true);
+        return $this->sendFile($attachments->file($id), $request->boolean('download'));
     }
 
     public function destroy(AttachmentService $attachments, int $id): JsonResponse
@@ -74,10 +74,10 @@ class AttachmentController extends Controller
         return response()->json(['message' => __('File deleted.')]);
     }
 
-    /** ?v=… (the photo's attachment ID, as the app links it) names one photo; without it, whichever is current. */
-    public function photo(Request $request, AttachmentService $attachments, string $id): StreamedResponse
+    /** Whichever photo is current; the app's ?v=… only makes a new photo a new address. */
+    public function photo(AttachmentService $attachments, string $id): StreamedResponse
     {
-        return $this->sendFile($attachments->photo($id), immutable: $request->query('v') !== null);
+        return $this->sendFile($attachments->photo($id));
     }
 
     public function setPhoto(Request $request, AttachmentService $attachments, string $id): JsonResponse

@@ -20,12 +20,12 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
     }
 
-    public function test_immutable_files_keep_their_own_caching(): void
+    public function test_files_keep_their_own_caching(): void
     {
         $response = (new SecurityHeaders)->handle(Request::create('/api/attachments/1/file'),
-            fn () => new Response('%PDF', 200, ['Cache-Control' => 'private, max-age=31536000, immutable']));
+            fn () => new Response('%PDF', 200, ['Cache-Control' => 'private, no-cache', 'ETag' => '"abc"']));
 
-        $this->assertTrue($response->headers->hasCacheControlDirective('immutable'));
+        $this->assertTrue($response->headers->hasCacheControlDirective('no-cache'));
         $this->assertFalse($response->headers->hasCacheControlDirective('no-store'));
         $this->assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
     }

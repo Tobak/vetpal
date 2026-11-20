@@ -33,9 +33,10 @@ class AuthControllerTest extends TestCase
     {
         $this->postJson('/api/login', ['email' => 'vet@example.com', 'password' => 'wrong'], $this->stateful)->assertStatus(422);
         $this->postJson('/api/login', ['email' => 'vet@example.com', 'password' => 'secret-pass'], $this->stateful)
-            ->assertOk()->assertJsonPath('user.email', 'vet@example.com')->assertJsonMissingPath('user.password');
+            ->assertOk()->assertJsonPath('user.email', 'vet@example.com')->assertJsonMissingPath('user.password')
+            ->assertHeader('Clear-Site-Data', '"cache"'); // nothing of the last person at this browser
         $this->getJson('/api/user', $this->stateful)->assertOk()->assertJsonPath('user.name', $this->user->name);
-        $this->postJson('/api/logout', [], $this->stateful)->assertNoContent();
+        $this->postJson('/api/logout', [], $this->stateful)->assertNoContent()->assertHeader('Clear-Site-Data', '"cache"');
     }
 
     public function test_login_keeps_the_pages_language_with_the_account(): void

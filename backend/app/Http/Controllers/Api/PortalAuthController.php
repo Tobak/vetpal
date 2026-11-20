@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\SetLocale;
 use App\Services\PortalAuthService;
+use App\Support\ClearCachedFiles;
 use App\Support\PasswordPolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -58,7 +59,7 @@ class PortalAuthController extends Controller
             'password' => [...PasswordPolicy::rules($address, (string) $request->input('name')), 'confirmed'],
         ]);
 
-        return response()->json(['user' => $auth->setPassword($request, $token, $data['name'], $data['password'])], 201);
+        return ClearCachedFiles::on(response()->json(['user' => $auth->setPassword($request, $token, $data['name'], $data['password'])], 201));
     }
 
     public function login(Request $request, PortalAuthService $auth): JsonResponse
@@ -72,14 +73,14 @@ class PortalAuthController extends Controller
             return response()->json(['message' => __('These credentials do not match our records.')], 422);
         }
 
-        return response()->json(['user' => $user]);
+        return ClearCachedFiles::on(response()->json(['user' => $user]));
     }
 
     public function logout(Request $request, PortalAuthService $auth): Response
     {
         $auth->logout($request);
 
-        return response()->noContent();
+        return ClearCachedFiles::on(response()->noContent());
     }
 
     public function me(PortalAuthService $auth): JsonResponse

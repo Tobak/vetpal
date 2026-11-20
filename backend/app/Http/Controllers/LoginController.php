@@ -6,6 +6,7 @@ use App\Exceptions\RecordException;
 use App\Services\AuthService;
 use App\Services\PortalAuthService;
 use App\Services\SettingService;
+use App\Support\ClearCachedFiles;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -76,7 +77,7 @@ class LoginController extends Controller
             return $this->toApp($this->base($request).self::MAINTENANCE);
         }
 
-        return $this->toApp($this->base($request).$this->wanted($request));
+        return ClearCachedFiles::on($this->toApp($this->base($request).$this->wanted($request)));
     }
 
     /**
@@ -113,7 +114,7 @@ class LoginController extends Controller
             return $this->toApp($this->base($request).self::MAINTENANCE);
         }
 
-        return $this->toApp($this->base($request).$this->portalWanted($request));
+        return ClearCachedFiles::on($this->toApp($this->base($request).$this->portalWanted($request)));
     }
 
     /** The portal's login page again, saying what went wrong. */

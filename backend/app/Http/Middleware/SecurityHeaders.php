@@ -19,9 +19,9 @@ class SecurityHeaders
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('Referrer-Policy', 'same-origin');
-        // Data is never stored by the browser — except files whose address never changes
-        // (AttachmentController marks them immutable), which it may keep for the user.
-        if (! $response->headers->hasCacheControlDirective('immutable')) {
+        // Data is never stored by the browser — except files (App\Support\SendsFiles), which
+        // it may keep only to ask about: no-cache with an ETag, so every view is authorized.
+        if (! $response->headers->hasCacheControlDirective('no-cache') || $response->getEtag() === null) {
             $response->headers->set('Cache-Control', 'no-store, private');
         }
 

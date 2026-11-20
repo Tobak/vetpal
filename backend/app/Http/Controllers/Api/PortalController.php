@@ -60,19 +60,19 @@ class PortalController extends Controller
     /** The animal's own picture — not a shared file: the tick has no say in it. */
     public function photo(PortalAuthService $auth, PortalService $portal, int $clinic, string $id): StreamedResponse
     {
-        return $this->sendFile($portal->petPhoto($portal->who($auth->current()), $clinic, $id), immutable: false);
+        return $this->sendFile($portal->petPhoto($portal->who($auth->current()), $clinic, $id));
     }
 
     /**
-     * A file the vet shared. Immutable: the address always means this file, so
-     * the owner's browser may keep it rather than fetch it on every view —
-     * privately, no shared cache (App\Support\SendsFiles).
+     * A file the vet shared. The owner's browser may keep it, but asks before
+     * every view, so a sharing taken back or another person at the same
+     * browser gets nothing from the cache (App\Support\SendsFiles).
      */
     public function file(Request $request, PortalAuthService $auth, PortalService $portal, int $id): StreamedResponse
     {
         $file = $portal->sharedFile($portal->who($auth->current()), $id);
 
-        return $this->sendFile($file, $request->boolean('download'), immutable: true);
+        return $this->sendFile($file, $request->boolean('download'));
     }
 
     /**

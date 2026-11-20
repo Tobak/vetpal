@@ -4,6 +4,7 @@ namespace Tests\Unit\Support;
 
 use App\Support\SendsFiles;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -26,9 +27,9 @@ class SendsFilesTest extends TestCase
         {
             use SendsFiles;
 
-            public function send(array $file, bool $download = false, bool $immutable = false)
+            public function send(array $file, bool $download = false)
             {
-                return $this->sendFile($file, $download, $immutable);
+                return $this->sendFile($file, $download);
             }
         };
     }
@@ -74,14 +75,28 @@ class SendsFilesTest extends TestCase
     }
 
     /**
-     * An attachment's id never gets other content, so the reader's browser may
-     * keep it — privately, so no proxy or CDN ever stores somebody's lab result.
+     * The browser may keep a file, privately, but never shows it again without
+     * asking: a copy kept unasked was shown to the next person at that browser.
      */
-    public function test_an_immutable_file_is_cached_privately_and_only_then(): void
+    public function test_a_file_is_kept_privately_and_only_to_be_asked_about(): void
     {
-        $this->assertSame('immutable, max-age=31536000, private',
-            $this->sender->send($this->file(), immutable: true)->headers->get('Cache-Control'));
-        $this->assertStringNotContainsString('max-age=31536000',
-            (string) $this->sender->send($this->file())->headers->get('Cache-Control'));
+        $response = $this->sender->send($this->file());
+
+        $this->assertSame('no-cache, private', $response->headers->get('Cache-Control'));
+        $this->assertMatchesRegularExpression('/^"[0-9a-f]{32}"$/', (string) $response->getEtag());
+    }
+
+    /** Asked again by a reader the caller has just authorized: a 304, and the disk is not read. */
+    public function test_an_unchanged_file_is_a_304_without_its_bytes(): void
+    {
+        $etag = (string) $this->sender->send($this->file())->getEtag();
+        $this->app->instance('request', Request::create('/api/attachments/1/file', server: ['HTTP_IF_NONE_MATCH' => $etag]));
+        Storage::disk('local')->delete('attachments/x.pdf'); // were it read, this would fail
+
+        $response = $this->sender->send($this->file());
+
+        $this->assertSame(304, $response->getStatusCode());
+        $this->assertSame($etag, $response->getEtag());
+        $this->assertSame('no-cache, private', $response->headers->get('Cache-Control'));
     }
 }

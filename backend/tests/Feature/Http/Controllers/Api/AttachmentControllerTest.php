@@ -66,7 +66,7 @@ class AttachmentControllerTest extends TestCase
         $this->api()->get("/api/attachments/$id/file")->assertOk()
             ->assertHeader('Content-Type', 'application/pdf')
             ->assertHeader('X-Content-Type-Options', 'nosniff')
-            ->assertHeader('Cache-Control', 'immutable, max-age=31536000, private') // a file's ID never changes content
+            ->assertHeader('Cache-Control', 'no-cache, private') // kept by the browser only to be asked about
             ->assertHeader('Content-Disposition', "inline; filename=\"Oura 20-10.pdf\"; filename*=utf-8''%CE%9F%CF%8D%CF%81%CE%B1%2020-10.pdf");
 
         $this->api()->get("/api/attachments/$id/file?download=1")->assertOk()
@@ -85,8 +85,8 @@ class AttachmentControllerTest extends TestCase
         $this->api()->get($url)->assertNotFound();
         $first = $this->api()->post($url, ['file' => $this->png()], ['Accept' => 'application/json'])->assertOk()->json('data.id');
         $this->api()->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg')
-            ->assertHeader('Cache-Control', 'no-store, private'); // whichever photo is current
-        $this->api()->get("$url?v=$first")->assertOk()->assertHeader('Cache-Control', 'immutable, max-age=31536000, private');
+            ->assertHeader('Cache-Control', 'no-cache, private');
+        $this->api()->get("$url?v=$first")->assertOk()->assertHeader('Cache-Control', 'no-cache, private');
         $second = $this->api()->post($url, ['file' => $this->png(400, 400)], ['Accept' => 'application/json'])->assertOk()->json('data.id');
         $this->assertNotSame($first, $second);
         $this->api()->getJson("/api/patients/$patient->patient_id/attachments")->assertJsonPath('photo', $second)->assertJsonCount(0, 'data');

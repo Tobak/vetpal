@@ -243,11 +243,15 @@ class PortalControllerTest extends TestCase
 
         $this->portal()->getJson("/api/portal/pets/{$this->user->id}/{$this->pet->patient_id}")
             ->assertOk()->assertJsonCount(1, 'files')->assertJsonPath('files.0.title', 'Αιματολογικές');
-        $this->portal()->get("/api/portal/files/$id")->assertOk()->assertHeader('content-type', 'application/pdf');
+        $etag = $this->portal()->get("/api/portal/files/$id")->assertOk()->assertHeader('content-type', 'application/pdf')
+            ->assertHeader('Cache-Control', 'no-cache, private')->headers->get('ETag');
+        $this->portal()->get("/api/portal/files/$id", ['If-None-Match' => $etag])->assertStatus(304);
 
-        // And taken back again: gone from both.
+        // And taken back again: gone from both — and the copy in the owner's
+        // browser is not confirmed either, so it cannot be shown from there.
         $this->api()->postJson("/api/patients/{$this->pet->patient_id}/attachments/share", ['ids' => [$id], 'shared' => false])->assertOk();
         $this->portal()->get("/api/portal/files/$id")->assertNotFound();
+        $this->portal()->get("/api/portal/files/$id", ['If-None-Match' => $etag])->assertNotFound();
     }
 
     public function test_another_owners_shared_file_is_not_found(): void
