@@ -1439,11 +1439,11 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 .lang-current .caret { font-size: .65rem; color: var(--muted); }
 /* On the bars drawn in the rail's green [363] — the portal's and the two login
    screens' — the pill is dark too, rather than a light chip on the green. */
-.portal-bar .lang-current:not(.theme-current), .login-bar .lang-current:not(.theme-current), .login-address .page .topbar .lang-current:not(.theme-current) {
+.portal-bar .lang-current:not(.theme-current), .login-bar .lang-current:not(.theme-current), :is(.login-address, .faq-address) .page .topbar .lang-current:not(.theme-current) {
   background: rgba(0, 0, 0, .25); border-color: rgba(255, 255, 255, .14); color: var(--side-fg);
 }
-.portal-bar .lang-current:not(.theme-current):hover, .login-bar .lang-current:not(.theme-current):hover, .login-address .page .topbar .lang-current:not(.theme-current):hover { border-color: var(--side-ink); }
-.portal-bar .lang-current:not(.theme-current) .caret, .login-bar .lang-current:not(.theme-current) .caret, .login-address .page .topbar .lang-current:not(.theme-current) .caret { color: var(--side-ink); }
+.portal-bar .lang-current:not(.theme-current):hover, .login-bar .lang-current:not(.theme-current):hover, :is(.login-address, .faq-address) .page .topbar .lang-current:not(.theme-current):hover { border-color: var(--side-ink); }
+.portal-bar .lang-current:not(.theme-current) .caret, .login-bar .lang-current:not(.theme-current) .caret, :is(.login-address, .faq-address) .page .topbar .lang-current:not(.theme-current) .caret { color: var(--side-ink); }
 .lang-switch .dropdown-menu { position: absolute; top: calc(100% + 4px); right: 0; min-width: 10rem; }
 .lang-switch .dropdown-item { display: flex; align-items: center; gap: .5rem; font-size: var(--t-base); }
 .lang-switch .dropdown-item.active { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
@@ -1451,15 +1451,15 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
    pill's own dark — the wash over the rail's green, made opaque (#0e1f19, as
    the login card's autofill) since it hangs over the page — with the rail's
    letters, hairline, hover and the language in use as the rail's quiet pill. */
-:is(.portal-bar, .login-bar, .login-address .page .topbar) .lang-switch .dropdown-menu {
+:is(.portal-bar, .login-bar, :is(.login-address, .faq-address) .page .topbar) .lang-switch .dropdown-menu {
   --bs-dropdown-bg: #0e1f19; --bs-dropdown-border-color: rgba(255, 255, 255, .14); --bs-dropdown-link-color: var(--side-ink);
   --bs-dropdown-link-hover-bg: var(--side-hover); --bs-dropdown-link-hover-color: #fff;
   background: #0e1f19; border-color: rgba(255, 255, 255, .14); box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
 }
-:is(.portal-bar, .login-bar, .login-address .page .topbar) .lang-switch .dropdown-item { color: var(--side-ink); }
-:is(.portal-bar, .login-bar, .login-address .page .topbar) .lang-switch .dropdown-item:hover,
-:is(.portal-bar, .login-bar, .login-address .page .topbar) .lang-switch .dropdown-item:focus-visible { background: var(--side-hover); color: #fff; }
-:is(.portal-bar, .login-bar, .login-address .page .topbar) .lang-switch .dropdown-item.active { background: var(--side-hover); color: #fff; }
+:is(.portal-bar, .login-bar, :is(.login-address, .faq-address) .page .topbar) .lang-switch .dropdown-item { color: var(--side-ink); }
+:is(.portal-bar, .login-bar, :is(.login-address, .faq-address) .page .topbar) .lang-switch .dropdown-item:hover,
+:is(.portal-bar, .login-bar, :is(.login-address, .faq-address) .page .topbar) .lang-switch .dropdown-item:focus-visible { background: var(--side-hover); color: #fff; }
+:is(.portal-bar, .login-bar, :is(.login-address, .faq-address) .page .topbar) .lang-switch .dropdown-item.active { background: var(--side-hover); color: #fff; }
 /* Light or dark (shared/theme-switch.ts): a bare icon and not a bordered pill
    like the flag beside it — two of those side by side read as heavier than
    the bar can carry, and the ~45px a second one costs is width the Greek menu
@@ -1858,6 +1858,9 @@ th.sorted > a { color: var(--fg); }
 .faq-item summary { padding: .75rem 0; font-weight: 600; cursor: pointer; }
 .faq-item summary:hover { color: var(--accent-strong); }
 .faq-item p { margin: 0 0 .75rem; }
+/* Clipped only while it eases open or shut (FaqPage.toggle): left to itself it
+   clips nothing, a link's focus ring included. */
+.faq-answer.moving { overflow: hidden; }
 .faq-links { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; }
 .faq-more { margin: 1.25rem 0 0; color: var(--muted); }
 .howto-faq { margin: -.25rem 0 1rem; color: var(--muted); }
@@ -2739,16 +2742,21 @@ body::before {
    they will stand once the app is drawn [352], centred in the room the bar,
    the footer and (from 992px) the rail leave. */
 .loading-screen.boot { inset: 0; background: var(--bg); padding: var(--top-h) 0 var(--footer-h); }
-.login-address .loading-screen.boot { background: var(--login-bg); }
+:is(.login-address, .faq-address) .loading-screen.boot { background: var(--login-bg); }
 /* **No logo while the app starts** [365]: the bars stand over the start-up
    screen (1030 to its 1010), so the clinic's logo, the portal's and the login
    bars' were drawn above the arrows before anything else was. They take their
    place, unseen, and appear with the page. */
-app-root.booting :is(.brand-logo, .portal-brand) { visibility: hidden; }
-/* **Nor while a login screen loads** [368]: the page asks for its CSRF token
-   (and the clinic's, whether it is being maintained) as it opens, which puts
-   the arrows up after start-up is over; the logo waits for them to go. */
-.login-address:not(.revealed) app-root:has(.loading-screen) .brand-logo { visibility: hidden; }
+/* **But a login screen's logo is there with its bar**: the bar is the login's
+   green from the first frame (boot.js), and a green bar standing empty while
+   the page asks for its CSRF token — and the logo appearing into it after —
+   read as the page arriving in two pieces. So on a login screen the logo is
+   shown as soon as the bar is (boot.js preloads the picture there, so it is
+   decoded by then). [368]'s rule, which held it back until the arrows went,
+   is gone with it. Only a login's: the FAQ drawn as one waits for start-up as
+   every other page does, its bar first and the logo with the page — and so
+   does the portal's login opened from the FAQ (`logo-late`, public/boot.js). */
+html:is(:not(.login-address), .logo-late) app-root.booting :is(.brand-logo, .portal-brand) { visibility: hidden; }
 @media (min-width: 992px) { .loading-screen.boot { padding-left: var(--side-w); } }
 /* **But the portal has no rail, ever** [369]: its arrows stand in the middle. */
 @media (min-width: 992px) {
@@ -2777,6 +2785,9 @@ app-root.booting :is(.brand-logo, .portal-brand) { visibility: hidden; }
    arrows**, however long it takes [373]: the process is one fade, not a load. */
 html.arriving app-root { visibility: hidden; }
 html.arrived app-root { animation: arrive .3s ease-out both; }
+/* After a sign-in, a navigation's fade (app.ts's FADE_MS): the page left is
+   the login, and the page coming is a page like any other. */
+html.login-cover.arrived:not(.login-address) app-root { animation-duration: .225s; }
 @keyframes arrive { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { html.arrived app-root { animation: none; } }
 /* **Left from a login screen, the login stays on screen** [372]: its ground,
@@ -2797,6 +2808,17 @@ html.login-cover:is(.arriving, .arrived)::after, html.signing-out::after {
 }
 @media (max-width: 991.98px) {
   html.login-cover:is(.arriving, .arrived)::after, html.signing-out::after { background-position: 16px calc(12px + env(safe-area-inset-top)), 0 var(--bar), 0 0; }
+}
+/* **The portal's login opened from the FAQ** (`logo-late`, public/boot.js): the
+   cover is its bar and ground and **no logo**, which arrives with the page as
+   it fades in — the FAQ's own way, the bar first and the logo after. Said with
+   the shorthand, so the logo's position in the narrow rule above is not left
+   over for the hairline. */
+html.logo-late.login-cover:is(.arriving, .arrived)::after {
+  background:
+    linear-gradient(var(--side-line), var(--side-line)) 0 var(--bar) / 100% 1px no-repeat,
+    linear-gradient(var(--side-bg), var(--side-bg)) 0 0 / 100% var(--bar) no-repeat,
+    var(--login-bg);
 }
 /* **The page left's frame, where it stood** [376][377] (public/boot.js,
    core/arrive.ts): its menu, bar and footer on a refresh, and a login's card
@@ -2839,7 +2861,7 @@ html.login-address.login-cover.arrived app-root { background: var(--login-bg); }
    white track down the right edge of the green, on the login itself and on
    the page building under its cover. The scrollbar wears the login's colours
    wherever the login is what is seen. */
-html.login-address, html.login-cover, html.signing-out { scrollbar-color: var(--side-dim) var(--login-bg); }
+html.login-address, html.faq-address, html.login-cover, html.signing-out { scrollbar-color: var(--side-dim) var(--login-bg); }
 @keyframes depart { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { html.login-cover.arrived::after { display: none; } }
 /* **The page left fades out into the next one** [375]: a cross-document view
@@ -3461,16 +3483,23 @@ button.chat-quote:hover .chat-quote-body, button.chat-quote:focus-visible .chat-
    while the app starts again there is no card to find — the start-up screen
    and the clinic's bar were drawn in the page's own ground, white in the light
    theme, between the post and the answer. */
-.login-address body { background: var(--login-bg); }
-.login-address body::before { display: none; }
-.login-address .page .topbar { border-bottom-color: var(--side-line); }
-.login-address .page .topbar::before { background: var(--side-bg); backdrop-filter: none; }
-.login-address .page .app-footer { background: var(--login-bg); border-top-color: var(--side-line); color: var(--side-dim); }
-.login-address .page .app-footer a { color: var(--side-ink); }
-.login-address .page .app-footer a:hover, .login-address .page .app-footer a:focus-visible { color: var(--side-fg); }
+/* `faq-address` is the FAQ read signed out (pages/faq-page.ts): the same ground,
+   bar and footer, said by the session rather than the address. */
+:is(.login-address, .faq-address) body { background: var(--login-bg); }
+:is(.login-address, .faq-address) body::before { display: none; }
+:is(.login-address, .faq-address) .page .topbar { border-bottom-color: var(--side-line); }
+:is(.login-address, .faq-address) .page .topbar::before { background: var(--side-bg); backdrop-filter: none; }
+:is(.login-address, .faq-address) .page .app-footer { background: var(--login-bg); border-top-color: var(--side-line); color: var(--side-dim); }
+:is(.login-address, .faq-address) .page .app-footer a { color: var(--side-ink); }
+:is(.login-address, .faq-address) .page .app-footer a:hover, :is(.login-address, .faq-address) .page .app-footer a:focus-visible { color: var(--side-fg); }
 /* No theme switch on a login screen [364]: the screen is the rail's colours in
    both themes, so it would switch nothing that shows. */
-.login-address .page .topbar app-theme-switch { display: none; }
+:is(.login-address, .faq-address) .page .topbar app-theme-switch { display: none; }
+/* The FAQ's own heading stands on the ground, and its questions on the card. */
+.faq-address .toolbar h1 { color: #fff; }
+.faq.login-screen .faq-item { border-color: var(--side-line); }
+.faq.login-screen .faq-item summary { color: var(--side-fg); }
+.faq.login-screen .faq-item summary:hover { color: var(--side-mark); }
 /* **The card is the rail too** [364]: its green on the lighter page, its letters,
    and the fields a dark wash with a hairline, as the language pill is — the
    same in both themes, as the rest of the screen is. The button stays the

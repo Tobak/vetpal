@@ -415,6 +415,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Nothing is shared until you press the button. A file you upload is the clinic\'s; the animal\'s photo is the one thing an owner sees without being given it.',
         'An owner who is a client of two practices sees both in one place, each record under the name of the clinic that keeps it. Neither clinic sees anything of the other.',
         'The portal costs nothing, spends no SMS and takes no space of its own.',
+        'The portal has its own Help in its menu, written for your clients: signing in, asking for an appointment, notifications on their phone. Point an owner to it rather than explaining it again.',
         'An owner closing their portal account changes none of your records: it closes the way in and nothing else.',
       ],
       shots: [
@@ -956,6 +957,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Τίποτα δεν κοινοποιείται αν δεν πατήσετε το κουμπί. Ένα αρχείο που ανεβάζετε είναι του κτηνιατρείου· η φωτογραφία του ζώου είναι το μόνο που βλέπει ο ιδιοκτήτης χωρίς να του δοθεί.',
         'Ένας ιδιοκτήτης που είναι πελάτης σε δύο ιατρεία τα βλέπει και τα δύο σε ένα μέρος, κάθε εγγραφή κάτω από το όνομα του κτηνιατρείου που την τηρεί. Κανένα από τα δύο κτηνιατρεία δεν βλέπει τίποτα του άλλου.',
         'Η σελίδα των ιδιοκτητών δεν χρεώνεται, δεν ξοδεύει SMS και δεν πιάνει δικό της χώρο.',
+        'Η σελίδα των ιδιοκτητών έχει τη δική της Βοήθεια στο μενού της, γραμμένη για τους πελάτες σας: σύνδεση, αίτημα για ραντεβού, ειδοποιήσεις στο κινητό. Παραπέμψτε εκεί έναν ιδιοκτήτη αντί να του τα εξηγείτε ξανά.',
         'Αν ένας ιδιοκτήτης κλείσει τον λογαριασμό του, καμία δική σας εγγραφή δεν αλλάζει: κλείνει η πρόσβασή του και τίποτε άλλο.',
       ],
       shots: [
@@ -1497,6 +1499,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Nada se comparte hasta que usted pulsa el botón. Un archivo que sube es de la clínica; la foto del animal es lo único que un propietario ve sin que se le dé.',
         'Un propietario que es cliente de dos consultas las ve ambas en un mismo lugar, cada ficha bajo el nombre de la clínica que la guarda. Ninguna de las dos clínicas ve nada de la otra.',
         'La página de los propietarios no cuesta nada, no gasta SMS y no ocupa espacio propio.',
+        'La página de los propietarios tiene su propia Ayuda en su menú, escrita para sus clientes: iniciar sesión, pedir una cita, avisos en el teléfono. Remita a ella a un propietario en lugar de explicárselo otra vez.',
         'Si un propietario cierra su cuenta, no cambia ninguna de sus fichas: cierra su acceso y nada más.',
       ],
       shots: [
@@ -2038,6 +2041,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Nulla è condiviso finché non premete il pulsante. Un file che carica è della clinica; la foto dell\'animale è la sola cosa che un proprietario vede senza che gli venga data.',
         'Un proprietario cliente di due studi li vede entrambi in un unico posto, ogni dato sotto il nome della clinica che lo tiene. Nessuna delle due cliniche vede nulla dell\'altra.',
         'La pagina dei proprietari non costa nulla, non consuma SMS e non occupa spazio proprio.',
+        'La pagina dei proprietari ha un proprio Aiuto nel suo menu, scritto per i suoi clienti: accedere, chiedere un appuntamento, avvisi sul telefono. Indichi quello a un proprietario invece di spiegarglielo di nuovo.',
         'Se un proprietario chiude il suo account, nessuna delle sue schede cambia: chiude il suo accesso e nient\'altro.',
       ],
       shots: [

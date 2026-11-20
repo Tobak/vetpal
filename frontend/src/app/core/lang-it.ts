@@ -1066,6 +1066,7 @@ export const LANG_IT: Record<string, string> = {
   "My animals": "I miei animali",
   "Back": "Indietro",
   "My details": "I miei dati",
+  "Help": "Aiuto",
   "Sign out": "Esci",
   "There are no animals on your record yet. Your vet adds them.": "Non ci sono ancora animali nella sua scheda. Li aggiunge il suo veterinario.",
   "Died on %s": "Morto il %s",

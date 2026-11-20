@@ -59,7 +59,7 @@ export const FAQ: Record<Lang, Faq> = {
       },
       {
         id: 'portal', guide: 'portal', q: 'Can my clients see their animals’ records?',
-        a: ['Yes, in the owners’ portal, at no cost and with no SMS spent. The email address on an owner’s card is their way in: they ask for a link at vetpal.net/portal and choose a password. They read their animals, appointments, reminders, visits and the files you share; a visit’s notes are never shown, and nothing they do changes your records.'],
+        a: ['Yes, in the owners’ portal, at no cost and with no SMS spent. The email address on an owner’s card is their way in: they ask for a link at portal.vetpal.net and choose a password. They read their animals, appointments, reminders, visits and the files you share; a visit’s notes are never shown, and nothing they do changes your records.'],
       },
       {
         id: 'import', guide: 'import', q: 'Can I bring my records from another program?',
@@ -76,13 +76,22 @@ export const FAQ: Record<Lang, Faq> = {
       {
         id: 'password', q: 'I have forgotten my password.',
         a: [
-          'Write to us through the contact form on the sign-in page and we will help you back in. Once you are in, change it under Profile — that signs you out on every other device.',
+          'On the sign-in page press «Forgot your password?», give the email address you sign in with and press «Send me a link». We email you a link to choose a new password; it works once, for an hour.',
+          'Choose the new password and sign in with it. Every device that was signed in to your account is signed out. Once you are in, you can also change your password at any time under Profile.',
+          'No email after a few minutes? Look in the spam folder and check the address, then ask for a new link — only the newest one works. If you no longer have that mailbox, write to us through the contact form.',
           'An owner of the portal asks for a new link on the portal’s own sign-in page.',
         ],
       },
       {
         id: 'languages', q: 'Which languages does VetPal speak?',
         a: ['Greek, English, Spanish and Italian. The flag at the top changes the language of the page; under Profile you choose the one VetPal opens in. Owners choose their own language in the portal, whatever your practice works in.'],
+      },
+      {
+        id: 'forum', guide: 'forum', q: 'What is the forum?',
+        a: [
+          'A place where the practices on VetPal talk to each other: how something is done, what works for them, and what VetPal should do next. The link «Forum» is at the foot of every page and you write with the account you are signed in with. There is one forum per language: you read the one your page is in.',
+          'Everything posted is signed with your name and your practice’s, and every practice on VetPal can read it — so write nothing that could say whose an owner or an animal is. Under Ideas and requests you vote for what VetPal should do next; the ideas with the most votes are the ones we read first.',
+        ],
       },
       {
         id: 'help', guide: 'forum', support: true, q: 'Where do I ask for help?',
@@ -122,7 +131,7 @@ export const FAQ: Record<Lang, Faq> = {
       },
       {
         id: 'portal', guide: 'portal', q: 'Μπορούν οι πελάτες μου να δουν το ιστορικό των ζώων τους;',
-        a: ['Ναι, στην πύλη ιδιοκτητών, χωρίς κόστος και χωρίς να ξοδεύονται SMS. Το email στην καρτέλα του ιδιοκτήτη είναι η είσοδός του: ζητά σύνδεσμο στο vetpal.net/portal και ορίζει κωδικό. Βλέπει τα ζώα του, τα ραντεβού, τις υπενθυμίσεις, τις επισκέψεις και τα αρχεία που μοιράζεστε μαζί του· οι σημειώσεις μιας επίσκεψης δεν φαίνονται ποτέ, και τίποτα απ’ όσα κάνει δεν αλλάζει τις εγγραφές σας.'],
+        a: ['Ναι, στην πύλη ιδιοκτητών, χωρίς κόστος και χωρίς να ξοδεύονται SMS. Το email στην καρτέλα του ιδιοκτήτη είναι η είσοδός του: ζητά σύνδεσμο στο portal.vetpal.net και ορίζει κωδικό. Βλέπει τα ζώα του, τα ραντεβού, τις υπενθυμίσεις, τις επισκέψεις και τα αρχεία που μοιράζεστε μαζί του· οι σημειώσεις μιας επίσκεψης δεν φαίνονται ποτέ, και τίποτα απ’ όσα κάνει δεν αλλάζει τις εγγραφές σας.'],
       },
       {
         id: 'import', guide: 'import', q: 'Μπορώ να φέρω τις εγγραφές μου από άλλο πρόγραμμα;',
@@ -139,13 +148,22 @@ export const FAQ: Record<Lang, Faq> = {
       {
         id: 'password', q: 'Ξέχασα τον κωδικό μου.',
         a: [
-          'Γράψτε μας από τη φόρμα επικοινωνίας στη σελίδα σύνδεσης και θα σας βοηθήσουμε να μπείτε. Μόλις μπείτε, αλλάξτε τον στο Προφίλ — αυτό σας αποσυνδέει από κάθε άλλη συσκευή.',
+          'Στη σελίδα σύνδεσης πατήστε «Ξεχάσατε τον κωδικό σας;», δώστε το email με το οποίο συνδέεστε και πατήστε «Στείλτε μου σύνδεσμο». Σας στέλνουμε με email έναν σύνδεσμο για να επιλέξετε νέο κωδικό· λειτουργεί μία φορά, για μία ώρα.',
+          'Επιλέξτε τον νέο κωδικό και συνδεθείτε με αυτόν. Κάθε συσκευή που ήταν συνδεδεμένη στον λογαριασμό σας αποσυνδέεται. Μόλις μπείτε, μπορείτε επίσης να αλλάξετε τον κωδικό σας οποτεδήποτε στο Προφίλ.',
+          'Δεν ήρθε email σε λίγα λεπτά; Κοιτάξτε στα ανεπιθύμητα και ελέγξτε τη διεύθυνση, και ζητήστε νέο σύνδεσμο — λειτουργεί μόνο ο πιο πρόσφατος. Αν δεν έχετε πια πρόσβαση σε εκείνο το email, γράψτε μας από τη φόρμα επικοινωνίας.',
           'Ένας ιδιοκτήτης στην πύλη ζητά νέο σύνδεσμο από τη σελίδα σύνδεσης της πύλης.',
         ],
       },
       {
         id: 'languages', q: 'Σε ποιες γλώσσες είναι το VetPal;',
         a: ['Ελληνικά, Αγγλικά, Ισπανικά και Ιταλικά. Η σημαία στην κορυφή αλλάζει τη γλώσσα της σελίδας· στο Προφίλ διαλέγετε σε ποια ανοίγει το VetPal. Οι ιδιοκτήτες διαλέγουν τη δική τους γλώσσα στην πύλη, όποια κι αν μιλά το ιατρείο σας.'],
+      },
+      {
+        id: 'forum', guide: 'forum', q: 'Τι είναι το φόρουμ;',
+        a: [
+          'Ο τόπος όπου τα ιατρεία του VetPal μιλούν μεταξύ τους: πώς γίνεται κάτι, τι δουλεύει στο καθένα και τι θα θέλατε να κάνει το VetPal στη συνέχεια. Ο σύνδεσμος «Φόρουμ» είναι στο κάτω μέρος κάθε σελίδας και γράφετε με τον λογαριασμό με τον οποίο έχετε συνδεθεί. Υπάρχει ένα φόρουμ ανά γλώσσα: διαβάζετε εκείνο στη γλώσσα της σελίδας σας.',
+          'Ό,τι γράφετε υπογράφεται με το όνομά σας και του ιατρείου σας και το διαβάζουν όλα τα ιατρεία του VetPal — γι’ αυτό μη γράφετε τίποτα που θα έδειχνε ποιος είναι ένας ιδιοκτήτης ή ένα ζώο. Στις Ιδέες και αιτήματα ψηφίζετε τι θα θέλατε να κάνει το VetPal στη συνέχεια· οι ιδέες με τις περισσότερες ψήφους είναι αυτές που διαβάζουμε πρώτες.',
+        ],
       },
       {
         id: 'help', guide: 'forum', support: true, q: 'Πού ζητώ βοήθεια;',
@@ -185,7 +203,7 @@ export const FAQ: Record<Lang, Faq> = {
       },
       {
         id: 'portal', guide: 'portal', q: '¿Pueden mis clientes ver el historial de sus animales?',
-        a: ['Sí, en el portal de propietarios, sin coste y sin gastar SMS. El correo de la ficha del propietario es su forma de entrar: pide un enlace en vetpal.net/portal y elige una contraseña. Ve sus animales, citas, recordatorios, visitas y los archivos que usted comparta; las notas de una visita nunca se muestran, y nada de lo que haga cambia sus registros.'],
+        a: ['Sí, en el portal de propietarios, sin coste y sin gastar SMS. El correo de la ficha del propietario es su forma de entrar: pide un enlace en portal.vetpal.net y elige una contraseña. Ve sus animales, citas, recordatorios, visitas y los archivos que usted comparta; las notas de una visita nunca se muestran, y nada de lo que haga cambia sus registros.'],
       },
       {
         id: 'import', guide: 'import', q: '¿Puedo traer mis registros desde otro programa?',
@@ -202,13 +220,22 @@ export const FAQ: Record<Lang, Faq> = {
       {
         id: 'password', q: 'He olvidado mi contraseña.',
         a: [
-          'Escríbanos desde el formulario de contacto de la página de inicio de sesión y le ayudaremos a entrar. Una vez dentro, cámbiela en Perfil — así se cierra la sesión en todos los demás dispositivos.',
+          'En la página de inicio de sesión pulse «¿Ha olvidado su contraseña?», indique el correo con el que inicia sesión y pulse «Envíeme un enlace». Le enviamos por correo un enlace para elegir una contraseña nueva; funciona una sola vez, durante una hora.',
+          'Elija la contraseña nueva e inicie sesión con ella. Todos los dispositivos que tenían la sesión abierta en su cuenta quedan desconectados. Una vez dentro, también puede cambiar la contraseña cuando quiera en Perfil.',
+          '¿No llega el correo en unos minutos? Mire en la carpeta de spam y compruebe la dirección, y pida un enlace nuevo — solo funciona el más reciente. Si ya no tiene acceso a ese buzón, escríbanos desde el formulario de contacto.',
           'Un propietario del portal pide un enlace nuevo en la página de inicio de sesión del propio portal.',
         ],
       },
       {
         id: 'languages', q: '¿En qué idiomas está VetPal?',
         a: ['Griego, inglés, español e italiano. La bandera de arriba cambia el idioma de la página; en Perfil elige en cuál se abre VetPal. Los propietarios eligen su propio idioma en el portal, sea cual sea el de su clínica.'],
+      },
+      {
+        id: 'forum', guide: 'forum', q: '¿Qué es el foro?',
+        a: [
+          'Un lugar donde las clínicas de VetPal hablan entre sí: cómo se hace algo, qué les funciona y qué debería hacer VetPal a continuación. El enlace «Foro» está al pie de cada página y escribe con la cuenta con la que ha iniciado sesión. Hay un foro por idioma: lee el del idioma de su página.',
+          'Todo lo publicado lleva su nombre y el de su clínica, y cualquier clínica de VetPal puede leerlo — así que no escriba nada que diga de quién es un propietario o un animal. En Ideas y peticiones vota lo que VetPal debería hacer a continuación; las ideas con más votos son las que leemos primero.',
+        ],
       },
       {
         id: 'help', guide: 'forum', support: true, q: '¿Dónde pido ayuda?',
@@ -248,7 +275,7 @@ export const FAQ: Record<Lang, Faq> = {
       },
       {
         id: 'portal', guide: 'portal', q: 'I miei clienti possono vedere la storia dei loro animali?',
-        a: ['Sì, nel portale dei proprietari, senza costi e senza spendere SMS. L’email sulla scheda del proprietario è il suo accesso: chiede un link su vetpal.net/portal e sceglie una password. Vede i suoi animali, gli appuntamenti, i promemoria, le visite e i file che condividete; le note di una visita non sono mai mostrate, e nulla di ciò che fa cambia i vostri dati.'],
+        a: ['Sì, nel portale dei proprietari, senza costi e senza spendere SMS. L’email sulla scheda del proprietario è il suo accesso: chiede un link su portal.vetpal.net e sceglie una password. Vede i suoi animali, gli appuntamenti, i promemoria, le visite e i file che condividete; le note di una visita non sono mai mostrate, e nulla di ciò che fa cambia i vostri dati.'],
       },
       {
         id: 'import', guide: 'import', q: 'Posso portare i miei dati da un altro programma?',
@@ -265,13 +292,22 @@ export const FAQ: Record<Lang, Faq> = {
       {
         id: 'password', q: 'Ho dimenticato la password.',
         a: [
-          'Scriveteci dal modulo di contatto nella pagina di accesso e vi aiuteremo a rientrare. Una volta dentro, cambiatela nel Profilo — così si esce da tutti gli altri dispositivi.',
+          'Nella pagina di accesso prema «Ha dimenticato la password?», indichi l’email con cui accede e prema «Inviami un collegamento». Le inviamo per email un collegamento per scegliere una nuova password; funziona una sola volta, per un’ora.',
+          'Scelga la nuova password e acceda con quella. Ogni dispositivo collegato al suo account viene disconnesso. Una volta dentro, può anche cambiare la password quando vuole nel Profilo.',
+          'Nessuna email dopo qualche minuto? Guardi nella cartella spam e controlli l’indirizzo, poi chieda un nuovo collegamento — funziona solo il più recente. Se non ha più accesso a quella casella, ci scriva dal modulo di contatto.',
           'Un proprietario del portale chiede un nuovo link dalla pagina di accesso del portale stesso.',
         ],
       },
       {
         id: 'languages', q: 'In quali lingue è VetPal?',
         a: ['Greco, inglese, spagnolo e italiano. La bandiera in alto cambia la lingua della pagina; nel Profilo si sceglie quella in cui VetPal si apre. I proprietari scelgono la propria lingua nel portale, qualunque sia quella della vostra clinica.'],
+      },
+      {
+        id: 'forum', guide: 'forum', q: 'Che cos’è il forum?',
+        a: [
+          'Un luogo dove le cliniche di VetPal parlano tra loro: come si fa una cosa, che cosa funziona da loro e che cosa dovrebbe fare VetPal in futuro. Il link «Forum» è in fondo a ogni pagina e si scrive con l’account con cui si è entrati. C’è un forum per lingua: si legge quello della lingua della pagina.',
+          'Tutto ciò che si pubblica porta il proprio nome e quello della clinica, e ogni clinica su VetPal può leggerlo — quindi non scrivete nulla che dica di chi è un proprietario o un animale. In Idee e richieste si vota ciò che VetPal dovrebbe fare in futuro; le idee con più voti sono quelle che leggiamo per prime.',
+        ],
       },
       {
         id: 'help', guide: 'forum', support: true, q: 'Dove chiedo aiuto?',

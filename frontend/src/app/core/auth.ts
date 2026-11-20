@@ -1,7 +1,8 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, effect, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { Api } from './api';
 import { I18n, Lang } from './i18n';
+import { SIGNED_IN_KEY } from './login-address';
 import { Meta } from './meta';
 
 export interface User {
@@ -87,6 +88,20 @@ export class Auth {
    */
   readonly signedOut = signal<string | null>(null);
 
+  constructor() {
+    // What the next page load guesses before anybody is asked (core/login-address.ts).
+    effect(() => {
+      const user = this.user();
+      if (user === undefined) return;
+      try {
+        if (user) localStorage.setItem(SIGNED_IN_KEY, '1');
+        else localStorage.removeItem(SIGNED_IN_KEY);
+      } catch {
+        // Storage shut: every load guesses «signed out», and is put right.
+      }
+    });
+  }
+
   async check(): Promise<boolean> {
     if (this.user() === undefined) {
       try {
@@ -162,6 +177,13 @@ export class Auth {
       // Leaving, it shows no arrows: the page goes as it is [373].
       await this.api.post('logout', {}, undefined, !!then);
     } finally {
+      // Signing out by a page load never sets `user` to null, so the key the
+      // next page guesses from (core/login-address.ts) is dropped here.
+      try {
+        localStorage.removeItem(SIGNED_IN_KEY);
+      } catch {
+        // Storage shut: nothing was kept.
+      }
       if (then) {
         then();
       } else {

@@ -43,6 +43,12 @@ export const PORTAL_ROUTES: Routes = [
         loadComponent: () => import('./portal-history-page').then(m => m.PortalHistoryPage),
       },
       { path: 'settings', component: PortalSettingsPage, data: { bare: true }, title: 'VetPal' },
+      // How the portal is used, in the owner's words (core/portal-help.ts).
+      // Lazy: read once in a while, and four languages of prose.
+      {
+        path: 'help', data: { bare: true }, title: 'VetPal',
+        loadComponent: () => import('./portal-help-page').then(m => m.PortalHelpPage),
+      },
       // The clinic's own DICOM viewer, reading a study the vet shared: the same
       // page, told by `portal` that the images come from the portal's API and
       // that closing it goes back into the portal. Lazy, as it is for a clinic —

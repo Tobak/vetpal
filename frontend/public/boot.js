@@ -17,6 +17,26 @@
     if (path === 'login' || path === 'portal/login' || path === 'contact'
       || path === 'forgot-password' || path.indexOf('reset-password/') === 0) root.classList.add('login-address'); // [394]
     if (portal) root.classList.add('portal-address');
+    // A login's bar shows its logo from its first frame (styles.css), so the
+    // picture is asked for with the page there — and only there: every other
+    // page draws its logo with the page, as it always has. And so does the
+    // portal's login opened from the FAQ (pages/faq-page.ts, `from=faq`): it
+    // arrives the way the FAQ itself did, the bar first and the logo after.
+    var late = /[?&]from=faq(&|$)/.test(location.search);
+    if (late) root.classList.add('logo-late');
+    if (root.classList.contains('login-address') && !late) {
+      var logo = document.createElement('link');
+      logo.rel = 'preload';
+      logo.as = 'image';
+      logo.href = 'logo2.png?v=6';
+      logo.setAttribute('fetchpriority', 'high');
+      document.head.appendChild(logo);
+    }
+    // The FAQ for a reader who seems not to be signed in: the login's colours
+    // from the first frame (core/login-address.ts's seemsSignedIn).
+    var signedIn = false;
+    try { signedIn = localStorage.getItem('vetpal.signed-in') === '1'; } catch (e) { /* storage shut: a stranger */ }
+    if (path === 'faq' && !signedIn) root.classList.add('faq-address');
 
     var theme = portal ? 'dark' : 'light';
     try {
@@ -42,11 +62,24 @@
       var nav = performance.getEntriesByType('navigation')[0];
       reload = !!nav && nav.type === 'reload';
     } catch (e) { /* no timing: not a refresh as far as we know */ }
-    if ((left && Date.now() - left < 30000) || reload) {
+    // **And the portal's login opened from the FAQ** (`from=faq`, read above):
+    // a page load to another name live (portal.vetpal.net), so no note of ours
+    // reaches it — the address carries it instead. Held unseen under the
+    // login's cover and faded in when ready, as a sign-in is.
+    if ((left && Date.now() - left < 30000) || reload || (late && root.classList.contains('login-address'))) {
       root.classList.add('arriving');
       // The login's bar and ground drawn over the page while it builds [372]:
       // leaving a login screen, or arriving at one (signing out, a refresh).
       if (note[1] === 'login' || root.classList.contains('login-address')) root.classList.add('login-cover');
+      // **Signing in, the login does not fade out**: the browser's own
+      // crossfade (styles.css's @view-transition) is skipped, so the login
+      // stands as it was — its cover and the copies of its card — until the
+      // page is ready and fades in over it. Signing out keeps its crossfade.
+      if (note[1] === 'login') {
+        window.addEventListener('pagereveal', function (e) {
+          if (e.viewTransition) e.viewTransition.skipTransition();
+        }, { once: true });
+      }
       // Only for an app that never starts: once it has, it takes this over
       // (core/arrive.ts's takeOver) and waits for the page itself [381].
       window.vpArriveFallback = setTimeout(function () {

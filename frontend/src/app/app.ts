@@ -484,20 +484,24 @@ export class App {
       let settle: ReturnType<typeof setTimeout> | undefined;
       const root = document.documentElement.classList;
       const login = root.contains('login-address');
-      // **After a sign-in, the page is not waited for** [391]: the login fades
-      // into it as soon as the app has started and drawn it, and what it
-      // fetches then loads as on any page. (A refresh still waits for all of
-      // it [380].) Arriving from a login is the cover on a page that is no login.
+      // **After a sign-in, the page arrives as a navigation does**: held under
+      // the login until nothing has been fetched for the navigation's own
+      // `SETTLE_MS`, at most its `HOLD_MAX_MS`, and then faded in over its
+      // `FADE_MS` (styles.css, `arrive`) — one fade in, the login never fading
+      // out first (boot.js skips the browser's crossfade). It was shown the
+      // moment the app had started [391], what it fetched then loading in
+      // view. Arriving from a login is the cover on a page that is no login.
       const signedIn = root.contains('login-cover') && !login;
-      const quick = login || signedIn;
+      const quiet = signedIn ? this.SETTLE_MS : SETTLE_MS;
+      if (signedIn) setTimeout(() => { shown = true; arrived(); }, this.HOLD_MAX_MS);
       effect(() => {
-        const waiting = this.booting() || (!quick && (this.loading.visible() || this.loading.busy()));
+        const waiting = this.booting() || (!login && (this.loading.visible() || this.loading.busy()));
         clearTimeout(settle);
         if (shown || waiting) return;
         settle = setTimeout(() => {
           shown = true;
           requestAnimationFrame(() => arrived());
-        }, signedIn ? 0 : SETTLE_MS);
+        }, quiet);
       });
     }
 

@@ -1066,6 +1066,7 @@ export const LANG_EL: Record<string, string> = {
   "My animals": "Τα ζώα μου",
   "Back": "Επιστροφή",
   "My details": "Τα στοιχεία μου",
+  "Help": "Βοήθεια",
   "Sign out": "Αποσύνδεση",
   "There are no animals on your record yet. Your vet adds them.": "Δεν υπάρχουν ακόμη ζώα στην καρτέλα σας. Τα προσθέτει ο κτηνίατρός σας.",
   "Died on %s": "Πέθανε στις %s",

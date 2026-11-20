@@ -71,6 +71,22 @@ export function mainSite(): string {
     : new URL(document.baseURI).pathname;
 }
 
+/**
+ * A page of the portal as a link from the clinics' side — the FAQ's
+ * «portal.vetpal.net». On a real name it is that name with `portal.` before
+ * it (vetpal.net → portal.vetpal.net, the alias of the same vhost); a local
+ * checkout (localhost, an address, a name with no dot) has no such alias and
+ * gets the portal below its own base href.
+ */
+export function portalSite(page = ''): string {
+  const host = location.hostname;
+  const local = !host.includes('.') || /^[\d.]+$/.test(host) || host.endsWith('.localhost') || host.endsWith('.test');
+  if (portalHost) return `/${page}`;
+  return local
+    ? `${new URL(document.baseURI).pathname}${PORTAL}${page ? '/' + page : ''}`
+    : `${location.protocol}//${PORTAL}.${location.host}/${page}`;
+}
+
 /** The same address as the portal's own name shows it: without the segment. */
 function portalAddress(url: string): string {
   const [path, rest] = ends(url);

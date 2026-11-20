@@ -20,8 +20,9 @@ import { ScrollTop } from '../shared/scroll-top';
  * of work — the calendar, the lists, the books — and every one of its entries
  * would be a door painted on a wall for a reader who is a client and not a
  * clinic. So the portal's routes are drawn bare (`data.bare`, read by app.ts)
- * and this stands in: who is signed in, the two pages there are, the language,
- * and the way out.
+ * and this stands in: who is signed in, the three pages there are (their
+ * animals, their details, and how the portal is used), the language, and the
+ * way out.
  *
  * The theme and the language are a pair in the top right corner and stay there
  * at every width: below the width the bar fits on one line, the stylesheet
@@ -46,6 +47,7 @@ import { ScrollTop } from '../shared/scroll-top';
         <nav class="portal-nav" [attr.aria-label]="i18n.t('Menu')">
           <a routerLink="/portal" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">{{ i18n.t('My animals') }}</a>
           <a routerLink="/portal/settings" routerLinkActive="active">{{ i18n.t('My details') }}</a>
+          <a routerLink="/portal/help" routerLinkActive="active">{{ i18n.t('Help') }}</a>
         </nav>
         <!-- Their own name is the way to their own page, as the clinic's navbar
              carries the account's: the reader who wonders what we hold about
