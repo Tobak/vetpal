@@ -973,6 +973,7 @@ class NotifyControllerTest extends TestCase
     public function test_a_days_sms_that_fail_are_counted_and_given_back(): void
     {
         $today = $this->thisMorning();
+        $this->dropTomorrows(); // two messages, so two answers from the provider below
         $this->buySms(100);
         $this->create('appointments', ['patient_id' => $this->patient->patient_id,
             'start_time' => "$today 09:00:00", 'status' => 'scheduled']);

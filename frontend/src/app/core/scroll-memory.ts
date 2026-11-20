@@ -45,6 +45,8 @@ export class ScrollMemory {
   private popped = false;
   /** Where the page being left sends a Cancel, a save or a delete (`?return=`). */
   private backTo = '';
+  /** Whether the navigation under way is the page rewriting its own address (`core/same-page.ts`). */
+  private rewriting = false;
 
   start(): void {
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -58,6 +60,7 @@ export class ScrollMemory {
   private leaving(e: NavigationStart): void {
     this.stopWaiting();
     this.popped = e.navigationTrigger === 'popstate';
+    this.rewriting = this.samePage(e.url);
     this.backTo = this.returnOf(this.router.url);
     this.leftUrl = this.router.url;
     this.tops.delete(this.leftUrl); // re-inserted last: the map is in order of leaving
@@ -71,7 +74,10 @@ export class ScrollMemory {
   private arrived(url: string): void {
     // The same page again (a search or a sort writing its own URL): it never
     // moved, so there is nothing to put back. An anchor scrolls itself.
-    if (url === this.leftUrl || url.includes('#')) return;
+    // And a page rewriting its own address [292] — the calendar's week stepped
+    // under a card being carried to it, a list's search — is still the page the
+    // reader was standing on: the URL differs, the place does not.
+    if (url === this.leftUrl || this.rewriting || url.includes('#')) return;
     // Only going **back** comes back to where it was read: the browser's back
     // (or forward) button, or the `?return=` the page being left goes back to.
     const back = this.popped || this.sameUrl(url, this.backTo);
@@ -87,6 +93,18 @@ export class ScrollMemory {
     // page before it was read.
     if (top === undefined) window.scrollTo(0, 0);
     else this.restore(top);
+  }
+
+  /**
+   * `samePage()`'s navigations: a replace to the same path, only the query
+   * changed. Both, since a pushed link to the same page with another query is
+   * somebody going there and opens at the top as any other does.
+   */
+  private samePage(next: string): boolean {
+    if (!this.router.currentNavigation()?.extras.replaceUrl) return false;
+    const path = (url: string): string => this.router.parseUrl(url).root.children['primary']?.toString() ?? '';
+
+    return path(next) === path(this.router.url);
   }
 
   /** A page's `?return=`, if it has one worth following. */
