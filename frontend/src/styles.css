@@ -1403,13 +1403,16 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
    wrapped over two it reads as two things to press. */
 .quick-more, .quick-more:hover, .quick-more:focus { font-weight: 600; text-decoration: none; white-space: nowrap; }
 .update-bar { display: flex; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--accent-fill); color: var(--on-fill); font-size: var(--t-base); }
-/* On a page with no top of ours to carry it (app.html, `bare()`): in view
-   however far down the page is read, under every dialog (1080). */
+/* Floating at the foot of the screen on every page (app.html): fixed, so in
+   view however far down the page is read; over the footer's strip rather than
+   on it (`--footer-reserve`, 0 on a bare page), centred over the page and not
+   the rail beside it, and under every dialog (1080). */
 .update-float {
-  position: fixed; z-index: 1070; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom));
+  position: fixed; z-index: 1070; left: 50%; bottom: calc(1rem + var(--footer-reserve, 0px) + env(safe-area-inset-bottom));
   transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2rem);
   flex-wrap: wrap; padding: .5rem .6rem .5rem 1rem; border-radius: var(--r-xl); box-shadow: var(--shadow-3);
 }
+@media (min-width: 992px) { .page.has-rail .update-float { left: calc(50% + var(--side-w) / 2); } }
 /* An administrator is viewing another account ("log in as"): a standing reminder with the way back. */
 /* Inside .app-top, which is what sticks: the bar only has to look like a bar. */
 .impersonation-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; padding: .4rem 1rem; background: var(--bar-stopped); color: var(--on-bar); font-size: var(--t-base); }
