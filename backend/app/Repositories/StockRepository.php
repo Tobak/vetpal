@@ -104,6 +104,26 @@ class StockRepository
     }
 
     /**
+     * The material whose pack carries this barcode, in any of the forms it may
+     * have been stored in (App\Support\Gs1::forms), or null.
+     *
+     * @param  list<string>  $forms
+     */
+    public function productByGtin(array $forms): ?object
+    {
+        return Tenant::table('products')->whereIn('gtin', $forms)
+            ->select('product_id', 'name', 'unit')->first();
+    }
+
+    /** A material's batch with this lot number, the one going off last where there are several, or null. */
+    public function batchByLot(string $productId, string $lot): ?object
+    {
+        return Tenant::table('stock_batches')->where('product_id', $productId)->where('lot_number', $lot)
+            ->orderByDesc('expiry_date')->orderByDesc('batch_id')
+            ->select('batch_id', 'lot_number', 'expiry_date', 'quantity')->first();
+    }
+
+    /**
      * Products of $category with their current stock, by name.
      *
      * @return array<int, object>

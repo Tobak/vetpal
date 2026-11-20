@@ -410,6 +410,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'The flag at the top changes the language they read in — on the sign-in page and on the page the link opens as well, so an owner reads VetPal in their own language from the very first screen, whatever language your clinic works in.',
       ],
       tips: [
+        'Profile → Owners\' portal has the QR code that opens the portal: a phone\'s camera pointed at it opens the sign-in page. Poster to print puts it on an A4 sheet with your clinic\'s name, address and phone, for the waiting room; the code can also be downloaded on its own (SVG or PNG) for a leaflet or a sticker. It is the same link for every client, so it says nothing about anybody.',
         'The address is the whole of the link. Change an owner\'s email and your clinic drops out of their portal by itself; once no clinic anywhere lists the old address, the account is deleted with it. They can set a password again on the new address whenever they like.',
         'A visit\'s Notes are never shown: that is where you write to yourself. The reason, the diagnosis, the treatment and the weight are shown.',
         'A cancelled appointment is not shown — the owner was told it is off — and the room an appointment is booked into is never shown, exactly as a message about one never names it.',
@@ -430,6 +431,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'Open Materials ▾ → Materials and click + New: name, category, unit (doses, ml…), stock and minimum stock. The dashboard warns when the stock falls to the minimum (0: never).',
         'When a delivery arrives, open Materials ▾ → Batches → + New: material, lot number, expiry date, date received and quantity received. The stock goes up by itself.',
+        'Scanning the pack fills the batch in: on a new batch, scan its barcode into Scan the pack (or type the digits under the bars). The 2D code on a medicine\'s or a vaccine\'s pack gives the material, the lot and the expiry date; a plain barcode, the material. The first time a barcode is scanned, choose the material and save — from then on that material is recognised by itself. In a visit, scanning a pack under the materials adds it with its lot.',
         'Stock goes down when the material is used in a visit, and back up if that use is removed.',
         'After a stock count, correct In stock on the material directly.',
       ],
@@ -954,6 +956,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Η σημαία επάνω αλλάζει τη γλώσσα που διαβάζει — και στη σελίδα σύνδεσης και σε εκείνη που ανοίγει ο σύνδεσμος, ώστε ο ιδιοκτήτης να διαβάζει το VetPal στη γλώσσα του από την πρώτη κιόλας οθόνη, σε όποια γλώσσα κι αν δουλεύετε εσείς.',
       ],
       tips: [
+        'Στο Προφίλ → Πύλη ιδιοκτητών βρίσκεται ο κωδικός QR που ανοίγει τη σελίδα των ιδιοκτητών: η κάμερα ενός κινητού στραμμένη πάνω του ανοίγει τη σελίδα σύνδεσης. Η Αφίσα για εκτύπωση τον βάζει σε ένα φύλλο A4 με το όνομα, τη διεύθυνση και το τηλέφωνο του ιατρείου σας, για την αίθουσα αναμονής· ο κωδικός κατεβαίνει και μόνος του (SVG ή PNG) για ένα φυλλάδιο ή ένα αυτοκόλλητο. Είναι ο ίδιος σύνδεσμος για κάθε πελάτη, άρα δεν λέει τίποτα για κανέναν.',
         'Η διεύθυνση είναι όλος ο σύνδεσμος. Αν αλλάξετε το email ενός ιδιοκτήτη, το κτηνιατρείο σας φεύγει από μόνο του από τη σελίδα του· όταν κανένα κτηνιατρείο δεν έχει πια την παλιά διεύθυνση, ο λογαριασμός διαγράφεται μαζί της. Μπορεί να ορίσει ξανά κωδικό με τη νέα διεύθυνση όποτε θέλει.',
         'Οι Σημειώσεις μιας επίσκεψης δεν εμφανίζονται ποτέ: εκεί γράφετε για τον εαυτό σας. Η αιτία, η διάγνωση, η αντιμετώπιση και το βάρος εμφανίζονται.',
         'Ένα ακυρωμένο ραντεβού δεν εμφανίζεται — ο ιδιοκτήτης έχει ενημερωθεί ότι δεν ισχύει — και η αίθουσα ενός ραντεβού δεν εμφανίζεται ποτέ, όπως δεν αναφέρεται ποτέ και σε μήνυμα.',
@@ -974,6 +977,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'Ανοίξτε Υλικά ▾ → Υλικά και πατήστε + Νέα εγγραφή: όνομα, κατηγορία, μονάδα (δόσεις, ml…), απόθεμα και ελάχιστο απόθεμα. Ο πίνακας ελέγχου ειδοποιεί όταν το απόθεμα φτάσει στο ελάχιστο (0: ποτέ).',
         'Όταν έρθει παραγγελία, ανοίξτε Υλικά ▾ → Παρτίδες → + Νέα εγγραφή: υλικό, αριθμός παρτίδας, ημερομηνία λήξης, παραλαβή και ποσότητα. Το απόθεμα αυξάνεται μόνο του.',
+        'Η σάρωση της συσκευασίας συμπληρώνει την παρτίδα: σε νέα παρτίδα, σαρώστε το barcode στη Σάρωση συσκευασίας (ή πληκτρολογήστε τα ψηφία κάτω από τις μπάρες). Ο κωδικός 2D στη συσκευασία ενός φαρμάκου ή εμβολίου δίνει το υλικό, την παρτίδα και τη λήξη· ένα απλό barcode, το υλικό. Την πρώτη φορά που σαρώνεται ένα barcode, επιλέξτε το υλικό και αποθηκεύστε — από εκεί και πέρα το υλικό αναγνωρίζεται μόνο του. Σε μια επίσκεψη, η σάρωση μιας συσκευασίας κάτω από τα υλικά την προσθέτει με την παρτίδα της.',
         'Το απόθεμα μειώνεται όταν το υλικό χρησιμοποιείται σε επίσκεψη, και επιστρέφει αν η χρήση αφαιρεθεί.',
         'Μετά από καταμέτρηση, διορθώστε το Απόθεμα απευθείας στο υλικό.',
       ],
@@ -1498,6 +1502,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'La bandera de arriba cambia el idioma en que lee — también en la página de acceso y en la que abre el enlace, de modo que lee VetPal en su idioma desde la primera pantalla, sea cual sea el idioma en que trabaja su clínica.',
       ],
       tips: [
+        'En Perfil → Portal de propietarios está el código QR que abre la página de los propietarios: la cámara de un móvil apuntada a él abre la página de acceso. Cartel para imprimir lo pone en una hoja A4 con el nombre, la dirección y el teléfono de su clínica, para la sala de espera; el código también se descarga solo (SVG o PNG) para un folleto o una pegatina. Es el mismo enlace para todos los clientes, así que no dice nada de nadie.',
         'La dirección es todo el vínculo. Si cambia el correo electrónico de un propietario, su clínica desaparece por sí sola de su página; cuando ninguna clínica tiene ya la dirección antigua, la cuenta se elimina con ella. Puede volver a establecer una contraseña con la dirección nueva cuando quiera.',
         'Las Notas de una visita nunca se muestran: ahí escribe usted para sí mismo. El motivo, el diagnóstico, el tratamiento y el peso sí se muestran.',
         'Una cita cancelada no se muestra — el propietario ya fue avisado de que no se celebra — y la sala en la que está reservada una cita nunca se muestra, igual que un mensaje sobre ella nunca la nombra.',
@@ -1518,6 +1523,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'Abra Materiales ▾ → Materiales y pulse + Nuevo: nombre, categoría, unidad (dosis, ml…), stock y stock mínimo. El panel avisa cuando el stock baja al mínimo (0: nunca).',
         'Cuando llega un pedido, abra Materiales ▾ → Lotes → + Nuevo: material, número de lote, fecha de caducidad, fecha de recepción y cantidad recibida. El stock sube solo.',
+        'Escanear el envase rellena el lote: en un lote nuevo, escanee su código de barras en Escanear el envase (o escriba los dígitos bajo las barras). El código 2D del envase de un medicamento o una vacuna da el material, el lote y la caducidad; un código de barras normal, el material. La primera vez que se escanea un código, elija el material y guarde: desde entonces ese material se reconoce solo. En una visita, escanear un envase bajo los materiales lo añade con su lote.',
         'El stock baja cuando el material se usa en una visita, y vuelve si ese uso se quita.',
         'Tras un recuento, corrija En stock directamente en el material.',
       ],
@@ -2042,6 +2048,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'La bandiera in alto cambia la lingua in cui legge — anche nella pagina di accesso e in quella che apre il collegamento, così legge VetPal nella sua lingua fin dalla prima schermata, qualunque sia la lingua in cui lavora la sua clinica.',
       ],
       tips: [
+        'In Profilo → Portale dei proprietari c\'è il codice QR che apre la pagina dei proprietari: la fotocamera di un telefono puntata sul codice apre la pagina di accesso. Locandina da stampare lo mette su un foglio A4 con il nome, l\'indirizzo e il telefono della Sua clinica, per la sala d\'attesa; il codice si scarica anche da solo (SVG o PNG) per un volantino o un adesivo. È lo stesso link per ogni cliente, quindi non dice nulla di nessuno.',
         'L\'indirizzo è tutto il legame. Se cambia l\'email di un proprietario, la sua clinica esce da sola dalla pagina di quel proprietario; quando nessuna clinica ha più il vecchio indirizzo, l\'account viene eliminato con esso. Potrà impostare di nuovo una password con il nuovo indirizzo quando vuole.',
         'Le Note di una visita non vengono mai mostrate: lì scrive lei per sé stesso. Il motivo, la diagnosi, il trattamento e il peso sì.',
         'Un appuntamento annullato non viene mostrato — il proprietario è stato avvisato che non si terrà — e la sala in cui un appuntamento è prenotato non viene mai mostrata, così come un messaggio su di esso non la nomina mai.',
@@ -2062,6 +2069,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'Apra Materiali ▾ → Materiali e prema + Nuovo: nome, categoria, unità (dosi, ml…), scorta e scorta minima. Il pannello avvisa quando la scorta scende al minimo (0: mai).',
         'Quando arriva una consegna, apra Materiali ▾ → Lotti → + Nuovo: materiale, numero di lotto, data di scadenza, data di ricevimento e quantità ricevuta. La scorta sale da sola.',
+        'Scansionare la confezione compila il lotto: su un nuovo lotto, scansioni il codice a barre in Scansiona la confezione (o digiti le cifre sotto le barre). Il codice 2D sulla confezione di un farmaco o di un vaccino dà il materiale, il lotto e la scadenza; un codice a barre semplice, il materiale. La prima volta che un codice viene scansionato, scelga il materiale e salvi: da allora quel materiale viene riconosciuto da solo. In una visita, scansionare una confezione sotto i materiali la aggiunge con il suo lotto.',
         'La scorta scende quando il materiale si usa in una visita, e torna se quell\'uso viene tolto.',
         'Dopo un inventario, corregga In magazzino direttamente nel materiale.',
       ],

@@ -54,7 +54,11 @@
        reached this handler at all. The boxes keep their required / pattern / min
        for the asterisk and for anything reading the page aloud. -->
   <form class="card card-body mb-3" novalidate (submit)="save($event)">
-    <!-- A saved patient's card: the photo beside the fields. -->
+    <!-- A new batch: its pack's barcode fills in the material, the lot and the expiry. -->
+    @if (packScan()) {
+      <app-pack-scan inputId="batch-pack-scan" (scanned)="onPack($event)"
+                     [unknownHint]="i18n.t('Choose the material: it will carry this barcode once the batch is saved.')" />
+    }    <!-- A saved patient's card: the photo beside the fields. -->
     <div class="form-layout" [class.with-photo]="photoFor()">
     @if (photoFor(); as patient) {
       <app-patient-photo [patientId]="patient" />

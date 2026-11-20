@@ -55,6 +55,9 @@
      #f4f7f5 with a mint glow top-right (see `body` below), which is where
      these come from. */
   --bg: #f4f7f5; --fg: #17231f; --muted: #708078; --line: #e0e8e4;
+  /* A QR code is black on white in both themes (shared/qr-code.ts): a camera reads
+     contrast, not a palette, so the dark theme leaves these two alone. */
+  --qr-ink: #000; --qr-paper: #fff;
   --card: #fff;
   --sunken: #f7faf8;        /* a column title, a table foot: a shade under the card */
   --row-odd: #f4f7f5; --row-even: #fff;
@@ -1927,7 +1930,12 @@ th.sorted > a { color: var(--fg); }
 .material-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; align-items: center; }
 .material-row + .material-row { padding-top: .5rem; border-top: 1px dashed var(--line); }
 .material-head { font-size: var(--t-xs); text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
-@media (min-width: 768px) {
+/* Scanning a pack (shared/pack-scan.ts): over a new batch's fields, and under a visit's materials. */
+.pack-scan { padding-bottom: 1rem; margin-bottom: 1rem; border-bottom: 1px dashed var(--line); }
+.visit-materials .pack-scan { margin: .9rem 0 0; padding-bottom: 0; border-bottom: 0; }
+.pack-scan-row { display: flex; gap: .5rem; }
+.pack-scan-row .form-control { flex: 1 1 auto; min-width: 0; max-width: 28rem; }
+.pack-scan-video { display: block; width: 100%; max-width: 22rem; margin-top: .5rem; background: var(--sunken); }@media (min-width: 768px) {
   .material-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 6rem 30px; gap: .5rem; }
   .material-row + .material-row { padding-top: 0; border-top: 0; }
 }
@@ -4000,7 +4008,27 @@ app-install-button { display: contents; }
 .sheet h2 { margin: 0 0 .35rem; color: var(--muted); font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
 .sheet-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding-bottom: .75rem; border-bottom: 2px solid var(--fg); }
 .sheet-practice-name { font-size: 1.15rem; font-weight: 700; }
-.sheet-ref { text-align: right; }
+/* A QR code (shared/qr-code.ts), and the two places it is drawn: the owners'
+   portal card on the profile page, and the poster for the waiting room
+   (pages/portal-poster-page.ts) — a sheet like the others, set large and
+   centred, the code nine centimetres across so a phone reads it from a chair. */
+.qr { display: block; width: 100%; height: auto; }
+.qr-paper { fill: var(--qr-paper); }
+.qr-ink { fill: var(--qr-ink); }
+.portal-qr { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+.portal-qr-code { flex: 0 0 8rem; width: 8rem; }
+.portal-qr > div { flex: 1 1 16rem; }
+.poster { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.poster > .poster-practice { margin-bottom: .8cm; font-size: 1.5rem; font-weight: 800; }
+.poster > .poster-title { margin: 0 0 .3cm; color: var(--fg); font-size: 2.1rem; font-weight: 800; text-transform: none; letter-spacing: 0; }
+.poster > .poster-lead { margin-bottom: .6cm; font-size: 1.2rem; }
+.poster-code { display: block; width: 9cm; max-width: 100%; }
+.poster > .poster-url { margin: .2cm 0 .8cm; font-size: 1.1rem; font-weight: 700; overflow-wrap: anywhere; }
+.poster-list { margin: 0 0 .8cm; padding: 0; list-style: none; text-align: left; font-size: 1.15rem; }
+.poster-list li { position: relative; margin-bottom: .35rem; padding-left: 1.6em; }
+.poster-list li::before { content: "✓"; position: absolute; left: 0; color: var(--accent); font-weight: 800; }
+.poster > .poster-how { font-size: 1.1rem; font-weight: 600; }
+.poster > .poster-where { margin-top: 1cm; color: var(--muted); }.sheet-ref { text-align: right; }
 .sheet-title { font-weight: 700; letter-spacing: .08em; }
 .sheet-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem 2rem; padding: .9rem 0; border-bottom: 1px solid var(--line); }
 .sheet-name { font-size: 1.05rem; font-weight: 600; }

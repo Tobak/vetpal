@@ -845,6 +845,7 @@ final class Registry
             // prescription that has named it — a service's charges are left off
             // its own list for the same reason.
             'related' => ['stock_batches'],
+            'validator' => StockService::class, // the barcode is a GTIN
             'fields' => [
                 'product_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
                 'name' => ['type' => 'text', 'required' => true],
@@ -859,6 +860,9 @@ final class Registry
                     'label' => 'Antimicrobial', 'show' => 'xl',
                     'hint' => 'A prescription naming an antimicrobial is valid for five days instead of three weeks.'],
                 'unit' => ['type' => 'text', 'show' => 'lg'],
+                // What the pack's barcode says, so a scan names the material (StockService::scan).
+                'gtin' => ['type' => 'text', 'label' => 'Barcode', 'list' => false, 'nowrap' => true,
+                    'hint' => 'The digits under the bars on the pack. Scanning a pack on a new batch fills it in by itself.'],
                 'stock' => ['type' => 'integer', 'min' => 0, 'max' => StockService::MAX_QUANTITY, 'default' => 0, 'label' => 'In stock',
                     'hint' => 'Correct it after a count; new batches and uses in visits change it by themselves.'],
                 'min_stock' => ['type' => 'integer', 'min' => 0, 'max' => StockService::MAX_QUANTITY, 'default' => 0, 'label' => 'Minimum stock', 'show' => 'md',

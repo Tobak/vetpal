@@ -4,6 +4,7 @@ import { I18n } from '../core/i18n';
 import { Meta, Option } from '../core/meta';
 import { Combobox } from './combobox';
 import { Icon } from './icons';
+import { Pack, PackScan } from './pack-scan';
 
 /** One use of a material in the visit form; usage_id once saved. */
 export interface MaterialRow {
@@ -20,7 +21,7 @@ export interface MaterialRow {
  */
 @Component({
   selector: 'app-visit-materials',
-  imports: [Combobox, Icon],
+  imports: [Combobox, Icon, PackScan],
   template: `
     <div class="visit-materials">
       @if (rows().length) {
@@ -47,6 +48,9 @@ export interface MaterialRow {
       }
       <button type="button" class="btn btn-outline-secondary btn-sm" (click)="add()">+ {{ i18n.t('Add material') }}</button>
       <div class="form-text">{{ i18n.t('Saved with the visit; the stock and the lots change when you save.') }}</div>
+      <!-- Or the pack itself: its material and lot as a row, a second pack of the same lot one more. -->
+      <app-pack-scan inputId="visit-pack-scan" (scanned)="addPack($event)"
+                     [unknownHint]="i18n.t('Give the material its barcode on its card, or scan the pack when you receive a batch of it.')" />
     </div>
   `,
 })
@@ -94,6 +98,23 @@ export class VisitMaterials {
 
   protected add(): void {
     this.rows.update(r => [...r, { product_id: null, batch_id: null, quantity: '1' }]);
+  }
+
+  /**
+   * A scanned pack: a row of its material and — where the clinic has received
+   * that lot — its lot, one of it. The same material and lot scanned again is
+   * the same row, one more, which is what scanning three vials is saying.
+   */
+  protected addPack(p: Pack): void {
+    if (!p.product) return;
+    const product = p.product.product_id;
+    const batch = p.batch?.batch_id ?? null;
+    const i = this.rows().findIndex(r => r.product_id === product && r.batch_id === batch);
+    if (i >= 0) {
+      this.update(i, { quantity: String((Number(this.rows()[i].quantity) || 0) + 1) });
+    } else {
+      this.rows.update(r => [...r, { product_id: product, batch_id: batch, quantity: '1' }]);
+    }
   }
 
   protected remove(i: number): void {

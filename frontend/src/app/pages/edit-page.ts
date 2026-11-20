@@ -35,6 +35,7 @@ import { InHospital } from '../shared/in-hospital';
 import { MedicationOrigin } from '../shared/medication-origin';
 import { MedicineRow, PrescriptionItems } from '../shared/prescription-items';
 import { money } from '../shared/money';
+import { Pack, PackScan } from '../shared/pack-scan';
 
 type Values = Record<string, string | null>;
 
@@ -63,7 +64,7 @@ interface Saved {
 @Component({
   selector: 'app-edit-page',
   imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, VetInviteCard, VetAccountCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
-    PetGovSummary, WeightChart, Charges, BillPayments, PrescriptionItems, MedicationOrigin, HospitalSheet, InHospital],
+    PetGovSummary, WeightChart, Charges, BillPayments, PrescriptionItems, MedicationOrigin, HospitalSheet, InHospital, PackScan],
   templateUrl: './edit-page.html',
 })
 export class EditPage implements MayLeave {
@@ -206,7 +207,18 @@ export class EditPage implements MayLeave {
   /** A visit's materials, edited in its form. */
   protected materials = signal<MaterialRow[]>([]);
   protected isVisit = computed(() => this.table() === 'clinical_history');
-  /** A prescription's medicines, written in its form and saved with it. */
+  /**
+   * A new batch: scanning its pack fills in the material, the lot and the
+   * expiry (shared/pack-scan.ts). Only a new one — a batch on the shelf is
+   * already what its pack says.
+   */
+  protected packScan = computed(() => this.table() === 'stock_batches' && this.isNew());
+  /**
+   * A scanned barcode none of the clinic's materials carries yet: once the
+   * batch is saved with the material the reader chose, the material is given
+   * it, so the next pack of it is recognised by itself.
+   */
+  private newBarcode: string | null = null;  /** A prescription's medicines, written in its form and saved with it. */
   protected items = signal<MedicineRow[]>([]);
   protected isPrescription = computed(() => this.table() === 'prescriptions');
   /**
@@ -860,8 +872,41 @@ export class EditPage implements MayLeave {
     this.set(name, clean);
   }
 
-  protected set(name: string, value: string | null): void {
-    this.values.update(v => {
+  /** A pack scanned on a new batch: what it says goes into the boxes, and an unknown barcode waits for the save. */
+  protected onPack(p: Pack): void {
+    if (p.product) this.set('product_id', p.product.product_id);
+    if (p.lot) this.set('lot_number', p.lot);
+    if (p.expiry) this.set('expiry_date', p.expiry);
+    this.newBarcode = p.product ? null : p.gtin;
+  }
+
+  /**
+   * After a new batch is saved: the scanned barcode no material had goes on
+   * the material the batch was saved with — through the material's own save
+   * (`PUT /records/products/…`), so it is checked, logged and kept unique like
+   * a barcode typed on its card. A material that already has one keeps it: a
+   * second pack size is a second barcode, and which one the card shows is the
+   * clinic's to choose.
+   */
+  private async learnBarcode(): Promise<{ said: string[]; failed: boolean }> {
+    const gtin = this.newBarcode;
+    const product = String(this.values()['product_id'] ?? '');
+    this.newBarcode = null;
+    if (!gtin || !product) return { said: [], failed: false };
+    try {
+      const path = `records/products/${encodeURIComponent(product)}`;
+      const stored = (await this.api.get<{ data: Values }>(path, {}, true)).data;
+      if (stored['gtin']) return { said: [], failed: false };
+      await this.api.put(path, { ...stored, gtin });
+      this.meta.invalidate('products');
+
+      return { said: [this.i18n.t('The material now carries the barcode %s.', gtin.replace(/^0+(?=\d{13})/, ''))], failed: false };
+    } catch (e) {
+      return { said: apiErrors(e).map(m => this.i18n.t(m)), failed: true };
+    }
+  }
+
+  protected set(name: string, value: string | null): void {    this.values.update(v => {
       const next = { ...v, [name]: value };
       // A field this one decides (the Registry's 'forced') takes its value with it:
       // «No» to messages is «No» to the portal's invitation, there and then, as
@@ -1349,11 +1394,13 @@ export class EditPage implements MayLeave {
         ? await this.vetRetell.offerNew(String(r.data?.[this.m().pk] ?? ''), String(this.values()['veterinarian_id'] ?? ''),
           String(this.values()['start_time'] ?? ''))
         : { said: [] as string[], failed: false };
+      // A batch whose pack's barcode was on no material: the material now carries it.
+      const learnt = table === 'stock_batches' && this.isNew() ? await this.learnBarcode() : { said: [] as string[], failed: false };
       // Saved, and still worth a word: a room booked twice over is a warning,
       // never a refusal, so it rides with the message in amber.
       const warned = r.warnings ?? [];
-      this.flash.next([r.message, ...warned, ...told.said, ...vet.said, ...invited.said].join(' '),
-        warned.length || told.failed || vet.failed || invited.failed ? 'warning' : 'success');
+      this.flash.next([r.message, ...warned, ...told.said, ...vet.said, ...invited.said, ...learnt.said].join(' '),
+        warned.length || told.failed || vet.failed || invited.failed || learnt.failed ? 'warning' : 'success');
       this.leaving = true; // saved: nothing left to ask about on the way out
       // **Saving never takes the reader off the record.** A new one opens on
       // its own card — what was just created is what they are working on, and

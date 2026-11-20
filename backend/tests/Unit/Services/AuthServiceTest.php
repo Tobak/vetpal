@@ -7,6 +7,7 @@ use App\Repositories\UserRepository;
 use App\Services\AuthService;
 use App\Services\ReferenceDataService;
 use App\Services\SubscriptionService;
+use App\Support\AppUrl;
 use Illuminate\Http\Request;
 use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
@@ -65,6 +66,7 @@ class AuthServiceTest extends TestCase
             // the account's name for while it is empty.
             'practice' => ['clinic_name' => null, 'address' => null, 'town' => null,
                 'postal_code' => null, 'phone' => null, 'vat_number' => null],
+            'portal_url' => AppUrl::portal(),
             'ends_at' => null, 'ended' => false, 'keeps_until' => null], $result);
         $this->assertNotSame($before, $request->session()->getId(), 'new session ID after login');
     }
@@ -103,6 +105,7 @@ class AuthServiceTest extends TestCase
             // the clinic's own row, and what a printed prescription has to carry.
             'practice' => ['clinic_name' => null, 'address' => null, 'town' => null,
                 'postal_code' => null, 'phone' => null, 'vat_number' => null],
+            'portal_url' => AppUrl::portal(),
             // Where the subscription stands: nothing at all for a clinic that is
             // not leaving (App\Services\SubscriptionService::state).
             'ends_at' => null, 'ended' => false, 'keeps_until' => null], (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(), app(SubscriptionService::class)))->publicUser($user));

@@ -63,6 +63,8 @@ export interface User {
     phone: string | null;
     vat_number: string | null;
   };
+  /** Where the owners' portal is (the server's PORTAL_URL): what the clinic's poster code opens. */
+  portal_url: string;
   /** Set while an administrator is viewing this account ("log in as"): who they are, so a banner can offer the way back. */
   impersonator?: { id: number; name: string };
 }

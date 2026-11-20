@@ -397,6 +397,8 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSessi
     });
 
     Route::get('/stock/register', [StockController::class, 'register']);
+    // A scanned pack: its material, lot and expiry, read and matched (App\Support\Gs1).
+    Route::get('/stock/scan', [StockController::class, 'scan']);
 
     // The clinic's own books: open to everyone in it, unlike VetPal's own bill.
     Route::get('/accounting/report', [AccountingController::class, 'report']);

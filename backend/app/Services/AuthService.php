@@ -6,6 +6,7 @@ use App\Exceptions\RecordException;
 use App\Http\Middleware\SetLocale;
 use App\Models\User;
 use App\Repositories\UserRepository;
+use App\Support\AppUrl;
 use App\Support\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -148,7 +149,10 @@ class AuthService
             'practice' => ['clinic_name' => $clinic->clinic_name,
                 'address' => $clinic->address, 'town' => $clinic->town,
                 'postal_code' => $clinic->postal_code, 'phone' => $clinic->phone,
-                'vat_number' => $clinic->vat_number]]
+                'vat_number' => $clinic->vat_number],
+            // Where the owners' portal is (AppUrl::portal — a setting, never the
+            // request's own host live): what the clinic's poster QR code opens.
+            'portal_url' => AppUrl::portal()]
             // Whether the clinic is leaving, and when: the bar, the guard and the
             // page a stopped clinic is held at are drawn from this, and a
             // colleague reads it too, so it rides on the payload every page

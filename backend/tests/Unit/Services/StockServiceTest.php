@@ -86,6 +86,47 @@ class StockServiceTest extends TestCase
         $this->assertSame([], $this->service->rowErrors(['record_id' => 'H001', 'batch_id' => null]));
     }
 
+    public function test_row_errors_refuse_a_barcode_that_is_not_a_gtin(): void
+    {
+        $this->stock->shouldNotReceive('productByGtin');
+        $this->assertSame([], $this->service->rowErrors(['gtin' => null]));
+        $this->assertCount(1, $this->service->rowErrors(['gtin' => '5012345678901']));
+        $this->assertCount(1, $this->service->rowErrors(['gtin' => 'ABC']));
+    }
+
+    public function test_row_errors_refuse_a_barcode_another_material_has_in_any_form(): void
+    {
+        $this->stock->shouldReceive('productByGtin')->with(['05012345678900', '5012345678900'])
+            ->andReturn((object) ['product_id' => 'M001', 'name' => 'Rabies vaccine', 'unit' => null]);
+
+        $this->assertSame([], $this->service->rowErrors(['product_id' => 'M001', 'gtin' => '5012345678900']), 'its own');
+        $this->assertSame(['«Rabies vaccine» already has this barcode.'], $this->service->rowErrors(['product_id' => 'M002', 'gtin' => '05012345678900']));
+        $this->assertCount(1, $this->service->rowErrors(['gtin' => '5012345678900']), 'a new material');
+    }
+
+    public function test_scan_matches_the_material_by_any_form_of_its_barcode_and_the_lot_within_it(): void
+    {
+        $this->stock->shouldReceive('productByGtin')->once()->with(['05012345678900', '5012345678900'])
+            ->andReturn((object) ['product_id' => 'M001', 'name' => 'Rabies vaccine', 'unit' => 'dose']);
+        $this->stock->shouldReceive('batchByLot')->once()->with('M001', 'AB12')
+            ->andReturn((object) ['batch_id' => 'L001', 'lot_number' => 'AB12', 'expiry_date' => '2027-01-31', 'quantity' => 4]);
+
+        $this->assertSame(['gtin' => '05012345678900', 'lot' => 'AB12', 'expiry' => '2027-01-31', 'serial' => null,
+            'product' => ['product_id' => 'M001', 'name' => 'Rabies vaccine', 'unit' => 'dose'],
+            'batch' => ['batch_id' => 'L001', 'lot_number' => 'AB12', 'expiry_date' => '2027-01-31', 'quantity' => 4]],
+            $this->service->scan('(01)05012345678900(17)270131(10)AB12'));
+    }
+
+    public function test_scan_of_an_unknown_barcode_or_not_a_pack(): void
+    {
+        $this->stock->shouldReceive('productByGtin')->once()->andReturnNull();
+        $this->stock->shouldNotReceive('batchByLot');
+
+        $this->assertNull($this->service->scan('941000024685123'), 'a microchip');
+        $this->assertSame(['gtin' => '05012345678900', 'lot' => null, 'expiry' => null, 'serial' => null, 'product' => null, 'batch' => null],
+            $this->service->scan('5012345678900'));
+    }
+
     public function test_alerts_count_days_to_expiry_from_the_date(): void
     {
         $this->stock->shouldReceive('lowStock')->andReturn([(object) ['product_id' => 'M001']]);

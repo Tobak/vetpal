@@ -1,6 +1,6 @@
 import { Component, HostListener, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
 import { Auth } from '../core/auth';
 import { offerToSavePassword } from '../core/credentials';
@@ -10,6 +10,7 @@ import { I18n, LANGS, Lang } from '../core/i18n';
 import { Loading } from '../core/loading';
 import { Bill, BillTable, money } from '../shared/bill-table';
 import { Icon } from '../shared/icons';
+import { QrCode } from '../shared/qr-code';
 import { PlanCards } from '../shared/plan-cards';
 import { ClinicStorage as Storage, PLAN_NAMES } from '../shared/plans';
 import { fileSize, gigabytes } from '../shared/sizes';
@@ -74,7 +75,7 @@ const PAGE_FADE_MS = 900;
  */
 @Component({
   selector: 'app-profile-page',
-  imports: [Icon, BillTable, PlanCards],
+  imports: [Icon, BillTable, PlanCards, QrCode, RouterLink],
   template: `
     <h1 class="h3">{{ i18n.t('Profile') }}</h1>
     <div class="profile">
@@ -173,6 +174,22 @@ const PAGE_FADE_MS = 900;
           <label class="form-label" for="practice-name">{{ i18n.t('Clinic name') }}</label>
           <output class="form-control-plaintext" id="practice-name">{{ auth.user()?.clinic }}</output>
           <div class="form-text">{{ i18n.t('Only the account holder can change what the practice is called.') }}</div>
+        </div>
+      }
+
+      <!-- The owners' portal on paper: the code that opens it, and a poster
+           around it for the waiting room. Everybody's, colleague and holder:
+           it changes nothing, and it is the same link for every clinic. -->
+      @if (auth.user()?.portal_url; as link) {
+        <div class="card card-body mb-3" id="portal">
+          <h2 class="h5">{{ i18n.t('Owners’ portal') }}</h2>
+          <div class="portal-qr">
+            <app-qr-code class="portal-qr-code" [text]="link" [label]="i18n.t('Owners’ portal')" />
+            <div>
+              <p class="muted">{{ i18n.t('Your clients read their pets’ appointments, reminders, vaccinations and the files you share with them, and ask you for appointments. Put the code where they wait: they sign up with the email address you have for them.') }}</p>
+              <a class="btn btn-outline-secondary btn-sm" routerLink="/portal-poster">{{ i18n.t('Poster to print') }}</a>
+            </div>
+          </div>
         </div>
       }
 

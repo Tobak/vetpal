@@ -84,6 +84,8 @@ export const routes: Routes = [
       // Import from other software (loaded only when opened).
       { path: 'import', loadComponent: () => import('./pages/import-page').then(m => m.ImportPage), title: 'VetPal' },
       { path: 'profile', loadComponent: () => import('./pages/profile-page').then(m => m.ProfilePage), title: 'VetPal' },
+      // The owners' portal on a poster, with the code that opens it.
+      { path: 'portal-poster', loadComponent: () => import('./pages/portal-poster-page').then(m => m.PortalPosterPage), title: 'VetPal' },
       // Paying for a package of SMS. Signed in and guarded like everything else
       // — it is the clinic's own money — but drawn bare (data.bare, read by
       // app.ts): it stands in for the card gateway the clinic is sent to, so the

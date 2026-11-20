@@ -35,6 +35,18 @@ class StockRepositoryTest extends TestCase
         $this->assertSame([self::TENANT, 0, self::TENANT, '2026-12-24', 0], $this->bindingsOf($q));
     }
 
+    public function test_barcode_and_lot_lookups_are_the_clinics_own_and_bound(): void
+    {
+        $q = $this->captureQueries(function () {
+            (new StockRepository)->productByGtin(['05012345678900', "5012345678900'--"]);
+            (new StockRepository)->batchByLot('M001', "AB'12");
+        });
+        $this->assertSame('select `product_id`, `name`, `unit` from `products` where `products`.`user_id` = ? and `gtin` in (?, ?) limit 1', $q[0]['query']);
+        $this->assertSame([self::TENANT, '05012345678900', "5012345678900'--"], $q[0]['bindings']);
+        $this->assertStringContainsString('where `stock_batches`.`user_id` = ? and `product_id` = ? and `lot_number` = ? order by `expiry_date` desc', $q[1]['query']);
+        $this->assertSame([self::TENANT, 'M001', "AB'12"], $q[1]['bindings']);
+    }
+
     public function test_register_queries_filter_by_category_and_dates(): void
     {
         $q = $this->captureQueries(function () {

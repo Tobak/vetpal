@@ -4,6 +4,33 @@
  * English string.
  */
 export const LANG_ES: Record<string, string> = {
+  // Pack scanning (shared/pack-scan.ts) and the owners' portal poster (pages/portal-poster-page.ts).
+  "Barcode": "Código de barras",
+  "The digits under the bars on the pack. Scanning a pack on a new batch fills it in by itself.": "Los dígitos bajo las barras del envase. Al escanear el envase en un lote nuevo se rellena solo.",
+  "Poster for the owners’ portal": "Cartel del portal de propietarios",
+  "Download the code (SVG)": "Descargar el código (SVG)",
+  "Download the code (PNG)": "Descargar el código (PNG)",
+  "Your pet’s records, on your phone": "La ficha de su mascota, en su móvil",
+  "Point your phone’s camera at the code.": "Apunte la cámara de su móvil al código.",
+  "Owners’ portal": "Portal de propietarios",
+  "Your appointments and reminders": "Sus citas y recordatorios",
+  "Vaccinations, visits and the treatment your pet is on": "Vacunas, visitas y el tratamiento que sigue su mascota",
+  "Lab results and files the clinic shares with you": "Análisis y archivos que la clínica comparte con usted",
+  "Ask for an appointment, day or night": "Pida cita, de día o de noche",
+  "Sign up with the email address you gave the clinic. It is free.": "Regístrese con el correo electrónico que dio a la clínica. Es gratis.",
+  "Your clients read their pets’ appointments, reminders, vaccinations and the files you share with them, and ask you for appointments. Put the code where they wait: they sign up with the email address you have for them.": "Sus clientes ven las citas, los recordatorios y las vacunas de sus mascotas y los archivos que usted comparte con ellos, y le piden cita. Ponga el código donde esperan: se registran con el correo que usted tiene de ellos.",
+  "Poster to print": "Cartel para imprimir",
+  "Scan the pack": "Escanear el envase",
+  "Barcode on the pack": "Código de barras del envase",
+  "Stop the camera": "Cerrar la cámara",
+  "Camera": "Cámara",
+  "With a barcode scanner, or typed. The 2D code on a medicine’s pack fills in the material, the lot and the expiry date; a plain barcode, the material.": "Con un lector de códigos de barras, o escrito. El código 2D del envase de un medicamento rellena el material, el lote y la caducidad; un código de barras normal, el material.",
+  "No material has the barcode %s yet.": "Ningún material tiene todavía el código de barras %s.",
+  "expires %s": "caduca el %s",
+  "The camera could not be opened.": "No se pudo abrir la cámara.",
+  "Choose the material: it will carry this barcode once the batch is saved.": "Elija el material: llevará este código de barras al guardar el lote.",
+  "The material now carries the barcode %s.": "El material lleva ahora el código de barras %s.",
+  "Give the material its barcode on its card, or scan the pack when you receive a batch of it.": "Ponga el código de barras en la ficha del material, o escanee el envase al recibir un lote.",
   // Booking from a calendar slot, over the week.
   "New appointment at %s": "Nueva cita a las %s",
   "More details…": "Más datos…",

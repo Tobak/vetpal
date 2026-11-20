@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Repositories\RecordRepository;
 use App\Repositories\StockRepository;
+use App\Support\Gs1;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 
@@ -28,9 +29,28 @@ class StockService
 
     public function __construct(private StockRepository $stock, private RecordRepository $records) {}
 
-    /** A use's lot must not have expired by the visit's date (the table validator of 'stock_usage'). */
+    /**
+     * The table validator of two tables: a material's barcode must be a GTIN
+     * and no other material's ('products' — the one with a `gtin`), and a
+     * use's lot must not have expired by the visit's date ('stock_usage').
+     */
     public function rowErrors(array $data): array
     {
+        if (array_key_exists('gtin', $data)) {
+            $gtin = (string) ($data['gtin'] ?? '');
+            if ($gtin === '') {
+                return [];
+            }
+            if (! Gs1::validGtin($gtin)) {
+                return [__('The barcode must be the 8, 12, 13 or 14 digits under the bars, with its last digit right.')];
+            }
+            // In any of its forms: the unique key sees «5012345678900» and
+            // «05012345678900» as two values, and they are one pack.
+            $other = $this->stock->productByGtin(Gs1::forms($gtin));
+
+            return $other && $other->product_id !== ($data['product_id'] ?? null)
+                ? [__('«:name» already has this barcode.', ['name' => $other->name])] : [];
+        }
         $batch = isset($data['batch_id']) ? $this->records->find('stock_batches', (string) $data['batch_id']) : null;
         if (! $batch || ! $batch['expiry_date']) {
             return [];
@@ -129,6 +149,26 @@ class StockService
             'from' => $f, 'to' => $t, 'entries' => $entries,
             'products' => array_map(fn (object $p) => (array) $p, $this->stock->productsIn('controlled')),
         ];
+    }
+
+    /**
+     * What a scanned pack is (App\Support\Gs1): its barcode, lot, expiry and
+     * serial, the material carrying that barcode in this clinic, and — where
+     * the code has a lot — that material's batch of it. Null when the code is
+     * not a pack's at all.
+     *
+     * @return array{gtin: string, lot: ?string, expiry: ?string, serial: ?string, product: ?array, batch: ?array}|null
+     */
+    public function scan(string $code): ?array
+    {
+        $pack = Gs1::parse($code);
+        if ($pack === null) {
+            return null;
+        }
+        $product = $this->stock->productByGtin(Gs1::forms($pack['gtin']));
+        $batch = $product && $pack['lot'] !== null ? $this->stock->batchByLot($product->product_id, $pack['lot']) : null;
+
+        return $pack + ['product' => $product ? (array) $product : null, 'batch' => $batch ? (array) $batch : null];
     }
 
     private static function date(string $value): ?DateTimeImmutable

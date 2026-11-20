@@ -4,6 +4,33 @@
  * original app’s lang_el.php, plus strings added in the Angular version.
  */
 export const LANG_EL: Record<string, string> = {
+  // Pack scanning (shared/pack-scan.ts) and the owners' portal poster (pages/portal-poster-page.ts).
+  "Barcode": "Barcode",
+  "The digits under the bars on the pack. Scanning a pack on a new batch fills it in by itself.": "Τα ψηφία κάτω από τις μπάρες στη συσκευασία. Όταν σαρώνετε τη συσκευασία σε νέα παρτίδα, συμπληρώνεται μόνο του.",
+  "Poster for the owners’ portal": "Αφίσα για την πύλη ιδιοκτητών",
+  "Download the code (SVG)": "Λήψη του κωδικού (SVG)",
+  "Download the code (PNG)": "Λήψη του κωδικού (PNG)",
+  "Your pet’s records, on your phone": "Ο φάκελος του ζώου σας, στο κινητό σας",
+  "Point your phone’s camera at the code.": "Στρέψτε την κάμερα του κινητού σας στον κωδικό.",
+  "Owners’ portal": "Πύλη ιδιοκτητών",
+  "Your appointments and reminders": "Τα ραντεβού και οι υπενθυμίσεις σας",
+  "Vaccinations, visits and the treatment your pet is on": "Εμβόλια, επισκέψεις και η αγωγή που παίρνει το ζώο σας",
+  "Lab results and files the clinic shares with you": "Εξετάσεις και αρχεία που μοιράζεται μαζί σας το ιατρείο",
+  "Ask for an appointment, day or night": "Ζητήστε ραντεβού, μέρα ή νύχτα",
+  "Sign up with the email address you gave the clinic. It is free.": "Εγγραφείτε με τη διεύθυνση email που έχετε δώσει στο ιατρείο. Είναι δωρεάν.",
+  "Your clients read their pets’ appointments, reminders, vaccinations and the files you share with them, and ask you for appointments. Put the code where they wait: they sign up with the email address you have for them.": "Οι πελάτες σας βλέπουν τα ραντεβού, τις υπενθυμίσεις και τα εμβόλια των ζώων τους και τα αρχεία που μοιράζεστε μαζί τους, και σας ζητούν ραντεβού. Βάλτε τον κωδικό εκεί που περιμένουν: εγγράφονται με τη διεύθυνση email που έχετε για αυτούς.",
+  "Poster to print": "Αφίσα για εκτύπωση",
+  "Scan the pack": "Σάρωση συσκευασίας",
+  "Barcode on the pack": "Barcode της συσκευασίας",
+  "Stop the camera": "Κλείσιμο κάμερας",
+  "Camera": "Κάμερα",
+  "With a barcode scanner, or typed. The 2D code on a medicine’s pack fills in the material, the lot and the expiry date; a plain barcode, the material.": "Με σαρωτή barcode ή πληκτρολογώντας. Ο κωδικός 2D στη συσκευασία ενός φαρμάκου συμπληρώνει το υλικό, την παρτίδα και τη λήξη· ένα απλό barcode, το υλικό.",
+  "No material has the barcode %s yet.": "Κανένα υλικό δεν έχει ακόμη το barcode %s.",
+  "expires %s": "λήγει %s",
+  "The camera could not be opened.": "Η κάμερα δεν άνοιξε.",
+  "Choose the material: it will carry this barcode once the batch is saved.": "Επιλέξτε το υλικό: θα κρατήσει αυτό το barcode μόλις αποθηκευτεί η παρτίδα.",
+  "The material now carries the barcode %s.": "Το υλικό έχει πλέον το barcode %s.",
+  "Give the material its barcode on its card, or scan the pack when you receive a batch of it.": "Δώστε στο υλικό το barcode του στην καρτέλα του, ή σαρώστε τη συσκευασία όταν παραλαμβάνετε παρτίδα του.",
   // Booking from a calendar slot, over the week.
   "New appointment at %s": "Νέο ραντεβού στις %s",
   "More details…": "Περισσότερα στοιχεία…",

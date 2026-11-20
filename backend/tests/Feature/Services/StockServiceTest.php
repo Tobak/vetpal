@@ -103,6 +103,38 @@ class StockServiceTest extends TestCase
         $this->records->create('stock_usage', ['record_id' => $this->visit, 'product_id' => $other, 'batch_id' => $this->batch(), 'quantity' => '1']);
     }
 
+    public function test_a_scanned_pack_names_the_material_and_its_lot(): void
+    {
+        $this->records->update('products', $this->product, ['name' => 'Rabies vaccine', 'category' => 'vaccine', 'gtin' => '5012345678900']);
+        $batch = $this->batch(['lot_number' => 'AB12']);
+        $service = app(StockService::class);
+
+        $pack = $service->scan('0105012345678900'.'17270131'.'10AB12');
+        $this->assertSame($this->product, $pack['product']['product_id'] ?? null);
+        $this->assertSame($batch, $pack['batch']['batch_id'] ?? null);
+        $this->assertSame('2027-01-31', $pack['expiry'] ?? null);
+        // A lot the clinic has not received: the material, and no batch.
+        $fresh = $service->scan('(01)05012345678900(10)NEW1');
+        $this->assertSame($this->product, $fresh['product']['product_id'] ?? null);
+        $this->assertNull($fresh['batch'] ?? null);
+    }
+
+    public function test_a_barcode_is_refused_unless_a_gtin_and_kept_once_per_clinic(): void
+    {
+        try {
+            $this->records->update('products', $this->product, ['name' => 'Rabies vaccine', 'category' => 'vaccine', 'gtin' => '5012345678901']);
+            $this->fail('a wrong check digit accepted');
+        } catch (RecordException $e) {
+            $this->assertCount(1, $e->errors);
+        }
+        $this->records->update('products', $this->product, ['name' => 'Rabies vaccine', 'category' => 'vaccine', 'gtin' => '5012345678900']);
+        // Saved again with it: its own barcode is no clash.
+        $this->records->update('products', $this->product, ['name' => 'Rabies vaccine', 'category' => 'vaccine', 'gtin' => '5012345678900']);
+        // The same pack written with its leading zero is still the same pack.
+        $this->expectException(RecordException::class);
+        $this->records->create('products', ['name' => 'Twin', 'category' => 'vaccine', 'gtin' => '05012345678900']);
+    }
+
     public function test_alerts_list_low_stock_and_batches_expiring_within_sixty_days(): void
     {
         $this->batch(['lot_number' => 'SOON', 'expiry_date' => '2026-11-30', 'quantity' => '1']);

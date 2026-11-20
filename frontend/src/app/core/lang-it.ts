@@ -4,6 +4,33 @@
  * English string.
  */
 export const LANG_IT: Record<string, string> = {
+  // Pack scanning (shared/pack-scan.ts) and the owners' portal poster (pages/portal-poster-page.ts).
+  "Barcode": "Codice a barre",
+  "The digits under the bars on the pack. Scanning a pack on a new batch fills it in by itself.": "Le cifre sotto le barre sulla confezione. Scansionando la confezione su un nuovo lotto si compila da solo.",
+  "Poster for the owners’ portal": "Locandina del portale dei proprietari",
+  "Download the code (SVG)": "Scarica il codice (SVG)",
+  "Download the code (PNG)": "Scarica il codice (PNG)",
+  "Your pet’s records, on your phone": "La cartella del Suo animale, sul Suo telefono",
+  "Point your phone’s camera at the code.": "Inquadri il codice con la fotocamera del telefono.",
+  "Owners’ portal": "Portale dei proprietari",
+  "Your appointments and reminders": "I Suoi appuntamenti e promemoria",
+  "Vaccinations, visits and the treatment your pet is on": "Vaccinazioni, visite e la terapia in corso del Suo animale",
+  "Lab results and files the clinic shares with you": "Esami e file che la clinica condivide con Lei",
+  "Ask for an appointment, day or night": "Chieda un appuntamento, giorno e notte",
+  "Sign up with the email address you gave the clinic. It is free.": "Si registri con l'indirizzo email che ha dato alla clinica. È gratuito.",
+  "Your clients read their pets’ appointments, reminders, vaccinations and the files you share with them, and ask you for appointments. Put the code where they wait: they sign up with the email address you have for them.": "I Suoi clienti leggono appuntamenti, promemoria e vaccinazioni dei loro animali e i file che condivide con loro, e Le chiedono appuntamenti. Metta il codice dove aspettano: si registrano con l'indirizzo email che Lei ha di loro.",
+  "Poster to print": "Locandina da stampare",
+  "Scan the pack": "Scansiona la confezione",
+  "Barcode on the pack": "Codice a barre della confezione",
+  "Stop the camera": "Chiudi la fotocamera",
+  "Camera": "Fotocamera",
+  "With a barcode scanner, or typed. The 2D code on a medicine’s pack fills in the material, the lot and the expiry date; a plain barcode, the material.": "Con un lettore di codici a barre, o digitato. Il codice 2D sulla confezione di un farmaco compila il materiale, il lotto e la scadenza; un codice a barre semplice, il materiale.",
+  "No material has the barcode %s yet.": "Nessun materiale ha ancora il codice a barre %s.",
+  "expires %s": "scade il %s",
+  "The camera could not be opened.": "Impossibile aprire la fotocamera.",
+  "Choose the material: it will carry this barcode once the batch is saved.": "Scelga il materiale: avrà questo codice a barre quando il lotto sarà salvato.",
+  "The material now carries the barcode %s.": "Il materiale ora ha il codice a barre %s.",
+  "Give the material its barcode on its card, or scan the pack when you receive a batch of it.": "Assegni il codice a barre nella scheda del materiale, o scansioni la confezione quando riceve un suo lotto.",
   // Booking from a calendar slot, over the week.
   "New appointment at %s": "Nuovo appuntamento alle %s",
   "More details…": "Più dati…",
