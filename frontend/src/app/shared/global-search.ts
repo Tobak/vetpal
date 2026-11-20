@@ -20,6 +20,20 @@ const MIN_LENGTH = 2;
 const WAIT_MS = 250;
 
 /**
+ * A microchip scanner is a keyboard that types a whole number and Enter in a
+ * few milliseconds a key. No hand keeps every gap of eight characters under
+ * this, so that is what tells a scan from typing.
+ */
+const SCAN_GAP_MS = 50;
+const SCAN_MIN = 8;
+
+/** What a chip number looks like: ISO's 15 digits, or a few letters and digits (GR123456789001). */
+const CHIP = /^[A-Za-z]{0,3}\d{6,}$/;
+
+/** Keys a scanner presses on its way to a capital letter, which break no run of characters. */
+const MODIFIERS = new Set(['Shift', 'CapsLock', 'Control', 'Alt', 'AltGraph', 'Meta']);
+
+/**
  * One box for the whole clinic: the pets, their owners, the appointments and
  * the materials matching what is typed, each opening its own card. Until now
  * finding a record began with choosing its list, which is two clicks before
@@ -47,6 +61,15 @@ const WAIT_MS = 250;
  * What it is not is a list: a few of each table, in the tables' own order, with
  * every list still there — with its sorting, its filters and its paging — for
  * the questions this is too small for.
+ *
+ * **It is where a microchip scanner lands**. A scanner is a keyboard, which
+ * types the number and Enter in under a tenth of a second. Scanned with nothing
+ * being typed into, the number is put in this box and the pet's card opens,
+ * patients being the first table answered. Scanned into a box, the number stays
+ * there and the scanner's Enter is swallowed, so a card is not saved by it.
+ * And an Enter pressed before the answers have come waits for them, rather than
+ * taking whatever an earlier question left on screen. A chip found nowhere offers
+ * a new patient with it filled in.
  */
 @Component({
   selector: 'app-global-search',
@@ -85,6 +108,14 @@ const WAIT_MS = 250;
             </li>
           } @empty {
             <li class="search-none muted">{{ searching() ? i18n.t('Loading…') : i18n.t('Nothing found') }}</li>
+            @if (!searching() && chip()) {
+              <li role="option" aria-selected="true">
+                <a class="search-hit active" [routerLink]="['/records', 'patients', 'new']"
+                   [queryParams]="{ microchip: chip(), return: from() }" (mousedown)="$event.preventDefault()" (click)="done()">
+                  <span class="search-hit-label">+ {{ i18n.t('New patient with this microchip') }}</span>
+                </a>
+              </li>
+            }
           }
         } @else {
           <li class="search-none muted">{{ i18n.t('Type a name, a phone number or a code.') }}</li>
@@ -109,10 +140,22 @@ export class GlobalSearch {
   /** Where the reader was when they typed, for the card's own Cancel to come back to. */
   protected from = signal('');
 
+  /** What is in the box, when it reads as a chip number: offered as a new patient's if nothing has it. */
+  protected chip = computed(() => {
+    const t = this.text().replace(/\s+/g, '');
+
+    return CHIP.test(t) ? t : '';
+  });
+
   private box = viewChild<ElementRef<HTMLInputElement>>('box');
   /** Which question the answers on screen belong to: a slower one can't overwrite a newer. */
   private generation = 0;
   private timer?: ReturnType<typeof setTimeout>;
+  /** Enter was pressed before the answers came: the first of them is taken when they do. */
+  private pending = false;
+  /** The run of characters typed at a scanner's speed, and when its last one came. */
+  private burst = '';
+  private burstAt = 0;
 
   /** The word for the kind of record a hit is, out of the table's own metadata. */
   protected kind = (table: string): string => {
@@ -132,6 +175,8 @@ export class GlobalSearch {
     this.open.set(true);
     this.active.set(0);
     clearTimeout(this.timer);
+    this.timer = undefined;
+    this.pending = false; // an Enter was about what was typed before this
     if (text.trim().length < MIN_LENGTH) {
       this.generation++;
       this.hits.set([]);
@@ -140,12 +185,17 @@ export class GlobalSearch {
       return;
     }
     this.searching.set(true);
-    this.timer = setTimeout(() => this.ask(text.trim()), WAIT_MS);
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      this.ask(text.trim());
+    }, WAIT_MS);
   }
 
   /** A hit was taken: the bar goes back to what it says when nobody is searching. */
   protected done(): void {
     clearTimeout(this.timer);
+    this.timer = undefined;
+    this.pending = false;
     this.generation++; // nothing still on its way may land in a box that has been left
     this.text.set('');
     this.hits.set([]);
@@ -168,6 +218,82 @@ export class GlobalSearch {
     } finally {
       if (gen === this.generation) this.searching.set(false);
     }
+    if (gen === this.generation && this.pending) {
+      this.pending = false;
+      this.take(false);
+    }
+  }
+
+  /**
+   * Enter: the highlighted answer — or, while the answers are still on their
+   * way, the first of them once they come. A scanner presses it some fifty
+   * milliseconds after its first digit, long before `WAIT_MS`, so the question
+   * is asked at once rather than waited for, and what an earlier question left
+   * on screen is never what gets opened.
+   */
+  private enter(): void {
+    const text = this.text().trim();
+    if (text.length < MIN_LENGTH) return;
+    if (!this.searching()) {
+      this.take(true);
+      return;
+    }
+    this.pending = true;
+    if (this.timer !== undefined) {
+      clearTimeout(this.timer);
+      this.timer = undefined;
+      this.ask(text);
+    }
+  }
+
+  /**
+   * Opens the highlighted answer. With none, a chip number is offered as a new
+   * patient — opened by a reader's own Enter, never by one that was waiting (a
+   * scanner's), so a misread chip opens no empty card by itself.
+   */
+  private take(byHand: boolean): void {
+    const hit = this.hits()[this.active()];
+    const to = hit ? ['/records', hit.table, hit.id] : byHand && this.chip() ? ['/records', 'patients', 'new'] : null;
+    if (!to) return;
+    const params: Record<string, string> = { return: this.from() };
+    if (!hit) params['microchip'] = this.chip();
+    this.done();
+    this.router.navigate(to, { queryParams: params });
+  }
+
+  /** A scan with nothing being typed into: the number is asked here, and its Enter waits for the answer. */
+  private scanned(code: string): void {
+    this.box()?.nativeElement.focus({ preventScroll: true }); // onFocus: where the reader was, and the list open
+    this.onType(code);
+    this.enter();
+  }
+
+  /**
+   * Watches every key for a scanner's run: characters each within
+   * `SCAN_GAP_MS` of the last, at least `SCAN_MIN` of them, ended by Enter.
+   * Answers whether the Enter was taken. The box's own Enter is left to
+   * `onKey`, which handles a scan into it the same as a typed one.
+   */
+  private scanKey(e: KeyboardEvent): boolean {
+    if (MODIFIERS.has(e.key)) return false;
+    if (e.ctrlKey || e.metaKey || e.altKey) {
+      this.burst = '';
+      return false;
+    }
+    const quick = e.timeStamp - this.burstAt <= SCAN_GAP_MS;
+    if (e.key.length === 1) {
+      this.burst = quick ? this.burst + e.key : e.key;
+      this.burstAt = e.timeStamp;
+      return false;
+    }
+    const code = e.key === 'Enter' && quick ? this.burst.replace(/\s+/g, '') : '';
+    this.burst = '';
+    if (code.length < SCAN_MIN || e.target === this.box()?.nativeElement) return false;
+    e.preventDefault();
+    // Scanned into a box, the number is already there, and the scanner's Enter
+    // is not the reader asking for the card to be saved.
+    if (!editing(e.target)) this.scanned(code);
+    return true;
   }
 
   protected onKey(e: KeyboardEvent): void {
@@ -178,13 +304,7 @@ export class GlobalSearch {
       if (n) this.active.set((this.active() + (e.key === 'ArrowDown' ? 1 : -1) + n) % n);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      const hit = this.hits()[this.active()];
-      if (hit) {
-        const to = ['/records', hit.table, hit.id];
-        const from = this.from();
-        this.done();
-        this.router.navigate(to, { queryParams: { return: from } });
-      }
+      this.enter();
     } else if (e.key === 'Escape') {
       // The first Escape empties the box, the second gives the page the
       // keyboard back — a reader who mistyped wants the box, not the page.
@@ -211,9 +331,13 @@ export class GlobalSearch {
    * **while** typing, deliberately, a modifier being nobody's character.
    * Without moving the page [221]: the bar is sticky and already on the
    * screen, so there is nothing to scroll to.
+   *
+   * And the scanner's run is watched here too (`scanKey`): this component's
+   * one `keydown` listener, a second being one that silently replaces it [256].
    */
   @HostListener('document:keydown', ['$event'])
   protected onShortcut(e: KeyboardEvent): void {
+    if (this.scanKey(e)) return;
     const slash = e.key === '/' && !e.ctrlKey && !e.metaKey && !editing(e.target);
     if (slash || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
       e.preventDefault();

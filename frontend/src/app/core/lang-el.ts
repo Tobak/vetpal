@@ -13,6 +13,7 @@ export const LANG_EL: Record<string, string> = {
   "No appointments on this day.": "Δεν υπάρχουν ραντεβού αυτήν την ημέρα.",
   // One box for the whole clinic.
   "Search everything…": "Αναζήτηση σε όλα…",
+  "New patient with this microchip": "Νέος ασθενής με αυτό το μικροτσίπ",
   "Nothing found": "Δεν βρέθηκε καμία εγγραφή",
   "Type a name, a phone number or a code.": "Γράψτε ένα όνομα, ένα τηλέφωνο ή έναν κωδικό.",
   // Leaving a card with work on it, and what the card itself refuses.

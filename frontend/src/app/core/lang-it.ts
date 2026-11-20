@@ -13,6 +13,7 @@ export const LANG_IT: Record<string, string> = {
   "No appointments on this day.": "Nessun appuntamento in questo giorno.",
   // One box for the whole clinic.
   "Search everything…": "Cerca in tutto…",
+  "New patient with this microchip": "Nuovo paziente con questo microchip",
   "Nothing found": "Nessun record trovato",
   "Type a name, a phone number or a code.": "Scriva un nome, un telefono o un codice.",
   // Leaving a card with work on it, and what the card itself refuses.
