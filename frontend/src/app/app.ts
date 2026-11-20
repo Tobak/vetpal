@@ -3,7 +3,7 @@ import { ActivatedRouteSnapshot, NavigationCancel, NavigationEnd, NavigationErro
 import { filter } from 'rxjs';
 import { Auth, goToLogin } from './core/auth';
 import { Flash, safeReturn } from './core/flash';
-import { FOLD_MS, bandOf, below, followFold } from './core/fold';
+import { FOLD_MS, bandOf, below, followFold, glideBy } from './core/fold';
 import { I18n, Lang } from './core/i18n';
 import { Installable } from './core/installable';
 import { ARROWS, covered, editing, owned, railRing, step, typing } from './core/key-nav';
@@ -54,6 +54,10 @@ const ENTER_PAGE_WAIT_MS = 4000;
  */
 const ENTER_STOP_WAIT_MS = 1500;
 const LOOK_EVERY_MS = 100;
+/** The room a rail item scrolled into sight keeps from the rail's edge (`showInRail`). */
+const RAIL_CLEAR_PX = 8;
+/** How long that scroll takes (`showInRail`). */
+const RAIL_GLIDE_MS = 450;
 
 /**
  * One of the rail's folding groups: the heading, what opens under it, and
@@ -432,6 +436,8 @@ export class App {
       // from one appointment to a rail that had forgotten where they were
       // working, and opened «Είδη ζώων» again by hand every time.
       this.openMenu.set(this.groups().find(g => g.here())?.key ?? this.openMenu());
+      // …and the rail is scrolled to the page's own item where that is out of sight.
+      this.showInRail(e.urlAfterRedirects);
       // Installable where the portal is read and nowhere else [226].
       this.installable.forUrl(e.urlAfterRedirects);
       // A login screen's colours, before and after its card is drawn [368].
@@ -1006,6 +1012,42 @@ export class App {
       this.shutTimer = setTimeout(() => this.shuttingMenu.set(''), FOLD_MS());
     }
     this.foldRail(opening, leaving);
+  }
+
+  /**
+   * **The page opened is shown in the rail** where it has an item there: a
+   * page opened from a link, a card or a search lands with its item lit but
+   * possibly below the rail's fold — the groups are at its foot — and a rail
+   * that says where you are says it only if it can be seen. Only when it is
+   * out of sight, and only as far as it takes (the nearest edge, as a list
+   * scrolled by the keyboard does), so a press in the rail — whose item is in
+   * sight by being pressed — moves nothing. What is scrolled is the rail's own
+   * list and never the page, as with an opened group [286] — and it glides
+   * there, easing in and out (`glideBy`), so the eye follows the rail to the
+   * item instead of finding it has jumped; instant under reduced motion.
+   *
+   * An item inside a group that this navigation has just unfolded is not
+   * where it will be until the fold has run, so it is measured after that.
+   * A page left before then measures nothing: a newer navigation asks again.
+   */
+  private showInRail(url: string): void {
+    afterNextRender(() => requestAnimationFrame(() => {
+      const nav = document.querySelector<HTMLElement>('.main-nav');
+      const item = [...(nav?.querySelectorAll<HTMLElement>('a.nav-item-link.active') ?? [])].at(-1);
+      if (!nav || !item || !nav.clientHeight) return; // no item, or a phone's shut drawer
+      const reveal = (): void => {
+        if (this.url() !== url || !item.isConnected) return;
+        const band = bandOf(nav);
+        const box = item.getBoundingClientRect();
+        const top = band.top();
+        const bottom = top + band.height();
+        const px = box.top < top ? box.top - top - RAIL_CLEAR_PX
+          : box.bottom > bottom ? box.bottom - bottom + RAIL_CLEAR_PX : 0;
+        if (px) glideBy(nav, px, RAIL_GLIDE_MS, () => this.url() === url);
+      };
+      if (item.closest('.nav-fold')) setTimeout(reveal, FOLD_MS());
+      else reveal();
+    }), { injector: this.injector });
   }
 
   /** A group's heading, the box that folds under it, and the list inside that. */

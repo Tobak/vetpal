@@ -90,6 +90,33 @@ export function pageBand(): Band {
   };
 }
 
+/**
+ * **Glide a scrolling box by `px`** — `glideToTop`'s movement for a box of
+ * its own rather than the page: over `ms`, easing in and out, clamped to what
+ * the box can scroll. Stops the moment the box is anywhere other than where
+ * its own last step left it (the reader scrolling takes it over) or `ours()`
+ * says a newer ask has. Instant under reduced motion.
+ */
+export function glideBy(box: HTMLElement, px: number, ms: number, ours: () => boolean = () => true): void {
+  const from = box.scrollTop;
+  const to = Math.min(Math.max(0, from + px), Math.max(0, box.scrollHeight - box.clientHeight));
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(to - from) < 2) {
+    box.scrollTo({ top: to, behavior: 'instant' });
+    return;
+  }
+  const start = performance.now();
+  let left = from;
+  const step = (now: number): void => {
+    if (!ours() || Math.abs(box.scrollTop - left) > 1) return;
+    const t = Math.min(1, (now - start) / ms);
+    const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    box.scrollTo({ top: Math.round(from + (to - from) * eased), behavior: 'instant' });
+    left = box.scrollTop;
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 /** The gap a box brought to the top of the page keeps between itself and the bar over it. */
 const CLEAR_PX = 12;
 
