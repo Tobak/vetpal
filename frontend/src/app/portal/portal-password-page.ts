@@ -6,7 +6,6 @@ import { offerToSavePassword } from '../core/credentials';
 import { I18n } from '../core/i18n';
 import { PortalAuth } from '../core/portal-auth';
 import { LangSwitch } from '../shared/lang-switch';
-import { ThemeSwitch } from '../shared/theme-switch';
 import { Icon } from '../shared/icons';
 
 /** What the link is for, as the server reads it off the token. */
@@ -33,26 +32,31 @@ interface Link {
  */
 @Component({
   selector: 'app-portal-password-page',
-  imports: [Icon, LangSwitch, ThemeSwitch],
+  imports: [Icon, LangSwitch],
   template: `
-    <div class="login-box card card-body">
-      <!-- The language sits with the title. This page and the one the message's
-           link opens are the only ones an owner reads before there is a top to
-           carry it (shared/lang-switch.ts), and the message that brought them
-           here was written in their clinic's language, which need not be theirs. -->
-      <div class="d-flex justify-content-between align-items-start gap-2">
-        <h1 class="h4 mb-1"><img class="logo" src="favicon.svg?v=6" alt="" width="32" height="32">VetPal</h1>
-        <!-- The pair, in the portal's own corner and its own order: the theme
-             beside the language on its left, as the top an owner reads on
-             afterwards draws them (portal/portal-shell.ts). -->
-        <div class="portal-switches">
-          <app-theme-switch />
-          <app-lang-switch />
-        </div>
+    <!-- A login screen in look and behaviour [444], as the portal's login is: its
+         bar with the logo and the language, and the login-screen card; its address
+         is a login address in core/login-address.ts and public/boot.js. This page
+         and the login are the only ones an owner reads before there is a top to
+         carry the language (shared/lang-switch.ts), and the message that brought
+         them here was written in their clinic's language, which need not be theirs.
+         No theme switch on a login screen [364]. (No backticks in this comment.) -->
+    <header class="login-bar">
+      <img class="brand-logo" src="logo2.png?v=6" alt="VetPal" width="1280" height="1024">
+      <div class="portal-switches">
+        <app-lang-switch />
       </div>
+    </header>
+    <div class="login-box login-screen card card-body">
+      <h1 class="h4 mb-1"><img class="logo" src="favicon.svg?v=6" alt="" width="32" height="32">VetPal</h1>
 
       @if (loading()) {
         <p class="muted mb-0">{{ i18n.t('Loading…') }}</p>
+      } @else if (signingIn()) {
+        <!-- The account is made and the reader is being signed in [445]: the form has
+             done its work, so it goes at once, rather than standing filled in under the
+             browser's offer to save the password and through the page load after it. -->
+        <p class="muted mb-0">{{ i18n.t('Signing in…') }}</p>
       } @else if (link(); as l) {
         <p class="muted mb-3">
           {{ l.exists ? i18n.t('Choose a new password for your VetPal account.')
@@ -127,6 +131,8 @@ export class PortalPasswordPage {
   protected loading = signal(true);
   protected busy = signal(false);
   protected errors = signal<string[]>([]);
+  /** The account is made [445]: from here until the next page, no form, only «Signing in…». */
+  protected signingIn = signal(false);
   protected showPassword = signal(false);
   /** A plain link, not a route: the login page wants a page load of its own. */
   protected readonly loginUrl = new URL('portal/login', document.baseURI).href;
@@ -164,6 +170,7 @@ export class PortalPasswordPage {
     const email = this.link()?.email ?? '';
     try {
       await this.auth.setPassword(this.token(), name, password, confirm);
+      this.signingIn.set(true);
       // As on the clinic's own join page: told outright, this page stays (the bar
       // asking whether to save lives in it); left to its guesswork, the browser
       // wants the page load.

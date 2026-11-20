@@ -1560,4 +1560,21 @@ export const LANG_IT: Record<string, string> = {
   // A new card emptied, beside Cancel.
   "Clear the fields": "Svuota i campi",
   "Clear all the fields?": "Svuotare tutti i campi?",
+  // A vet's card: whether they sign in, and inviting them [441].
+  "Signing in": "Accesso",
+  "You sign in as this vet (%s).": "Accedi tu come questo veterinario (%s).",
+  "%s signs in as this vet.": "%s accede come questo veterinario.",
+  "The address on this card is the one you sign in with.": "L'indirizzo di questa scheda è quello con cui accedi.",
+  "%s already signs in to the clinic with this address.": "%s accede già alla clinica con questo indirizzo.",
+  "Write the vet’s email address on the card to invite them to sign in.": "Scrivi l'email del veterinario sulla scheda per invitarlo ad accedere.",
+  "%s already signs in to VetPal elsewhere, so it cannot be invited here.": "%s accede già altrove a VetPal, quindi non può essere invitato qui.",
+  "Invited at %s on %s, waiting for an answer.": "Invitato a %s il %s, in attesa di risposta.",
+  "The invitation to %s has run out.": "L'invito a %s è scaduto.",
+  "This vet does not sign in to the clinic. Invite them at %s to give them their own login.": "Questo veterinario non accede alla clinica. Invitalo a %s per dargli un accesso suo.",
+  "Cancel the invitation": "Annulla l’invito",
+  "This vet has an account in the clinic.": "Questo veterinario ha un account nella clinica.",
+  "This vet has no account in the clinic. Ask the clinic’s account holder to invite them.": "Questo veterinario non ha un account nella clinica. Chieda al titolare dell’account della clinica di invitarlo.",
+  "I am this vet": "Sono questo veterinario",
+  "Link to %s’s login": "Collega all'accesso di %s",
+  "Signs in as the vet %s": "Accede come il veterinario %s",
 };

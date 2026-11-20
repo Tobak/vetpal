@@ -1560,4 +1560,21 @@ export const LANG_EL: Record<string, string> = {
   // A new card emptied, beside Cancel.
   "Clear the fields": "Καθαρισμός πεδίων",
   "Clear all the fields?": "Καθαρισμός όλων των πεδίων;",
+  // A vet's card: whether they sign in, and inviting them [441].
+  "Signing in": "Σύνδεση",
+  "You sign in as this vet (%s).": "Συνδέεστε εσείς ως αυτός ο κτηνίατρος (%s).",
+  "%s signs in as this vet.": "Ο/Η %s συνδέεται ως αυτός ο κτηνίατρος.",
+  "The address on this card is the one you sign in with.": "Η διεύθυνση αυτής της καρτέλας είναι αυτή με την οποία συνδέεστε.",
+  "%s already signs in to the clinic with this address.": "Ο/Η %s συνδέεται ήδη στο ιατρείο με αυτή τη διεύθυνση.",
+  "Write the vet’s email address on the card to invite them to sign in.": "Γράψτε το email του κτηνιάτρου στην καρτέλα για να τον προσκαλέσετε να συνδέεται.",
+  "%s already signs in to VetPal elsewhere, so it cannot be invited here.": "Το %s χρησιμοποιείται ήδη για σύνδεση αλλού στο VetPal, οπότε δεν μπορεί να προσκληθεί εδώ.",
+  "Invited at %s on %s, waiting for an answer.": "Στάλθηκε πρόσκληση στο %s στις %s, αναμένεται απάντηση.",
+  "The invitation to %s has run out.": "Η πρόσκληση στο %s έληξε.",
+  "This vet does not sign in to the clinic. Invite them at %s to give them their own login.": "Ο κτηνίατρος δεν συνδέεται στο ιατρείο. Προσκαλέστε τον στο %s για να έχει δική του σύνδεση.",
+  "Cancel the invitation": "Ακύρωση πρόσκλησης",
+  "This vet has an account in the clinic.": "Ο κτηνίατρος έχει λογαριασμό στο ιατρείο.",
+  "This vet has no account in the clinic. Ask the clinic’s account holder to invite them.": "Ο κτηνίατρος δεν έχει λογαριασμό στο ιατρείο. Ζητήστε από τον διαχειριστή του ιατρείου να τον προσκαλέσει.",
+  "I am this vet": "Είμαι αυτός ο κτηνίατρος",
+  "Link to %s’s login": "Σύνδεση με τον λογαριασμό του/της %s",
+  "Signs in as the vet %s": "Συνδέεται ως ο κτηνίατρος %s",
 };

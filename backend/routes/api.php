@@ -217,7 +217,21 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSessi
         Route::delete('/user/people/{id}', [ClinicUserController::class, 'remove'])->whereNumber('id');
         Route::delete('/user/invitations/{id}', [ClinicUserController::class, 'cancel'])->whereNumber('id');
         Route::post('/user/invitations/{id}/resend', [ClinicUserController::class, 'resend'])->whereNumber('id');
+
+        // A vet's card [441][442]: whether they sign in, inviting the address on it
+        // (and taking that back), or linking the login already using it. The
+        // holder's alone, the reading included: a colleague is not drawn the card.
+        Route::get('/veterinarians/{id}/account', [ClinicUserController::class, 'vetAccount']);
+        Route::middleware('throttle:20,1')->group(function () {
+            Route::post('/veterinarians/{id}/account/invite', [ClinicUserController::class, 'inviteVet']);
+            Route::post('/veterinarians/{id}/account/cancel', [ClinicUserController::class, 'cancelVet']);
+            Route::post('/veterinarians/{id}/account/link', [ClinicUserController::class, 'linkVet']);
+        });
     });
+
+    // Whether a vet has an active login in the clinic [443]: a yes or no for
+    // everybody in it, so a colleague knows whom to ask the holder about.
+    Route::get('/veterinarians/{id}/has-account', [ClinicUserController::class, 'vetHasAccount']);
 
     // Telling an owner about an appointment or a reminder's occurrence, from the
     // calendar and the dashboard: an SMS off the clinic's own, or an email.

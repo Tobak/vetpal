@@ -5,6 +5,7 @@ namespace Tests\Feature\Services;
 use App\Exceptions\RecordException;
 use App\Models\User;
 use App\Repositories\ClinicInvitationRepository;
+use App\Repositories\UserRepository;
 use App\Services\AuthService;
 use App\Services\ClinicUserService;
 use App\Support\Tenant;
@@ -213,5 +214,140 @@ class ClinicUserServiceTest extends TestCase
         app(ClinicUserService::class)->invite($other, 'theirs@example.com');
 
         $this->assertSame([], app(ClinicInvitationRepository::class)->pending((int) $this->user->id));
+    }
+
+    /* ---------------------------------------------------- a vet's card [441] */
+
+    private function vet(string $email = 'eleni@example.com', string $name = 'Ελένη Δήμου'): string
+    {
+        return (string) Tenant::act((int) $this->user->id,
+            fn () => $this->create('veterinarians', ['name' => $name, 'email' => $email, 'status' => 'active'])->veterinarian_id);
+    }
+
+    private function inviteVet(string $vet): string
+    {
+        Tenant::act((int) $this->user->id, fn () => $this->service->inviteVet($this->user, $vet));
+        $transport = Mail::getSymfonyTransport();
+        $this->assertInstanceOf(ArrayTransport::class, $transport);
+        $messages = $transport->messages()->all();
+        $sent = end($messages)->getOriginalMessage();
+        $this->assertInstanceOf(Email::class, $sent);
+        preg_match('~/join/([0-9a-f]{64})~', (string) $sent->getHtmlBody(), $m);
+
+        return $m[1] ?? '';
+    }
+
+    private function state(string $vet): array
+    {
+        return Tenant::act((int) $this->user->id, fn () => $this->service->vetAccount((int) $this->user->id, $vet));
+    }
+
+    public function test_a_vets_card_goes_from_nothing_to_invited_to_signing_in(): void
+    {
+        $vet = $this->vet();
+        $this->assertSame('none', $this->state($vet)['state']);
+
+        $token = $this->inviteVet($vet);
+        $this->assertSame($vet, DB::table('clinic_invitations')->value('veterinarian_id'));
+        $this->assertSame('invited', $this->state($vet)['state']);
+        $this->assertSame('Ελένη Δήμου', $this->service->look($token)['name']);
+
+        $this->accept($token, 'Ελένη Δήμου');
+        $eleni = User::where('email', 'eleni@example.com')->firstOrFail();
+        $this->assertSame($vet, $eleni->veterinarian_id);
+        $state = $this->state($vet);
+        $this->assertSame('linked', $state['state']);
+        $this->assertSame('Ελένη Δήμου', $state['name']);
+        $this->assertFalse($state['is_owner']);
+
+        // The People card names the vet each person signs in as.
+        $people = Tenant::act((int) $this->user->id, fn () => $this->service->people($this->user))['people'];
+        $this->assertSame([null, 'Ελένη Δήμου'], array_column($people, 'vet'));
+    }
+
+    public function test_a_vet_deleted_before_the_link_is_answered_is_linked_to_nobody(): void
+    {
+        $vet = $this->vet();
+        $token = $this->inviteVet($vet);
+        Tenant::act((int) $this->user->id, fn () => Tenant::table('veterinarians')->where('veterinarian_id', $vet)->delete());
+
+        $this->accept($token);
+
+        $this->assertNull(User::where('email', 'eleni@example.com')->value('veterinarian_id'));
+    }
+
+    public function test_a_vet_with_no_address_says_so(): void
+    {
+        $this->assertSame('no_email', $this->state($this->vet(''))['state']);
+    }
+
+    public function test_an_address_signing_in_elsewhere_is_taken(): void
+    {
+        $this->otherClinic('eleni@example.com');
+
+        $this->assertSame('taken', $this->state($this->vet())['state']);
+    }
+
+    /** The account holder is often the vet: they are linked, never invited. */
+    public function test_the_owner_links_themself_to_their_own_vet_card(): void
+    {
+        $vet = $this->vet('VET@example.com');
+        $this->assertSame('member', $this->state($vet)['state']);
+
+        Tenant::act((int) $this->user->id, fn () => $this->service->linkVet($this->user, $vet));
+
+        $state = $this->state($vet);
+        $this->assertSame('linked', $state['state']);
+        $this->assertTrue($state['is_owner']);
+    }
+
+    /** Taken back from the vet's card [442]: the row goes, and its link with it. */
+    public function test_the_invitation_on_a_vets_card_is_taken_back(): void
+    {
+        $vet = $this->vet();
+        $token = $this->inviteVet($vet);
+
+        Tenant::act((int) $this->user->id, fn () => $this->service->cancelVet($this->user, $vet));
+
+        $this->assertSame(0, DB::table('clinic_invitations')->count());
+        $this->assertSame('none', $this->state($vet)['state']);
+        $this->expectException(RecordException::class);
+        $this->service->look($token);
+    }
+
+    public function test_taking_back_with_nothing_waiting_is_not_found(): void
+    {
+        $vet = $this->vet();
+
+        try {
+            Tenant::act((int) $this->user->id, fn () => $this->service->cancelVet($this->user, $vet));
+            $this->fail('Nothing was waiting, and something was taken back.');
+        } catch (RecordException $e) {
+            $this->assertSame(404, $e->status);
+        }
+    }
+
+    public function test_a_vet_is_one_login(): void
+    {
+        $vet = $this->vet('nurse@example.com');
+        $nurse = $this->subUser();
+        Tenant::act((int) $this->user->id, fn () => $this->service->linkVet($this->user, $vet));
+        $this->assertSame($vet, $nurse->fresh()->veterinarian_id);
+
+        // The owner signing in as the same vet takes it from the colleague.
+        app(UserRepository::class)->setVet((int) $this->user->id, (int) $this->user->id, $vet);
+        $this->assertNull($nurse->fresh()->veterinarian_id);
+        $this->assertSame($vet, $this->user->fresh()->veterinarian_id);
+    }
+
+    public function test_another_clinics_vet_is_neither_read_nor_invited(): void
+    {
+        $other = $this->otherClinic();
+        $theirs = (string) Tenant::act((int) $other->id,
+            fn () => $this->create('veterinarians', ['name' => 'Theirs', 'email' => 'x@example.com', 'status' => 'active'])->veterinarian_id);
+        Tenant::act((int) $other->id, fn () => Tenant::table('veterinarians')->where('veterinarian_id', $theirs)->update(['veterinarian_id' => 'V777']));
+
+        $this->expectException(RecordException::class);
+        $this->state('V777');
     }
 }

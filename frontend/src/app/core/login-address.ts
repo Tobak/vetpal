@@ -23,8 +23,13 @@ export function isLoginUrl(url: string): boolean {
   // On portal.vetpal.net the portal's login is `/login` too: a login all the same.
   // The contact form the clinics' login links to is drawn as one [394], and so
   // are the two pages of a forgotten password, which are reached from it.
+  // And every page a message's link opens [444]: a colleague's invitation, an
+  // owner's confirmation and an owner's password link (on the portal's own
+  // host, read off the browser, that last is plain `password/…`).
   return path === 'login' || path === 'portal/login' || path === 'contact'
-    || path === 'forgot-password' || path.startsWith('reset-password/');
+    || path === 'forgot-password' || path.startsWith('reset-password/')
+    || path.startsWith('join/') || path.startsWith('confirm-email/')
+    || path.startsWith('portal/password/') || (portalHost && path.startsWith('password/'));
 }
 
 /**

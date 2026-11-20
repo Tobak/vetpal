@@ -77,6 +77,24 @@ class ClinicInvitationRepositoryTest extends TestCase
         $this->assertContains('hash', $this->bindingsOf($q));
     }
 
+    /** Sent from a vet's card [441]: the vet goes with it, bound like the rest. */
+    public function test_a_link_remembers_the_vet_it_was_sent_for(): void
+    {
+        $q = $this->captureQueries(fn () => $this->invitations->remember(7, 'nurse@example.com', 'hash', '2026-10-30 10:00:00', 'V001'));
+
+        $this->assertStringContainsString('`veterinarian_id` = values(`veterinarian_id`)', $this->sqlOf($q));
+        $this->assertContains('V001', $this->bindingsOf($q));
+    }
+
+    public function test_the_invitation_for_an_address_is_this_clinics_and_unanswered(): void
+    {
+        $q = $this->captureQueries(fn () => $this->invitations->pendingFor(7, "a@example.com' --"));
+
+        $sql = $this->sqlOf($q);
+        $this->assertStringContainsString('`accepted_at` is null', $sql);
+        $this->assertSame([7, "a@example.com' --"], $this->bindingsOf($q));
+    }
+
     /** Spending it is one statement, and only touches a row whose token is still there. */
     public function test_a_link_is_spent_in_one_statement(): void
     {

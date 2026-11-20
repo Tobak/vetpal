@@ -24,7 +24,9 @@ interface SmsPackage { sms: number; price_eur: number }
 interface Sms { left: number; packages: SmsPackage[] }
 
 /** Someone who can sign in to this clinic: its owner, or a colleague invited into it. */
-interface Person { id: number; name: string; email: string; is_owner: boolean; joined_at: string }
+interface Person { id: number; name: string; email: string; is_owner: boolean; joined_at: string;
+  /** The vet they sign in as, by the card's name [441]; null: none. */
+  vet: string | null }
 
 /** An address asked to join, still waiting for an answer. */
 interface Invitation { id: number; email: string; sent_at: string; expired: boolean }
@@ -241,6 +243,7 @@ const PAGE_FADE_MS = 900;
                   <span class="people-who">
                     <strong>{{ p.name }}</strong>
                     <span class="muted">{{ p.email }}</span>
+                    @if (p.vet) { <span class="muted">{{ i18n.t('Signs in as the vet %s', p.vet) }}</span> }
                   </span>
                   @if (p.is_owner) {
                     <span class="tag">{{ i18n.t('Owner') }}</span>

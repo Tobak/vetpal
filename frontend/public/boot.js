@@ -13,9 +13,14 @@
     var base = new URL(document.baseURI).pathname;
     var path = location.pathname.indexOf(base) === 0 ? location.pathname.slice(base.length) : location.pathname;
     path = path.replace(/^\/+|\/+$/g, '');
-    var portal = location.hostname.split('.')[0] === 'portal' || path === 'portal' || path.indexOf('portal/') === 0;
+    var portalHost = location.hostname.split('.')[0] === 'portal';
+    var portal = portalHost || path === 'portal' || path.indexOf('portal/') === 0;
     if (path === 'login' || path === 'portal/login' || path === 'contact'
-      || path === 'forgot-password' || path.indexOf('reset-password/') === 0) root.classList.add('login-address'); // [394]
+      || path === 'forgot-password' || path.indexOf('reset-password/') === 0
+      // Every page a message's link opens [444], the portal's password link
+      // plain password/… on its own host.
+      || path.indexOf('join/') === 0 || path.indexOf('confirm-email/') === 0
+      || path.indexOf('portal/password/') === 0 || (portalHost && path.indexOf('password/') === 0)) root.classList.add('login-address'); // [394]
     if (portal) root.classList.add('portal-address');
     // A login's bar shows its logo from its first frame (styles.css), so the
     // picture is asked for with the page there — and only there: every other

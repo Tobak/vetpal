@@ -31,7 +31,10 @@ interface Link {
   selector: 'app-confirm-email-page',
   imports: [RouterLink, Icon],
   template: `
-    <div class="login-box card card-body">
+    <!-- A login screen in look and behaviour [444], as the contact form is [394]:
+         the login-screen class, and its address in core/login-address.ts and
+         public/boot.js. (No backticks in this comment.) -->
+    <div class="login-box login-screen card card-body">
       <h1 class="h4 mb-3"><img class="logo" src="favicon.svg?v=6" alt="" width="32" height="32">VetPal</h1>
 
       @if (loading()) {

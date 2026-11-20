@@ -24,6 +24,7 @@ import { Icon } from '../shared/icons';
 import { PatientPhoto } from '../shared/patient-photo';
 import { NotifyCard } from '../shared/notify-card';
 import { VetInviteCard } from '../shared/vet-invite';
+import { VetAccountCard } from '../shared/vet-account';
 import { BillPayments, Entry } from '../shared/bill-payments';
 import { Charges } from '../shared/charges';
 import { RecordTable } from '../shared/record-table';
@@ -61,7 +62,7 @@ interface Saved {
  */
 @Component({
   selector: 'app-edit-page',
-  imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, VetInviteCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
+  imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, VetInviteCard, VetAccountCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
     PetGovSummary, WeightChart, Charges, BillPayments, PrescriptionItems, MedicationOrigin, HospitalSheet, InHospital],
   templateUrl: './edit-page.html',
 })
@@ -388,6 +389,12 @@ export class EditPage implements MayLeave {
    * week it opens is the same week either way.
    */
   protected calendarRoom = computed(() => (this.table() === 'rooms' && !this.isNew() ? this.id() : null));
+  /** A saved vet: whether they sign in to the clinic, read again when the card's address is saved [441]. */
+  protected vetAccount = computed(() => {
+    const id = this.id();
+    if (this.isNew() || !id || this.table() !== 'veterinarians') return null;
+    return { id, stored: String(this.stored()?.['email'] ?? '') };
+  });
   protected title = computed(() => this.i18n.t((this.isNew() ? 'New ' : 'Edit ') + this.m().singular));
   /**
    * A saved record the owner can be told about (an appointment): the card

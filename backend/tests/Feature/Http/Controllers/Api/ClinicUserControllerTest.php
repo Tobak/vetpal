@@ -158,6 +158,62 @@ class ClinicUserControllerTest extends TestCase
         $this->apiAs($nurse)->deleteJson('/api/user/people/1')->assertForbidden();
     }
 
+    /* ------------------------------------------------------ a vet's card [441] */
+
+    public function test_the_owner_invites_a_vet_from_their_card(): void
+    {
+        $vet = $this->create('veterinarians', ['name' => 'Ελένη Δήμου', 'email' => 'eleni@example.com', 'status' => 'active']);
+
+        $this->api()->getJson("/api/veterinarians/{$vet->veterinarian_id}/account")->assertOk()->assertJson(['state' => 'none']);
+        // Whatever the body says, the address is the card's.
+        $this->api()->postJson("/api/veterinarians/{$vet->veterinarian_id}/account/invite", ['email' => 'someone@else.com'])
+            ->assertOk()->assertJson(['state' => 'invited', 'email' => 'eleni@example.com']);
+        $this->assertSame(['eleni@example.com'], DB::table('clinic_invitations')->pluck('email')->all());
+
+        $this->api()->postJson("/api/veterinarians/{$vet->veterinarian_id}/account/cancel")
+            ->assertOk()->assertJson(['state' => 'none']);
+        $this->assertSame(0, DB::table('clinic_invitations')->count());
+    }
+
+    /** The whole card is the holder's [442]: a colleague neither reads it nor uses it. */
+    public function test_a_colleague_has_no_part_in_a_vets_card(): void
+    {
+        $vet = $this->create('veterinarians', ['name' => 'Ελένη Δήμου', 'email' => 'nurse@example.com', 'status' => 'active']);
+        $nurse = $this->subUser();
+        $id = $vet->veterinarian_id;
+
+        $this->apiAs($nurse)->getJson("/api/veterinarians/$id/account")->assertForbidden();
+        $this->apiAs($nurse)->postJson("/api/veterinarians/$id/account/invite")->assertForbidden();
+        $this->apiAs($nurse)->postJson("/api/veterinarians/$id/account/cancel")->assertForbidden();
+        $this->apiAs($nurse)->postJson("/api/veterinarians/$id/account/link")->assertForbidden();
+        $this->api()->getJson("/api/veterinarians/$id/account")->assertOk()->assertJson(['state' => 'member']);
+
+        $this->api()->postJson("/api/veterinarians/$id/account/link")->assertOk()->assertJson(['state' => 'linked', 'is_owner' => false]);
+        $this->assertSame($id, $nurse->fresh()->veterinarian_id);
+    }
+
+    /** A colleague is told whether a vet has an active login here [443], and nothing else. */
+    public function test_a_colleague_is_told_whether_a_vet_has_an_account(): void
+    {
+        $nurse = $this->subUser();
+        $hers = $this->create('veterinarians', ['name' => 'Νοσηλεύτρια', 'email' => 'nurse@example.com', 'status' => 'active'])->veterinarian_id;
+        $none = $this->create('veterinarians', ['name' => 'Κανείς', 'email' => 'nobody@example.com', 'status' => 'active'])->veterinarian_id;
+
+        $this->apiAs($nurse)->getJson("/api/veterinarians/$hers/has-account")->assertOk()->assertExactJson(['account' => true]);
+        $this->apiAs($nurse)->getJson("/api/veterinarians/$none/has-account")->assertOk()->assertExactJson(['account' => false]);
+
+        // A login switched off is no account to ask the vet through.
+        $nurse->forceFill(['active' => false])->save();
+        $this->api()->getJson("/api/veterinarians/$hers/has-account")->assertOk()->assertExactJson(['account' => false]);
+        $this->apiAs($this->otherClinic())->getJson("/api/veterinarians/$hers/has-account")->assertNotFound();
+    }
+
+    public function test_another_clinics_vet_card_is_not_found(): void
+    {
+        $this->api()->getJson('/api/veterinarians/V999/account')->assertNotFound();
+        $this->api()->postJson('/api/veterinarians/V999/account/invite')->assertNotFound();
+    }
+
     public function test_managing_the_people_needs_a_login(): void
     {
         $this->getJson('/api/user/people')->assertUnauthorized();

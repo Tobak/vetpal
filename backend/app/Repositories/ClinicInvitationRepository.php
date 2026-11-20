@@ -27,8 +27,17 @@ class ClinicInvitationRepository
         return DB::table('clinic_invitations')
             ->where('user_id', $clinicId)->whereNull('accepted_at')
             ->orderBy('email')
-            ->select('id', 'email', 'token_at', 'created_at')
+            ->select('id', 'email', 'veterinarian_id', 'token_at', 'created_at')
             ->get()->all();
+    }
+
+    /** The invitation this clinic is waiting on for an address, if any: what a vet's card says [441]. */
+    public function pendingFor(int $clinicId, string $email): ?object
+    {
+        return DB::table('clinic_invitations')
+            ->where('user_id', $clinicId)->where('email', $email)->whereNull('accepted_at')
+            ->select('id', 'email', 'veterinarian_id', 'token_at')
+            ->first();
     }
 
     /** One of this clinic's invitations, to cancel or to ask again with. */
@@ -36,7 +45,7 @@ class ClinicInvitationRepository
     {
         return DB::table('clinic_invitations')
             ->where('user_id', $clinicId)->where('id', $id)
-            ->select('id', 'user_id', 'email', 'token_at', 'accepted_at')
+            ->select('id', 'user_id', 'email', 'veterinarian_id', 'token_at', 'accepted_at')
             ->first();
     }
 
@@ -51,7 +60,7 @@ class ClinicInvitationRepository
         return DB::table('clinic_invitations as i')
             ->join('users as u', 'u.id', '=', 'i.user_id')
             ->where('i.token', $hash)
-            ->select('i.id', 'i.user_id', 'i.email', 'i.token_at',
+            ->select('i.id', 'i.user_id', 'i.email', 'i.veterinarian_id', 'i.token_at',
                 'u.email as clinic_email', 'u.locale as clinic_locale', 'u.active as clinic_active')
             // The practice being joined, by the name it calls itself [330]:
             // whoever reads the invitation is being asked into the clinic and
@@ -66,13 +75,13 @@ class ClinicInvitationRepository
      * the link sent before it — one live invitation per address per clinic,
      * as the unique index says.
      */
-    public function remember(int $clinicId, string $email, string $hash, string $at): void
+    public function remember(int $clinicId, string $email, string $hash, string $at, ?string $vetId = null): void
     {
         DB::table('clinic_invitations')->upsert(
-            [['user_id' => $clinicId, 'email' => $email, 'token' => $hash, 'token_at' => $at,
+            [['user_id' => $clinicId, 'email' => $email, 'veterinarian_id' => $vetId, 'token' => $hash, 'token_at' => $at,
                 'accepted_at' => null, 'accepted_user_id' => null, 'created_at' => $at, 'updated_at' => $at]],
             ['user_id', 'email'],
-            ['token', 'token_at', 'accepted_at', 'accepted_user_id', 'updated_at'],
+            ['veterinarian_id', 'token', 'token_at', 'accepted_at', 'accepted_user_id', 'updated_at'],
         );
     }
 

@@ -370,6 +370,10 @@
   @if (tellVet(); as v) {
     <app-vet-invite-card [recordId]="v.id" [stored]="v.stored" />
   }
+  <!-- A vet's own card: whether they sign in to the clinic, and inviting them [441]. -->
+  @if (vetAccount(); as v) {
+    <app-vet-account-card [vetId]="v.id" [stored]="v.stored" />
+  }
 
   <!-- The monitoring sheet of a stay: below the card and not inside its
        form, exactly as a visit's charges are. It saves its own lines,

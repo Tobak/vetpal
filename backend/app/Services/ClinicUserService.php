@@ -8,8 +8,10 @@ use App\Mail\ClinicInvitation;
 use App\Models\User;
 use App\Repositories\ClinicInvitationRepository;
 use App\Repositories\UserRepository;
+use App\Repositories\VetAccountRepository;
 use App\Support\AppUrl;
 use App\Support\OutgoingMail;
+use App\Support\Tenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -42,6 +44,14 @@ use Throwable;
  * when the invitation is sent and again when it is accepted (a week is long
  * enough for someone else to take it), and the unique index is the backstop
  * under both.
+ *
+ * A login may also **be one of the clinic's vets** [441] (users.veterinarian_id):
+ * a vet's card invites the address written on it — the card's and never the
+ * request's — and the invitation carries the vet onto the account it makes;
+ * someone already signing in to the clinic with that address is linked to the
+ * vet straight away instead. One login per vet. All of it — reading the card's
+ * state, inviting, taking the invitation back, linking — is the owner's, as
+ * everything about who signs in is [442].
  */
 class ClinicUserService
 {
@@ -56,6 +66,7 @@ class ClinicUserService
         private UserRepository $users,
         private AuthService $auth,
         private ChatService $chat,
+        private VetAccountRepository $vets,
     ) {}
 
     /**
@@ -66,11 +77,18 @@ class ClinicUserService
      */
     public function people(User $owner): array
     {
+        $colleagues = $this->users->peopleOf((int) $owner->id);
+        // Which vet each of them signs in as [441], by the name the card has now;
+        // a vet deleted since is no vet at all.
+        $ids = array_values(array_unique(array_filter(array_map(fn ($p) => $p->veterinarian_id,
+            [$owner, ...$colleagues]), fn ($id) => is_string($id) && $id !== '')));
+        $vets = $ids === [] ? [] : $this->vets->names($ids);
+        $vet = fn ($p) => $vets[(string) $p->veterinarian_id] ?? null;
         $people = [['id' => $owner->id, 'name' => $owner->name, 'email' => $owner->email,
-            'is_owner' => true, 'joined_at' => self::day($owner->created_at)]];
-        foreach ($this->users->peopleOf((int) $owner->id) as $person) {
+            'is_owner' => true, 'joined_at' => self::day($owner->created_at), 'vet' => $vet($owner)]];
+        foreach ($colleagues as $person) {
             $people[] = ['id' => $person->id, 'name' => $person->name, 'email' => $person->email,
-                'is_owner' => false, 'joined_at' => self::day($person->created_at)];
+                'is_owner' => false, 'joined_at' => self::day($person->created_at), 'vet' => $vet($person)];
         }
         $waiting = [];
         foreach ($this->invitations->pending((int) $owner->id) as $row) {
@@ -129,7 +147,7 @@ class ClinicUserService
             throw new RecordException([__('Someone already uses that email address. Ask them for another one.')]);
         }
         try {
-            return $this->link($owner, (string) $invitation->email);
+            return $this->link($owner, (string) $invitation->email, self::vetOf($invitation));
         } catch (Throwable $e) {
             report($e);
             throw new RecordException([__('The invitation could not be sent. Please try again.')]);
@@ -169,18 +187,156 @@ class ClinicUserService
     }
 
     /**
+     * What a vet's card says about signing in [441], for the account holder [442]:
+     *   linked    someone signs in as this vet (name, email, is_owner)
+     *   no_email  the card has no address to invite
+     *   member    the address is already one of the clinic's logins, not yet this vet's
+     *   taken     the address signs in to VetPal somewhere else
+     *   invited   an invitation is waiting (sent_at); expired once it has run out
+     *   none      nothing yet: the owner may invite
+     *
+     * @return array<string, mixed>
+     *
+     * @throws RecordException 404 not one of this clinic's vets
+     */
+    public function vetAccount(int $clinicId, string $vetId): array
+    {
+        $vet = $this->vets->vet($vetId) ?? throw RecordException::notFound();
+        $linked = $this->users->byVet($clinicId, $vetId);
+        if ($linked !== null) {
+            return ['state' => 'linked', 'name' => (string) $linked->name, 'email' => (string) $linked->email,
+                'is_owner' => $linked->clinic_id === null];
+        }
+        $address = self::vetAddress($vet);
+        if ($address === '') {
+            return ['state' => 'no_email'];
+        }
+        $member = $this->users->memberByEmail($clinicId, $address);
+        if ($member !== null) {
+            return ['state' => 'member', 'name' => (string) $member->name, 'email' => $address,
+                'is_owner' => $member->clinic_id === null];
+        }
+        if ($this->users->existsByEmail($address)) {
+            return ['state' => 'taken', 'email' => $address];
+        }
+        $waiting = $this->invitations->pendingFor($clinicId, $address);
+        if ($waiting !== null && $waiting->token_at !== null) {
+            return ['state' => self::tooOld($waiting->token_at) ? 'expired' : 'invited', 'email' => $address,
+                'sent_at' => self::day($waiting->token_at)];
+        }
+
+        return ['state' => 'none', 'email' => $address];
+    }
+
+    /**
+     * Whether a vet has an active login in the clinic [443] — the one thing a
+     * colleague is told about it: linked to the vet, or signing in here with
+     * the address on the vet's card. Not whether they are signed in now, and
+     * nothing of who, which address or any invitation.
+     *
+     * @throws RecordException 404 not one of this clinic's vets
+     */
+    public function vetHasAccount(int $clinicId, string $vetId): bool
+    {
+        $vet = $this->vets->vet($vetId) ?? throw RecordException::notFound();
+        $address = self::vetAddress($vet);
+        $person = $this->users->byVet($clinicId, $vetId)
+            ?? ($address === '' ? null : $this->users->memberByEmail($clinicId, $address));
+
+        return $person !== null && (bool) $person->active;
+    }
+
+    /**
+     * Ask a vet to sign in, at the address on **their card** — never one a
+     * request carries: the card is what the clinic wrote down about them.
+     *
+     * @return array{email: string, sent_at: string}
+     *
+     * @throws RecordException 404 not one of this clinic's vets, 422 no address, already signing in, taken, or refused
+     */
+    public function inviteVet(User $owner, string $vetId): array
+    {
+        $vet = $this->vets->vet($vetId) ?? throw RecordException::notFound();
+        if ($this->users->byVet((int) $owner->id, $vetId) !== null) {
+            throw new RecordException([__('This vet already signs in to the clinic.')]);
+        }
+        $address = self::vetAddress($vet);
+        if ($address === '') {
+            throw new RecordException([__('Write the vet’s email address on their card first.')]);
+        }
+        if (filter_var($address, FILTER_VALIDATE_EMAIL) === false || mb_strlen($address) > 255) {
+            throw new RecordException([__('That is not an email address.')]);
+        }
+        if ($this->users->memberByEmail((int) $owner->id, $address) !== null) {
+            throw new RecordException([__('Someone in this clinic already signs in with that address. Link them to the vet instead.')]);
+        }
+        if ($this->users->existsByEmail($address)) {
+            throw new RecordException([__('Someone already uses that email address. Ask them for another one.')]);
+        }
+        try {
+            $sent = $this->link($owner, $address, $vetId);
+        } catch (Throwable $e) {
+            report($e);
+            throw new RecordException([__('The invitation could not be sent. Please try again.')]);
+        }
+        Acted::dispatch('colleague_invited', name: (string) $vet->name);
+
+        return $sent;
+    }
+
+    /**
+     * The vet's address is already one of the clinic's logins: that person
+     * signs in as the vet from now on, and nobody else does.
+     *
+     * @return string who signs in as the vet now
+     *
+     * @throws RecordException 404 not one of this clinic's vets, 422 nobody here signs in with the card's address
+     */
+    public function linkVet(User $owner, string $vetId): string
+    {
+        $vet = $this->vets->vet($vetId) ?? throw RecordException::notFound();
+        $address = self::vetAddress($vet);
+        $member = $address === '' ? null : $this->users->memberByEmail((int) $owner->id, $address);
+        if ($member === null) {
+            throw new RecordException([__('Nobody in this clinic signs in with the address on the vet’s card.')]);
+        }
+        $this->users->setVet((int) $owner->id, (int) $member->id, $vetId);
+
+        return (string) $member->name;
+    }
+
+    /**
+     * Take back the invitation waiting on the vet's address [442]: its link
+     * stops working with it, as from the People card.
+     *
+     * @throws RecordException 404 not one of this clinic's vets, or nothing is waiting on their address
+     */
+    public function cancelVet(User $owner, string $vetId): void
+    {
+        $vet = $this->vets->vet($vetId) ?? throw RecordException::notFound();
+        $address = self::vetAddress($vet);
+        $waiting = $address === '' ? null : $this->invitations->pendingFor((int) $owner->id, $address);
+        if ($waiting === null) {
+            throw RecordException::notFound();
+        }
+        $this->cancel($owner, (int) $waiting->id);
+    }
+
+    /**
      * What a link is for, so the page it opens can say who is asking before
      * anything is made.
      *
-     * @return array{clinic: string, email: string}
+     * @return array{clinic: string, email: string, name: string} name: the vet the card invited, or ''
      *
      * @throws RecordException 404 unknown or already spent, 410 too old, 403 the clinic is closed
      */
     public function look(string $token): array
     {
         $invitation = $this->pending($token);
+        $vet = $this->invitedVet($invitation);
 
-        return ['clinic' => (string) $invitation->clinic, 'email' => (string) $invitation->email];
+        return ['clinic' => (string) $invitation->clinic, 'email' => (string) $invitation->email,
+            'name' => $vet === null ? '' : (string) $vet->name];
     }
 
     /**
@@ -197,7 +353,9 @@ class ClinicUserService
     public function accept(Request $request, string $token, string $name, string $password): array
     {
         $invitation = $this->pending($token);
-        $user = DB::transaction(function () use ($invitation, $name, $password) {
+        // The vet the card invited, if the card is still there [441].
+        $vetId = $this->invitedVet($invitation)?->veterinarian_id;
+        $user = DB::transaction(function () use ($invitation, $name, $password, $vetId) {
             $at = now()->format('Y-m-d H:i:s');
             if (! $this->invitations->spend((int) $invitation->id, $at)) {
                 throw RecordException::notFound();
@@ -206,8 +364,11 @@ class ClinicUserService
             if ($this->users->existsByEmail((string) $invitation->email)) {
                 throw new RecordException([__('Someone has taken that email address since the invitation was sent. Ask the clinic for a new one.')], 409);
             }
+            if ($vetId !== null) {
+                $this->users->clearVet((int) $invitation->user_id, (string) $vetId); // one login per vet
+            }
             $user = $this->users->createForClinic((int) $invitation->user_id, $name, (string) $invitation->email,
-                $password, self::locale($invitation->clinic_locale));
+                $password, self::locale($invitation->clinic_locale), $vetId === null ? null : (string) $vetId);
             // Their reading of the clinic's conversation starts here [327]: what
             // was said before they joined was not theirs to read, so it is not
             // theirs to be behind on either (App\Services\ChatService).
@@ -236,7 +397,7 @@ class ClinicUserService
      *
      * @return array{email: string, sent_at: string}
      */
-    private function link(User $owner, string $address): array
+    private function link(User $owner, string $address, ?string $vetId = null): array
     {
         // The practice by the name it calls itself [330], the account's where
         // it has not said (App\Models\User::clinicName): whoever is being
@@ -251,7 +412,7 @@ class ClinicUserService
             answerTo: (string) $owner->email,
         ));
         $at = now()->format('Y-m-d H:i:s');
-        $this->invitations->remember((int) $owner->id, $address, self::hash($token), $at);
+        $this->invitations->remember((int) $owner->id, $address, self::hash($token), $at, $vetId);
 
         return ['email' => $address, 'sent_at' => mb_substr($at, 0, 16)];
     }
@@ -276,6 +437,32 @@ class ClinicUserService
         }
 
         return $invitation;
+    }
+
+    /**
+     * The vet an invitation was sent from the card of, read in the inviting
+     * clinic (whoever follows the link is signed in to nothing) — or null
+     * where it was sent from no card, or the card has gone since.
+     */
+    private function invitedVet(object $invitation): ?object
+    {
+        $id = self::vetOf($invitation);
+
+        return $id === null ? null : Tenant::act((int) $invitation->user_id, fn () => $this->vets->vet($id));
+    }
+
+    /** The vet an invitation row names, if any. */
+    private static function vetOf(object $invitation): ?string
+    {
+        $id = $invitation->veterinarian_id ?? null;
+
+        return is_string($id) && $id !== '' ? $id : null;
+    }
+
+    /** A vet card's address, as a login would hold it. */
+    private static function vetAddress(object $vet): string
+    {
+        return mb_strtolower(trim(is_string($vet->email ?? null) ? $vet->email : ''));
     }
 
     /** An address as it will be stored: trimmed and lowercased, since it is a login. */

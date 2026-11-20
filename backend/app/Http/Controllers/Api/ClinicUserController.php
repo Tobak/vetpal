@@ -19,6 +19,11 @@ use Illuminate\Http\Request;
  *   DELETE /user/people/{id}               remove a colleague
  *   DELETE /user/invitations/{id}          take back an invitation
  *   POST   /user/invitations/{id}/resend   send the link again
+ *   GET    /veterinarians/{id}/account                      a vet's card [441][442]
+ *   POST   /veterinarians/{id}/account/invite|cancel|link
+ *
+ * and one everybody in the clinic reads, a yes or no and nothing else [443]:
+ *   GET    /veterinarians/{id}/has-account
  *
  * The other two are **public**, and have to be: whoever opens the link out
  * of their mail has no account here — that is the point of the link. They
@@ -82,6 +87,51 @@ class ClinicUserController extends Controller
         return response()->json([
             'message' => __(':name no longer has access to this clinic.', ['name' => $name]),
             ...$people->people($request->user()),
+        ]);
+    }
+
+    /** What a vet's card says about signing in [441] — the account holder's to read [442]. */
+    public function vetAccount(Request $request, ClinicUserService $people, string $id): JsonResponse
+    {
+        return response()->json($people->vetAccount($request->user()->clinicId(), $id));
+    }
+
+    /** Whether the vet has an active login here [443] — all a colleague is told of it. */
+    public function vetHasAccount(Request $request, ClinicUserService $people, string $id): JsonResponse
+    {
+        return response()->json(['account' => $people->vetHasAccount($request->user()->clinicId(), $id)]);
+    }
+
+    /** Invite the vet at the address on their card — never one from the request. */
+    public function inviteVet(Request $request, ClinicUserService $people, string $id): JsonResponse
+    {
+        $sent = $people->inviteVet($request->user(), $id);
+
+        return response()->json([
+            'message' => __('An invitation was sent to :email.', ['email' => $sent['email']]),
+            ...$people->vetAccount($request->user()->clinicId(), $id),
+        ]);
+    }
+
+    /** The person already signing in with the card's address signs in as this vet. */
+    public function linkVet(Request $request, ClinicUserService $people, string $id): JsonResponse
+    {
+        $name = $people->linkVet($request->user(), $id);
+
+        return response()->json([
+            'message' => __(':name now signs in as this vet.', ['name' => $name]),
+            ...$people->vetAccount($request->user()->clinicId(), $id),
+        ]);
+    }
+
+    /** Take back the invitation waiting on the vet's address. */
+    public function cancelVet(Request $request, ClinicUserService $people, string $id): JsonResponse
+    {
+        $people->cancelVet($request->user(), $id);
+
+        return response()->json([
+            'message' => __('The invitation was taken back.'),
+            ...$people->vetAccount($request->user()->clinicId(), $id),
         ]);
     }
 

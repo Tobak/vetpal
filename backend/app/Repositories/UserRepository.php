@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -26,10 +27,12 @@ class UserRepository
      * is never taken from anything a request could carry — and the clinic's
      * language is theirs to start with, the app being in it already.
      */
-    public function createForClinic(int $clinicId, string $name, string $email, string $password, ?string $locale): User
+    public function createForClinic(int $clinicId, string $name, string $email, string $password, ?string $locale, ?string $vetId = null): User
     {
         $user = new User(['name' => $name, 'email' => $email, 'password' => $password, 'locale' => $locale]);
         $user->clinic_id = $clinicId;
+        // Which vet they are [441]: who they are in the clinic, so set here like clinic_id and never filled.
+        $user->veterinarian_id = $vetId;
         $user->save();
 
         return $user;
@@ -40,7 +43,52 @@ class UserRepository
     {
         return User::where('clinic_id', $clinicId)
             ->orderBy('name')->orderBy('id')
-            ->get(['id', 'name', 'email', 'created_at'])->all();
+            ->get(['id', 'name', 'email', 'created_at', 'veterinarian_id'])->all();
+    }
+
+    /** Who signs in as this vet [441], the account holder included — at most one of the clinic's people. */
+    public function byVet(int $clinicId, string $vetId): ?User
+    {
+        return $this->inClinic($clinicId)->where('veterinarian_id', $vetId)->orderBy('id')->first();
+    }
+
+    /** One of this clinic's people, the account holder included, by the address they sign in with. */
+    public function memberByEmail(int $clinicId, string $email): ?User
+    {
+        return $this->inClinic($clinicId)->where('email', $email)->first();
+    }
+
+    /**
+     * Make one of the clinic's people this vet, or nobody's [441]: anyone
+     * else signing in as the vet stops, so a vet is one login. Not mass
+     * assignable, like clinic_id — written here, scoped to the clinic.
+     */
+    public function setVet(int $clinicId, int $userId, ?string $vetId): void
+    {
+        DB::transaction(function () use ($clinicId, $userId, $vetId) {
+            if ($vetId !== null) {
+                $this->clearVet($clinicId, $vetId);
+            }
+            $this->inClinic($clinicId)->where('id', $userId)->update(['veterinarian_id' => $vetId]);
+        });
+    }
+
+    /** Nobody in the clinic signs in as this vet any more. */
+    public function clearVet(int $clinicId, string $vetId): int
+    {
+        return $this->inClinic($clinicId)->where('veterinarian_id', $vetId)->update(['veterinarian_id' => null]);
+    }
+
+    /**
+     * The clinic's people: the account holder (a row that owns itself) and
+     * the colleagues pointing at it — never another clinic's.
+     *
+     * @return Builder<User>
+     */
+    private function inClinic(int $clinicId): Builder
+    {
+        return User::where(fn ($q) => $q->where(fn ($o) => $o->where('id', $clinicId)->whereNull('clinic_id'))
+            ->orWhere('clinic_id', $clinicId));
     }
 
     /** One of this clinic's colleagues, by id — never the owner, and never another clinic's. */

@@ -11,6 +11,8 @@ import { Icon } from '../shared/icons';
 interface Invitation {
   clinic: string;
   email: string;
+  /** The vet whose card the invitation came from [441], to start the name box with; '' otherwise. */
+  name?: string;
 }
 
 /**
@@ -33,11 +35,19 @@ interface Invitation {
   selector: 'app-join-page',
   imports: [Icon, RouterLink],
   template: `
-    <div class="login-box card card-body">
+    <!-- A login screen in look and behaviour [444], as the contact form is [394]:
+         the login-screen class, and its address in core/login-address.ts and
+         public/boot.js. (No backticks in this comment.) -->
+    <div class="login-box login-screen card card-body">
       <h1 class="h4 mb-1"><img class="logo" src="favicon.svg?v=6" alt="" width="32" height="32">VetPal</h1>
 
       @if (loading()) {
         <p class="muted mb-0">{{ i18n.t('Loading…') }}</p>
+      } @else if (signingIn()) {
+        <!-- The account is made and the reader is being signed in [445]: the form has
+             done its work, so it goes at once, rather than standing filled in under the
+             browser's offer to save the password and through the page load after it. -->
+        <p class="muted mb-0">{{ i18n.t('Signing in…') }}</p>
       } @else if (invitation(); as inv) {
         <p class="muted mb-3">{{ i18n.t('%s would like you to work with them in VetPal.', inv.clinic) }}</p>
         @if (errors().length) {
@@ -55,7 +65,7 @@ interface Invitation {
           </div>
           <div class="mb-3">
             <label class="form-label" for="join-name">{{ i18n.t('Your name') }}</label>
-            <input #name class="form-control" id="join-name" autocomplete="name" maxlength="100" required autofocus>
+            <input #name class="form-control" id="join-name" autocomplete="name" maxlength="100" required autofocus [value]="inv.name ?? ''">
           </div>
           <div class="mb-3">
             <label class="form-label" for="join-password">{{ i18n.t('Password') }}</label>
@@ -91,7 +101,9 @@ interface Invitation {
         @for (e of errors(); track $index) { <div class="alert alert-danger">{{ i18n.t(e) }}</div> }
         <p class="muted mb-0">{{ i18n.t('Ask the clinic to send you a new invitation.') }}</p>
       }
-      <p class="text-center mt-3 mb-0"><a routerLink="/login">{{ i18n.t('Sign in') }}</a></p>
+      @if (!signingIn()) {
+        <p class="text-center mt-3 mb-0"><a routerLink="/login">{{ i18n.t('Sign in') }}</a></p>
+      }
     </div>
   `,
 })
@@ -109,6 +121,8 @@ export class JoinPage {
   protected loading = signal(true);
   protected busy = signal(false);
   protected errors = signal<string[]>([]);
+  /** The account is made [445]: from here until the next page, no form, only «Signing in…». */
+  protected signingIn = signal(false);
 
   constructor() {
     this.look();
@@ -152,6 +166,7 @@ export class JoinPage {
         `invitation/${encodeURIComponent(this.token())}/accept`,
         { name, password, password_confirmation: confirm });
       this.auth.joinedClinic(user);
+      this.signingIn.set(true);
       // As on the sign-up page: told outright, this page stays (the bar asking whether
       // to save lives in it); left to its guesswork, the browser wants the page load.
       if (await offerToSavePassword(email, password, name)) {

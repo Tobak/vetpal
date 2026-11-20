@@ -630,5 +630,10 @@
     "Patient: :patient": "Paciente: :patient",
     "Vet: :vet": "Veterinario: :vet",
     "Address: :address": "Dirección: :address",
-    "The updated invitation was sent to :email.": "La invitación actualizada se envió a :email."
+    "The updated invitation was sent to :email.": "La invitación actualizada se envió a :email.",
+    "This vet already signs in to the clinic.": "Este veterinario ya inicia sesión en la clínica.",
+    "Write the vet’s email address on their card first.": "Escriba primero el correo del veterinario en su ficha.",
+    "Someone in this clinic already signs in with that address. Link them to the vet instead.": "Alguien de esta clínica ya inicia sesión con esa dirección. Vincúlelo al veterinario.",
+    "Nobody in this clinic signs in with the address on the vet’s card.": "Nadie de esta clínica inicia sesión con la dirección de la ficha del veterinario.",
+    ":name now signs in as this vet.": ":name inicia sesión ahora como este veterinario."
 }

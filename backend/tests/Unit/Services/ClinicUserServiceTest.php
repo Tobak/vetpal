@@ -7,6 +7,7 @@ use App\Mail\ClinicInvitation;
 use App\Models\User;
 use App\Repositories\ClinicInvitationRepository;
 use App\Repositories\UserRepository;
+use App\Repositories\VetAccountRepository;
 use App\Services\AuthService;
 use App\Services\ChatService;
 use App\Services\ClinicUserService;
@@ -34,6 +35,9 @@ class ClinicUserServiceTest extends TestCase
     /** @var MockInterface&ChatService */
     private MockInterface $chat;
 
+    /** @var MockInterface&VetAccountRepository */
+    private MockInterface $vets;
+
     private ClinicUserService $service;
 
     private User $owner;
@@ -51,7 +55,8 @@ class ClinicUserServiceTest extends TestCase
         // repository, so the stamping is seen to happen and touches no database.
         $this->chat = Mockery::mock(ChatService::class);
         $this->chat->shouldReceive('startWhereItIs')->byDefault();
-        $this->service = new ClinicUserService($this->invitations, $this->users, app(AuthService::class), $this->chat);
+        $this->vets = Mockery::mock(VetAccountRepository::class);
+        $this->service = new ClinicUserService($this->invitations, $this->users, app(AuthService::class), $this->chat, $this->vets);
 
         $this->owner = new User(['name' => 'Κτηνιατρείο Αθηνών', 'email' => 'clinic@example.com', 'locale' => 'el']);
         $this->owner->id = 7;
@@ -81,7 +86,7 @@ class ClinicUserServiceTest extends TestCase
         $this->users->shouldReceive('existsByEmail')->with('nurse@example.com')->andReturn(false);
         $kept = null;
         $this->invitations->shouldReceive('remember')->once()
-            ->with(7, 'nurse@example.com', Mockery::capture($kept), Mockery::any());
+            ->with(7, 'nurse@example.com', Mockery::capture($kept), Mockery::any(), null);
 
         $sent = $this->service->invite($this->owner, 'nurse@example.com');
 
@@ -139,7 +144,7 @@ class ClinicUserServiceTest extends TestCase
     public function test_an_address_is_lowercased_and_trimmed_before_it_is_used(): void
     {
         $this->users->shouldReceive('existsByEmail')->with('nurse@example.com')->andReturn(false);
-        $this->invitations->shouldReceive('remember')->once()->with(7, 'nurse@example.com', Mockery::any(), Mockery::any());
+        $this->invitations->shouldReceive('remember')->once()->with(7, 'nurse@example.com', Mockery::any(), Mockery::any(), null);
 
         $this->assertSame('nurse@example.com', $this->service->invite($this->owner, '  Nurse@Example.COM ')['email']);
     }
@@ -176,8 +181,111 @@ class ClinicUserServiceTest extends TestCase
         $this->invitations->shouldReceive('byToken')->once()
             ->with(hash('sha256', self::TOKEN))->andReturn($this->invitation());
 
-        $this->assertSame(['clinic' => 'Κτηνιατρείο Αθηνών', 'email' => 'nurse@example.com'],
+        $this->assertSame(['clinic' => 'Κτηνιατρείο Αθηνών', 'email' => 'nurse@example.com', 'name' => ''],
             $this->service->look(self::TOKEN));
+    }
+
+    /** Sent from a vet's card [441], the link also says whom: the join page fills the name in. */
+    public function test_a_link_from_a_vets_card_names_the_vet(): void
+    {
+        $this->invitations->shouldReceive('byToken')->andReturn($this->invitation(['veterinarian_id' => 'V001']));
+        $this->vets->shouldReceive('vet')->once()->with('V001')
+            ->andReturn((object) ['veterinarian_id' => 'V001', 'name' => 'Ελένη Δήμου', 'email' => 'nurse@example.com']);
+
+        $this->assertSame('Ελένη Δήμου', $this->service->look(self::TOKEN)['name']);
+    }
+
+    /* ---------------------------------------------------------- a vet's card */
+
+    /** The address is the card's, never the request's — and the invitation remembers the vet. */
+    public function test_a_vet_is_invited_at_the_address_on_their_card(): void
+    {
+        $this->vets->shouldReceive('vet')->with('V001')
+            ->andReturn((object) ['veterinarian_id' => 'V001', 'name' => 'Ελένη Δήμου', 'email' => ' Eleni@Example.com ']);
+        $this->users->shouldReceive('byVet')->with(7, 'V001')->andReturn(null);
+        $this->users->shouldReceive('memberByEmail')->with(7, 'eleni@example.com')->andReturn(null);
+        $this->users->shouldReceive('existsByEmail')->with('eleni@example.com')->andReturn(false);
+        $this->invitations->shouldReceive('remember')->once()
+            ->with(7, 'eleni@example.com', Mockery::any(), Mockery::any(), 'V001');
+
+        $this->assertSame('eleni@example.com', $this->service->inviteVet($this->owner, 'V001')['email']);
+        Mail::assertSent(ClinicInvitation::class, fn ($m) => $m->hasTo('eleni@example.com'));
+    }
+
+    public function test_a_vet_with_no_address_is_not_invited(): void
+    {
+        $this->vets->shouldReceive('vet')->andReturn((object) ['veterinarian_id' => 'V001', 'name' => 'Ελένη', 'email' => null]);
+        $this->users->shouldReceive('byVet')->andReturn(null);
+        $this->invitations->shouldReceive('remember')->never();
+
+        $this->expectException(RecordException::class);
+        $this->service->inviteVet($this->owner, 'V001');
+    }
+
+    /** Someone already signing in here with the card's address is linked, never invited a second time. */
+    public function test_a_vet_already_signing_in_here_is_not_invited(): void
+    {
+        $this->vets->shouldReceive('vet')->andReturn((object) ['veterinarian_id' => 'V001', 'name' => 'Ελένη', 'email' => 'eleni@example.com']);
+        $this->users->shouldReceive('byVet')->andReturn(null);
+        $this->users->shouldReceive('memberByEmail')->andReturn(new User(['name' => 'Ελένη']));
+        $this->invitations->shouldReceive('remember')->never();
+
+        $this->expectException(RecordException::class);
+        $this->service->inviteVet($this->owner, 'V001');
+    }
+
+    public function test_another_clinics_vet_is_not_found(): void
+    {
+        $this->vets->shouldReceive('vet')->with('V999')->andReturn(null);
+
+        try {
+            $this->service->vetAccount(7, 'V999');
+            $this->fail('A vet that is not the clinic\'s was read.');
+        } catch (RecordException $e) {
+            $this->assertSame(404, $e->status);
+        }
+    }
+
+    /** Taken back from the vet's card [442]: the invitation waiting on the card's address, this clinic's. */
+    public function test_the_invitation_on_a_vets_card_is_taken_back(): void
+    {
+        $this->vets->shouldReceive('vet')->with('V001')
+            ->andReturn((object) ['veterinarian_id' => 'V001', 'name' => 'Ελένη', 'email' => 'Eleni@Example.com']);
+        $this->invitations->shouldReceive('pendingFor')->once()->with(7, 'eleni@example.com')
+            ->andReturn((object) ['id' => 3, 'email' => 'eleni@example.com', 'veterinarian_id' => 'V001', 'token_at' => null]);
+        $this->invitations->shouldReceive('delete')->once()->with(7, 3)->andReturn(true);
+
+        $this->service->cancelVet($this->owner, 'V001');
+    }
+
+    /** Linked, or signing in here with the card's address — and only while that login is active [443]. */
+    public function test_a_vet_has_an_account_while_a_login_of_theirs_is_active(): void
+    {
+        $this->vets->shouldReceive('vet')->andReturn((object) ['veterinarian_id' => 'V001', 'name' => 'Ελένη', 'email' => 'eleni@example.com']);
+        $this->users->shouldReceive('byVet')->with(7, 'V001')->andReturn(null);
+        $active = new User(['name' => 'Ελένη']);
+        $active->active = true;
+        $off = new User(['name' => 'Ελένη']);
+        $off->active = false;
+        $this->users->shouldReceive('memberByEmail')->with(7, 'eleni@example.com')->andReturn($active, $off, null);
+
+        $this->assertTrue($this->service->vetHasAccount(7, 'V001'));
+        $this->assertFalse($this->service->vetHasAccount(7, 'V001'));
+        $this->assertFalse($this->service->vetHasAccount(7, 'V001'));
+    }
+
+    /** Resending keeps the vet the invitation was sent for. */
+    public function test_resending_keeps_the_vet(): void
+    {
+        $this->invitations->shouldReceive('find')->with(7, 3)->andReturn((object) [
+            'id' => 3, 'user_id' => 7, 'email' => 'eleni@example.com', 'veterinarian_id' => 'V001',
+            'token_at' => now()->format('Y-m-d H:i:s'), 'accepted_at' => null]);
+        $this->users->shouldReceive('existsByEmail')->andReturn(false);
+        $this->invitations->shouldReceive('remember')->once()
+            ->with(7, 'eleni@example.com', Mockery::any(), Mockery::any(), 'V001');
+
+        $this->service->resend($this->owner, 3);
+        Mail::assertSent(ClinicInvitation::class);
     }
 
     /** A token that isn't one is never looked up: no query for a guess of the wrong shape. */
