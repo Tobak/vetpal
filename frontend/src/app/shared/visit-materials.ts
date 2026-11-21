@@ -30,12 +30,16 @@ export interface MaterialRow {
             <span>{{ i18n.t('Material') }}</span><span>{{ i18n.t('Lot') }}</span><span>{{ i18n.t('Quantity') }}</span><span></span>
           </div>
           @for (r of rows(); track $index; let i = $index) {
+            <!-- Under md the head is hidden and a row stacks, so each box carries its own label. -->
             <div class="material-row">
+              <label class="material-label d-md-none" [for]="'mat-product-' + i">{{ i18n.t('Material') }}</label>
               <app-combobox [inputId]="'mat-product-' + i" [options]="products()" [required]="true"
                             [value]="r.product_id" (valueChange)="update(i, { product_id: $event, batch_id: null })" />
+              <label class="material-label d-md-none" [for]="'mat-batch-' + i">{{ i18n.t('Lot') }}</label>
               <app-combobox [inputId]="'mat-batch-' + i" [options]="batches()" [value]="r.batch_id" [parentValue]="r.product_id"
                             (valueChange)="update(i, { batch_id: $event })" (parentPick)="update(i, { product_id: $event })" />
-              <input class="form-control" type="number" inputmode="numeric" min="1" step="1" required
+              <label class="material-label d-md-none" [for]="'mat-qty-' + i">{{ i18n.t('Quantity') }}</label>
+              <input class="form-control" type="number" inputmode="numeric" min="1" step="1" required [id]="'mat-qty-' + i"
                      [attr.aria-label]="i18n.t('Quantity')" [value]="r.quantity ?? ''" (input)="update(i, { quantity: $any($event.target).value })">
               <button type="button" class="icon-btn danger" [title]="i18n.t('Remove')" [attr.aria-label]="i18n.t('Remove')" (click)="remove(i)">
                 <app-icon name="delete" />

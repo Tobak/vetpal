@@ -1930,6 +1930,8 @@ th.sorted > a { color: var(--fg); }
 .material-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; align-items: center; }
 .material-row + .material-row { padding-top: .5rem; border-top: 1px dashed var(--line); }
 .material-head { font-size: var(--t-xs); text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+/* The head's words over each box once a row stacks (below md); the gap above a label separates the boxes. */
+.material-label { margin: .2rem 0 -.25rem; font-size: var(--t-xs); text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
 /* Scanning a pack (shared/pack-scan.ts): over a new batch's fields, and under a visit's materials. */
 .pack-scan { padding-bottom: 1rem; margin-bottom: 1rem; border-bottom: 1px dashed var(--line); }
 .visit-materials .pack-scan { margin: .9rem 0 0; padding-bottom: 0; border-bottom: 0; }
@@ -2672,21 +2674,30 @@ body::before {
   /* Three columns, the outer two the same width [340]: «Created by» stands in
      the middle of the bar whatever the links beside it are, and the links
      close the bar on the right. The empty first column is what keeps the
-     middle the middle. */
-  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .75rem;
+     middle the middle. The links' column never shrinks below the links
+     (`1fr` is `minmax(auto, 1fr)`): where the bar is too narrow to keep the
+     line centred — a tablet, or a laptop beside the rail — the empty column
+     gives way and the line moves left, rather than the links being laid over
+     it as `minmax(0, 1fr)` did. */
+  display: grid; grid-template-columns: minmax(0, 1fr) auto 1fr; align-items: center; gap: .75rem;
   min-height: var(--footer-h); padding: .4rem 1rem;
   color: var(--faint); font-size: var(--t-xs);
   background: var(--bg); border-top: 1px solid var(--line);
 }
 .app-footer-made { grid-column: 2; white-space: nowrap; }
 .app-footer-links { grid-column: 3; justify-self: end; display: flex; align-items: baseline; gap: .3rem; white-space: nowrap; }
-/* On a phone the two outer columns are too narrow to hold the links beside a
-   centred line, so the line moves left and the links stay right: one row,
-   the bar's own height, and nothing laid over anything. */
+/* On a phone one row cannot hold the line and the links side by side — in
+   Greek they ran off the screen — so they stand one under the other, both
+   centred, and the links may wrap rather than be cut. The bar is taller by a
+   row there, and `--footer-h` says so, so the gutter that gives its space
+   back grows with it: 2 × 11px at 1.4 + the gap + .4rem either side + the
+   hairline. */
 @media (max-width: 575.98px) {
-  .app-footer { grid-template-columns: auto auto; justify-content: space-between; }
-  .app-footer-made { grid-column: 1; }
-  .app-footer-links { grid-column: 2; }
+  :root { --footer-h: 50px; }
+  .app-footer { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: .2rem; line-height: 1.4; text-align: center; }
+  .app-footer-made { grid-column: 1; white-space: normal; }
+  .app-footer-links { grid-column: 1; justify-self: center; flex-wrap: wrap; justify-content: center; white-space: normal; }
+  .app-footer-links a { white-space: nowrap; }
 }
 .page.has-rail .app-footer { left: var(--side-w); }
 @media (max-width: 991.98px) { .page.has-rail .app-footer { left: 0; } }
