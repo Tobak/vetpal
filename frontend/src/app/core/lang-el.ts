@@ -37,6 +37,7 @@ export const LANG_EL: Record<string, string> = {
   "Camera": "Κάμερα",
   "With a barcode scanner, or typed. The 2D code on a medicine’s pack fills in the material, the lot and the expiry date; a plain barcode, the material.": "Με σαρωτή barcode ή πληκτρολογώντας. Ο κωδικός 2D στη συσκευασία ενός φαρμάκου συμπληρώνει το υλικό, την παρτίδα και τη λήξη· ένα απλό barcode, το υλικό.",
   "No material has the barcode %s yet.": "Κανένα υλικό δεν έχει ακόμη το barcode %s.",
+  "This barcode carries no lot number.": "Αυτό το barcode δεν έχει αριθμό παρτίδας.",
   "expires %s": "λήγει %s",
   "The camera could not be opened.": "Η κάμερα δεν άνοιξε.",
   "Choose the material: it will carry this barcode once the batch is saved.": "Επιλέξτε το υλικό: θα κρατήσει αυτό το barcode μόλις αποθηκευτεί η παρτίδα.",

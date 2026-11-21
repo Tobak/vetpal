@@ -37,6 +37,7 @@ export const LANG_IT: Record<string, string> = {
   "Camera": "Fotocamera",
   "With a barcode scanner, or typed. The 2D code on a medicine’s pack fills in the material, the lot and the expiry date; a plain barcode, the material.": "Con un lettore di codici a barre, o digitato. Il codice 2D sulla confezione di un farmaco compila il materiale, il lotto e la scadenza; un codice a barre semplice, il materiale.",
   "No material has the barcode %s yet.": "Nessun materiale ha ancora il codice a barre %s.",
+  "This barcode carries no lot number.": "Questo codice a barre non riporta il numero di lotto.",
   "expires %s": "scade il %s",
   "The camera could not be opened.": "Impossibile aprire la fotocamera.",
   "Choose the material: it will carry this barcode once the batch is saved.": "Scelga il materiale: avrà questo codice a barre quando il lotto sarà salvato.",

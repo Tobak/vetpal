@@ -1945,6 +1945,10 @@ th.sorted > a { color: var(--fg); }
 app-barcode-camera { display: contents; }
 .pack-scan-video { display: block; flex-basis: 100%; width: 100%; max-width: 22rem; background: var(--sunken); }
 .barcode-camera-said { flex-basis: 100%; margin-top: 0; }
+/* A list searched by the pack in the hand (pages/list-page.html): the camera's button beside
+   the box, and the picture and what was said wrapping under both. */
+.toolbar .search.search-scan { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; flex-basis: 22rem; }
+.search-scan > .form-control { flex: 1 1 0; min-width: 0; }
 @media (min-width: 768px) {
   .material-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 6rem 30px; gap: .5rem; }
   .material-row + .material-row { padding-top: 0; border-top: 0; }

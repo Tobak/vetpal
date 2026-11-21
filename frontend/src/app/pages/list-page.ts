@@ -2,11 +2,17 @@ import { KeyValuePipe } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Api, apiErrors } from '../core/api';
 import { I18n } from '../core/i18n';
 import { Meta } from '../core/meta';
 import { samePage } from '../core/same-page';
+import { BarcodeCamera } from '../shared/barcode-camera';
 import { DatePicker } from '../shared/date-picker';
+import type { Pack } from '../shared/pack-scan';
 import { RecordTable, SortState } from '../shared/record-table';
+
+/** The lists a pack's barcode is a way to search: a material by its GTIN, a batch by its lot. */
+const SCANNED = ['products', 'stock_batches'];
 
 /** A day out of the address, or nothing: only a real `Y-m-d` narrows a list. */
 function day(value: string | null): string | null {
@@ -20,7 +26,7 @@ function day(value: string | null): string | null {
  */
 @Component({
   selector: 'app-list-page',
-  imports: [RecordTable, RouterLink, KeyValuePipe, DatePicker],
+  imports: [RecordTable, RouterLink, KeyValuePipe, DatePicker, BarcodeCamera],
   templateUrl: './list-page.html',
 })
 export class ListPage {
@@ -28,6 +34,7 @@ export class ListPage {
   protected i18n = inject(I18n);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private api = inject(Api);
 
   private params = toSignal(this.route.paramMap, { requireSync: true });
   private query = toSignal(this.route.queryParamMap, { requireSync: true });
@@ -171,6 +178,10 @@ export class ListPage {
   });
   protected searchText = signal('');
   private searchTimer?: ReturnType<typeof setTimeout>;
+  /** Whether this list's search has the camera beside it. */
+  protected scans = computed(() => SCANNED.includes(this.table()));
+  /** Why a pack the camera read searched for nothing. */
+  protected scanSaid = signal<string | null>(null);
 
   constructor() {
     effect(() => {
@@ -189,6 +200,7 @@ export class ListPage {
         this.shown.set(null);
         this.restShown.set(null);
         this.overdueShown.set(null);
+        this.scanSaid.set(null);
       });
     });
     effect(() => {
@@ -217,6 +229,51 @@ export class ListPage {
     this.searchText.set(text);
     clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => this.navigate({ q: text.trim() || null }), 300);
+  }
+
+  /**
+   * What the camera read, asked of the server as a scanned pack is
+   * (`GET /api/stock/scan`, the GS1 reading of a plain barcode or a 2D code),
+   * and searched for at once:
+   *
+   * - the materials by the **name** of the one carrying that barcode — the
+   *   barcode is no list column, and the list searches what it draws [153];
+   * - the batches by the **lot** the 2D code carries — or by the code itself,
+   *   where it is no pack's code at all: a lot printed as a barcode of its own
+   *   is only its letters.
+   *
+   * A barcode no material has, or a plain one with no lot in it, says so under
+   * the box and leaves the search as it was.
+   */
+  protected async onScan(code: string): Promise<void> {
+    this.scanSaid.set(null);
+    const lots = this.table() === 'stock_batches';
+    let pack: Pack;
+    try {
+      pack = await this.api.get<Pack>('stock/scan', { code: code.trim() }, true);
+    } catch (e) {
+      if (lots && code.trim()) {
+        this.searchFor(code.trim());
+      } else {
+        this.scanSaid.set(apiErrors(e).map(m => this.i18n.t(m)).join(' '));
+      }
+      return;
+    }
+    if (lots) {
+      if (pack.lot) this.searchFor(pack.lot);
+      else this.scanSaid.set(this.i18n.t('This barcode carries no lot number.'));
+    } else if (pack.product) {
+      this.searchFor(pack.product.name);
+    } else {
+      this.scanSaid.set(this.i18n.t('No material has the barcode %s yet.', pack.gtin.replace(/^0+(?=\d{13})/, '')));
+    }
+  }
+
+  /** A search written into the box and the address at once: a scan is not typing, so there is nothing to wait for. */
+  private searchFor(text: string): void {
+    clearTimeout(this.searchTimer);
+    this.searchText.set(text);
+    this.navigate({ q: text });
   }
 
   protected onSort(s: SortState): void {

@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, inject, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, inject, input, output, signal, viewChild } from '@angular/core';
 import { I18n } from '../core/i18n';
 
 /** The browser's own barcode reader (Chrome on Android and macOS; not Safari, not Windows): not in TypeScript's lib yet. */
@@ -17,7 +17,8 @@ const FORMATS = ['data_matrix', 'ean_13', 'ean_8', 'upc_a', 'code_128', 'qr_code
  * «Camera»: the device's camera reading one barcode and handing over what it
  * says, as it was read (`read`) — what that means is the card's to work out.
  * Drawn beside a box in a `.pack-scan-row`: «Scan the pack» (shared/pack-scan.ts)
- * and a material's «Barcode» (pages/edit-page.html).
+ * and a material's «Barcode» (pages/edit-page.html) — and in the search of the
+ * materials' and the batches' lists (pages/list-page.html), `small` there.
  *
  * Offered only where `BarcodeDetector` reads at least one of a pack's codes;
  * elsewhere there is no button rather than one that fails. No library is
@@ -30,7 +31,7 @@ const FORMATS = ['data_matrix', 'ean_13', 'ean_8', 'upc_a', 'code_128', 'qr_code
   selector: 'app-barcode-camera',
   template: `
     @if (available()) {
-      <button type="button" class="btn btn-outline-secondary" (click)="toggle()">
+      <button type="button" class="btn btn-outline-secondary" [class.btn-sm]="small()" (click)="toggle()">
         {{ watching() ? i18n.t('Stop the camera') : i18n.t('Camera') }}
       </button>
     }
@@ -45,6 +46,8 @@ const FORMATS = ['data_matrix', 'ean_13', 'ean_8', 'upc_a', 'code_128', 'qr_code
 export class BarcodeCamera implements OnDestroy {
   protected i18n = inject(I18n);
 
+  /** A toolbar's button, beside a `form-control-sm` box. */
+  readonly small = input(false);
   readonly read = output<string>();
 
   private video = viewChild<ElementRef<HTMLVideoElement>>('video');

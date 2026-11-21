@@ -6,9 +6,19 @@
         <small>{{ s.shown < s.total ? i18n.t('showing %d of %d', s.shown, s.total) : '(' + s.total + ')' }}</small>
       }
     </h1>
-    <form class="search" role="search" (submit)="$event.preventDefault()">
+    <!-- The materials and the batches are searched by the pack in the hand too:
+         the camera, where the browser can read codes (shared/barcode-camera.ts),
+         asks the server what it read and the box takes the material's name or
+         the lot number (`onScan`). -->
+    <form class="search" [class.search-scan]="scans()" role="search" (submit)="$event.preventDefault()">
       <input class="form-control form-control-sm" type="search" [placeholder]="i18n.t('Search…')" [attr.aria-label]="i18n.t('Search…')"
-             [value]="searchText()" (input)="onSearch($any($event.target).value)">
+             [value]="searchText()" (input)="onSearch($any($event.target).value); scanSaid.set(null)">
+      @if (scans()) {
+        <app-barcode-camera [small]="true" (read)="onScan($event)" />
+      }
+      @if (scanSaid(); as s) {
+        <div class="form-text text-danger barcode-camera-said">{{ s }}</div>
+      }
     </form>
     <a class="btn btn-primary btn-sm" [routerLink]="['/records', table(), 'new']" [queryParams]="newParams()">+ {{ newLabel() }}</a>
   </div>
