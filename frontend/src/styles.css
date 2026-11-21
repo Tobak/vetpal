@@ -2514,6 +2514,9 @@ app-barcode-camera { display: contents; }
    that separates stacked blocks would push one of them down. */
 .dash-pair { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1.125rem; align-items: start; }
 .dash-pair > .dash-block { margin-bottom: 0; }
+/* Another day or another vet on the dashboard fades in (dashboard-page.ts's
+   fade()), the page's own arrival keyframes at its own pace. */
+@media (prefers-reduced-motion: no-preference) { .dash-fade { animation: arrive .3s ease-out both; } }
 @media (max-width: 991.98px) { .dash-pair { grid-template-columns: minmax(0, 1fr); } }
 
 /* Each record type's mark, pressed into the card: tilted, grey, worn, and

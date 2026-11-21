@@ -234,7 +234,15 @@ type Channel = 'sms' | 'email';
       }
       </div>
     </section>
-    @if (data(); as d) {
+    <!-- Everything the day drives, drawn afresh — and faded in — when the day
+         changes: keyed on the date, so another day is new DOM and its fade
+         plays, while another vet, or a background re-read of the same day (a
+         message sent, somebody else's sending, an address confirmed), keeps
+         the DOM it has and only the rows and figures move. Not on the first
+         answer: the page's own arrival has a fade of its own. The heading
+         above stays put, the date picker being in it. -->
+    @for (d of shown(); track d.date) {
+      <div [class.dash-fade]="fade()">
       <!-- Said once the space is nearly gone, so nobody meets the limit only when an upload is refused. -->
       @if (d.storage?.warn) {
         <div class="alert" [class]="d.storage!.full ? 'alert-danger' : 'alert-warning'">
@@ -845,6 +853,7 @@ type Channel = 'sms' | 'email';
           </div>
         </section>
       </div>
+      </div>
     }
   `,
 })
@@ -863,6 +872,14 @@ export class DashboardPage {
   private query = toSignal(this.route.queryParamMap, { requireSync: true });
 
   protected data = signal<Dashboard | null>(null);
+  /** The answer as a list of one (or none), for the keyed block that fades in on another day. */
+  protected shown = computed(() => {
+    const d = this.data();
+
+    return d ? [d] : [];
+  });
+  /** Whether a new day fades in: only when the answer is another day's, never the first (the page's own arrival) nor a vet change. */
+  protected fade = signal(false);
   /**
    * Whether the clinic has rooms to tell apart at all: with one — which is
    * every clinic that never adds a second — the appointments below say nothing
@@ -1231,7 +1248,12 @@ export class DashboardPage {
   }
 
   private async load(date: string, vet: string): Promise<void> {
-    this.data.set(await this.api.get<Dashboard>('dashboard', { date, vet }));
+    const answer = await this.api.get<Dashboard>('dashboard', { date, vet });
+    // Only another day: the class going on an element kept for a vet change
+    // would start the fade there too.
+    const before = this.data();
+    this.fade.set(before !== null && before.date !== answer.date);
+    this.data.set(answer);
     this.tellTheBadges();
   }
 
