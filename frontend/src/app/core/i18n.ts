@@ -53,12 +53,17 @@ export class I18n {
   readonly lang = signal<Lang>(initialLang());
 
   constructor() {
+    const opened = this.lang();
     effect(() => {
       const lang = this.lang();
       document.documentElement.lang = lang;
       void loadDictionary(lang); // a language picked during the visit brings its own
+      // Only a language **picked** is kept, never the one the visit opened in:
+      // keeping that wrote the default down as if it were a choice, and the
+      // default could then never change for a browser that had been here.
+      if (lang === opened && !hasChosen()) return;
       try {
-        localStorage.setItem('vetpal.lang', lang);
+        localStorage.setItem(LANG_KEY, lang);
       } catch {
         // storage unavailable (private mode): the choice lasts for this visit
       }
@@ -116,10 +121,15 @@ export function onLanguageChange(reload: () => void): void {
  * **Greek**. It was the browser's own language, which put a Greek clinic on an
  * English-language computer in English; the clinics are Greek, and the switcher
  * (kept per browser and per account) is one press for anybody else.
+ *
+ * The key is new: the old one, `vetpal.lang`, held whatever every visit had
+ * opened in — the browser's language as often as anybody's choice — so it is
+ * read by nothing and cleared, and every browser starts again from Greek.
  */
 export function initialLang(): Lang {
   try {
-    const saved = localStorage.getItem('vetpal.lang');
+    localStorage.removeItem('vetpal.lang');
+    const saved = localStorage.getItem(LANG_KEY);
     if (LANGS.some(l => l.code === saved)) {
       return saved as Lang;
     }
@@ -127,6 +137,18 @@ export function initialLang(): Lang {
     // ignore
   }
   return 'el';
+}
+
+/** Where this browser keeps the language a reader picked. */
+const LANG_KEY = 'vetpal.locale';
+
+/** Whether this browser has a language picked, as opposed to opening in the default. */
+function hasChosen(): boolean {
+  try {
+    return localStorage.getItem(LANG_KEY) !== null;
+  } catch {
+    return false;
+  }
 }
 
 function format(s: string, args: (string | number)[]): string {

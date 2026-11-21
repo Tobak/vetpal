@@ -264,7 +264,7 @@ try {
     mkdirSync(outDir, { recursive: true });
     const name = n => `${lang}-${n}`;
     await setAccountLocale(lang);
-    await evaluate(`localStorage.setItem('vetpal.lang', '${lang}')`);
+    await evaluate(`localStorage.setItem('vetpal.locale', '${lang}')`);
     // Read by public/boot.js before the first frame of every page go() opens.
     await evaluate(`localStorage.setItem('vetpal.theme', '${THEME}')`);
     await go('/'); await shot(name('dashboard'));
