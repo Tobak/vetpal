@@ -2,11 +2,12 @@ import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
 export type Lang = 'en' | 'el' | 'es' | 'it';
 
+/** The switcher's order: Greek first, being the language VetPal opens in (`initialLang`). */
 export const LANGS: { code: Lang; name: string }[] = [
+  { code: 'el', name: 'Ελληνικά' },
   { code: 'en', name: 'English' },
   { code: 'es', name: 'Español' },
   { code: 'it', name: 'Italiano' },
-  { code: 'el', name: 'Ελληνικά' },
 ];
 
 /**
