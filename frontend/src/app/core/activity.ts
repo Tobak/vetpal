@@ -26,14 +26,6 @@ export interface ActivityEntry {
 const POLL_MS = 5_000;
 
 /**
- * And how often the **shut** panel's badge asks for its figure [343]: live
- * enough that a colleague's act shows on everybody's button within seconds,
- * and cheap enough to ask from every open tab — one indexed COUNT, nothing
- * read, and nothing at all in a tab nobody is looking at.
- */
-export const BADGE_POLL_MS = 10_000;
-
-/**
  * **The clinic's activity log** [342]: what everybody in the practice did,
  * who did it and when — read a day at a time in a panel beside the chat
  * (`shared/activity-dock.ts`), opened from the bar (`shared/activity-button.ts`).
@@ -88,8 +80,9 @@ export class Activity {
   /**
    * The badge's live figure [343], asked while the panel is **shut** — open,
    * the panel's own poll already hands it over with everything else — and
-   * only where there is a log at all. Called on `BADGE_POLL_MS` by the button
-   * (`shared/activity-button.ts`, `pollWhileVisible`).
+   * only where there is a log at all. Called by the button when its tab is
+   * come back to (`shared/activity-button.ts`, `askOnReturn`); between those,
+   * the minute's `/nav-counts` poll carries the same figure.
    */
   async refreshFigure(): Promise<void> {
     if (this.open() || !this.exists()) {

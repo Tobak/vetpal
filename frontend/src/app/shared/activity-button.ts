@@ -1,9 +1,9 @@
 import { Component, computed, inject } from '@angular/core';
-import { Activity, BADGE_POLL_MS } from '../core/activity';
+import { Activity } from '../core/activity';
 import { Chat } from '../core/chat';
 import { I18n } from '../core/i18n';
 import { NavCounts } from '../core/nav-counts';
-import { pollWhileVisible } from '../core/poll';
+import { askOnReturn } from '../core/poll';
 import { Icon } from './icons';
 
 /**
@@ -14,11 +14,14 @@ import { Icon } from './icons';
  * (`NavCounts.activity()` is the server's `null`). The two panels share the
  * corner they open in, so opening this one shuts the chat's.
  *
- * **The figure is live** [343]: the button asks for it every
- * `BADGE_POLL_MS` in a visible tab while the panel is shut, and at once when
- * the tab is come back to, rather than waiting for the minute-long
- * `/nav-counts` poll — so a colleague's act shows on everybody's button within
- * seconds, each person counting only what the others did since they looked.
+ * **The figure rides `/nav-counts`** [343]: the minute's poll every page
+ * already makes carries it, so a colleague's act shows on everybody's button
+ * within a minute, each person counting only what the others did since they
+ * looked. The button asks on its own only when the tab is **come back to**,
+ * where waiting up to a minute would show a stale figure to somebody who has
+ * just looked. It used to ask every ten seconds besides: 360 requests an hour
+ * per open screen, most of the app's polling, for a figure nobody needs to
+ * the second — the panel itself, once opened, still polls every five.
  */
 @Component({
   selector: 'app-activity-button',
@@ -41,7 +44,7 @@ export class ActivityButton {
   private counts = inject(NavCounts);
 
   constructor() {
-    pollWhileVisible(() => this.activity.refreshFigure(), BADGE_POLL_MS);
+    askOnReturn(() => this.activity.refreshFigure());
   }
 
   /** The figure, capped as the chat's is; '' for none. */
