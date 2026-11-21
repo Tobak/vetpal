@@ -155,7 +155,7 @@ class HospitalizationService
      * the admission time the way it works an animal's age out from its date of
      * birth (shared/age-text.ts), a day counted in the reader's own clock.
      *
-     * @return array{count: int, rows: array<int, array<string, string|null>>}
+     * @return array{count: int, overdue: int, rows: array<int, array<string, string|null>>}
      */
     public function board(): array
     {

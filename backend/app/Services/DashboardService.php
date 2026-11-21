@@ -63,7 +63,7 @@ class DashboardService
      * @param  string  $date  Y-m-d: list that day's appointments (it and the next) and the reminders of its week; today from the current hour on if empty or invalid
      * @param  ?User  $user  the signed-in account, for how full its space is; left out when there is none
      * @param  ?string  $vetId  only this vet's appointments and reminders; all of them when empty
-     * @return array{date: string, day: array<string, float|int>, counts: array<string, int>, upcoming: array, notifications: array, notification_days: int, missed: array{count: int, days: int, rows: array}, month: array<string, float|string>, stock: array, notify: array, requests: array{count: int, rows: array}, hospital: array{count: int, rows: array}, vet: string|null, storage?: array}
+     * @return array{date: string, day: array<string, float|int>, counts: array<string, int>, upcoming: array, notifications: array, notification_days: int, missed: array{count: int, days: int, rows: array}, month: array<string, float|string>, stock: array, notify: array, requests: array{count: int, rows: array}, hospital: array{count: int, overdue: int, rows: array}, vet: string|null, storage?: array}
      */
     public function summary(string $date = '', ?User $user = null, ?string $vetId = null): array
     {
