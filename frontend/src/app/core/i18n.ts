@@ -111,7 +111,12 @@ export function onLanguageChange(reload: () => void): void {
   });
 }
 
-/** The language this visit opens in: the last choice in this browser, else the browser's own. */
+/**
+ * The language this visit opens in: the last choice in this browser, else
+ * **Greek**. It was the browser's own language, which put a Greek clinic on an
+ * English-language computer in English; the clinics are Greek, and the switcher
+ * (kept per browser and per account) is one press for anybody else.
+ */
 export function initialLang(): Lang {
   try {
     const saved = localStorage.getItem('vetpal.lang');
@@ -121,8 +126,7 @@ export function initialLang(): Lang {
   } catch {
     // ignore
   }
-  const browser = navigator.language?.toLowerCase().slice(0, 2);
-  return LANGS.find(l => l.code === browser)?.code ?? 'en';
+  return 'el';
 }
 
 function format(s: string, args: (string | number)[]): string {
