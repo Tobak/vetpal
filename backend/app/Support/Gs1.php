@@ -105,7 +105,7 @@ final class Gs1
      * Fields read from where $s starts to its end, or null where no split reads.
      *
      * @param  array<int|string, true>  $seen  keyed by field number, PHP making «10» the integer 10
-     * @return array<int|string, string>|null  keyed the same way
+     * @return array<int|string, string>|null keyed the same way
      */
     private static function read(string $s, array $seen): ?array
     {
