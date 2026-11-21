@@ -36,6 +36,7 @@ import { MedicationOrigin } from '../shared/medication-origin';
 import { MedicineRow, PrescriptionItems } from '../shared/prescription-items';
 import { money } from '../shared/money';
 import { Pack, PackScan } from '../shared/pack-scan';
+import { BarcodeCamera } from '../shared/barcode-camera';
 
 type Values = Record<string, string | null>;
 
@@ -64,7 +65,7 @@ interface Saved {
 @Component({
   selector: 'app-edit-page',
   imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, VetInviteCard, VetAccountCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
-    PetGovSummary, WeightChart, Charges, BillPayments, PrescriptionItems, MedicationOrigin, HospitalSheet, InHospital, PackScan],
+    PetGovSummary, WeightChart, Charges, BillPayments, PrescriptionItems, MedicationOrigin, HospitalSheet, InHospital, PackScan, BarcodeCamera],
   templateUrl: './edit-page.html',
 })
 export class EditPage implements MayLeave {
@@ -218,7 +219,10 @@ export class EditPage implements MayLeave {
    * batch is saved with the material the reader chose, the material is given
    * it, so the next pack of it is recognised by itself.
    */
-  private newBarcode: string | null = null;  /** A prescription's medicines, written in its form and saved with it. */
+  private newBarcode: string | null = null;
+  /** What the camera on a material's «Barcode» made of what it read. */
+  protected barcodeSaid = signal<{ text: string; bad: boolean } | null>(null);
+  /** A prescription's medicines, written in its form and saved with it. */
   protected items = signal<MedicineRow[]>([]);
   protected isPrescription = computed(() => this.table() === 'prescriptions');
   /**
@@ -881,6 +885,26 @@ export class EditPage implements MayLeave {
   }
 
   /**
+   * The camera on a material's «Barcode»: what it read is asked of the
+   * server as a scanned pack is (`GET /api/stock/scan`), which finds the GTIN
+   * in a 2D code as well as a plain one, and the box takes it as the digits
+   * under the bars. Another material carrying it already is said here and now;
+   * the save would refuse it anyway (StockService::rowErrors).
+   */
+  protected async onBarcodeRead(code: string): Promise<void> {
+    this.barcodeSaid.set(null);
+    try {
+      const p = await this.api.get<Pack>('stock/scan', { code: code.trim() }, true);
+      this.set('gtin', p.gtin.replace(/^0+(?=\d{13})/, ''));
+      if (p.product && p.product.product_id !== this.id()) {
+        this.barcodeSaid.set({ text: this.i18n.t('«%s» already has this barcode.', p.product.name), bad: true });
+      }
+    } catch (e) {
+      this.barcodeSaid.set({ text: apiErrors(e).map(m => this.i18n.t(m)).join(' '), bad: true });
+    }
+  }
+
+  /**
    * After a new batch is saved: the scanned barcode no material had goes on
    * the material the batch was saved with — through the material's own save
    * (`PUT /records/products/…`), so it is checked, logged and kept unique like
@@ -906,7 +930,8 @@ export class EditPage implements MayLeave {
     }
   }
 
-  protected set(name: string, value: string | null): void {    this.values.update(v => {
+  protected set(name: string, value: string | null): void {
+    this.values.update(v => {
       const next = { ...v, [name]: value };
       // A field this one decides (the Registry's 'forced') takes its value with it:
       // «No» to messages is «No» to the portal's invitation, there and then, as

@@ -21,6 +21,7 @@ export const LANG_EL: Record<string, string> = {
   "Your clients read their pets’ appointments, reminders, vaccinations and the files you share with them, and ask you for appointments. Put the code where they wait: they sign up with the email address you have for them.": "Οι πελάτες σας βλέπουν τα ραντεβού, τις υπενθυμίσεις και τα εμβόλια των ζώων τους και τα αρχεία που μοιράζεστε μαζί τους, και σας ζητούν ραντεβού. Βάλτε τον κωδικό εκεί που περιμένουν: εγγράφονται με τη διεύθυνση email που έχετε για αυτούς.",
   "Poster to print": "Αφίσα για εκτύπωση",
   "Scan the pack": "Σάρωση συσκευασίας",
+  "«%s» already has this barcode.": "Το «%s» έχει ήδη αυτό το barcode.",
   "Barcode on the pack": "Barcode της συσκευασίας",
   "Stop the camera": "Κλείσιμο κάμερας",
   "Camera": "Κάμερα",

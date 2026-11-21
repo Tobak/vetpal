@@ -1933,9 +1933,14 @@ th.sorted > a { color: var(--fg); }
 /* Scanning a pack (shared/pack-scan.ts): over a new batch's fields, and under a visit's materials. */
 .pack-scan { padding-bottom: 1rem; margin-bottom: 1rem; border-bottom: 1px dashed var(--line); }
 .visit-materials .pack-scan { margin: .9rem 0 0; padding-bottom: 0; border-bottom: 0; }
-.pack-scan-row { display: flex; gap: .5rem; }
-.pack-scan-row .form-control { flex: 1 1 auto; min-width: 0; max-width: 28rem; }
-.pack-scan-video { display: block; width: 100%; max-width: 22rem; margin-top: .5rem; background: var(--sunken); }@media (min-width: 768px) {
+.pack-scan-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pack-scan-row .form-control { flex: 1 1 0; min-width: 0; max-width: 28rem; }
+/* The camera's host (shared/barcode-camera.ts) takes no place of its own: its button sits
+   beside the box, and the picture and a refusal wrap onto lines of their own under it. */
+app-barcode-camera { display: contents; }
+.pack-scan-video { display: block; flex-basis: 100%; width: 100%; max-width: 22rem; background: var(--sunken); }
+.barcode-camera-said { flex-basis: 100%; margin-top: 0; }
+@media (min-width: 768px) {
   .material-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 6rem 30px; gap: .5rem; }
   .material-row + .material-row { padding-top: 0; border-top: 0; }
 }

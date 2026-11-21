@@ -21,6 +21,7 @@ export const LANG_IT: Record<string, string> = {
   "Your clients read their pets’ appointments, reminders, vaccinations and the files you share with them, and ask you for appointments. Put the code where they wait: they sign up with the email address you have for them.": "I Suoi clienti leggono appuntamenti, promemoria e vaccinazioni dei loro animali e i file che condivide con loro, e Le chiedono appuntamenti. Metta il codice dove aspettano: si registrano con l'indirizzo email che Lei ha di loro.",
   "Poster to print": "Locandina da stampare",
   "Scan the pack": "Scansiona la confezione",
+  "«%s» already has this barcode.": "«%s» ha già questo codice a barre.",
   "Barcode on the pack": "Codice a barre della confezione",
   "Stop the camera": "Chiudi la fotocamera",
   "Camera": "Fotocamera",

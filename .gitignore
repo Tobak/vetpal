@@ -6,3 +6,5 @@ httpgreeksms.pdf
 # counts its own builds, so they are not shared through git.
 frontend/assets-version.json
 frontend/assets-version-root.json
+/test-material-barcode.png
+/test-pack-barcode.png

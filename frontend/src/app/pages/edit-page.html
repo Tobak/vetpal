@@ -58,7 +58,8 @@
     @if (packScan()) {
       <app-pack-scan inputId="batch-pack-scan" (scanned)="onPack($event)"
                      [unknownHint]="i18n.t('Choose the material: it will carry this barcode once the batch is saved.')" />
-    }    <!-- A saved patient's card: the photo beside the fields. -->
+    }
+    <!-- A saved patient's card: the photo beside the fields. -->
     <div class="form-layout" [class.with-photo]="photoFor()">
     @if (photoFor(); as patient) {
       <app-patient-photo [patientId]="patient" />
@@ -198,9 +199,22 @@
                      [required]="!!fd.f.required" [value]="values()[fd.name] ?? ''" (input)="setDigits(fd.name, $any($event.target))">
             }
             @default {
-              <input class="form-control" [id]="'f-' + fd.name" [required]="!!fd.f.required"
-                     [type]="fd.f.type === 'email' ? 'email' : 'text'"
-                     [value]="values()[fd.name] ?? ''" (input)="set(fd.name, $any($event.target).value)">
+              <!-- A material's barcode, read off the pack by the camera where the browser can
+                   (shared/barcode-camera.ts) — the box beside it is typed into as ever. -->
+              @if (table() === 'products' && fd.name === 'gtin') {
+                <div class="pack-scan-row">
+                  <input class="form-control" [id]="'f-' + fd.name" inputmode="numeric" autocomplete="off"
+                         [value]="values()[fd.name] ?? ''" (input)="set(fd.name, $any($event.target).value); barcodeSaid.set(null)">
+                  <app-barcode-camera (read)="onBarcodeRead($event)" />
+                </div>
+                @if (barcodeSaid(); as s) {
+                  <div class="form-text" [class.text-danger]="s.bad">{{ s.text }}</div>
+                }
+              } @else {
+                <input class="form-control" [id]="'f-' + fd.name" [required]="!!fd.f.required"
+                       [type]="fd.f.type === 'email' ? 'email' : 'text'"
+                       [value]="values()[fd.name] ?? ''" (input)="set(fd.name, $any($event.target).value)">
+              }
             }
           }
           }
