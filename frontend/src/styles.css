@@ -3952,6 +3952,9 @@ app-install-button { display: contents; }
 .portal-files, .portal-clinics { list-style: none; margin: 0 0 1rem; padding: 0; }
 .portal-files > li, .portal-clinics > li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; padding: .5rem 0; border-top: 1px solid var(--line); }
 .portal-files > li:first-child, .portal-clinics > li:first-child { border-top: 0; }
+/* A clinic's name and then its phone, each a line of its own; the email and the
+   address follow on the next. */
+.portal-clinics > li > strong, .portal-clinic-phone { flex-basis: 100%; }
 .portal-files .icon-btn { margin-left: auto; }
 
 /* A file shared with the animal's owner: the tick on the patient's card filled in. */

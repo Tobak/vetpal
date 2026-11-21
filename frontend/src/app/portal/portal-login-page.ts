@@ -9,7 +9,6 @@ import { PortalAuth } from '../core/portal-auth';
 import { mainSite, portalHost } from '../core/portal-host';
 import { LangSwitch } from '../shared/lang-switch';
 import { Icon } from '../shared/icons';
-import { InstallButton } from '../shared/install-button';
 
 /** What the server sends back as ?failed=… when the form post signed nobody in. */
 const FAILED: Record<string, string> = {
@@ -35,7 +34,7 @@ const FAILED: Record<string, string> = {
  */
 @Component({
   selector: 'app-portal-login-page',
-  imports: [Icon, InstallButton, LangSwitch, RouterLink],
+  imports: [Icon, LangSwitch, RouterLink],
   template: `
     <!-- The login screens' bar [360]: the logo on the rail's green, as the clinic's
          login draws it, and the language in it. This page and the one the message's
@@ -47,8 +46,6 @@ const FAILED: Record<string, string> = {
     <header class="login-bar">
       <img class="brand-logo" src="logo2.png?v=6" alt="VetPal" width="1280" height="1024">
       <div class="portal-switches">
-        <!-- Before signing in as well as after (shared/install-button.ts). -->
-        <app-install-button />
         <app-lang-switch />
       </div>
     </header>

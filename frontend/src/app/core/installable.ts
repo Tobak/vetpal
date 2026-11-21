@@ -48,6 +48,14 @@ const STANDALONE = ['mobile-web-app-capable', 'apple-mobile-web-app-capable'];
  * which is the clinic's login. It is read on every layout — `/vetpal/portal`
  * here, `/portal` live — and on the portal's own name the router takes that
  * longer form too and tidies the address afterwards.
+ *
+ * **Only once an owner is signed in**: the login and the page a link opens to
+ * choose a password are portal addresses too, but with the manifest in their
+ * head Chrome offered its own «Install» banner there — `core/install.ts`, which
+ * holds that banner back for the shell's button, is only created by the
+ * signed-in shell — and an app installed from the login is an app the owner
+ * then signs in to a second time. So those two pages carry no manifest and the
+ * offer comes after signing in, from the shell's «Install the app».
  */
 @Injectable({ providedIn: 'root' })
 export class Installable {
@@ -62,12 +70,12 @@ export class Installable {
    * where the host answers for both.
    */
   constructor() {
-    this.set(portalHost || isPortalAddress());
+    this.set((portalHost || isPortalAddress()) && !signingIn(addressInPortal()));
   }
 
   /** Called on every navigation (app.ts): the address decides. */
   forUrl(url: string): void {
-    this.set(portalHost || isPortal(url));
+    this.set((portalHost || isPortal(url)) && !signingIn(url.split(/[?#]/)[0].replace(/^\/portal\/?/, '')));
   }
 
   /**
@@ -112,6 +120,28 @@ function isPortal(url: string): boolean {
   const path = url.split(/[?#]/)[0];
 
   return path === '/portal' || path.startsWith('/portal/');
+}
+
+/**
+ * The portal's two pages read before signing in, given a path below the
+ * portal (`login`, `password/…`).
+ */
+function signingIn(path: string): boolean {
+  return path === 'login' || path.startsWith('password/');
+}
+
+/**
+ * The address bar's path below the portal, before the router has said
+ * anything: below the base href on the portal's own name, where the portal is
+ * the root, and below `portal/` under it everywhere else.
+ */
+function addressInPortal(): string {
+  const base = new URL(document.baseURI).pathname;
+  const path = location.pathname.startsWith(base)
+    ? location.pathname.slice(base.length)
+    : location.pathname.replace(/^\//, '');
+
+  return portalHost ? path : path.replace(/^portal\/?/, '');
 }
 
 /**

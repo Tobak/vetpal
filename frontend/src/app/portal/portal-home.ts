@@ -162,7 +162,9 @@ import { watchPortalPage } from './portal-watch';
           @for (c of d.clinics; track c.id) {
             <li>
               <strong>{{ c.name }}</strong>
-              @if (c.phone) { <a [href]="'tel:' + c.phone">{{ c.phone }}</a> }
+              <!-- The phone under the name, on a line of its own: it is what an
+                   owner reaches for first, and on a phone a tap rings the clinic. -->
+              @if (c.phone) { <a class="portal-clinic-phone" [href]="'tel:' + c.phone">{{ c.phone }}</a> }
               @if (c.email) { <a [href]="'mailto:' + c.email">{{ c.email }}</a> }
               @if (where(c); as w) { <span class="muted">{{ w }}</span> }
             </li>
