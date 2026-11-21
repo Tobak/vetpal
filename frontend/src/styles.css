@@ -3902,6 +3902,9 @@ a.portal-who.active { background: var(--side-hover); color: #fff; }
    out to the second. That ordering is the **bar's** alone: on the login card
    the pair is the second of two children and already in its corner. */
 .portal-switches { display: inline-flex; align-items: center; gap: .5rem; }
+/* The install button's host (shared/install-button.ts) takes no place of its own,
+   so where nothing is offered no empty item adds a gap to the bar. */
+app-install-button { display: contents; }
 .portal-break { display: none; }
 @media (max-width: 1100px) {
   .portal-brand { order: -2; }

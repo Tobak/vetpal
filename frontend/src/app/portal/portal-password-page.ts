@@ -5,6 +5,7 @@ import { apiErrors, apiStatus } from '../core/api';
 import { offerToSavePassword } from '../core/credentials';
 import { I18n } from '../core/i18n';
 import { PortalAuth } from '../core/portal-auth';
+import { InstallButton } from '../shared/install-button';
 import { LangSwitch } from '../shared/lang-switch';
 import { Icon } from '../shared/icons';
 
@@ -32,7 +33,7 @@ interface Link {
  */
 @Component({
   selector: 'app-portal-password-page',
-  imports: [Icon, LangSwitch],
+  imports: [Icon, InstallButton, LangSwitch],
   template: `
     <!-- A login screen in look and behaviour [444], as the portal's login is: its
          bar with the logo and the language, and the login-screen card; its address
@@ -44,6 +45,8 @@ interface Link {
     <header class="login-bar">
       <img class="brand-logo" src="logo2.png?v=6" alt="VetPal" width="1280" height="1024">
       <div class="portal-switches">
+        <!-- Before signing in as well as after (shared/install-button.ts). -->
+        <app-install-button />
         <app-lang-switch />
       </div>
     </header>

@@ -1,15 +1,15 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { leaving } from '../core/arrive';
 import { Dialog } from '../core/dialog';
 import { Flash } from '../core/flash';
 import { I18n, Lang } from '../core/i18n';
-import { Install } from '../core/install';
 import { PortalAuth, goToPortalLogin } from '../core/portal-auth';
 import { Push } from '../core/push';
 import { LangSwitch } from '../shared/lang-switch';
 import { ThemeSwitch } from '../shared/theme-switch';
 import { Icon } from '../shared/icons';
+import { InstallButton } from '../shared/install-button';
 import { ScrollTop } from '../shared/scroll-top';
 
 /**
@@ -37,7 +37,7 @@ import { ScrollTop } from '../shared/scroll-top';
  */
 @Component({
   selector: 'app-portal-shell',
-  imports: [Icon, LangSwitch, ThemeSwitch, ScrollTop, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [Icon, InstallButton, LangSwitch, ThemeSwitch, ScrollTop, RouterLink, RouterLinkActive, RouterOutlet],
   template: `
     <div class="portal-top">
       <div class="portal-bar">
@@ -61,11 +61,7 @@ import { ScrollTop } from '../shared/scroll-top';
              app, where it would offer a thing already done, and not drawn where
              it could do nothing — core/install.ts decides both. It sits before
              «Sign out» because it is an offer and that is a way out. -->
-        @if (install.offered()) {
-          <button type="button" class="btn btn-primary btn-sm" [disabled]="installing()" (click)="addToHomeScreen()">
-            {{ i18n.t('Install the app') }}
-          </button>
-        }
+        <app-install-button />
         <button type="button" class="btn btn-outline-secondary btn-sm" (click)="signOut()">{{ i18n.t('Sign out') }}</button>
         <!-- The language, the one piece the clinic's navbar and the portal's own
              public pages draw as well (shared/lang-switch.ts), with the theme
@@ -121,41 +117,7 @@ export class PortalShell {
   protected auth = inject(PortalAuth);
   protected flash = inject(Flash);
   protected push = inject(Push);
-  protected install = inject(Install);
   private dialog = inject(Dialog);
-
-  protected installing = signal(false);
-
-  /**
-   * «Install the app». Where the browser has an offer of its own we spend it;
-   * where it has none — every browser on an iPhone, and Chrome once its own
-   * offer has been answered — the only thing left is to say **how**. That is
-   * worth saying either way: neither the share menu nor the ⋮ menu is
-   * somewhere anybody looks for this, which is the whole reason the button
-   * exists. So pressing it always does something [208].
-   *
-   * The dialog is the app's own, never the browser's (SKILLS §4).
-   */
-  protected async addToHomeScreen(): Promise<void> {
-    this.installing.set(true);
-    try {
-      // 'installed': the browser did it, and `appinstalled` takes the button
-      // away. 'dismissed': it asked and they said no — they have just answered,
-      // so asking again in our own words would be asking twice.
-      if (await this.install.install() !== 'unavailable') {
-        return;
-      }
-      await this.dialog.confirm({
-        title: this.i18n.t('Install the app'),
-        message: this.install.iosLike()
-          ? this.i18n.t('Open the share menu at the bottom of the screen, choose «Add to Home Screen», and open VetPal from there. Notifications only work once it has been added.')
-          : this.i18n.t('Open your browser\'s menu and choose «Install app», then open VetPal from the home screen. Notifications only work once it has been added.'),
-        confirm: this.i18n.t('Close'),
-      });
-    } finally {
-      this.installing.set(false);
-    }
-  }
 
   /**
    * «Yes, tell me» — the gesture Safari and Firefox insist on before they
