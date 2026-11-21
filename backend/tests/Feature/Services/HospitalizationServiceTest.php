@@ -7,6 +7,7 @@ use App\Services\HospitalizationService;
 use App\Services\RecordService;
 use App\Support\Tenant;
 use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\CreatesClinicRecords;
@@ -221,6 +222,7 @@ class HospitalizationServiceTest extends TestCase
         $board = app(HospitalizationService::class)->board();
 
         $this->assertSame(1, $board['count']);
+        $this->assertSame(CarbonImmutable::now()->toDateString() > '2026-11-18' ? 1 : 0, $board['overdue']);
         $this->assertSame('Λούνα', $board['rows'][0]['patient']);
         $this->assertSame('Μαρία Παπαδοπούλου', $board['rows'][0]['owner']);
         $this->assertSame('Κλουβί 1', $board['rows'][0]['cage']);
@@ -228,6 +230,30 @@ class HospitalizationServiceTest extends TestCase
         $this->assertSame('2026-11-18', $board['rows'][0]['expected_discharge']);
         // The last of the two, which is what a ward is asked: when was it looked at.
         $this->assertSame('2026-11-16 12:00', $board['rows'][0]['last_checked_at']);
+    }
+
+    /**
+     * An animal in hospital can't be deleted, by itself or with its owner; once
+     * discharged it can.
+     */
+    public function test_an_animal_in_hospital_is_not_deleted_until_discharged(): void
+    {
+        $stay = $this->admit();
+        $owner = (string) $this->records->show('patients', $this->patient)['data']['owner_id'];
+        foreach ([['patients', $this->patient], ['owners', $owner]] as [$table, $id]) {
+            try {
+                $this->records->delete($table, $id);
+                $this->fail("$table deleted");
+            } catch (RecordException $e) {
+                $this->assertSame(409, $e->status);
+                $this->assertStringContainsString('is in hospital right now', $e->errors[0]);
+            }
+        }
+        $this->assertSame(1, app(HospitalizationService::class)->inWard());
+
+        $this->save($stay['id'], ['status' => 'discharged', 'discharged_at' => '2026-11-16 12:00']);
+        $this->records->delete('patients', $this->patient);
+        $this->assertNull($this->records->show('hospitalizations', $stay['id'])['data']['patient_id']);
     }
 
     public function test_a_discharged_stay_is_off_the_board(): void
@@ -284,7 +310,9 @@ class HospitalizationServiceTest extends TestCase
 
     public function test_a_deleted_pet_leaves_the_stay_under_the_name_it_kept(): void
     {
-        $stay = $this->admit();
+        // Discharged first: an animal still in hospital is not deleted (the
+        // Registry's 'held_by', test_an_animal_in_hospital_is_not_deleted_until_discharged).
+        $stay = $this->admit(['status' => 'discharged', 'discharged_at' => '2026-11-16 12:00']);
         $this->records->create('hospital_entries', ['stay_id' => $stay['id'], 'checked_at' => '2026-11-16 08:15']);
         $this->records->delete('patients', $this->patient);
 
@@ -292,12 +320,6 @@ class HospitalizationServiceTest extends TestCase
         $this->assertNotNull($row, 'the stay went with the pet');
         $this->assertNull($row->patient_id);
         $this->assertStringContainsString('Λούνα', (string) $row->patient_name);
-        // And it is still on the board, under that name: an animal in a cage does
-        // not leave the ward because its record was tidied up.
-        $board = app(HospitalizationService::class)->board();
-        $this->assertSame(1, $board['count']);
-        $this->assertStringContainsString('Λούνα', (string) $board['rows'][0]['patient']);
-        $this->assertNull($board['rows'][0]['patient_id']);
         // The sheet is part of the stay and stands with it.
         $this->assertSame(1, DB::table('hospital_entries')->count());
     }

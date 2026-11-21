@@ -640,5 +640,6 @@
     "Write the vet’s email address on their card first.": "Escriba primero el correo del veterinario en su ficha.",
     "Someone in this clinic already signs in with that address. Link them to the vet instead.": "Alguien de esta clínica ya inicia sesión con esa dirección. Vincúlelo al veterinario.",
     "Nobody in this clinic signs in with the address on the vet’s card.": "Nadie de esta clínica inicia sesión con la dirección de la ficha del veterinario.",
-    ":name now signs in as this vet.": ":name inicia sesión ahora como este veterinario."
+    ":name now signs in as this vet.": ":name inicia sesión ahora como este veterinario.",
+    ":name is in hospital right now. Discharge it before deleting it.": ":name está hospitalizado en este momento. Registre el alta antes de eliminarlo."
 }

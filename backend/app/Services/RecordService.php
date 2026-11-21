@@ -86,6 +86,7 @@ class RecordService
             'q' => mb_substr(trim(is_string($params['q'] ?? null) ? $params['q'] : ''), 0, 100),
             'filters' => $filters,
             'period' => self::period($table, $params),
+            'overdue' => self::overdue($table, $params),
             'sort' => $asked ? $sort : $column,
             'dir' => match (true) {
                 ($params['dir'] ?? '') === 'desc' => 'desc',
@@ -132,11 +133,31 @@ class RecordService
             : ['column' => $column, 'from' => $from, 'to' => $to, 'until' => Registry::periodEnd($table)];
     }
 
+    /**
+     * `?overdue=1` or `?overdue=0`: the rows whose due day (the queue's
+     * 'overdue' column — a stay's «Expected out») is before today, or the rest,
+     * an empty day being never overdue. Only for a table whose queue names
+     * one, and only those two answers; anything else is no narrowing at all.
+     *
+     * @param  array<string, mixed>  $params
+     * @return array{column: string, before: string, past: bool}|null
+     */
+    private static function overdue(string $table, array $params): ?array
+    {
+        $column = Registry::get($table)['queue']['overdue']['column'] ?? null;
+        $asked = $params['overdue'] ?? null;
+
+        return $column !== null && in_array($asked, ['0', '1'], true)
+            ? ['column' => $column, 'before' => now()->toDateString(), 'past' => $asked === '1']
+            : null;
+    }
+
     /** One page of a list: rows, total, linked-record labels and child counts. */
     public function list(string $table, array $opt, int $offset, int $limit): array
     {
         $page = $this->records->paginate($table, $opt['filters'], $this->searchCriteria($table, $opt['q']),
-            $this->sortOrder($table, $opt['sort'], $opt['dir']), $offset, min(100, max(1, $limit)), $opt['period'] ?? null);
+            $this->sortOrder($table, $opt['sort'], $opt['dir']), $offset, min(100, max(1, $limit)), $opt['period'] ?? null,
+            $opt['overdue'] ?? null);
 
         $rows = $this->describeRows($table, $page['rows']);
         $ids = array_column($rows, Registry::get($table)['pk']);
@@ -580,6 +601,7 @@ class RecordService
         // What it was called, for the activity log [342] — read now, while it is there.
         $name = $this->records->nameOf($table, $id);
         $affected = $this->cascade($table, $id);
+        $this->refuseWhileHeld($affected);
         $files = $this->filesOf($affected);
         $this->keepNames($affected);
         try {
@@ -677,6 +699,27 @@ class RecordService
             $names = $this->shownNames($parent, $ids);
             foreach ($keepers as $child => $fk) {
                 $this->records->keepNames($child, $fk, Registry::keptName($fk), $names);
+            }
+        }
+    }
+
+    /**
+     * A 409 where any record the delete reaches is **held** (the Registry's
+     * 'held_by'): an animal still in hospital, deleted by itself or with its
+     * owner. Asked before anything is written, and naming the record.
+     *
+     * @param  array<string, list<string>>  $affected
+     */
+    private function refuseWhileHeld(array $affected): void
+    {
+        foreach ($affected as $table => $ids) {
+            $rule = Registry::get($table)['held_by'] ?? null;
+            if ($rule === null) {
+                continue;
+            }
+            $held = $this->records->linkedIds($rule['table'], $rule['fk'], $ids, $rule['where']);
+            if ($held) {
+                throw new RecordException([__($rule['message'], ['name' => $this->records->nameOf($table, $held[0]) ?? $held[0]])], 409);
             }
         }
     }

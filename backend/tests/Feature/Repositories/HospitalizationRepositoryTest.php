@@ -7,6 +7,7 @@ use App\Services\RecordService;
 use App\Support\Tenant;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\CreatesClinicRecords;
 use Tests\TestCase;
 
@@ -152,7 +153,12 @@ class HospitalizationRepositoryTest extends TestCase
     {
         $pet = $this->pet('Λούνα');
         $stay = $this->admit($pet, '2026-11-14 20:00');
+        // An animal in hospital is not deleted any more ('held_by'), so this is a
+        // stay left open from before that rule: discharged to let the pet go,
+        // then opened again under the service's feet.
+        DB::table('hospitalizations')->where('stay_id', $stay)->update(['status' => 'discharged', 'discharged_at' => '2026-11-15 10:00:00']);
         $this->records->delete('patients', $pet);
+        DB::table('hospitalizations')->where('stay_id', $stay)->update(['status' => 'in', 'discharged_at' => null]);
 
         $rows = $this->ward->current(20);
 

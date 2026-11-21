@@ -161,6 +161,9 @@ class HospitalizationService
     {
         return [
             'count' => $this->stays->openCount(),
+            // Of those, still in after their expected day: counted apart, since
+            // the rows are capped at BOARD.
+            'overdue' => $this->stays->overdueCount(CarbonImmutable::now()->toDateString()),
             'rows' => array_map(fn (object $s) => [
                 'id' => (string) $s->stay_id,
                 // By code **and** by name: the board links to the animal's card,
@@ -199,25 +202,22 @@ class HospitalizationService
     }
 
     /**
-     * How many animals the ward held on one day [242] — the dashboard's fifth
-     * figure, beside the visits written on that day.
+     * How many animals **still in hospital** were in on one day [242] — the
+     * dashboard's fifth figure, beside the visits written on that day.
      *
-     * A stay is a **span**, so «on that day» is the overlap test the calendar's
-     * ward week already asks (App\Repositories\HospitalizationRepository), not
-     * the admissions of the day: an animal in since Monday is in the clinic on
-     * Thursday, and a figure that counted only arrivals would read 0 on a ward
-     * full of animals.
-     *
-     * A day still to come counts **no open stay**, for the reason the ward week
-     * draws none: nobody knows who will be in a cage on Friday, and the card
-     * links to that very week.
+     * Only stays still open: one that has ended is no longer the ward's
+     * business, whichever day is read. And a stay is a **span**, so «on that
+     * day» is not the admissions of the day — an animal in since Monday is in
+     * on Thursday. The span is the one the calendar draws: to today, or on to
+     * the day it is expected out, so a day still to come counts the animals
+     * planned to be in on it (HospitalizationRepository::countInOn).
      */
     public function onDay(string $day): int
     {
         $from = CarbonImmutable::parse($day)->startOfDay();
+        $ahead = $from->toDateString() > CarbonImmutable::now()->toDateString();
 
-        return $this->stays->countOverlapping($from->format('Y-m-d H:i:s'),
-            $from->addDay()->format('Y-m-d H:i:s'), $from->toDateString() <= CarbonImmutable::now()->toDateString());
+        return $this->stays->countInOn($from->addDay()->format('Y-m-d H:i:s'), $ahead ? $from->toDateString() : null);
     }
 
     /** A stored datetime as the app says one: to the minute, never to the second. */

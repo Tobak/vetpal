@@ -176,7 +176,9 @@ class CalendarServiceTest extends TestCase
         $records = app(RecordService::class);
         $patient = $this->makePatient();
         $records->create('hospitalizations', ['patient_id' => $patient->patient_id,
-            'admitted_at' => '2026-10-20 09:00', 'reason' => 'Παρακολούθηση', 'status' => 'in']);
+            'admitted_at' => '2026-10-20 09:00', 'reason' => 'Παρακολούθηση', 'status' => 'discharged',
+            'discharged_at' => '2026-10-23 10:00']);
+        // Discharged: an animal still in hospital is not deleted ('held_by').
         $records->delete('patients', $patient->patient_id);
 
         $stays = app(CalendarService::class)->ward('2026-10-22')['stays'];

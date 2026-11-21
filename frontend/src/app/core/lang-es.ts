@@ -1620,4 +1620,7 @@ export const LANG_ES: Record<string, string> = {
   "Bookmark this page": "Añadir a marcadores",
   "Press %s to bookmark this page.": "Pulse %s para añadir esta página a marcadores.",
   "Open your browser's menu and tap ☆ to bookmark this page.": "Abra el menú de su navegador y toque ☆ para añadir esta página a marcadores.",
+  "Overdue for discharge": "Alta atrasada",
+  "%d overdue": "%d atrasadas",
+  "Click a day in the last row to admit an animal.": "Haga clic en un día de la última fila para ingresar a un animal.",
 };

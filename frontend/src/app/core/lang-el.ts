@@ -1620,4 +1620,7 @@ export const LANG_EL: Record<string, string> = {
   "Bookmark this page": "Προσθήκη σελιδοδείκτη",
   "Press %s to bookmark this page.": "Πατήστε %s για να προσθέσετε τη σελίδα στους σελιδοδείκτες.",
   "Open your browser's menu and tap ☆ to bookmark this page.": "Ανοίξτε το μενού του προγράμματος περιήγησης και πατήστε ☆ για να προσθέσετε τη σελίδα στους σελιδοδείκτες.",
+  "Overdue for discharge": "Εκπρόθεσμο εξιτήριο",
+  "%d overdue": "%d εκπρόθεσμες",
+  "Click a day in the last row to admit an animal.": "Πατήστε μια ημέρα στην τελευταία γραμμή για να εισαγάγετε ένα ζώο.",
 };

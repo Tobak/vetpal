@@ -37,13 +37,24 @@ class RecordRepository
      * @param  array{column: string, from: ?string, to: ?string, until?: ?string}|null  $period
      *                                                                                           the days the list is narrowed to (`Y-m-d`), either bound on its own;
      *                                                                                           with 'until' (a column) the row lasts and the period is an overlap
+     * @param  array{column: string, before: string, past: bool}|null  $overdue
+     *                                                                           past: the column's day is before 'before'; otherwise it is not, or is empty
      * @return array{rows: array<int, array<string, mixed>>, total: int}
      */
-    public function paginate(string $table, array $filters, ?array $search, array $order, int $offset, int $limit, ?array $period = null): array
+    public function paginate(string $table, array $filters, ?array $search, array $order, int $offset, int $limit, ?array $period = null, ?array $overdue = null): array
     {
         $pk = Registry::get($table)['pk'];
         $query = Tenant::table($table);
         self::narrow($query, $filters);
+        if ($overdue) {
+            // An empty due day is never overdue, so it falls in the other half.
+            if ($overdue['past']) {
+                $query->where($overdue['column'], '<', $overdue['before']);
+            } else {
+                $query->where(fn (Builder $w) => $w->whereNull($overdue['column'])
+                    ->orWhere($overdue['column'], '>=', $overdue['before']));
+            }
+        }
         if ($period) {
             // The whole of both days. A datetime column is compared against the
             // **moments** that bound them — `>= from 00:00:00` and `< the day
@@ -355,6 +366,29 @@ class RecordRepository
      *
      * @param  array<string, string>  $names
      */
+    /**
+     * Which of $ids a row of $child links to by $column while holding the
+     * $where values — the records a delete is refused over (the Registry's
+     * 'held_by': an animal in hospital). Columns are the Registry's, values
+     * bindings; nothing asked for an empty $ids.
+     *
+     * @param  list<string>  $ids
+     * @param  array<string, string>  $where
+     * @return list<string>
+     */
+    public function linkedIds(string $child, string $column, array $ids, array $where): array
+    {
+        if (! $ids) {
+            return [];
+        }
+        $query = Tenant::table($child)->whereIn($column, $ids);
+        foreach ($where as $field => $value) {
+            $query->where($field, $value);
+        }
+
+        return array_map('strval', $query->distinct()->pluck($column)->all());
+    }
+
     public function keepNames(string $child, string $column, string $into, array $names): int
     {
         $ids = [];

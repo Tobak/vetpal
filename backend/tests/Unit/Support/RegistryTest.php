@@ -272,6 +272,10 @@ class RegistryTest extends TestCase
             // newest first (pages/list-page.ts's restSort), which is a question
             // only a day can be asked.
             $this->assertContains($m['fields'][$m['order'][0]]['type'], ['date', 'datetime'], "queue of $table");
+            // An overdue section is read by a day: a date column of the table's own.
+            if (isset($m['queue']['overdue'])) {
+                $this->assertSame('date', $m['fields'][$m['queue']['overdue']['column']]['type'] ?? null, "overdue of $table");
+            }
         }
     }
 
@@ -388,6 +392,10 @@ class RegistryTest extends TestCase
             // own word and is in no 'fields' either.
             if (isset($m['queue'])) {
                 $want[$m['queue']['rest']] = $table;
+                // And the heading of the overdue section of the upper half.
+                if (isset($m['queue']['overdue'])) {
+                    $want[$m['queue']['overdue']['label']] = $table;
+                }
             }
             foreach ($m['fields'] as $col => $f) {
                 $want[Registry::fieldLabel($table, $col)] = $table;

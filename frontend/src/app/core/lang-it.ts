@@ -1620,4 +1620,7 @@ export const LANG_IT: Record<string, string> = {
   "Bookmark this page": "Aggiungi ai preferiti",
   "Press %s to bookmark this page.": "Premi %s per aggiungere questa pagina ai preferiti.",
   "Open your browser's menu and tap ☆ to bookmark this page.": "Apri il menu del browser e tocca ☆ per aggiungere questa pagina ai preferiti.",
+  "Overdue for discharge": "Dimissione in ritardo",
+  "%d overdue": "%d in ritardo",
+  "Click a day in the last row to admit an animal.": "Fai clic su un giorno dell'ultima riga per ricoverare un animale.",
 };

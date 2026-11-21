@@ -2047,6 +2047,14 @@ app-barcode-camera { display: contents; }
   font-size: var(--t-sm); border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .ward-cell { border-left: 1px solid var(--line); border-top: 1px solid var(--line); min-height: 2.6rem; }
 .ward-cell.today { background: var(--today-tint); }
+/* The last row, for admitting an animal on a day: an empty day with a «+»
+   that shows on hover, as the diary's empty slots show their hour. */
+.ward-add-who { font-size: var(--t-xs); }
+.ward-add { display: flex; align-items: center; justify-content: center; padding: 0; border-right: 0; border-bottom: 0;
+  border-radius: 0; background: none; color: var(--accent); cursor: pointer; font-size: var(--t-lg, 1.1rem); }
+.ward-add span { visibility: hidden; }
+.ward-add:hover, .ward-add:focus-visible { background: var(--accent-soft); outline: none; }
+.ward-add:hover span, .ward-add:focus-visible span { visibility: visible; }
 /* The bar sits in the same cells as the day columns it covers, drawn over
    them: it is a link to the stay, like every card on the diary beside it. */
 .ward-bar { display: flex; align-items: center; gap: .35rem; margin: .3rem .25rem; padding: .15rem .45rem;
@@ -2101,6 +2109,19 @@ app-barcode-camera { display: contents; }
 .ward-bar.status-discharged.after { border-right-color: var(--grid); }
 .ward-bar.status-referred { background: var(--tint-info); border-left-color: var(--info-line); }
 .ward-bar.status-died { background: var(--tint-bad); border-left-color: var(--danger); }
+/* Still in after the day it was expected out: a red edge, and the days past
+   that one hatched in red (`--late` is where they begin, a day boundary, as
+   `--known` is for the plan) — hatched rather than filled, so it never reads
+   as «died». The legend's swatch has no `--late` and is all hatch. */
+.ward-bar.status-overdue {
+  border-left-color: var(--danger);
+  background-color: var(--danger-soft);
+  background-image:
+    linear-gradient(to right, var(--warn-soft) 0 var(--late, 0%), transparent var(--late, 0%)),
+    repeating-linear-gradient(135deg, color-mix(in srgb, var(--danger) 24%, transparent) 0 5px, transparent 5px 10px);
+}
+.ward-bar.status-overdue.after { border-right-color: var(--danger); }
+.ward-late { color: var(--danger); flex: none; }
 /* Writing the next check on a stay's monitoring sheet. A box here is named
    by its **placeholder** and by nothing else, there being no room for eight
    labels over eight boxes, so each one has to be as wide as that word in the

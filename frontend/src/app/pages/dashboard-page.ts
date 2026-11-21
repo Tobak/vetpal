@@ -117,6 +117,8 @@ interface Dashboard {
    */
   hospital: {
     count: number;
+    /** Of those, still in after the day they were expected out. */
+    overdue: number;
     rows: { id: string; patient_id: string | null; patient: string | null; owner: string | null;
       cage_id: string | null; cage: string | null; vet: string | null; reason: string | null;
       admitted_at: string; expected_discharge: string | null; last_checked_at: string | null }[];
@@ -256,12 +258,13 @@ type Channel = 'sms' | 'email';
             <strong>{{ d.day.visits }}</strong>
           </span>
         </a>
-        <!-- And how many animals the ward held that day [242], beside the
-             visits for the reason they stand together: both are what the
-             clinic **did** that day, where the two beside them are money. A
-             stay is a span and not an hour, so this is every animal that was
-             in the building at some moment of the day and not the admissions
-             of it — an animal in since Monday is here on Thursday. It opens
+        <!-- And how many animals **still in hospital** were in that day [242],
+             beside the visits for the reason they stand together: both are
+             what the clinic **did** that day, where the two beside them are
+             money. A stay is a span and not an hour — an animal in since
+             Monday is here on Thursday — and the span is the calendar bar's:
+             to today, or on to its «Expected out»; a stay that has ended is
+             not counted (HospitalizationService::onDay). It opens
              the calendar's **ward** tab on that same day, which draws exactly
              the bars this figure counted; the label is the table's own, so it
              needed no string of its own in three dictionaries. -->
@@ -270,6 +273,11 @@ type Channel = 'sms' | 'email';
           <span class="stat-body">
             <span class="stat-label">{{ meta.tableLabel('hospitalizations') }}</span>
             <strong>{{ d.day.hospitalizations }}</strong>
+            <!-- Of the ward **now**, so only on today: how many are past the
+                 day they were expected out (the list's overdue section). -->
+            @if (d.date === today && d.hospital.overdue) {
+              <small class="ward-late d-block">{{ i18n.t('%d overdue', d.hospital.overdue) }}</small>
+            }
           </span>
         </a>
         <!-- What came in that day, by the books' own reckoning: the report
@@ -423,7 +431,8 @@ type Channel = 'sms' | 'email';
       @if (d.hospital.count) {
         <section class="dash-block">
         <div class="toolbar">
-          <h2 class="h5">{{ i18n.t('In the ward') }} <small class="muted">({{ d.hospital.count }})</small></h2>
+          <h2 class="h5">{{ i18n.t('In the ward') }} <small class="muted">({{ d.hospital.count }})</small>
+            @if (d.hospital.overdue) { <small class="ward-late">· {{ i18n.t('%d overdue', d.hospital.overdue) }}</small> }</h2>
           <a routerLink="/records/hospitalizations">{{ meta.tableLabel('hospitalizations') }} →</a>
         </div>
         <div class="data-table table-responsive ward-table">
@@ -460,7 +469,7 @@ type Channel = 'sms' | 'email';
                   <td class="d-none d-sm-table-cell">{{ s.cage }}</td>
                   <td class="d-none d-lg-table-cell">{{ s.owner }}</td>
                   <td class="d-none d-lg-table-cell">{{ s.reason }}</td>
-                  <td class="d-none d-md-table-cell nowrap">{{ s.expected_discharge }}</td>
+                  <td class="d-none d-md-table-cell nowrap" [class.ward-late]="!!s.expected_discharge && s.expected_discharge < today">{{ s.expected_discharge }}</td>
                   <td class="d-none d-md-table-cell nowrap">{{ s.last_checked_at }}</td>
                 </tr>
               }

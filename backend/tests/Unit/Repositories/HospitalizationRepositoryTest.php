@@ -60,25 +60,29 @@ class HospitalizationRepositoryTest extends TestCase
         $this->assertSame([self::TENANT, 'in'], $this->bindingsOf($q));
     }
 
-    public function test_the_stays_of_one_day_are_counted_by_the_same_overlap_as_the_week(): void
+    public function test_how_many_are_overdue_is_a_bound_day(): void
     {
-        $q = $this->captureQueries(fn () => (new HospitalizationRepository)
-            ->countOverlapping('2026-11-17 00:00:00', '2026-11-18 00:00:00', true));
+        $q = $this->captureQueries(fn () => (new HospitalizationRepository)->overdueCount('2026-11-21'));
+
+        $this->assertStringContainsString('where `hospitalizations`.`user_id` = ? and `status` = ? and `expected_discharge` < ?',
+            $this->sqlOf($q));
+        $this->assertSame([self::TENANT, 'in', '2026-11-21'], $this->bindingsOf($q));
+    }
+
+    public function test_a_days_figure_counts_open_stays_admitted_by_then(): void
+    {
+        $q = $this->captureQueries(fn () => (new HospitalizationRepository)->countInOn('2026-11-18 00:00:00', null));
 
         $sql = $this->sqlOf($q);
         $this->assertStringContainsString('select count(*) as aggregate from `hospitalizations`', $sql);
-        // It began before the day ended, and it had not ended before the day
-        // began — the test `overlapping()` makes, counted instead of listed.
-        $this->assertStringContainsString('where `hospitalizations`.`user_id` = ? and `admitted_at` < ? and (`discharged_at` is null or `discharged_at` >= ?)',
-            $sql);
-        $this->assertSame([self::TENANT, '2026-11-18 00:00:00', '2026-11-17 00:00:00'], $this->bindingsOf($q));
+        $this->assertStringContainsString('where `hospitalizations`.`user_id` = ? and `status` = ? and `admitted_at` < ?', $sql);
+        $this->assertStringNotContainsString('expected_discharge', $sql);
+        $this->assertSame([self::TENANT, 'in', '2026-11-18 00:00:00'], $this->bindingsOf($q));
 
-        // A day still to come counts no open stay: the ward week would draw
-        // none either (`wardRows` in pages/calendar-page.ts).
-        $future = $this->captureQueries(fn () => (new HospitalizationRepository)
-            ->countOverlapping('2026-12-24 00:00:00', '2026-12-25 00:00:00', false));
-        $this->assertStringContainsString('and `admitted_at` < ? and (`discharged_at` >= ?)', $this->sqlOf($future));
-        $this->assertStringNotContainsString('is null', $this->sqlOf($future));
+        // A day still to come: only the ones expected out that day or later.
+        $future = $this->captureQueries(fn () => (new HospitalizationRepository)->countInOn('2026-12-25 00:00:00', '2026-12-24'));
+        $this->assertStringContainsString('and `admitted_at` < ? and `expected_discharge` >= ?', $this->sqlOf($future));
+        $this->assertSame([self::TENANT, 'in', '2026-12-25 00:00:00', '2026-12-24'], $this->bindingsOf($future));
     }
 
     public function test_another_stay_of_the_same_animal_is_asked_for_by_bound_code(): void

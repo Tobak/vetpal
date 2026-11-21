@@ -137,7 +137,11 @@ export interface TableMeta {
    * Only the owners' appointment requests have it, a request being the one
    * record somebody outside the clinic writes.
    */
-  queue?: { column: string; value: string; rest: string };
+  queue?: {
+    column: string; value: string; rest: string;
+    /** The upper half split again: rows whose day in `column` is past, under the rest of it (`?overdue=1`). */
+    overdue?: { column: string; label: string };
+  };
   /**
    * How the list is sorted when the URL asks for nothing: [column, direction].
    * A list draws no code column (shared/record-table.ts), so what it is ordered

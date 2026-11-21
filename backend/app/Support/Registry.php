@@ -52,6 +52,10 @@ use LogicException;
  * itself or by a merge away from it; renaming it is an ordinary edit, and every record
  * after it is deleted as usual. It also keeps the list from running out, which is what an
  * appointment's required room needs),
+ * held_by (['table', 'fk', 'where', 'message']: a row of this table is not deleted —
+ * by itself or with a parent it cascades from — while a row of that table links to it
+ * by 'fk' and holds the 'where' values: an animal still in hospital. 'message' names
+ * the record by :name; a 409),
  * warner (a class with rowWarnings(array $row): string[] — what is worth saying about a
  * row that has been saved, without ever refusing it: a room booked twice over. Asked of
  * the written row, so it has its own id, and only about a save that really happened),
@@ -278,6 +282,13 @@ final class Registry
         'patients' => [
             'label' => 'Patients', 'singular' => 'Patient',
             'pk' => 'patient_id', 'prefix' => 'P', 'display' => 'name', 'detail' => 'date_of_birth',
+            // **An animal in hospital is not deleted** ('held_by'): its stay
+            // would lose its link and stand open on the board, the calendar and
+            // its cage with no card to discharge it from. The clinic discharges
+            // it first. Asked of the whole delete, so an owner whose pet is in
+            // the ward is refused as well (RecordService::delete).
+            'held_by' => ['table' => 'hospitalizations', 'fk' => 'patient_id', 'where' => ['status' => 'in'],
+                'message' => ':name is in hospital right now. Discharge it before deleting it.'],
             // The line under the heading on the card: what this animal is, and
             // whose. A list of the record's own fields, said in the reader's
             // language by the browser (core/meta.ts), so a table gets one by
@@ -682,7 +693,15 @@ final class Registry
             // the upper being the status's own word («Νοσηλεύεται»): «Answered»
             // says nothing about a stay, and neither «Discharged» nor any other
             // single code would, three of them being down there.
-            'queue' => ['column' => 'status', 'value' => 'in', 'rest' => 'Finished'],
+            //
+            // **And the animals still in are themselves in two** ('overdue'): the
+            // ones whose «Expected out» day has gone by are a section of their
+            // own under the rest of the ward — an owner told «Friday» on a
+            // Monday is waiting to hear, and a stay nobody discharged on its card
+            // is found there too. Read by the day alone (before today), so an
+            // animal expected out today is not overdue until tomorrow.
+            'queue' => ['column' => 'status', 'value' => 'in', 'rest' => 'Finished',
+                'overdue' => ['column' => 'expected_discharge', 'label' => 'Overdue for discharge']],
             // Under the card's heading: which animal, where it is, how it stands.
             'subtitle' => ['patient_id', 'cage_id', 'status'],
             // An animal is in hospital once, and a stay that has ended needs the

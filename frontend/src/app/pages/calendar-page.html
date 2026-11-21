@@ -72,6 +72,7 @@
 </div>
 @if (tab() === 'ward') {
   <p class="muted small">{{ i18n.t('Each bar is one stay: from the day the animal came in to the day it left, or to today while it is still in.') }}
+    {{ i18n.t('Click a day in the last row to admit an animal.') }}
     {{ i18n.t('While an animal is in, drag either end: the day it came in, or the day it is expected out.') }}
     {{ view() === 'day'
         ? i18n.t('Hold it at the left or right edge to move it to another day.')
@@ -236,6 +237,8 @@
             <span class="gone" [title]="i18n.t('No longer in the records.')">{{ r.patient }}</span>
           }
           @if (r.cage) { <small class="muted d-block">{{ r.cage }}</small> }
+          <!-- Still in after the day it was expected out: that day, in red. -->
+          @if (r.lateSince) { <small class="ward-late d-block">{{ i18n.t('Expected out') }} {{ r.lateSince }}</small> }
         </div>
         <!-- The days themselves, so the week keeps its columns on an empty row. -->
         @for (d of grid(); track d.date; let c = $index) {
@@ -246,16 +249,17 @@
              another day [248][249]. `--known` is where the stay so far ends
              and what is expected begins; it is 100% on every other bar, which
              leaves the gradient with nothing to draw. -->
-        <a class="ward-bar status-{{ r.status }}" [class.before]="r.before" [class.after]="r.after"
+        <a class="ward-bar status-{{ r.look }}" [class.before]="r.before" [class.after]="r.after"
            [class.ahead]="r.known < 100" [class.dragging]="stayDrag()?.id === r.id"
            [class.found]="found() === r.id" [attr.data-at]="r.id"
-           [style.--known]="r.known + '%'"
+           [style.--known]="r.known + '%'" [style.--late]="r.late + '%'"
            [style.grid-row]="i + 2" [style.grid-column]="(r.start + 2) + ' / span ' + r.span"
            [attr.href]="r.href" [title]="r.tooltip" (click)="openStay($event, r)"
            (dragstart)="$event.preventDefault()">
           <!-- «…» at an end the stay runs past: it came in before this week, or
                it is still in. -->
           @if (r.before) { <span class="ward-more" aria-hidden="true">…</span> }
+          @if (r.lateSince) { <app-icon class="ward-late" name="alert" [size]="14" /> }
           <strong>{{ r.patient }}</strong>
           <span>{{ r.reason }}</span>
           @if (r.after) { <span class="ward-more ms-auto" aria-hidden="true">…</span> }
@@ -275,8 +279,27 @@
           }
         </a>
       }
+      <!-- The last row: a day to admit an animal on [the ward's own quick
+           booking, shared/quick-stay.ts]. A row of its own rather than the
+           empty days of the stays above, which are each one animal's — and
+           an empty ward still has it. Drawn once the week has arrived, so it
+           never stands where a stay is about to be. -->
+      @if (wardReady()) {
+        <div class="ward-who ward-add-who muted" [style.grid-row]="wardRows().length + 2">+ {{ i18n.t('New Hospitalization') }}</div>
+        @for (d of grid(); track d.date; let c = $index) {
+          <button type="button" class="ward-cell ward-add" [class.today]="d.date === today"
+                  [style.grid-row]="wardRows().length + 2" [style.grid-column]="c + 2"
+                  [title]="i18n.t('New Hospitalization') + ' · ' + d.name + ' ' + d.dayMonth"
+                  [attr.aria-label]="i18n.t('New Hospitalization') + ' · ' + d.name + ' ' + d.dayMonth"
+                  (click)="admitOn(d.date)"><span aria-hidden="true">+</span></button>
+        }
+      }
     </div>
   </div>
+  @if (admitting(); as day) {
+    <app-quick-stay [date]="day" [vets]="vets()"
+                    (admitted)="admittedOne($event)" (details)="admitInFull($event)" (closed)="admitting.set(null)" />
+  }
   @if (noStays()) {
     <p class="muted mt-2">{{ view() === 'day' ? i18n.t('No animals in hospital on this day.') : i18n.t('No animals in hospital this week.') }}</p>
   }

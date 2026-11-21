@@ -195,7 +195,7 @@ class DocumentServiceTest extends TestCase
         $vet = $this->create('veterinarians', ['name' => 'Ελένη Παπαδοπούλου', 'status' => 'active']);
         $cage = $this->create('cages', ['name' => 'Κλουβί 3', 'kind' => 'cage']);
         $stay = $this->create('hospitalizations', ['patient_id' => $patient->patient_id, 'reason' => 'Παρακολούθηση',
-            'admitted_at' => '2026-11-10 18:00:00', 'status' => 'in', 'veterinarian_id' => $vet->veterinarian_id,
+            'admitted_at' => '2026-11-10 18:00:00', 'status' => 'discharged', 'discharged_at' => '2026-11-12 10:00:00', 'veterinarian_id' => $vet->veterinarian_id,
             'cage_id' => $cage->cage_id]);
         $this->create('hospital_entries', ['stay_id' => $stay->stay_id, 'checked_at' => '2026-11-10 20:00:00',
             'temperature_c' => '38.5', 'veterinarian_id' => $vet->veterinarian_id]);

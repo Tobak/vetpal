@@ -11,6 +11,7 @@ use App\Services\RecordService;
 use App\Support\Registry;
 use App\Support\Tenant;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Mockery;
 use Mockery\MockInterface;
@@ -41,6 +42,8 @@ class RecordServiceTest extends TestCase
         // What a row keeps of a record being deleted ('keeps_name'): asserted where
         // that is the point, ignored everywhere else.
         $this->repo->shouldReceive('keepNames')->andReturn(0)->byDefault();
+        // An animal in hospital ('held_by'): none, except where that is the point.
+        $this->repo->shouldReceive('linkedIds')->andReturn([])->byDefault();
         // The clinic's first room, which an appointment's empty room box takes ('default_first').
         $this->repo->shouldReceive('firstId')->with('rooms', false)->andReturn('W001')->byDefault();
         $this->service = new RecordService($this->repo);
@@ -58,14 +61,28 @@ class RecordServiceTest extends TestCase
 
     public function test_list_options_accept_only_known_columns_and_strings(): void
     {
-        $this->assertSame(['q' => 'λούνα', 'filters' => ['owner_id' => 'O001'], 'period' => null, 'sort' => 'name', 'dir' => 'desc'],
+        $this->assertSame(['q' => 'λούνα', 'filters' => ['owner_id' => 'O001'], 'period' => null, 'overdue' => null, 'sort' => 'name', 'dir' => 'desc'],
             $this->service->listOptions('patients', ['q' => '  λούνα ', 'owner_id' => 'O001', 'sort' => 'name', 'dir' => 'desc', 'junk' => 'x']));
 
         // Nothing asked for (or nothing that is a column): the table's own order.
-        $this->assertSame(['q' => '', 'filters' => [], 'period' => null, 'sort' => 'name', 'dir' => 'asc'],
+        $this->assertSame(['q' => '', 'filters' => [], 'period' => null, 'overdue' => null, 'sort' => 'name', 'dir' => 'asc'],
             $this->service->listOptions('patients', ['q' => ['x'], 'owner_id' => ['O1'], 'name' => 'Λούνα', 'sort' => 'password', 'dir' => 'DROP']));
 
         $this->assertSame(100, mb_strlen($this->service->listOptions('owners', ['q' => str_repeat('α', 500)])['q']));
+    }
+
+    public function test_overdue_is_asked_only_of_a_ward_and_only_as_0_or_1(): void
+    {
+        Carbon::setTestNow('2026-11-21 10:00:00');
+        $overdue = fn (string $table, array $params) => $this->service->listOptions($table, $params)['overdue'];
+
+        $this->assertSame(['column' => 'expected_discharge', 'before' => '2026-11-21', 'past' => true],
+            $overdue('hospitalizations', ['overdue' => '1']));
+        $this->assertFalse($overdue('hospitalizations', ['overdue' => '0'])['past'] ?? null);
+        $this->assertNull($overdue('hospitalizations', ['overdue' => 'yes']));
+        $this->assertNull($overdue('hospitalizations', []));
+        $this->assertNull($overdue('appointment_requests', ['overdue' => '1']));
+        Carbon::setTestNow();
     }
 
     /**
@@ -699,6 +716,29 @@ class RecordServiceTest extends TestCase
         $this->repo->shouldReceive('delete')->once()->with('patients', 'P001')->andReturn(1)->ordered();
 
         $this->service->delete('patients', 'P001');
+    }
+
+    /**
+     * An animal in hospital is not deleted — nor its owner, whom it would go
+     * with — and the refusal names it and writes nothing.
+     */
+    public function test_an_animal_in_hospital_is_not_deleted_nor_its_owner(): void
+    {
+        $this->repo->shouldReceive('linkedIds')->with('hospitalizations', 'patient_id', ['P001'], ['status' => 'in'])->andReturn(['P001']);
+        $this->repo->shouldReceive('nameOf')->with('patients', 'P001')->andReturn('Λούνα');
+        $this->repo->shouldReceive('pluckWhereIn')->with('patients', 'owner_id', ['O001'], 'patient_id')->andReturn(['P001']);
+        $this->repo->shouldNotReceive('delete');
+        $this->repo->shouldNotReceive('keepNames');
+
+        foreach ([['patients', 'P001'], ['owners', 'O001']] as [$table, $id]) {
+            try {
+                $this->service->delete($table, $id);
+                $this->fail("$table deleted");
+            } catch (RecordException $e) {
+                $this->assertSame(409, $e->status);
+                $this->assertSame(['Λούνα is in hospital right now. Discharge it before deleting it.'], $e->errors);
+            }
+        }
     }
 
     public function test_delete_reports_the_files_to_remove(): void

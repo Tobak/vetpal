@@ -193,16 +193,17 @@ class DashboardServiceTest extends TestCase
     }
 
     /**
-     * The day's fifth figure [242]: how many animals the ward **held** that
-     * day, which is the overlap the calendar's ward week asks and not the
-     * admissions of the day — an animal in since Monday is in the clinic on
-     * Thursday, and a figure counting arrivals would read 0 on a full ward.
+     * The day's fifth figure [242]: how many animals **still in hospital** were
+     * in that day — a span and not the admissions of the day (an animal in
+     * since Monday is in on Thursday), and never a stay that has ended.
      */
-    public function test_the_day_counts_the_animals_the_ward_held_that_day(): void
+    public function test_the_day_counts_the_animals_still_in_that_were_in_that_day(): void
     {
+        $this->travelTo(now()->startOfDay()->addHours(13));
         $this->seedClinic();
         $day = now()->format('Y-m-d');
         $long = $this->makePatient(['name' => 'Λούνα']);
+        $planned = $this->makePatient(['name' => 'Ρεξ']);
         $short = $this->makePatient(['name' => 'Μίλο']);
         $gone = $this->makePatient(['name' => 'Βάρος']);
         // In since three days ago and still in: in the building today.
@@ -217,20 +218,24 @@ class DashboardServiceTest extends TestCase
             'admitted_at' => now()->subDays(4)->format('Y-m-d H:i:s'), 'status' => 'discharged',
             'discharged_at' => now()->subDays(2)->format('Y-m-d H:i:s')]);
 
-        $service = app(DashboardService::class);
+        // In since this morning, expected out in two days.
+        $this->create('hospitalizations', ['patient_id' => $planned->patient_id, 'reason' => 'Ορός',
+            'admitted_at' => now()->startOfDay()->addHours(8)->format('Y-m-d H:i:s'), 'status' => 'in',
+            'expected_discharge' => now()->addDays(2)->format('Y-m-d')]);
 
+        $service = app(DashboardService::class);
+        $on = fn ($d) => $service->summary($d->format('Y-m-d'))['day']['hospitalizations'];
+
+        // Today: the two still in. The stay that ended this morning is not counted.
         $this->assertSame(2, $service->summary($day)['day']['hospitalizations']);
-        // Yesterday: the long stay alone. The third went home the day before
-        // that, and a stay is counted on the days it covers and no others.
-        $this->assertSame(1, $service->summary(now()->subDay()->format('Y-m-d'))['day']['hospitalizations']);
-        // Two days back, the day the third was discharged: both of them.
-        $this->assertSame(2, $service->summary(now()->subDays(2)->format('Y-m-d'))['day']['hospitalizations']);
-        // Four days back, the day the third came in.
-        $this->assertSame(1, $service->summary(now()->subDays(4)->format('Y-m-d'))['day']['hospitalizations']);
-        // A day still to come counts **no** open stay: nobody knows who will be
-        // in a cage on Friday, and the ward week the card links to draws none
-        // either (`wardRows` in pages/calendar-page.ts).
-        $this->assertSame(0, $service->summary(now()->addDay()->format('Y-m-d'))['day']['hospitalizations']);
+        // Yesterday, and the day the third was discharged: the long stay alone —
+        // a stay that has ended is not counted on any day.
+        $this->assertSame(1, $on(now()->subDay()));
+        $this->assertSame(1, $on(now()->subDays(2)));
+        // Days still to come: the one expected in on them, up to its expected day.
+        $this->assertSame(1, $on(now()->addDay()));
+        $this->assertSame(1, $on(now()->addDays(2)));
+        $this->assertSame(0, $on(now()->addDays(3)));
     }
 
     /**

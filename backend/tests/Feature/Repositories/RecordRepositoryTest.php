@@ -202,4 +202,24 @@ class RecordRepositoryTest extends TestCase
             ['column' => 'admitted_at', 'from' => '2026-11-03', 'to' => '2026-11-03', 'until' => 'discharged_at']);
         $this->assertContains('ended in it', array_column($edge['rows'], 'reason'));
     }
+
+    /**
+     * The ward's animals still in are in two: those whose «Expected out» day
+     * has gone by, and the rest — an animal due out today, and one with no day
+     * at all, being in the rest.
+     */
+    public function test_a_ward_is_split_by_its_expected_discharge(): void
+    {
+        $patient = $this->makePatient();
+        foreach (['late' => '2026-11-19', 'today' => '2026-11-21', 'later' => '2026-11-25', 'unsaid' => null] as $name => $due) {
+            $this->create('hospitalizations', ['patient_id' => $patient->patient_id, 'reason' => $name,
+                'admitted_at' => '2026-11-10 09:00:00', 'expected_discharge' => $due, 'status' => 'in']);
+        }
+        $order = ['column' => 'reason', 'dir' => 'asc'];
+        $read = fn (bool $past) => array_column($this->repo->paginate('hospitalizations', [], null, $order, 0, 25, null,
+            ['column' => 'expected_discharge', 'before' => '2026-11-21', 'past' => $past])['rows'], 'reason');
+
+        $this->assertSame(['late'], $read(true));
+        $this->assertSame(['later', 'today', 'unsaid'], $read(false));
+    }
 }

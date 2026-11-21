@@ -209,7 +209,7 @@ export class RecordTable {
     const head: Column[] = [];
     const rest: Column[] = [];
     for (const [name, f] of Object.entries(m.fields)) {
-      if (this.pinned(name) || f.list === false || name === m.pk) {
+      if (this.pinned(name) || this.ruledOut(f) || f.list === false || name === m.pk) {
         continue;
       }
       const into = name === name0 ? head : rest;
@@ -246,6 +246,21 @@ export class RecordTable {
     const value = this.filters()[column];
 
     return value !== undefined && !value.includes(',');
+  }
+
+  /**
+   * Whether a filter has pinned the column a field depends on (Registry
+   * `only_if`) to a value the field is never filled for — a stay's
+   * «Discharged» on the ward's animals still in hospital, in both of the
+   * upper sections of its list. Every row would have it empty, so the column
+   * is not drawn at all.
+   */
+  private ruledOut(f: { only_if?: Record<string, string | string[]> }): boolean {
+    return Object.entries(f.only_if ?? {}).some(([column, allowed]) => {
+      const value = this.filters()[column];
+
+      return value !== undefined && this.pinned(column) && ![allowed].flat().includes(value);
+    });
   }
 
   /**

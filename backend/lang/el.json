@@ -640,5 +640,6 @@
     "Write the vet’s email address on their card first.": "Γράψτε πρώτα το email του κτηνιάτρου στην καρτέλα του.",
     "Someone in this clinic already signs in with that address. Link them to the vet instead.": "Κάποιος στο ιατρείο συνδέεται ήδη με αυτή τη διεύθυνση. Συνδέστε τον με τον κτηνίατρο.",
     "Nobody in this clinic signs in with the address on the vet’s card.": "Κανείς στο ιατρείο δεν συνδέεται με τη διεύθυνση της καρτέλας του κτηνιάτρου.",
-    ":name now signs in as this vet.": "Ο/Η :name συνδέεται πλέον ως αυτός ο κτηνίατρος."
+    ":name now signs in as this vet.": "Ο/Η :name συνδέεται πλέον ως αυτός ο κτηνίατρος.",
+    ":name is in hospital right now. Discharge it before deleting it.": ":name νοσηλεύεται αυτή τη στιγμή. Καταχωρίστε το εξιτήριο πριν από τη διαγραφή."
 }

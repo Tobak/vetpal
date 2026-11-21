@@ -107,26 +107,36 @@ class HospitalizationRepository
     }
 
     /**
-     * How many stays were in the building at any moment of [$from, $to) — the
-     * same test `overlapping()` above makes, counted instead of listed, for
-     * the dashboard's figure for the day it is reading [242].
-     *
-     * `$withOpen` is the one thing the count has to be told, and it is the
-     * browser's own rule written on this side (`wardRows` in
-     * `pages/calendar-page.ts` draws an open stay **to today and no further**):
-     * on a day still to come, a stay nobody has discharged says nothing about
-     * who will be in the cage, so it is not counted — and the figure then
-     * agrees with the ward week the card links to, which would draw no bar
-     * for it either.
+     * How many of them are **overdue**: still in after the day they were
+     * expected out (before `$today`, `Y-m-d`) — the list's «Overdue for
+     * discharge» section, counted for the dashboard. An empty day is never overdue.
      */
-    public function countOverlapping(string $from, string $to, bool $withOpen): int
+    public function overdueCount(string $today): int
     {
-        return Tenant::table('hospitalizations')
-            ->where('admitted_at', '<', $to)
-            ->where(fn ($w) => $withOpen
-                ? $w->whereNull('discharged_at')->orWhere('discharged_at', '>=', $from)
-                : $w->where('discharged_at', '>=', $from))
-            ->count();
+        return Tenant::table('hospitalizations')->where('status', self::OPEN)
+            ->where('expected_discharge', '<', $today)->count();
+    }
+
+    /**
+     * How many animals **still in hospital** were in on one day — the
+     * dashboard's figure for the day it is reading [242]. A stay that has
+     * ended is not counted on any day: the figure is the ward as it stands.
+     *
+     * An open stay lasts, as the calendar's bar draws it (`wardRows` in
+     * `pages/calendar-page.ts`), from its admission to today, or on to its
+     * «Expected out» where that is later. So it is in on a day it was admitted
+     * before the end of (`$before`, the next midnight) — and, on a day still to
+     * come (`$plannedTo`, that day), only where it is expected out that day or
+     * after.
+     */
+    public function countInOn(string $before, ?string $plannedTo): int
+    {
+        $query = Tenant::table('hospitalizations')->where('status', self::OPEN)->where('admitted_at', '<', $before);
+        if ($plannedTo !== null) {
+            $query->where('expected_discharge', '>=', $plannedTo);
+        }
+
+        return $query->count();
     }
 
     /**

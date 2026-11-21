@@ -100,7 +100,17 @@ export class ListPage {
     return Object.keys((q && this.m()?.fields[q.column]?.options) || {}).filter(code => code !== q!.value);
   });
   /** The upper list: the one code the queue keeps above, on top of whatever the URL asks. */
-  protected queueFilters = computed(() => ({ ...this.filters(), [this.queue()!.column]: this.queue()!.value }));
+  protected queueFilters = computed(() => ({
+    ...this.filters(), [this.queue()!.column]: this.queue()!.value, ...(this.queue()!.overdue ? { overdue: '0' } : {}),
+  }));
+  /**
+   * The upper half's overdue rows, a section of their own under it where the
+   * queue names a due day (Registry `queue.overdue` — a stay past its
+   * «Expected out»): the server reads `overdue=1` as that day before today.
+   */
+  protected overdueFilters = computed(() => ({
+    ...this.filters(), [this.queue()!.column]: this.queue()!.value, overdue: '1',
+  }));
   /**
    * The lower one: all the other codes as a single filter naming several,
    * which the server takes as one (RecordService::listOptions). The status
@@ -140,6 +150,8 @@ export class ListPage {
   protected shown = signal<{ shown: number; total: number } | null>(null);
   /** The same for the lower list, where there is one. */
   protected restShown = signal<{ shown: number; total: number } | null>(null);
+  /** And for the overdue section, where the queue has one. */
+  protected overdueShown = signal<{ shown: number; total: number } | null>(null);
   /**
    * What the heading counts: the list, or **both halves together** where it is
    * in two — the figure beside the page's title is about the records the page
@@ -151,8 +163,11 @@ export class ListPage {
     if (!this.queue()) {
       return queue;
     }
+    const late = this.queue()!.overdue ? this.overdueShown() : { shown: 0, total: 0 };
 
-    return queue && rest ? { shown: queue.shown + rest.shown, total: queue.total + rest.total } : null;
+    return queue && rest && late
+      ? { shown: queue.shown + rest.shown + late.shown, total: queue.total + rest.total + late.total }
+      : null;
   });
   protected searchText = signal('');
   private searchTimer?: ReturnType<typeof setTimeout>;
@@ -173,6 +188,7 @@ export class ListPage {
       untracked(() => {
         this.shown.set(null);
         this.restShown.set(null);
+        this.overdueShown.set(null);
       });
     });
     effect(() => {

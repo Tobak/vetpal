@@ -5,6 +5,7 @@ namespace Tests\Unit\Services;
 use App\Repositories\HospitalizationRepository;
 use App\Repositories\RecordRepository;
 use App\Services\HospitalizationService;
+use Carbon\CarbonImmutable;
 use Mockery;
 use Mockery\MockInterface;
 use Tests\TestCase;
@@ -160,24 +161,22 @@ class HospitalizationServiceTest extends TestCase
 
     /* ----------------------------------------------------------- the board */
 
-    public function test_a_days_figure_is_the_whole_day_and_counts_open_stays_only_up_to_today(): void
+    public function test_a_days_figure_counts_the_open_stays_admitted_by_its_end(): void
     {
         $today = now()->toDateString();
-        $this->stays->shouldReceive('countOverlapping')->once()
-            ->with($today.' 00:00:00', now()->addDay()->toDateString().' 00:00:00', true)->andReturn(3);
+        $this->stays->shouldReceive('countInOn')->once()
+            ->with(now()->addDay()->toDateString().' 00:00:00', null)->andReturn(3);
 
         $this->assertSame(3, $this->service->onDay($today));
     }
 
-    public function test_a_day_still_to_come_counts_no_open_stay(): void
+    public function test_a_day_still_to_come_counts_the_stays_expected_in_on_it(): void
     {
         $day = now()->addDays(3)->toDateString();
-        // Nobody knows who will be in a cage on Friday, and the ward week the
-        // dashboard's card links to draws no bar for one either.
-        $this->stays->shouldReceive('countOverlapping')->once()
-            ->with($day.' 00:00:00', now()->addDays(4)->toDateString().' 00:00:00', false)->andReturn(0);
+        $this->stays->shouldReceive('countInOn')->once()
+            ->with(now()->addDays(4)->toDateString().' 00:00:00', $day)->andReturn(1);
 
-        $this->assertSame(0, $this->service->onDay($day));
+        $this->assertSame(1, $this->service->onDay($day));
     }
 
     /**
@@ -195,6 +194,7 @@ class HospitalizationServiceTest extends TestCase
     public function test_the_board_names_what_it_draws_and_says_times_to_the_minute(): void
     {
         $this->stays->shouldReceive('openCount')->once()->andReturn(3);
+        $this->stays->shouldReceive('overdueCount')->once()->with(CarbonImmutable::now()->toDateString())->andReturn(1);
         $this->stays->shouldReceive('current')->once()->with(HospitalizationService::BOARD)->andReturn([
             (object) ['stay_id' => 'Y001', 'patient_id' => 'P001', 'patient' => 'Λούνα', 'owner' => 'Μαρία',
                 'cage_id' => 'D001', 'cage' => 'Κλουβί 1', 'vet' => 'Ελένη', 'reason' => 'Γαστρεντερίτιδα',
@@ -251,6 +251,7 @@ class HospitalizationServiceTest extends TestCase
     public function test_a_stay_with_nothing_on_its_sheet_and_no_pet_left_still_draws(): void
     {
         $this->stays->shouldReceive('openCount')->once()->andReturn(1);
+        $this->stays->shouldReceive('overdueCount')->once()->andReturn(0);
         $this->stays->shouldReceive('current')->once()->andReturn([
             (object) ['stay_id' => 'Y001', 'patient_id' => null, 'patient' => 'Λούνα — Μαρία', 'owner' => null,
                 'cage_id' => null, 'cage' => null, 'vet' => null, 'reason' => 'Παρακολούθηση',

@@ -21,6 +21,7 @@ import { NotifyButton } from '../shared/notify-button';
 import { VetInviteButton } from '../shared/vet-invite';
 import { NotifyState } from '../shared/notify-card';
 import { Booked, QuickAppointment } from '../shared/quick-appointment';
+import { Admitted, QuickStay } from '../shared/quick-stay';
 
 interface Appointment {
   id: string;
@@ -124,6 +125,16 @@ interface WardRow extends Stay {
   /** Whether each end can be taken hold of: in hospital, and that end drawn in this week. */
   canIn: boolean;
   canOut: boolean;
+  /**
+   * What the bar is coloured as: its status, or `overdue` for an animal still
+   * in after the day it was expected out — a colour and a legend switch of
+   * its own (`wardLook`).
+   */
+  look: string;
+  /** Where on an overdue bar the days past its expected one begin, as a % of its width; 100 elsewhere. */
+  late: number;
+  /** An overdue stay's expected day, as the week's headings write a day («19 Nov»); null elsewhere. */
+  lateSince: string | null;
   href: string;
   /** The `?return=` for a link off this row (the pet's card): back to this bar. */
   back: { return: string };
@@ -176,7 +187,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  */
 @Component({
   selector: 'app-calendar-page',
-  imports: [RouterLink, TopScroll, DatePicker, Icon, NotifyButton, VetInviteButton, QuickAppointment],
+  imports: [RouterLink, TopScroll, DatePicker, Icon, NotifyButton, VetInviteButton, QuickAppointment, QuickStay],
   templateUrl: './calendar-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   // A key pressed is the keyboard being used: the card it is on shows its icons again (`quiet`).
@@ -346,7 +357,8 @@ export class CalendarPage {
     const hidden = this.hiddenStatuses();
     const rows: WardRow[] = [];
     for (const s of this.staysDrawn()) {
-      if (hidden.has(s.status)) continue;
+      const look = this.wardLook(s);
+      if (hidden.has(look)) continue;
       const open = s.discharged_at === null;
       const came = s.admitted_at.slice(0, 10);
       const left = s.discharged_at?.slice(0, 10) ?? null;
@@ -365,8 +377,16 @@ export class CalendarPage {
       // The share of the bar that has happened: all of it unless an expected
       // day is drawn beyond today.
       const doneTo = Math.min(end, daysApart(first, this.today));
+      // Overdue: the days after the expected one are hatched, from the day
+      // boundary after it — before this week, that is the whole bar.
+      const late = look === 'overdue'
+        ? Math.min(100, Math.max(0, ((daysApart(first, s.expected_discharge!) + 1 - start) / span) * 100))
+        : 100;
       rows.push({
         ...s,
+        look,
+        late,
+        lateSince: look === 'overdue' ? this.dayMonth(parseYmd(s.expected_discharge!)) : null,
         start,
         span,
         before: came < first,
@@ -379,7 +399,8 @@ export class CalendarPage {
         back: this.returnTo(s.id),
         tooltip: [s.patient, s.reason, s.cage, s.vet].filter(Boolean).join(' · ')
           + ` (${s.admitted_at}${s.discharged_at ? ' – ' + s.discharged_at
-            : s.expected_discharge ? ' … ' + this.i18n.t('Expected out') + ' ' + s.expected_discharge : ' …'})`,
+            : s.expected_discharge ? ' … ' + this.i18n.t('Expected out') + ' ' + s.expected_discharge : ' …'})`
+          + (look === 'overdue' ? ' · ' + this.i18n.t('Overdue for discharge') : ''),
       });
     }
 
@@ -404,6 +425,18 @@ export class CalendarPage {
 
     return list.some(s => s.id === g.id) ? list.map(s => (s.id === g.id ? patched : s)) : [...list, patched];
   });
+
+  /**
+   * How a stay is coloured, and which legend chip switches it: its status —
+   * or `overdue`, for an animal still in hospital after the day it was
+   * expected out (the list's «Overdue for discharge» section). Read from the
+   * stay as drawn, so pulling the expected day past today recolours the bar
+   * under the hand.
+   */
+  private wardLook(s: Stay): string {
+    return s.status === 'in' && s.discharged_at === null && !!s.expected_discharge
+      && s.expected_discharge < this.today ? 'overdue' : s.status;
+  }
 
   protected noStays = computed(() => this.tab() === 'ward' && this.wardReady() && !this.wardRows().length);
   private loading = inject(Loading);
@@ -1808,6 +1841,37 @@ export class CalendarPage {
     }
   }
 
+  /* ------------------------------------- admitting an animal from the ward */
+
+  /**
+   * The day of the ward's last row that was clicked, while its dialog is open
+   * (shared/quick-stay.ts): the ward's own quick booking, the day being the
+   * day the animal came in.
+   */
+  protected admitting = signal<string | null>(null);
+
+  protected admitOn(date: string): void {
+    if (this.stayDrag()) return;
+    this.admitting.set(date);
+  }
+
+  /** Saved: the ward week is read again so the new bar is drawn, and the menu's figure with it. */
+  protected async admittedOne(a: Admitted): Promise<void> {
+    this.admitting.set(null);
+    this.flash.next([a.message, ...a.warnings].join(' '), a.warnings.length ? 'warning' : 'success');
+    // Any cached week the stay reaches may now be one bar short.
+    this.wardCache.clear();
+    void this.counts.refresh();
+    await this.loadWard(this.monday());
+  }
+
+  /** «More details…» from the ward's dialog: the stay's full card, with what was typed. */
+  protected admitInFull(values: Record<string, string>): void {
+    this.admitting.set(null);
+    this.router.navigate(['/records/hospitalizations/new'],
+      { queryParams: { ...values, return: this.calendarUrl(this.monday(), this.vet(), this.room()) } });
+  }
+
   /** «More details…»: the full card, with what the dialog had in it. */
   protected bookInFull(values: Record<string, string>): void {
     const slot = this.booking();
@@ -1875,12 +1939,17 @@ export class CalendarPage {
     const f = this.meta.table(table)?.fields['status'];
     if (!f) return [];
     const counted = new Map<string, number>();
-    for (const row of ward ? this.stays() : this.appointments()) counted.set(row.status, (counted.get(row.status) ?? 0) + 1);
+    for (const row of ward ? this.stays() : this.appointments()) {
+      const code = ward ? this.wardLook(row as Stay) : row.status;
+      counted.set(code, (counted.get(code) ?? 0) + 1);
+    }
     const off = this.hidden();
+    // The ward's overdue stays are a chip of their own, beside «In hospital».
+    const codes = Object.keys(f.options ?? {}).flatMap(code => (ward && code === 'in' ? [code, 'overdue'] : [code]));
 
-    return Object.keys(f.options ?? {}).map(code => ({
+    return codes.map(code => ({
       code,
-      label: this.meta.enumLabel(f, code),
+      label: code === 'overdue' && ward ? this.i18n.t('Overdue for discharge') : this.meta.enumLabel(f, code),
       count: counted.get(code) ?? 0,
       on: !off.has(code),
       // The class the cards themselves carry, so the swatch takes its colour

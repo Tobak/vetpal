@@ -23,6 +23,16 @@ class RecordRepositoryTest extends TestCase
         $this->repo = new RecordRepository;
     }
 
+    public function test_the_records_held_are_one_bound_query(): void
+    {
+        $q = $this->captureQueries(fn () => $this->repo->linkedIds('hospitalizations', 'patient_id', ['P001', "P2' OR 1=1"], ['status' => 'in']));
+
+        $this->assertStringContainsString('select distinct `patient_id` from `hospitalizations` where `hospitalizations`.`user_id` = ? and `patient_id` in (?, ?) and `status` = ?',
+            $this->sqlOf($q));
+        $this->assertContains("P2' OR 1=1", $this->bindingsOf($q));
+        $this->assertSame([], $this->captureQueries(fn () => $this->repo->linkedIds('hospitalizations', 'patient_id', [], ['status' => 'in'])));
+    }
+
     public function test_paginate_binds_filters_and_search_values(): void
     {
         $evil = "x' OR 1=1 --";
