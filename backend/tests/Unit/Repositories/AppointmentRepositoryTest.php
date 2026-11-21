@@ -53,13 +53,13 @@ class AppointmentRepositoryTest extends TestCase
      * it, both bound, and cancelled appointments left out — the figure is the
      * work there is to see to, not what the diary once held.
      */
-    public function test_count_between_leaves_the_cancelled_out_and_binds_both_moments(): void
+    public function test_statuses_between_leaves_the_cancelled_out_and_binds_both_moments(): void
     {
         $q = $this->captureQueries(fn () => (new AppointmentRepository)
-            ->countBetween('2026-11-02 00:00:00', '2026-11-03 00:00:00'));
+            ->statusesBetween('2026-11-02 00:00:00', '2026-11-03 00:00:00'));
 
         $this->assertStringContainsString('where `status` != ? and `start_time` >= ? and `start_time` < ? '
-            .'and `appointments`.`user_id` = ?', $this->sqlOf($q));
+            .'and `appointments`.`user_id` = ? group by `status`', $this->sqlOf($q));
         $this->assertSame(['cancelled', '2026-11-02 00:00:00', '2026-11-03 00:00:00', self::TENANT], $this->bindingsOf($q));
     }
 

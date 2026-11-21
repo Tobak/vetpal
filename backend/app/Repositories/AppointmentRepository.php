@@ -76,19 +76,26 @@ class AppointmentRepository
     }
 
     /**
-     * How many appointments start in [$from, $to) — the dashboard's count of a
-     * day's work. Cancelled ones are left out: the figure is what the clinic
-     * has to see to, not what its diary once held. Half-open on the two
-     * moments that bound the day, as every period in the app is, and never
-     * DATE(start_time), which no index can help with.
+     * How many appointments start in [$from, $to), by status — the dashboard's
+     * count of a day's work and how far it has got: how many seen, how many
+     * never came, how many still to come. Cancelled ones are left out: the
+     * figure is what the clinic has to see to, not what its diary once held.
+     * Half-open on the two moments that bound the day, as every period in the
+     * app is, and never DATE(start_time), which no index can help with.
+     *
+     * @return array<string, int> status code => how many; a status with none is not in it
      */
-    public function countBetween(string $from, string $to): int
+    public function statusesBetween(string $from, string $to): array
     {
         return Appointment::query()
             ->where('status', '!=', 'cancelled')
             ->where('start_time', '>=', $from)
             ->where('start_time', '<', $to)
-            ->count();
+            ->groupBy('status')
+            ->selectRaw('status, count(*) as n')
+            ->pluck('n', 'status')
+            ->map(fn ($n) => (int) $n)
+            ->all();
     }
 
     private function withNames()

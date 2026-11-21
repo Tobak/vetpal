@@ -1623,4 +1623,9 @@ export const LANG_ES: Record<string, string> = {
   "Overdue for discharge": "Alta atrasada",
   "%d overdue": "%d atrasadas",
   "Click a day in the last row to admit an animal.": "Haga clic en un día de la última fila para ingresar a un animal.",
+  "%d completed": "%d completadas",
+  "%d no-show": "%d no acudieron",
+  "Missed reminders": "Recordatorios perdidos",
+  "Due with no visit or appointment since.": "Vencidos sin visita ni cita desde entonces.",
+  "%d days ago": "hace %d días",
 };

@@ -176,4 +176,26 @@ class NotificationServiceTest extends TestCase
 
         $this->assertSame([], $this->service->shownOn(CarbonImmutable::parse('2026-10-21'), 'V001'));
     }
+
+    /** The month before the day, up to the day before it; counted again only when the rows filled the cap. */
+    public function test_missed_reads_the_month_behind_and_counts_past_the_cap(): void
+    {
+        $row = (object) ['id' => '7', 'due_date' => '2026-10-11', 'reminder_id' => 'R001', 'title' => 'Εμβόλιο', 'vet' => null,
+            'patient_id' => 'P001', 'patient' => 'Λούνα', 'owner_id' => 'O001', 'owner' => 'Μαρία', 'owner_phone' => null];
+        $this->notifications->shouldReceive('missedBetween')->once()
+            ->with('2026-09-21', '2026-10-20', NotificationService::MISSED_EARLY_DAYS, 'V001', NotificationService::MISSED_ROWS)->andReturn([$row]);
+
+        $missed = $this->service->missed(CarbonImmutable::parse('2026-10-21'), 'V001');
+        $this->assertSame(1, $missed['count']);
+        $this->assertSame(NotificationService::MISSED_DAYS, $missed['days']);
+        $this->assertSame([7, 10, 'Εμβόλιο'], [$missed['rows'][0]['id'], $missed['rows'][0]['days_ago'], $missed['rows'][0]['title']]);
+
+        // A full page of rows: the whole count is asked for.
+        $this->notifications->shouldReceive('missedBetween')->once()
+            ->with('2026-09-21', '2026-10-20', NotificationService::MISSED_EARLY_DAYS, null, NotificationService::MISSED_ROWS)
+            ->andReturn(array_fill(0, NotificationService::MISSED_ROWS, $row));
+        $this->notifications->shouldReceive('missedBetween')->once()
+            ->with('2026-09-21', '2026-10-20', NotificationService::MISSED_EARLY_DAYS, null)->andReturn(23);
+        $this->assertSame(23, $this->service->missed(CarbonImmutable::parse('2026-10-21'))['count']);
+    }
 }

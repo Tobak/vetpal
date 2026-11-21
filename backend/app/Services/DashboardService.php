@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Repositories\AppointmentRepository;
 use App\Repositories\RecordRepository;
 use App\Support\Notifiable;
-use App\Support\Registry;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -47,6 +46,14 @@ use DateTimeInterface;
  */
 class DashboardService
 {
+    /**
+     * The tables the dashboard's counter cards count — the ones a clinic uses
+     * as a way into its records. It used to count every Registry table, some
+     * seventeen COUNT(*)s, for cards like species, breeds and ledger entries
+     * whose numbers nobody acts on; those cards are gone, and so is the cost.
+     */
+    public const CARDS = ['owners', 'patients'];
+
     public function __construct(private RecordRepository $records, private AppointmentRepository $appointments,
         private NotificationService $notifications, private StockService $stock, private StorageService $storage,
         private NotifyService $notify, private AccountingService $accounting,
@@ -56,7 +63,7 @@ class DashboardService
      * @param  string  $date  Y-m-d: list that day's appointments (it and the next) and the reminders of its week; today from the current hour on if empty or invalid
      * @param  ?User  $user  the signed-in account, for how full its space is; left out when there is none
      * @param  ?string  $vetId  only this vet's appointments and reminders; all of them when empty
-     * @return array{date: string, day: array<string, float|int>, counts: array<string, int>, upcoming: array, notifications: array, notification_days: int, stock: array, notify: array, requests: array{count: int, rows: array}, hospital: array{count: int, rows: array}, vet: string|null, storage?: array}
+     * @return array{date: string, day: array<string, float|int>, counts: array<string, int>, upcoming: array, notifications: array, notification_days: int, missed: array{count: int, days: int, rows: array}, month: array<string, float|string>, stock: array, notify: array, requests: array{count: int, rows: array}, hospital: array{count: int, rows: array}, vet: string|null, storage?: array}
      */
     public function summary(string $date = '', ?User $user = null, ?string $vetId = null): array
     {
@@ -66,7 +73,7 @@ class DashboardService
             $from = CarbonImmutable::now()->startOfDay()->toDateTimeImmutable();
         }
         $counts = [];
-        foreach (array_keys(Registry::TABLES) as $table) {
+        foreach (self::CARDS as $table) {
             $counts[$table] = $this->records->count($table);
         }
         // The one counter card that is not a table but a category of one: the
@@ -117,6 +124,13 @@ class DashboardService
             // week, and not the sending's five days [306] — the one number on this
             // page that is the list's own and not a button's.
             'notification_days' => NotificationService::SHOW_DAYS_BEFORE,
+            // And the reminders of the month behind it that nothing came of —
+            // no visit, no appointment since — which the list above, looking
+            // only ahead, lets go the day after they were due.
+            'missed' => $this->notifications->missed(CarbonImmutable::instance($from), $vet),
+            // The month the day is in, for the tile into the income and expenses
+            // report: the clinic's books, so never one vet's.
+            'month' => $this->accounting->month($from->format('Y-m-d')),
             // What the two «tell everyone» buttons would send from this day, so each
             // says so before it is pressed (App\Services\NotifyService::pending).
             'notify' => $this->notify->pending($from->format('Y-m-d'), $vet),
@@ -155,15 +169,19 @@ class DashboardService
      * Owed is the one figure with no date in it: a debt is owed now or it is
      * not (App\Services\AccountingService::dayMoney).
      *
-     * @return array{appointments: int, visits: int, hospitalizations: int, collected_eur: float, owed_eur: float, owed_entries: int}
+     * @return array{appointments: int, appointments_completed: int, appointments_no_show: int, visits: int, hospitalizations: int, collected_eur: float, owed_eur: float, owed_entries: int}
      */
     private function day(DateTimeImmutable $from): array
     {
         $day = $from->format('Y-m-d');
+        $statuses = $this->appointments->statusesBetween($day.' 00:00:00',
+            $from->modify('+1 day')->format('Y-m-d').' 00:00:00');
 
         return [
-            'appointments' => $this->appointments->countBetween($day.' 00:00:00',
-                $from->modify('+1 day')->format('Y-m-d').' 00:00:00'),
+            'appointments' => array_sum($statuses),
+            // How far the day has got, under the figure: seen, and never came.
+            'appointments_completed' => $statuses['completed'] ?? 0,
+            'appointments_no_show' => $statuses['no_show'] ?? 0,
             'visits' => $this->records->count('clinical_history', ['visit_date' => $day]),
             // How many animals the ward held that day [242], beside the visits
             // written on it: a stay is a **span**, so this is the overlap the

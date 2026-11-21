@@ -92,4 +92,46 @@ class NotificationRepository
                 ->whereColumn('t.user_id', 'n.user_id')->whereColumn('t.reminder_id', 'n.reminder_id'), 'total')
             ->get()->all();
     }
+
+    /**
+     * Occurrences due between two dates (inclusive) that nothing came of: the
+     * pet has had no visit from `$earlyDays` before the due date on, and has
+     * no appointment (scheduled or completed) from the due date on. A reminder
+     * keeps no «done» of its own, so this is the closest honest reading of
+     * «was it followed up» — a vaccine given a few days early still counts.
+     * A pet that has died is nobody's to chase.
+     *
+     * `$limit` caps the rows; null counts them instead (one query each, the
+     * dashboard drawing a few and saying how many).
+     *
+     * @return array<int, object>|int
+     */
+    public function missedBetween(string $from, string $to, int $earlyDays, ?string $vetId = null, ?int $limit = null): array|int
+    {
+        $q = Tenant::table('notifications as n')
+            ->join('reminders as r', fn ($j) => Tenant::on($j, 'r.reminder_id', 'n.reminder_id'))
+            ->join('patients as p', fn ($j) => Tenant::on($j, 'p.patient_id', 'n.patient_id'))
+            ->join('owners as o', fn ($j) => Tenant::on($j, 'o.owner_id', 'p.owner_id'))
+            ->whereBetween('n.due_date', [$from, $to])
+            ->whereNull('p.died_on')
+            ->when($vetId !== null, fn ($q) => $q->where('r.veterinarian_id', $vetId))
+            ->whereNotExists(fn ($q) => $q->from('clinical_history as h')->selectRaw('1')
+                ->whereColumn('h.user_id', 'n.user_id')->whereColumn('h.patient_id', 'n.patient_id')
+                ->whereRaw('h.visit_date >= n.due_date - INTERVAL ? DAY', [$earlyDays]))
+            ->whereNotExists(fn ($q) => $q->from('appointments as a')->selectRaw('1')
+                ->whereColumn('a.user_id', 'n.user_id')->whereColumn('a.patient_id', 'n.patient_id')
+                ->whereIn('a.status', ['scheduled', 'completed'])
+                ->whereColumn('a.start_time', '>=', 'n.due_date'));
+
+        if ($limit === null) {
+            return $q->count();
+        }
+
+        return $q->leftJoin('veterinarians as v', fn ($j) => Tenant::on($j, 'v.veterinarian_id', 'r.veterinarian_id'))
+            ->orderBy('n.due_date')->orderBy('p.name')->orderBy('n.id')
+            ->limit($limit)
+            ->select('n.id', 'n.due_date', 'n.reminder_id', 'r.title', 'v.name as vet', 'n.patient_id',
+                'p.name as patient', 'o.owner_id', 'o.name as owner', 'o.phone as owner_phone')
+            ->get()->all();
+    }
 }

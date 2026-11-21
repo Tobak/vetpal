@@ -124,6 +124,18 @@ class AccountingServiceTest extends TestCase
         ], $months);
     }
 
+    /** The dashboard's tile: the whole month the day falls in, in and out and the difference, one query. */
+    public function test_the_month_of_a_day_runs_from_its_first_to_its_last(): void
+    {
+        $this->accounting->shouldReceive('totals')->once()->with('2026-02-01', '2026-02-28')->andReturn([
+            (object) ['kind' => 'income', 'gross' => '800.00', 'vat' => '0', 'paid' => '0', 'owed' => '0', 'entries' => 4],
+            (object) ['kind' => 'expense', 'gross' => '950.50', 'vat' => '0', 'paid' => '0', 'owed' => '0', 'entries' => 2],
+        ]);
+
+        $this->assertSame(['from' => '2026-02-01', 'to' => '2026-02-28', 'income_eur' => 800.0, 'expense_eur' => 950.5,
+            'result_eur' => -150.5], $this->service->month('2026-02-14'));
+    }
+
     public function test_both_kinds_are_always_in_the_totals_and_the_result_is_the_difference(): void
     {
         $this->expectRange('2026-10-01', '2026-10-31', totals: [

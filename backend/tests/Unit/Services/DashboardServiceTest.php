@@ -14,7 +14,6 @@ use App\Services\NotificationService;
 use App\Services\NotifyService;
 use App\Services\StockService;
 use App\Services\StorageService;
-use App\Support\Registry;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -28,7 +27,7 @@ class DashboardServiceTest extends TestCase
     private const CONTROLLED = 99;
 
     /** What the mocked day answers, each figure told apart from every other. */
-    private const DAY = ['appointments' => 7, 'visits' => 3, 'hospitalizations' => 4, 'collected_eur' => 95.5,
+    private const DAY = ['appointments' => 7, 'appointments_completed' => 4, 'appointments_no_show' => 1, 'visits' => 3, 'hospitalizations' => 4, 'collected_eur' => 95.5,
         'owed_eur' => 1570.0, 'owed_entries' => 6];
 
     /**
@@ -48,7 +47,7 @@ class DashboardServiceTest extends TestCase
     {
         $listFrom = $listFrom ?: ($from === now()->format('Y-m-d') ? now()->startOfHour()->format('Y-m-d H:i:s') : "$from 00:00:00");
         $records = Mockery::mock(RecordRepository::class);
-        foreach (array_keys(Registry::TABLES) as $i => $table) {
+        foreach (DashboardService::CARDS as $i => $table) {
             $records->shouldReceive('count')->with($table)->andReturn($i);
         }
         // The dashboard's one card that is a category and not a table.
@@ -59,7 +58,9 @@ class DashboardServiceTest extends TestCase
         // The day's appointments: half-open on the day's own two moments, whatever
         // hour the list below it starts from.
         $next = (new DateTimeImmutable($from))->modify('+1 day')->format('Y-m-d');
-        $repo->shouldReceive('countBetween')->once()->with("$from 00:00:00", "$next 00:00:00")->andReturn(self::DAY['appointments']);
+        // By status, the figure being their sum and the line under it two of them.
+        $repo->shouldReceive('statusesBetween')->once()->with("$from 00:00:00", "$next 00:00:00")
+            ->andReturn(['scheduled' => 2, 'completed' => 4, 'no_show' => 1]);
         // The appointments of the day and the next, to that day's last moment, and
         // no limit to take: the list is a window now and not a count.
         $lastHour = (new DateTimeImmutable($from))->modify('+1 day')->format('Y-m-d 23:59:59');
@@ -72,6 +73,10 @@ class DashboardServiceTest extends TestCase
         $notifications->shouldReceive('shownOn')->once()
             ->withArgs(fn (CarbonImmutable $d, ?string $v) => $d->format('Y-m-d H:i:s') === "$from 00:00:00"
                 && $v === $vet)->andReturn([['id' => 1]]);
+        // The month behind it that nothing came of: the same day, the same vet.
+        $notifications->shouldReceive('missed')->once()
+            ->withArgs(fn (CarbonImmutable $d, ?string $v) => $d->format('Y-m-d') === $from && $v === $vet)
+            ->andReturn(['count' => 1, 'days' => 30, 'rows' => [['id' => 5]]]);
 
         $stock = Mockery::mock(StockService::class);
         $stock->shouldReceive('alerts')->once()
@@ -83,6 +88,8 @@ class DashboardServiceTest extends TestCase
 
         // The two money figures of the same day, which the books answer for.
         $accounting = Mockery::mock(AccountingService::class);
+        // And the month the day is in, for the tile into the report.
+        $accounting->shouldReceive('month')->once()->with($from)->andReturn(['result_eur' => 12.5]);
         $accounting->shouldReceive('dayMoney')->once()->with($from)->andReturn([
             'collected_eur' => self::DAY['collected_eur'], 'owed_eur' => self::DAY['owed_eur'],
             'owed_entries' => self::DAY['owed_entries'],
@@ -106,7 +113,7 @@ class DashboardServiceTest extends TestCase
             $notify, $accounting, $requests, $ward);
     }
 
-    public function test_counts_every_table_and_lists_the_sending_window_from_today_by_default(): void
+    public function test_counts_the_card_tables_and_lists_the_sending_window_from_today_by_default(): void
     {
         $a = new Appointment(['appointment_id' => 'A001', 'start_time' => '2026-10-22 10:15:00', 'reason' => 'Έλεγχος',
             'email_sent_at' => '2026-10-21 08:30:00']);
@@ -115,7 +122,11 @@ class DashboardServiceTest extends TestCase
 
         $summary = $this->serviceListingFrom(now()->format('Y-m-d'), [$a])->summary();
         $this->assertSame(now()->format('Y-m-d'), $summary['date']);
-        $this->assertSame([...array_flip(array_keys(Registry::TABLES)), 'controlled' => self::CONTROLLED], $summary['counts']);
+        // Only the tables a card is drawn for: a COUNT(*) per Registry table was
+        // most of what this payload cost.
+        $this->assertSame([...array_flip(DashboardService::CARDS), 'controlled' => self::CONTROLLED], $summary['counts']);
+        $this->assertSame(['count' => 1, 'days' => 30, 'rows' => [['id' => 5]]], $summary['missed']);
+        $this->assertSame(['result_eur' => 12.5], $summary['month']);
         $this->assertSame(['count' => 2, 'rows' => [['id' => 'Y001']]], $summary['hospital']);
         // With what the owner has been told about it (by email, not by SMS) and
         // whether anything more can be: not with that time behind us and no owner

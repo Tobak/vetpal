@@ -29,7 +29,8 @@ interface Dashboard {
    * being owed now or not. The clinic's own, never the vet the lists below
    * are filtered to (the backend's DashboardService::day).
    */
-  day: { appointments: number; visits: number; hospitalizations: number; collected_eur: number; owed_eur: number; owed_entries: number };
+  day: { appointments: number; appointments_completed: number; appointments_no_show: number; visits: number;
+    hospitalizations: number; collected_eur: number; owed_eur: number; owed_entries: number };
   /** The vet both lists are filtered to, as the server read it; null: all of them. */
   vet: string | null;
   counts: Partial<Record<string, number>>;
@@ -94,6 +95,19 @@ interface Dashboard {
     /** The owner has said no to these messages on their card. */
     opted_out: boolean;
   }[];
+  /**
+   * Reminders that fell due in the `days` before the date and that nothing
+   * came of — no visit, no appointment since (the backend's
+   * NotificationService::missed). Filtered to the vet as the list above is;
+   * `rows` capped, `count` the whole of it.
+   */
+  missed: {
+    count: number; days: number;
+    rows: { id: number; due_date: string; days_ago: number; reminder_id: string; title: string; vet: string | null;
+      patient_id: string; patient: string; owner_id: string; owner: string; owner_phone: string | null }[];
+  };
+  /** The month the date is in, from its 1st to its last day: the books' tile (AccountingService::month). */
+  month: { from: string; to: string; income_eur: number; expense_eur: number; result_eur: number };
   /**
    * What the owners' portal has asked for and nobody has answered: a day and
    * a part of the day, never an hour — the clinic books the time.
@@ -247,6 +261,13 @@ type Channel = 'sms' | 'email';
           <span class="stat-body">
             <span class="stat-label">{{ i18n.t('Appointments') }}</span>
             <strong>{{ d.day.appointments }}</strong>
+            <!-- How far the day has got: seen, and never came. Only once
+                 either has happened, so a morning's card is just its number. -->
+            @if (d.day.appointments_completed || d.day.appointments_no_show) {
+              <span class="stat-note">
+                {{ i18n.t('%d completed', d.day.appointments_completed) }}@if (d.day.appointments_no_show) { · <span class="ward-late">{{ i18n.t('%d no-show', d.day.appointments_no_show) }}</span> }
+              </span>
+            }
           </span>
         </a>
         <!-- The visits of that one day, which is what «από … έως …» narrows a
@@ -335,16 +356,27 @@ type Channel = 'sms' | 'email';
       <div class="row g-3 mt-4 mb-4">
         @for (t of tables; track t) {
           <div class="col-6 col-md-4 col-lg-3 col-xl">
-            <!-- Each card opens its own list; the appointments one wears a calendar,
-                 so it opens the calendar on the week shown, and the last two open
-                 their reports — the register and the books (cardLink/cardParams). -->
-            <a class="card card-body stat h-100" [routerLink]="cardLink(t)" [queryParams]="cardParams(t)">
+            <!-- Each card opens its own list; the controlled drugs open their
+                 register (cardLink). -->
+            <a class="card card-body stat h-100" [routerLink]="cardLink(t)">
               <app-table-emblem [table]="t" />
               <strong>{{ d.counts[t] ?? 0 }}</strong>
               <span>{{ cardLabel(t) }}</span>
             </a>
           </div>
         }
+        <!-- The way into the books, as the fourth card: its figure is not a
+             count of entries (which is not money) but the month the day is in
+             — what came in less what went out — and it opens the report on
+             that same month, where the figure is broken down. -->
+        <div class="col-6 col-md-4 col-lg-3 col-xl">
+          <a class="card card-body stat h-100" routerLink="/accounting/report" [queryParams]="{ from: d.month.from, to: d.month.to }">
+            <app-table-emblem table="ledger_entries" />
+            <strong [class.money-in]="d.month.result_eur > 0" [class.money-out]="d.month.result_eur < 0">{{ euro(d.month.result_eur) }}</strong>
+            <span>{{ i18n.t('Income and expenses report') }}</span>
+            <small class="muted">{{ monthName() }}</small>
+          </a>
+        </div>
       </div>
       <!-- What the owners' portal has asked for: the first of the things to
            **do**, under the day's four figures and the cards into the records
@@ -471,6 +503,54 @@ type Channel = 'sms' | 'email';
                   <td class="d-none d-lg-table-cell">{{ s.reason }}</td>
                   <td class="d-none d-md-table-cell nowrap" [class.ward-late]="!!s.expected_discharge && s.expected_discharge < today">{{ s.expected_discharge }}</td>
                   <td class="d-none d-md-table-cell nowrap">{{ s.last_checked_at }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        </section>
+      }
+      <!-- The reminders of the month behind that nothing came of: no visit
+           and no appointment since. The Notifications list only looks ahead,
+           so a vaccine nobody booked used to leave the page the day after it
+           was due. Drawn only while there is something in it, like the two
+           blocks above, and answered the way a clinic answers it — by booking
+           or by writing the visit, which takes the row away by itself. -->
+      @if (d.missed.count) {
+        <section class="dash-block">
+        <div class="toolbar">
+          <h2 class="h5">{{ i18n.t('Missed reminders') }} <small class="muted">({{ d.missed.count }} · {{ i18n.t('%d days', d.missed.days) }})</small></h2>
+          <a routerLink="/records/reminders">{{ meta.tableLabel('reminders') }} →</a>
+        </div>
+        <p class="small muted mb-2">{{ i18n.t('Due with no visit or appointment since.') }}</p>
+        <div class="data-table table-responsive">
+          <table class="table table-sm table-hover align-middle">
+            <thead>
+              <tr>
+                <th class="text-start">{{ i18n.t('Date') }}</th>
+                <th class="text-end">{{ i18n.t('Reminder') }}</th>
+                <th class="d-none d-sm-table-cell">{{ i18n.t('Patient') }}</th>
+                <th class="d-none d-md-table-cell">{{ i18n.t('Owner') }}</th>
+                <th class="d-none d-lg-table-cell">{{ i18n.t('Vet') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of d.missed.rows; track m.id) {
+                <tr>
+                  <td class="text-start nowrap">
+                    {{ m.due_date }}
+                    <span class="badge text-bg-danger">{{ i18n.t('%d days ago', m.days_ago) }}</span>
+                  </td>
+                  <td class="text-end">
+                    <a [routerLink]="['/records/reminders', m.reminder_id]" [queryParams]="returnParams()">{{ m.title }}</a>
+                    <span class="d-sm-none"> · <a [routerLink]="['/records/patients', m.patient_id]" [queryParams]="returnParams()">{{ m.patient }}</a></span>
+                  </td>
+                  <td class="d-none d-sm-table-cell"><a [routerLink]="['/records/patients', m.patient_id]" [queryParams]="returnParams()">{{ m.patient }}</a></td>
+                  <!-- The owner and their phone: a missed vaccine is a phone call. -->
+                  <td class="d-none d-md-table-cell">
+                    <a [routerLink]="['/records/owners', m.owner_id]" [queryParams]="returnParams()">{{ m.owner }}</a>@if (m.owner_phone) { · {{ m.owner_phone }} }
+                  </td>
+                  <td class="d-none d-lg-table-cell">{{ m.vet }}</td>
                 </tr>
               }
             </tbody>
@@ -813,15 +893,11 @@ export class DashboardPage {
   /** The card counting one category of materials, which has no table of its own. */
   private static readonly CONTROLLED = 'controlled';
   /**
-   * The cards that don't open their own list: appointments are worked on in
-   * the calendar (their list stays linked from Upcoming appointments), and the
-   * controlled drugs and the books are read as reports — the register of what
-   * came in and went out, and what the months came to.
+   * The card that doesn't open its own list: the controlled drugs are read as
+   * their register of what came in and went out.
    */
   private static readonly ELSEWHERE: Record<string, string[]> = {
-    appointments: ['/calendar'],
     controlled: ['/stock/register'],
-    ledger_entries: ['/accounting/report'],
   };
   /**
    * The counter cards, in the order they are read in: the clinic's day first
@@ -844,24 +920,21 @@ export class DashboardPage {
    * dropdown above filters this very page by them.
    *
    * `controlled` is the one card that is not a table: it is the materials of
-   * that category, counted by the server under the enum's code.
+   * that category, counted by the server under the enum's code, and it opens
+   * the register rather than a list (cardLink).
    *
-   * Those last two are the only cards that open a **report** rather than a
-   * list (cardLink), because that is how either is read: the controlled drugs
-   * are answered for by their register of receipts and uses, and the books by
-   * what the months came to. The number on the card is still the count — how
-   * many drugs are under control, how many entries the books hold — since
-   * that is what a counter card says, and the report is where it is gone into.
+   * **And neither are species, breeds, the books, the appointments or the
+   * reminders any more**, by the same test: «46 breeds» is true every
+   * morning, how many rows the books hold is not money, and the appointments
+   * and reminders worth reading are the day's figure above and the lists
+   * below, where a lifetime total said nothing either did not. Three cards
+   * remain, the ones a clinic uses as a way in; the server counts only these
+   * (DashboardService::CARDS), which was most of what the payload cost.
    */
   protected tables = [
     'owners',
     'patients',
-    'appointments',
-    'reminders',
-    'species',
-    'breeds',
     'controlled',
-    'ledger_entries',
   ].filter(t => t === DashboardPage.CONTROLLED || !!this.meta.table(t));
   /**
    * The «+ New …» buttons in the heading: an owner and a patient, each
@@ -934,6 +1007,13 @@ export class DashboardPage {
     const word = hour < 12 ? 'Good morning, %s' : hour < 18 ? 'Good afternoon, %s' : 'Good evening, %s';
 
     return this.i18n.t(word, name);
+  });
+  /** The books' tile's month, in words and with its year: «November 2026» — Intl, as longDate is. */
+  protected monthName = computed(() => {
+    const [y, m] = (this.data()?.month.from ?? '').split('-').map(Number);
+    if (!y || !m) return '';
+
+    return new Intl.DateTimeFormat(this.i18n.lang(), { month: 'long', year: 'numeric' }).format(new Date(y, m - 1, 1));
   });
   /** For the space warning. */
   protected size = fileSize;
@@ -1256,19 +1336,9 @@ export class DashboardPage {
     }
   }
 
-  /** Where a card opens: its own list, unless it is one of the three read elsewhere. */
+  /** Where a card opens: its own list, unless it is read elsewhere. */
   protected cardLink(table: string): string[] {
     return DashboardPage.ELSEWHERE[table] ?? ['/records', table];
-  }
-
-  /**
-   * What the card carries with it: the week and the vet being read, for the
-   * calendar alone. The two reports are asked for nothing — each opens on the
-   * period it defaults to (the register this month, the books the last twelve)
-   * and has its own two date pickers to be moved from there.
-   */
-  protected cardParams(table: string): Record<string, string | null> | null {
-    return table === 'appointments' ? this.calendarParams() : null;
   }
 
   /** The table's own label, or the category's for the one card that has no table. */

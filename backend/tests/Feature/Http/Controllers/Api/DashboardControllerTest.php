@@ -25,7 +25,8 @@ class DashboardControllerTest extends TestCase
 
         $this->api()->getJson('/api/dashboard')->assertOk()
             ->assertJsonPath('date', now()->format('Y-m-d'))
-            ->assertJsonPath('counts.patients', 1)->assertJsonPath('counts.species', 8)->assertJsonPath('counts.appointments', 3)
+            ->assertJsonPath('counts.patients', 1)->assertJsonPath('counts.owners', 1)->assertJsonMissingPath('counts.species')
+            ->assertJsonPath('missed.count', 0)
             ->assertJsonCount(1, 'upcoming')
             ->assertJsonPath('upcoming.0.patient', 'Λούνα')->assertJsonPath('upcoming.0.reason', 'Έλεγχος');
     }
@@ -69,7 +70,7 @@ class DashboardControllerTest extends TestCase
             ->assertJsonCount(1, 'upcoming')
             ->assertJsonPath('upcoming.0.start_time', '2026-11-05 10:00');
         // Counts don't depend on the date.
-        $this->api()->getJson('/api/dashboard?date=2030-01-01')->assertJsonPath('counts.appointments', 3)->assertJsonCount(0, 'upcoming');
+        $this->api()->getJson('/api/dashboard?date=2030-01-01')->assertJsonPath('counts.patients', 1)->assertJsonCount(0, 'upcoming');
     }
 
     /** The reminders of the list's own week [306], which the payload says the length of. */

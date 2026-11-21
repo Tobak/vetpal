@@ -74,6 +74,18 @@ class AccountingServiceTest extends TestCase
         $this->assertSame(4, $report['entries_total']);
     }
 
+    /** The month a day is in, and nothing of the months either side. */
+    public function test_the_month_adds_up_that_month_alone(): void
+    {
+        $this->entry('income', 'services', '2026-09-30', '999.00');
+        $this->entry('income', 'services', '2026-10-01', '200.00');
+        $this->entry('expense', 'rent', '2026-10-31', '50.00');
+        $this->entry('expense', 'rent', '2026-11-01', '999.00');
+
+        $this->assertSame(['from' => '2026-10-01', 'to' => '2026-10-31', 'income_eur' => 200.0, 'expense_eur' => 50.0,
+            'result_eur' => 150.0], $this->service->month('2026-10-17'));
+    }
+
     public function test_a_date_outside_the_range_is_left_out(): void
     {
         $this->entry('income', 'services', '2026-08-31', '999.00');

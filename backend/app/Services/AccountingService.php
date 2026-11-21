@@ -197,6 +197,27 @@ class AccountingService
         return ['collected_eur' => round($collected, 2), ...$owed];
     }
 
+    /**
+     * The month a day falls in, from its 1st to its last day: what came in,
+     * what went out and the difference — the report's own three headline
+     * figures (gross, by entry date) over that one month, for the dashboard's
+     * tile into the report. One grouped query, not the report itself.
+     *
+     * @param  string  $day  Y-m-d
+     * @return array{from: string, to: string, income_eur: float, expense_eur: float, result_eur: float}
+     */
+    public function month(string $day): array
+    {
+        $first = Carbon::parse($day)->startOfMonth();
+        [$from, $to] = [$first->format('Y-m-d'), $first->copy()->endOfMonth()->format('Y-m-d')];
+        $totals = $this->byKind($this->accounting->totals($from, $to), ['gross' => 'gross_eur'], []);
+        $income = $totals['income']['gross_eur'];
+        $expense = $totals['expense']['gross_eur'];
+
+        return ['from' => $from, 'to' => $to, 'income_eur' => $income, 'expense_eur' => $expense,
+            'result_eur' => round($income - $expense, 2)];
+    }
+
     /* ------------------------------------------------------------- the small */
 
     /**

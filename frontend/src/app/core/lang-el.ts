@@ -1623,4 +1623,9 @@ export const LANG_EL: Record<string, string> = {
   "Overdue for discharge": "Εκπρόθεσμο εξιτήριο",
   "%d overdue": "%d εκπρόθεσμες",
   "Click a day in the last row to admit an animal.": "Πατήστε μια ημέρα στην τελευταία γραμμή για να εισαγάγετε ένα ζώο.",
+  "%d completed": "%d ολοκληρώθηκαν",
+  "%d no-show": "%d δεν ήρθαν",
+  "Missed reminders": "Χαμένες υπενθυμίσεις",
+  "Due with no visit or appointment since.": "Έληξαν χωρίς επίσκεψη ή ραντεβού από τότε.",
+  "%d days ago": "πριν %d ημέρες",
 };

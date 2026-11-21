@@ -48,6 +48,15 @@ class NotificationService
      */
     public const SHOW_DAYS_BEFORE = 7;
 
+    /** How far back the dashboard looks for reminders nothing came of (missed()). */
+    public const MISSED_DAYS = 30;
+
+    /** A visit this many days before a due date still answers it: a vaccine given early. */
+    public const MISSED_EARLY_DAYS = 14;
+
+    /** How many missed reminders the dashboard draws; the count is the whole of them. */
+    public const MISSED_ROWS = 10;
+
     /** The most times a reminder can repeat: daily for 50 years. */
     public const MAX_OCCURRENCES = self::MAX_DAYS + 1;
 
@@ -178,6 +187,44 @@ class NotificationService
             'sms_sent_at' => $n->sms_sent_at === null ? null : substr((string) $n->sms_sent_at, 0, 16),
             'email_sent_at' => $n->email_sent_at === null ? null : substr((string) $n->email_sent_at, 0, 16),
         ], $this->notifications->dueBetween($date->format('Y-m-d'), $to->format('Y-m-d'), $vetId));
+    }
+
+    /**
+     * The reminders that fell due in the `MISSED_DAYS` before $date and that
+     * nothing came of (NotificationRepository::missedBetween): no visit and no
+     * appointment since. The Notifications list only looks ahead, so a
+     * vaccine nobody booked used to leave the dashboard the day after it was
+     * due, and with it the one place the clinic would have seen it.
+     *
+     * The oldest first — the nearest to falling off the window — capped at
+     * `MISSED_ROWS`, with `count` the whole of it, the shape the requests
+     * queue and the ward already use. Filtered to the vet as the list above
+     * it is: the vet lives on the reminder.
+     *
+     * @return array{count: int, days: int, rows: array<int, array<string, mixed>>}
+     */
+    public function missed(CarbonImmutable $date, ?string $vetId = null): array
+    {
+        $from = $date->subDays(self::MISSED_DAYS)->format('Y-m-d');
+        $to = $date->subDay()->format('Y-m-d');
+        /** @var array<int, object> $rows */
+        $rows = $this->notifications->missedBetween($from, $to, self::MISSED_EARLY_DAYS, $vetId, self::MISSED_ROWS);
+        $count = count($rows) < self::MISSED_ROWS ? count($rows)
+            : (int) $this->notifications->missedBetween($from, $to, self::MISSED_EARLY_DAYS, $vetId);
+
+        return ['count' => $count, 'days' => self::MISSED_DAYS, 'rows' => array_map(fn (object $n) => [
+            'id' => (int) $n->id,
+            'due_date' => $n->due_date,
+            'days_ago' => (int) CarbonImmutable::parse($n->due_date)->diffInDays($date),
+            'reminder_id' => $n->reminder_id,
+            'title' => $n->title,
+            'vet' => $n->vet,
+            'patient_id' => $n->patient_id,
+            'patient' => $n->patient,
+            'owner_id' => $n->owner_id,
+            'owner' => $n->owner,
+            'owner_phone' => $n->owner_phone,
+        ], $rows)];
     }
 
     private function repeats(array $interval): bool

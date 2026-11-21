@@ -51,4 +51,29 @@ class NotificationRepositoryTest extends TestCase
         $this->assertStringContainsString('and `r`.`veterinarian_id` = ?', $this->sqlOf($q));
         $this->assertContains("V001' OR '1'='1", $this->bindingsOf($q));
     }
+
+    /**
+     * The dashboard's missed reminders: no visit from a fortnight before the
+     * due date and no live appointment since, each subquery held to the
+     * notification's own clinic, every value bound — and a count when no
+     * limit is given.
+     */
+    public function test_missed_between_asks_for_no_visit_and_no_appointment_since(): void
+    {
+        $q = $this->captureQueries(fn () => (new NotificationRepository)->missedBetween('2026-10-01', '2026-10-30', 14, "V001' OR '1'='1", 10));
+        $sql = $this->sqlOf($q);
+        $this->assertStringContainsString('and `p`.`died_on` is null and `r`.`veterinarian_id` = ?', $sql);
+        $this->assertStringContainsString('not exists (select 1 from `clinical_history` as `h` where `h`.`user_id` = `n`.`user_id` '
+            .'and `h`.`patient_id` = `n`.`patient_id` and h.visit_date >= n.due_date - INTERVAL ? DAY)', $sql);
+        $this->assertStringContainsString('not exists (select 1 from `appointments` as `a` where `a`.`user_id` = `n`.`user_id` '
+            .'and `a`.`patient_id` = `n`.`patient_id` and `a`.`status` in (?, ?) and `a`.`start_time` >= `n`.`due_date`)', $sql);
+        $this->assertStringContainsString('order by `n`.`due_date` asc', $sql);
+        $this->assertStringContainsString('limit 10', $sql);
+        $this->assertEqualsCanonicalizing([self::TENANT, '2026-10-01', '2026-10-30', "V001' OR '1'='1", 14, 'scheduled', 'completed'],
+            $this->bindingsOf($q));
+
+        $count = $this->sqlOf($this->captureQueries(fn () => (new NotificationRepository)->missedBetween('2026-10-01', '2026-10-30', 14)));
+        $this->assertStringContainsString('select count(*) as aggregate', $count);
+        $this->assertStringNotContainsString('veterinarian_id', $count);
+    }
 }

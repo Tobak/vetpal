@@ -23,21 +23,14 @@ class DashboardServiceTest extends TestCase
         $service = app(DashboardService::class);
 
         $summary = $service->summary();
-        $this->assertSame(['owners' => 1, 'species' => 8, 'breeds' => 46, 'patients' => 1, 'veterinarians' => 0, 'rooms' => 1, 'cages' => 0, 'appointments' => 12,
-            // The owners' asks are a Registry table like any other, so they are
-            // counted among the record counts as well as having their own queue.
-            'appointment_requests' => 0,
-            'clinical_history' => 0, 'hospitalizations' => 0, 'hospital_entries' => 0,
-            'reminders' => 0, 'medications' => 0,
-            'products' => 0, 'stock_batches' => 0, 'stock_usage' => 0,
-            'services' => 0, 'charges' => 0, 'ledger_entries' => 0, 'payments' => 0,
-            'prescriptions' => 0, 'prescription_items' => 0,
+        // Only the tables a card is drawn for (DashboardService::CARDS).
+        $this->assertSame(['owners' => 1, 'patients' => 1,
             // Not a table but the dashboard's own card: the materials under control.
             'controlled' => 0], $summary['counts']);
         $this->assertSame(['low' => [], 'expiring' => []], $summary['stock']);
         // Nothing is on today: every appointment made above is a day ahead or more.
-        $this->assertSame(['appointments' => 0, 'visits' => 0, 'hospitalizations' => 0, 'collected_eur' => 0.0,
-            'owed_eur' => 0.0, 'owed_entries' => 0], $summary['day']);
+        $this->assertSame(['appointments' => 0, 'appointments_completed' => 0, 'appointments_no_show' => 0, 'visits' => 0,
+            'hospitalizations' => 0, 'collected_eur' => 0.0, 'owed_eur' => 0.0, 'owed_entries' => 0], $summary['day']);
         // Tomorrow's dashboard counts tomorrow's one appointment.
         $this->assertSame(1, $service->summary(now()->addDay()->format('Y-m-d'))['day']['appointments']);
         // The list is the window «tell the owners» sends over and nothing else
@@ -146,10 +139,6 @@ class DashboardServiceTest extends TestCase
             $this->assertSame('Νίκος', $ward['rows'][0]['vet']);
             $this->assertSame(now()->format('Y-m-d 08:15'), $ward['rows'][0]['last_checked_at']);
         }
-        // And the three tables are counted among the records like any other.
-        $counts = $service->summary()['counts'];
-        $this->assertSame(['cages' => 1, 'hospitalizations' => 2, 'hospital_entries' => 1],
-            array_intersect_key($counts, array_flip(['cages', 'hospitalizations', 'hospital_entries'])));
     }
 
     public function test_the_day_counts_its_appointments_its_visits_and_its_money(): void
@@ -180,6 +169,9 @@ class DashboardServiceTest extends TestCase
         // Three of the four: the cancelled one is not work to see to, and
         // tomorrow's belongs to tomorrow.
         $this->assertSame(3, $today['appointments']);
+        // And how far it has got: one seen, none missed.
+        $this->assertSame(1, $today['appointments_completed']);
+        $this->assertSame(0, $today['appointments_no_show']);
         $this->assertSame(1, $today['visits']);
         $this->assertSame(40.0, $today['collected_eur']);
         $this->assertSame(60.0, $today['owed_eur']);
@@ -188,8 +180,8 @@ class DashboardServiceTest extends TestCase
         // Yesterday took nothing and holds nothing — but is owed exactly the same,
         // a debt being owed now or not at all.
         $yesterday = app(DashboardService::class)->summary(now()->subDay()->format('Y-m-d'))['day'];
-        $this->assertSame(['appointments' => 0, 'visits' => 1, 'hospitalizations' => 0, 'collected_eur' => 0.0,
-            'owed_eur' => 60.0, 'owed_entries' => 1], $yesterday);
+        $this->assertSame(['appointments' => 0, 'appointments_completed' => 0, 'appointments_no_show' => 0, 'visits' => 1,
+            'hospitalizations' => 0, 'collected_eur' => 0.0, 'owed_eur' => 60.0, 'owed_entries' => 1], $yesterday);
     }
 
     /**
@@ -251,9 +243,7 @@ class DashboardServiceTest extends TestCase
         $this->create('products', ['name' => 'Αμοξικιλλίνη', 'category' => 'medicine']);
         $this->create('products', ['name' => 'Γάζες', 'category' => 'consumable']);
 
-        $counts = app(DashboardService::class)->summary()['counts'];
-        $this->assertSame(4, $counts['products']);
-        $this->assertSame(2, $counts['controlled']);
+        $this->assertSame(2, app(DashboardService::class)->summary()['counts']['controlled']);
     }
 
     /**
