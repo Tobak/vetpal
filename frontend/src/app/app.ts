@@ -29,6 +29,7 @@ import { LangSwitch } from './shared/lang-switch';
 import { ThemeSwitch } from './shared/theme-switch';
 import { GlobalSearch } from './shared/global-search';
 import { ScrollTop } from './shared/scroll-top';
+import { BookmarkButton } from './shared/bookmark-button';
 import { Icon, IconName } from './shared/icons';
 import { initialsOf } from './shared/initials';
 
@@ -80,7 +81,7 @@ interface NavGroup {
 /** Page frame [228]: the rail (a drawer on small screens), the bar over the page, the standing bars, the loading screen. */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, AccountMeters, ChatButton, ChatDock, ActivityButton, ActivityDock, GlobalSearch, ScrollTop, ConfirmDialog, Lightbox],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, AccountMeters, ChatButton, ChatDock, ActivityButton, ActivityDock, GlobalSearch, ScrollTop, ConfirmDialog, Lightbox, BookmarkButton],
   templateUrl: './app.html',
   // Starting up, no logo is drawn [365] (styles.css, `app-root.booting`).
   host: { '[class.booting]': 'booting()' },
@@ -183,6 +184,8 @@ export class App {
     const url = this.url();
     return this.meta.names(true).some(t => url.startsWith(`/records/${t}`));
   });
+  /** The clinics' own login (not the portal's, which has a bar of its own): the bar offers the bookmark. */
+  protected onLogin = computed(() => this.url().split(/[?#]/)[0] === '/login' && !this.auth.user());
   protected onClinicPage = computed(() => {
     const url = this.url();
     return this.meta.names('clinic').some(t => url.startsWith(`/records/${t}`));

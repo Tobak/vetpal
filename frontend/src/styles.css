@@ -3554,6 +3554,10 @@ button.chat-quote:hover .chat-quote-body, button.chat-quote:focus-visible .chat-
 /* No theme switch on a login screen [364]: the screen is the rail's colours in
    both themes, so it would switch nothing that shows. */
 :is(.login-address, .faq-address) .page .topbar app-theme-switch { display: none; }
+/* The bookmark (shared/bookmark-button.ts) is the one bare icon left there, in the rail's ink as on the portal's bar. */
+.login-address .page .topbar app-bookmark-button .theme-current { color: var(--side-ink); }
+.login-address .page .topbar app-bookmark-button .theme-current:hover,
+.login-address .page .topbar app-bookmark-button .theme-current:focus-visible { background: var(--side-hover); color: #fff; }
 /* The FAQ's own heading stands on the ground, and its questions on the card. */
 .faq-address .toolbar h1 { color: #fff; }
 .faq.login-screen .faq-item { border-color: var(--side-line); }

@@ -239,6 +239,11 @@
       <!-- What the practice's people did, and who [342]: the chat's neighbour, and its corner's. -->
       <app-activity-button />
       <app-theme-switch />
+      <!-- The clinics' login, the page opened every morning, offers to be kept
+           among the browser's bookmarks (shared/bookmark-button.ts). -->
+      @if (onLogin()) {
+        <app-bookmark-button />
+      }
       <app-lang-switch (chosen)="keepLang($event)" />
     </div>
   </header>
