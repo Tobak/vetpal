@@ -4,6 +4,16 @@
  * English string.
  */
 export const LANG_IT: Record<string, string> = {
+  // Cage cards (pages/cage-cards-page.ts, pages/cage-scan-page.ts, shared/cage-qr.ts).
+  "Cage card": "Scheda della gabbia",
+  "Cage cards": "Schede delle gabbie",
+  "Print this card": "Stampa questa scheda",
+  "Every cage’s card": "Le schede di tutte le gabbie",
+  "Scan for the hospitalization sheet": "Scansioni per il foglio di ricovero",
+  "Put the card on the cage. A phone signed in to VetPal that scans it opens the hospitalization sheet of the animal in the cage, or a new hospitalization when the cage is empty.": "Metta la scheda sulla gabbia. Un telefono con l'accesso a VetPal che la scansiona apre il foglio di ricovero dell'animale nella gabbia, oppure un nuovo ricovero se la gabbia è vuota.",
+  "No cages yet. Add the clinic’s cages, then print their cards here.": "Non ci sono ancora gabbie. Aggiunga le gabbie della clinica, poi stampi qui le loro schede.",
+  "This clinic has no such cage. It may have been deleted since the card was printed.": "La clinica non ha questa gabbia. Potrebbe essere stata eliminata dopo la stampa della scheda.",
+  "There is more than one animal in this cage. Whose sheet?": "In questa gabbia c'è più di un animale. Di chi è il foglio?",
   // Pack scanning (shared/pack-scan.ts) and the owners' portal poster (pages/portal-poster-page.ts).
   "Barcode": "Codice a barre",
   "The digits under the bars on the pack. Scanning a pack on a new batch fills it in by itself.": "Le cifre sotto le barre sulla confezione. Scansionando la confezione su un nuovo lotto si compila da solo.",
@@ -1607,4 +1617,7 @@ export const LANG_IT: Record<string, string> = {
   "I am this vet": "Sono questo veterinario",
   "Link to %s’s login": "Collega all'accesso di %s",
   "Signs in as the vet %s": "Accede come il veterinario %s",
+  "Bookmark this page": "Aggiungi ai preferiti",
+  "Press %s to bookmark this page.": "Premi %s per aggiungere questa pagina ai preferiti.",
+  "Open your browser's menu and tap ☆ to bookmark this page.": "Apri il menu del browser e tocca ☆ per aggiungere questa pagina ai preferiti.",
 };

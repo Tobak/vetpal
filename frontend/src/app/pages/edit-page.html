@@ -399,7 +399,11 @@
        nothing the card above is doing — and a box of its own inside that
        form would submit the card every time somebody pressed Enter. -->
   @if (savedStay(); as stay) {
-    <app-hospital-sheet [stayId]="stay" [returnTo]="cardUrl()" />
+    <app-hospital-sheet [stayId]="stay" [returnTo]="cardUrl()" [startHere]="sheetFirst()" />
+  }
+  <!-- A saved cage: the code its printed card carries [449]. -->
+  @if (savedCage(); as cage) {
+    <app-cage-qr [cageId]="cage" [name]="values()['name'] ?? ''" />
   }
 
   <!-- What this visit or appointment was charged, and the bill the charges make. -->

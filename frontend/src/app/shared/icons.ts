@@ -10,7 +10,7 @@ export type IconName = 'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'dow
   // of a rail of icons; the words are still there beside them.
   | 'grid' | 'paw' | 'users' | 'file' | 'pill' | 'box' | 'card' | 'cross' | 'tag' | 'bed'
   | 'plus' | 'chevron' | 'clock' | 'spark' | 'arrow' | 'arrow-left' | 'arrow-up' | 'reply' | 'heart'
-  | 'menu' | 'upload' | 'book' | 'logout';
+  | 'menu' | 'upload' | 'book' | 'logout' | 'bookmark';
 
 @Component({
   selector: 'app-icon',
@@ -59,6 +59,8 @@ export type IconName = 'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'dow
           <circle cx="12" cy="12" r="4"/>
           <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/>
         }
+        <!-- Keeping the login page among the browser's bookmarks (shared/bookmark-button.ts). -->
+        @case ('bookmark') { <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/> }
         @case ('moon') { <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/> }
         @case ('close') { <path d="M6 6l12 12M18 6L6 18"/> }
         <!-- Being told: the one question the app asks that is about nothing

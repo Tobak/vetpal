@@ -86,6 +86,9 @@ export const routes: Routes = [
       { path: 'profile', loadComponent: () => import('./pages/profile-page').then(m => m.ProfilePage), title: 'VetPal' },
       // The owners' portal on a poster, with the code that opens it.
       { path: 'portal-poster', loadComponent: () => import('./pages/portal-poster-page').then(m => m.PortalPosterPage), title: 'VetPal' },
+      // A cage's printed code [449]: the cards themselves, and where scanning one lands.
+      { path: 'cage-cards', loadComponent: () => import('./pages/cage-cards-page').then(m => m.CageCardsPage), title: 'VetPal' },
+      { path: 'cage/:id', loadComponent: () => import('./pages/cage-scan-page').then(m => m.CageScanPage), title: 'VetPal' },
       // Paying for a package of SMS. Signed in and guarded like everything else
       // — it is the clinic's own money — but drawn bare (data.bare, read by
       // app.ts): it stands in for the card gateway the clinic is sent to, so the

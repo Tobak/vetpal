@@ -4033,7 +4033,25 @@ app-install-button { display: contents; }
 .poster-list li { position: relative; margin-bottom: .35rem; padding-left: 1.6em; }
 .poster-list li::before { content: "✓"; position: absolute; left: 0; color: var(--accent); font-weight: 800; }
 .poster > .poster-how { font-size: 1.1rem; font-weight: 600; }
-.poster > .poster-where { margin-top: 1cm; color: var(--muted); }.sheet-ref { text-align: right; }
+.poster > .poster-where { margin-top: 1cm; color: var(--muted); }
+/* A cage's code [449]: beside the words on its card, and six cards to an A4
+   sheet to cut out along the dashes — two across, three down, each kept whole
+   on its page. The code is 5cm: read from arm's length through the bars. */
+.qr-card { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+.qr-card-code { flex: 0 0 8rem; width: 8rem; }
+.qr-card > div { flex: 1 1 16rem; }
+.cage-choice { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cage-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(8cm, 1fr)); gap: .4cm; padding: .8cm; }
+.cage-card { display: flex; flex-direction: column; align-items: center; padding: .5cm; border: 1px dashed var(--line); text-align: center; break-inside: avoid; }
+.cage-card > .cage-card-practice { color: var(--muted); font-size: .8rem; }
+.cage-card > .cage-card-name { margin: .1cm 0 0; font-size: 1.6rem; font-weight: 800; overflow-wrap: anywhere; }
+.cage-card > .cage-card-kind { color: var(--muted); }
+.cage-card-code { display: block; width: 5cm; max-width: 100%; margin: .3cm 0; }
+.cage-card > .cage-card-how { font-size: .85rem; font-weight: 600; }
+@media print {
+  .sheet.cage-cards { grid-template-columns: 1fr 1fr; }
+}
+.sheet-ref { text-align: right; }
 .sheet-title { font-weight: 700; letter-spacing: .08em; }
 .sheet-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem 2rem; padding: .9rem 0; border-bottom: 1px solid var(--line); }
 .sheet-name { font-size: 1.05rem; font-weight: 600; }

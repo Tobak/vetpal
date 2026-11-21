@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
 import { Flash } from '../core/flash';
@@ -104,7 +104,7 @@ interface SheetRow {
             <option [value]="t" [selected]="t === time()">{{ t }}</option>
           }
         </select>
-        <input class="form-control s-temp" type="text" inputmode="decimal" maxlength="4"
+        <input #firstBox class="form-control s-temp" type="text" inputmode="decimal" maxlength="4"
                [attr.aria-label]="label('temperature_c')" [placeholder]="label('temperature_c')"
                [value]="temperature()" (input)="temperature.set($any($event.target).value)">
         <input class="form-control s-pulse" type="number" inputmode="numeric" min="0" max="400" step="1"
@@ -150,6 +150,15 @@ export class HospitalSheet {
   readonly stayId = input.required<string>();
   /** Where a line's own card comes back to (this card). */
   readonly returnTo = input('');
+  /**
+   * Opened from the cage's code [449]: the reader is standing at the cage to
+   * write the next check, so once the lines are in, the page goes to the row
+   * that writes it and the temperature's box takes the keyboard — once, not
+   * again after every line added.
+   */
+  readonly startHere = input(false);
+  private firstBox = viewChild<ElementRef<HTMLInputElement>>('firstBox');
+  private started = false;
 
   protected rows = signal<SheetRow[]>([]);
   protected vets = signal<Option[]>([]);
@@ -224,6 +233,15 @@ export class HospitalSheet {
       { stay_id: stay, limit: 100, sort: 'checked_at', dir: 'desc' }, true);
     if (this.stayId() !== stay) return; // the card moved on while that was in flight
     this.rows.set(r.data);
+    if (this.startHere() && !this.started) {
+      this.started = true;
+      // After the rows are drawn, or the box moves down under them as they arrive.
+      setTimeout(() => {
+        const box = this.firstBox()?.nativeElement;
+        box?.scrollIntoView({ block: 'center' });
+        box?.focus({ preventScroll: true });
+      });
+    }
   }
 
   protected async add(): Promise<void> {

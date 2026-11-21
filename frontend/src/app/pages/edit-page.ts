@@ -31,6 +31,7 @@ import { RecordTable } from '../shared/record-table';
 import { Section } from '../shared/section';
 import { MaterialRow, VisitMaterials } from '../shared/visit-materials';
 import { HospitalSheet } from '../shared/hospital-sheet';
+import { CageQr } from '../shared/cage-qr';
 import { InHospital } from '../shared/in-hospital';
 import { MedicationOrigin } from '../shared/medication-origin';
 import { MedicineRow, PrescriptionItems } from '../shared/prescription-items';
@@ -65,7 +66,7 @@ interface Saved {
 @Component({
   selector: 'app-edit-page',
   imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, VetInviteCard, VetAccountCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
-    PetGovSummary, WeightChart, Charges, BillPayments, PrescriptionItems, MedicationOrigin, HospitalSheet, InHospital, PackScan, BarcodeCamera],
+    PetGovSummary, WeightChart, Charges, BillPayments, PrescriptionItems, MedicationOrigin, HospitalSheet, InHospital, PackScan, BarcodeCamera, CageQr],
   templateUrl: './edit-page.html',
 })
 export class EditPage implements MayLeave {
@@ -256,6 +257,10 @@ export class EditPage implements MayLeave {
    * field of it.
    */
   protected savedStay = computed(() => (this.table() === 'hospitalizations' && !this.isNew() ? this.id() : null));
+  /** Come from a cage's code (`?sheet=1`, pages/cage-scan-page.ts): the sheet's next check is what is wanted [449]. */
+  protected sheetFirst = computed(() => this.query().get('sheet') === '1');
+  /** A saved cage: the code for its card (shared/cage-qr.ts) [449]. */
+  protected savedCage = computed(() => (this.table() === 'cages' && !this.isNew() ? this.id() : null));
   /**
    * A saved patient: whether it is in the clinic right now, said under the
    * heading (shared/in-hospital.ts). The card's own folding parts can only say

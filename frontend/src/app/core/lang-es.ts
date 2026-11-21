@@ -4,6 +4,16 @@
  * English string.
  */
 export const LANG_ES: Record<string, string> = {
+  // Cage cards (pages/cage-cards-page.ts, pages/cage-scan-page.ts, shared/cage-qr.ts).
+  "Cage card": "Tarjeta de jaula",
+  "Cage cards": "Tarjetas de jaulas",
+  "Print this card": "Imprimir esta tarjeta",
+  "Every cage’s card": "Las tarjetas de todas las jaulas",
+  "Scan for the hospitalization sheet": "Escanee para la hoja de hospitalización",
+  "Put the card on the cage. A phone signed in to VetPal that scans it opens the hospitalization sheet of the animal in the cage, or a new hospitalization when the cage is empty.": "Ponga la tarjeta en la jaula. Un móvil con sesión iniciada en VetPal que la escanee abre la hoja de hospitalización del animal que está en la jaula, o una nueva hospitalización si la jaula está vacía.",
+  "No cages yet. Add the clinic’s cages, then print their cards here.": "Aún no hay jaulas. Añada las jaulas de la clínica y luego imprima aquí sus tarjetas.",
+  "This clinic has no such cage. It may have been deleted since the card was printed.": "La clínica no tiene esta jaula. Puede que se haya eliminado después de imprimir la tarjeta.",
+  "There is more than one animal in this cage. Whose sheet?": "Hay más de un animal en esta jaula. ¿De quién es la hoja?",
   // Pack scanning (shared/pack-scan.ts) and the owners' portal poster (pages/portal-poster-page.ts).
   "Barcode": "Código de barras",
   "The digits under the bars on the pack. Scanning a pack on a new batch fills it in by itself.": "Los dígitos bajo las barras del envase. Al escanear el envase en un lote nuevo se rellena solo.",
@@ -1607,4 +1617,7 @@ export const LANG_ES: Record<string, string> = {
   "I am this vet": "Soy este veterinario",
   "Link to %s’s login": "Vincular al acceso de %s",
   "Signs in as the vet %s": "Inicia sesión como el veterinario %s",
+  "Bookmark this page": "Añadir a marcadores",
+  "Press %s to bookmark this page.": "Pulse %s para añadir esta página a marcadores.",
+  "Open your browser's menu and tap ☆ to bookmark this page.": "Abra el menú de su navegador y toque ☆ para añadir esta página a marcadores.",
 };

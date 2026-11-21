@@ -63,6 +63,19 @@ export function qrPngFile(text: string, px = 1200): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('png'))), 'image/png'));
 }
 
+/**
+ * A page of this app as a whole link, under whichever base it is served from
+ * (`/vetpal/` locally, `/` live) — what a code printed for a cage points at.
+ */
+export function appLink(path: string): string {
+  return new URL(path, document.baseURI).href;
+}
+
+/** What a cage's card says to a phone: the page that finds whoever is in it when it is scanned [449]. */
+export function cageLink(cageId: string): string {
+  return appLink(`cage/${encodeURIComponent(cageId)}`);
+}
+
 /** Hands a file to the browser to save, under `name`. */
 export function saveBlob(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);

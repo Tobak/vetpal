@@ -4,6 +4,16 @@
  * original app’s lang_el.php, plus strings added in the Angular version.
  */
 export const LANG_EL: Record<string, string> = {
+  // Cage cards (pages/cage-cards-page.ts, pages/cage-scan-page.ts, shared/cage-qr.ts).
+  "Cage card": "Κάρτα κλουβιού",
+  "Cage cards": "Κάρτες κλουβιών",
+  "Print this card": "Εκτύπωση αυτής της κάρτας",
+  "Every cage’s card": "Οι κάρτες όλων των κλουβιών",
+  "Scan for the hospitalization sheet": "Σαρώστε για το φύλλο νοσηλείας",
+  "Put the card on the cage. A phone signed in to VetPal that scans it opens the hospitalization sheet of the animal in the cage, or a new hospitalization when the cage is empty.": "Βάλτε την κάρτα στο κλουβί. Ένα κινητό συνδεδεμένο στο VetPal που τη σαρώνει ανοίγει το φύλλο νοσηλείας του ζώου που είναι στο κλουβί, ή νέα νοσηλεία όταν το κλουβί είναι άδειο.",
+  "No cages yet. Add the clinic’s cages, then print their cards here.": "Δεν υπάρχουν ακόμη κλουβιά. Προσθέστε τα κλουβιά του ιατρείου και τυπώστε εδώ τις κάρτες τους.",
+  "This clinic has no such cage. It may have been deleted since the card was printed.": "Το ιατρείο δεν έχει τέτοιο κλουβί. Ίσως διαγράφηκε μετά την εκτύπωση της κάρτας.",
+  "There is more than one animal in this cage. Whose sheet?": "Στο κλουβί είναι περισσότερα από ένα ζώα. Ποιανού το φύλλο;",
   // Pack scanning (shared/pack-scan.ts) and the owners' portal poster (pages/portal-poster-page.ts).
   "Barcode": "Barcode",
   "The digits under the bars on the pack. Scanning a pack on a new batch fills it in by itself.": "Τα ψηφία κάτω από τις μπάρες στη συσκευασία. Όταν σαρώνετε τη συσκευασία σε νέα παρτίδα, συμπληρώνεται μόνο του.",
@@ -1607,4 +1617,7 @@ export const LANG_EL: Record<string, string> = {
   "I am this vet": "Είμαι αυτός ο κτηνίατρος",
   "Link to %s’s login": "Σύνδεση με τον λογαριασμό του/της %s",
   "Signs in as the vet %s": "Συνδέεται ως ο κτηνίατρος %s",
+  "Bookmark this page": "Προσθήκη σελιδοδείκτη",
+  "Press %s to bookmark this page.": "Πατήστε %s για να προσθέσετε τη σελίδα στους σελιδοδείκτες.",
+  "Open your browser's menu and tap ☆ to bookmark this page.": "Ανοίξτε το μενού του προγράμματος περιήγησης και πατήστε ☆ για να προσθέσετε τη σελίδα στους σελιδοδείκτες.",
 };
