@@ -63,7 +63,8 @@ two ways:
 - the build names each file after its content (`main-VTSNHQ6U.js`, `styles-SXFU7C7P.css`), and
 - `frontend/scripts/version-assets.mjs` then adds a release number to their links in `index.html`:
   `main-VTSNHQ6U.js?v=7`. The number goes up by one whenever the built code changes and stays the
-  same otherwise; the current one is in `frontend/assets-version.json`.
+  same otherwise; the current one is in `frontend/assets-version.json` (`assets-version-root.json`
+  for `build:root`), each checkout's own and ignored by git.
 - the same number goes into the page and `version.json`: an open tab checks it (every 5 minutes,
   on returning to the tab and on page changes), shows a "new version" bar and loads the new build
   at the next page change (`frontend/src/app/core/updates.ts`), so nobody needs to clear caches.

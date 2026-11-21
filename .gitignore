@@ -2,3 +2,7 @@
 *.sql
 .idea
 httpgreeksms.pdf
+# The build's release counters (frontend/scripts/version-assets.mjs): each checkout
+# counts its own builds, so they are not shared through git.
+frontend/assets-version.json
+frontend/assets-version-root.json
