@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
 import { Flash } from '../core/flash';
@@ -178,6 +178,8 @@ export class RecordTable {
   /** The record whose confirmation link is going out, so the icons wait for it rather than pile up. */
   protected resending = signal('');
   private generation = 0;
+  /** Set once the list has left the page: an answer arriving after that has nobody to tell. */
+  private gone = false;
 
   protected m = computed(() => this.meta.table(this.table())!);
   /**
@@ -337,6 +339,14 @@ export class RecordTable {
   });
 
   constructor() {
+    // A list taken off the page mid-fetch (a card's child lists, as the card
+    // moves to another record) must not emit what the fetch brought: Angular
+    // warns (NG0953) of an output emitted from a destroyed component. A new
+    // generation makes every answer still on its way a stale one.
+    inject(DestroyRef).onDestroy(() => {
+      this.gone = true;
+      this.generation++;
+    });
     // Reload from the first page whenever the table, filters, search or sort change.
     effect(() => {
       this.queryKey();
@@ -665,7 +675,7 @@ export class RecordTable {
     this.landAfter = null;
     this.errors.set([]);
     try {
-      if (!(await this.deleter.confirmAndDelete(this.table(), id, this.describe(row)))) return;
+      if (!(await this.deleter.confirmAndDelete(this.table(), id, this.describe(row))) || this.gone) return;
       this.rows.update(r => r.filter(x => this.id(x) !== id));
       this.total.update(t => t - 1);
       this.totalChange.emit({ shown: this.rows().length, total: this.total() });

@@ -106,6 +106,16 @@ export function keepFrame(): void {
     for (const el of [copy, ...Array.from(copy.querySelectorAll('[id], [name], [for], [autofocus]'))]) {
       for (const attr of ['id', 'name', 'for', 'autofocus']) el.removeAttribute(attr);
     }
+    // What the app set through `[style.x]` (a meter's width, say) is a `style`
+    // attribute in the markup, and markup with one put back by `innerHTML` is
+    // refused by the CSP (`style-src 'self'`) — once per attribute, on every
+    // refresh. So it travels under another name and boot.js sets it through
+    // the element's style object, which the CSP allows.
+    for (const el of [copy, ...Array.from(copy.querySelectorAll('[style]'))]) {
+      const css = el.getAttribute('style');
+      el.removeAttribute('style');
+      if (css) el.setAttribute('data-vp-style', css);
+    }
     // The height too: the menu is a column whose list scrolls inside it, and
     // left to its content it would push the account off the bottom.
     pieces.push({ html: copy.outerHTML, x: at.left, y: at.top, w: at.width, h: at.height });

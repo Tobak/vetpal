@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
@@ -153,6 +153,8 @@ interface Drag {
 const SLOT_MINUTES = 30;
 const DEFAULT_HOURS = [8, 20];
 const DEFAULT_DURATION = 30;
+/** How much of a card a corner icon must leave beside it: the start of a name, a few letters. */
+const CARD_TEXT_PX = 44;
 /** Dragging a card this near the grid's right edge — or onto the hours column at its left — steps the week on. */
 const EDGE_PX = 24;
 const EDGE_WAIT_MS = 500; // held there that long before the first step: a card flicked past the edge moves nothing
@@ -478,6 +480,27 @@ export class CalendarPage {
     });
   });
 
+  /**
+   * How wide one day column is drawn, in pixels, measured as the grid resizes:
+   * the corner icons are placed in pixels from a card's right edge while the
+   * card is a percentage of the day, so only this says whether they fit.
+   */
+  private readonly gridEl = viewChild<ElementRef<HTMLElement>>('calGrid');
+  private readonly dayPx = signal(0);
+
+  /**
+   * Whether the corner icon `fromRight` pixels in from the card's right edge
+   * would leave too little of the card for its name — a week on a phone, a
+   * lane of a busy hour. Such an icon is not drawn: a button nobody can read
+   * the card past is worse than none, and the card's own page has them all.
+   * `whole` asks the same of the card widened to the whole day, as a hovered
+   * one is (`.cal-group:hover`), so an icon hidden in its lane comes back then.
+   */
+  protected cramped(a: Placed, fromRight: number, whole = false): boolean {
+    const day = this.dayPx();
+    return day > 0 && (day * (whole ? 100 : a.width)) / 100 - 3 < fromRight + CARD_TEXT_PX;
+  }
+
   /** Appointment blocks per day, positioned as % of the day column. */
   protected placed = computed(() => {
     const { first, last } = this.hours();
@@ -644,6 +667,15 @@ export class CalendarPage {
     effect(() => {
       const [tab, monday, vet, room, key] = [this.tab(), this.monday(), this.vet(), this.room(), this.key()];
       untracked(() => (tab === 'appointments' ? this.load(monday, vet, room, key) : undefined));
+    });
+    // The day column's width, for the corner icons (`cramped`). The grid is
+    // drawn again with the tab, so it is watched afresh each time it is.
+    effect(onCleanup => {
+      const grid = this.gridEl()?.nativeElement;
+      if (!grid || typeof ResizeObserver !== 'function') return;
+      const watch = new ResizeObserver(() => this.dayPx.set(grid.querySelector<HTMLElement>('.cal-day')?.clientWidth ?? 0));
+      watch.observe(grid);
+      onCleanup(() => watch.disconnect());
     });
     effect(() => {
       const [tab, monday] = [this.tab(), this.monday()];

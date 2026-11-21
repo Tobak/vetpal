@@ -336,7 +336,7 @@ const PAGE_FADE_MS = 900;
           @for (e of space().errors ?? []; track $index) { <div class="alert alert-danger">{{ i18n.t(e) }}</div> }
 
           <p class="mb-2">{{ i18n.t('Your files take %s of %s.', size(s.used), size(s.limit)) }}</p>
-          <div class="progress mb-3" style="height: .5rem" role="progressbar" [attr.aria-valuenow]="s.percent"
+          <div class="progress space-meter mb-3" role="progressbar" [attr.aria-valuenow]="s.percent"
                aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="i18n.t('Space')">
             <div class="progress-bar" [class.bg-warning]="s.warn && !s.full" [class.bg-danger]="s.full"
                  [style.width.%]="s.percent"></div>

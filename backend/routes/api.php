@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\ActivityController;
 use App\Http\Controllers\Api\AdminAccountController;
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AdminMessageController;
+use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AppointmentRequestController;
 use App\Http\Controllers\Api\AttachmentController;
 use App\Http\Controllers\Api\AuthController;
@@ -336,6 +337,9 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSessi
             Route::get('/accounts/{id}/bills', 'bills')->whereNumber('id');
             Route::post('/accounts/{id}/impersonate', 'impersonate')->whereNumber('id');
         });
+
+        // Every login, one row each (holders, colleagues, administrators), to find one and open the app as them.
+        Route::get('/users', [AdminUserController::class, 'index']);
 
         Route::get('/messages', [AdminMessageController::class, 'index']);
         Route::patch('/messages/{id}', [AdminMessageController::class, 'update'])->whereNumber('id');

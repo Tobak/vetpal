@@ -42,6 +42,17 @@ export interface Account {
   people: { id: number; name: string; email: string; joined_at: string }[];
 }
 
+/** One login, for the Users page: a holder, a colleague they invited, or an administrator. */
+export interface AdminUser {
+  id: number; name: string; email: string;
+  role: 'holder' | 'colleague' | 'admin';
+  /** The account they work in (their own id for a holder) and what that practice is called. */
+  clinic_id: number; clinic: string;
+  /** Whether this login may sign in, and whether the practice it works in may. */
+  active: boolean; clinic_active: boolean;
+  created_at: string; last_active: string | null;
+}
+
 export interface Message {
   id: number; source: 'app' | 'landing'; category: string | null; name: string | null; email: string | null; phone: string | null;
   message: string; page: string | null; user_agent: string | null; app_version: string | null;
@@ -146,6 +157,11 @@ export class AdminApi {
 
   accounts(params: Params): Promise<{ data: Account[]; total: number }> {
     return this.api.get('admin/accounts', params, true);
+  }
+
+  /** A page of logins, by name; `q` searches the name, the address and the practice. */
+  users(params: Params): Promise<{ data: AdminUser[]; total: number }> {
+    return this.api.get('admin/users', params, true);
   }
 
   account(id: number): Promise<Account> {

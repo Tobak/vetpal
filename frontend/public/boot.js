@@ -126,6 +126,14 @@
         box.innerHTML = piece.html;
         var copy = box.firstElementChild;
         if (!copy) continue;
+        // The copy's own styles, kept out of the markup by keepFrame (arrive.ts):
+        // set through the style object, which the CSP allows where an attribute
+        // is refused.
+        var styled = box.querySelectorAll('[data-vp-style]');
+        for (var s = 0; s < styled.length; s++) {
+          styled[s].style.cssText = styled[s].getAttribute('data-vp-style');
+          styled[s].removeAttribute('data-vp-style');
+        }
         copy.style.position = 'fixed';
         copy.style.margin = '0';
         copy.style.left = piece.x + 'px';

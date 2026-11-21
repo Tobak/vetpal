@@ -17,6 +17,7 @@ export const ADMIN_ROUTES: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'accounts' },
       { path: 'accounts', loadComponent: () => import('./admin-accounts').then(m => m.AdminAccounts), title: 'VetPal' },
       { path: 'accounts/:id', loadComponent: () => import('./admin-account').then(m => m.AdminAccount), title: 'VetPal' },
+      { path: 'users', loadComponent: () => import('./admin-users').then(m => m.AdminUsers), title: 'VetPal' },
       { path: 'messages', loadComponent: () => import('./admin-messages').then(m => m.AdminMessages), title: 'VetPal' },
       { path: 'system', loadComponent: () => import('./admin-system').then(m => m.AdminSystem), title: 'VetPal' },
       { path: '**', redirectTo: 'accounts' },

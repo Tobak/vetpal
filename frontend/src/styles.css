@@ -1770,6 +1770,9 @@ th.sorted > a { color: var(--fg); }
 .dv-note { position: absolute; left: 50%; top: 1rem; transform: translateX(-50%); width: min(22rem, 70%); z-index: 3; }
 .space-rates > div.total { border-top: 1px solid var(--line); margin-top: .15rem; padding-top: .35rem; font-weight: 600; }
 .attach-progress .progress { flex: 1; height: .4rem; }
+/* The profile page's space meter. A class and not a `style` attribute: the CSP has no
+   inline styles (`style-src-attr`), and the browser refused it there. */
+.space-meter { height: .5rem; }
 /* Import from other software */
 .import-intro { max-width: 52rem; }
 /* Merging a duplicate species / breed */
@@ -2601,6 +2604,10 @@ app-barcode-camera { display: contents; }
 .cal-dayname strong { margin-left: .3em; color: var(--fg); font-weight: 600; }
 .cal-dayname.today { background: var(--accent-soft); }
 .cal-dayname.today strong { color: var(--accent); }
+/* A day's name in the week is the way to that day alone: drawn as the header
+   it is, lit like a slot under the pointer. */
+a.cal-dayname { display: block; text-decoration: none; }
+a.cal-dayname:hover, a.cal-dayname:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none; }
 .cal-hours { display: grid; align-content: start; }
 .cal-hour { height: calc(var(--slot-h) * 2); padding: 0 .4rem; font-size: var(--t-xs); color: var(--muted); text-align: right; }
 .cal-day { position: relative; border-left: 1px solid var(--line); }
@@ -3665,6 +3672,8 @@ button.chat-quote:hover .chat-quote-body, button.chat-quote:focus-visible .chat-
 .admin-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .75rem; }
 .admin-search { width: min(24rem, 100%); }
 .admin-pager { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; }
+/* The Users page's next-page mark: read as it comes near the screen, a button where it is not. */
+.admin-more { display: flex; justify-content: center; margin-top: .75rem; }
 
 /* Messages (pages/admin/admin-messages.ts, pages/support-page.ts): an unread one
    stands out; the text keeps its lines. */
@@ -3775,6 +3784,15 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
   /* The card the week was opened on keeps the focus it was given, but that
      focus does not show its icons: only the pointer does, until a key is pressed. */
   .cal-group.quiet:not(:hover):not(.held) .cal-notify { opacity: 0; pointer-events: none; }
+}
+/* A corner icon that would leave the card too little room for its name is not
+   drawn (`cramped()` in calendar-page.ts): seven days on a phone, a lane of a
+   busy hour. Where a hovered card widens to the whole day it comes back, if
+   the day has the room (`cramped-wide` where it has not). `visibility`, so
+   nothing of the opacity the owner's icons fade by is touched. */
+.cal-group .cramped { visibility: hidden; pointer-events: none; }
+@media (hover: hover) {
+  .cal-group:hover .cramped:not(.cramped-wide), .cal-group.held .cramped:not(.cramped-wide) { visibility: visible; pointer-events: auto; }
 }
 /* On a record's own card (shared/notify-card.ts): the same button under the name
    of its channel, there being no column heading there to say which is which. */

@@ -36,6 +36,7 @@ import { AdminApi } from './admin-api';
 
     <nav class="admin-nav" aria-label="Administration">
       <a routerLink="/admin/accounts" routerLinkActive="active">Accounts</a>
+      <a routerLink="/admin/users" routerLinkActive="active">Users</a>
       <a routerLink="/admin/messages" routerLinkActive="active">
         Messages
         @if (unreadTotal()) { <span class="badge text-bg-danger">{{ unreadTotal() }}</span> }

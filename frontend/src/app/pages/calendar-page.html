@@ -116,12 +116,21 @@
 <div class="cal-scroll" appTopScroll [class.zoomed]="zoomed()" [style.transform-origin]="zoomFrom()">
   <!-- `moving`: a drag whose card may have been left behind in another week
        still must not be read as a finger scrolling the grid sideways. -->
-  <div class="cal" [class.one-day]="view() === 'day'" [class.moving]="!!drag()">
+  <div class="cal" #calGrid [class.one-day]="view() === 'day'" [class.moving]="!!drag()">
     <div class="cal-corner"></div>
     @for (d of grid(); track d.date) {
-      <div class="cal-dayname" [class.today]="d.date === today">
-        <span>{{ d.name }}</span> <strong>{{ d.dayMonth }}</strong>
-      </div>
+      <!-- In the week, a day's name opens that day alone — the tab, vet and
+           room kept (merged into the address). -->
+      @if (view() === 'week') {
+        <a class="cal-dayname" [class.today]="d.date === today" [routerLink]="[]"
+           [queryParams]="{ week: d.date, view: 'day', at: null }" queryParamsHandling="merge">
+          <span>{{ d.name }}</span> <strong>{{ d.dayMonth }}</strong>
+        </a>
+      } @else {
+        <div class="cal-dayname" [class.today]="d.date === today">
+          <span>{{ d.name }}</span> <strong>{{ d.dayMonth }}</strong>
+        </div>
+      }
     }
 
     <div class="cal-hours" aria-hidden="true">
@@ -166,6 +175,7 @@
           <!-- On the card's top-right corner (a button can't be inside the link); only upcoming scheduled ones. -->
           @if (a.deletable && ghost()?.id !== a.id) {
             <button type="button" class="cal-delete" [style.top.%]="a.top" [style.left]="'calc(' + (a.left + a.width) + '% - 21px)'" [style.--from-right]="'21px'"
+                    [class.cramped]="cramped(a, 21)" [class.cramped-wide]="cramped(a, 21, true)"
                     [title]="i18n.t('Delete')" [attr.aria-label]="i18n.t('Delete') + ': ' + a.tooltip"
                     (click)="remove(a)"><app-icon name="delete" /></button>
             <!-- Beside it: telling the owner, by SMS and by email. Each is lit once
@@ -174,16 +184,20 @@
             @if (a.patient_id) {
             <app-notify-button class="cal-notify" look="card" channel="sms" about="appointment" [id]="a.id"
                                [sentAt]="a.sms_sent_at" [can]="a.can_sms" [reach]="a.reach_sms" [optedOut]="a.opted_out" [label]="a.tooltip" (sent)="notified(a, 'sms', $event)"
-                               [style.top.%]="a.top" [style.left]="'calc(' + (a.left + a.width) + '% - 42px)'" [style.--from-right]="'42px'" />
+                               [style.top.%]="a.top" [style.left]="'calc(' + (a.left + a.width) + '% - 42px)'" [style.--from-right]="'42px'"
+                               [class.cramped]="cramped(a, 42)" [class.cramped-wide]="cramped(a, 42, true)" />
             <app-notify-button class="cal-notify" look="card" channel="email" about="appointment" [id]="a.id"
                                [sentAt]="a.email_sent_at" [can]="a.can_email" [reach]="a.reach_email" [unconfirmed]="a.email_unconfirmed" [optedOut]="a.opted_out" [label]="a.tooltip" (sent)="notified(a, 'email', $event)"
                                [style.top.%]="a.top" [style.left]="'calc(' + (a.left + a.width) + '% - ' + (a.smsIcon ? 63 : 42) + 'px)'"
-                               [style.--from-right]="(a.smsIcon ? 63 : 42) + 'px'" />
+                               [style.--from-right]="(a.smsIcon ? 63 : 42) + 'px'"
+                               [class.cramped]="cramped(a, a.smsIcon ? 63 : 42)" [class.cramped-wide]="cramped(a, a.smsIcon ? 63 : 42, true)" />
             <!-- And after them: sending it to its vet as a calendar invitation, where the vet has an email. -->
             <app-vet-invite-button class="cal-notify" [id]="a.id" [invitedAt]="a.vet_invited_at" [reach]="a.invite_reach"
                                    [can]="a.can_invite" [label]="a.tooltip" (sent)="invited(a, $event)"
                                    [style.top.%]="a.top" [style.left]="'calc(' + (a.left + a.width) + '% - ' + (42 + (a.smsIcon ? 21 : 0) + (a.emailIcon ? 21 : 0)) + 'px)'"
-                                   [style.--from-right]="(42 + (a.smsIcon ? 21 : 0) + (a.emailIcon ? 21 : 0)) + 'px'" />
+                                   [style.--from-right]="(42 + (a.smsIcon ? 21 : 0) + (a.emailIcon ? 21 : 0)) + 'px'"
+                                   [class.cramped]="cramped(a, 42 + (a.smsIcon ? 21 : 0) + (a.emailIcon ? 21 : 0))"
+                                   [class.cramped-wide]="cramped(a, 42 + (a.smsIcon ? 21 : 0) + (a.emailIcon ? 21 : 0), true)" />
             }
           }
           </div>
@@ -223,9 +237,18 @@
     <div class="ward" [class.one-day]="view() === 'day'" [class.resizing]="!!stayDrag()">
       <div class="cal-corner ward-corner"></div>
       @for (d of grid(); track d.date) {
-        <div class="cal-dayname" [class.today]="d.date === today">
-          <span>{{ d.name }}</span> <strong>{{ d.dayMonth }}</strong>
-        </div>
+        <!-- In the week, a day's name opens that day alone — the tab, vet and
+             room kept (merged into the address). -->
+        @if (view() === 'week') {
+          <a class="cal-dayname" [class.today]="d.date === today" [routerLink]="[]"
+             [queryParams]="{ week: d.date, view: 'day', at: null }" queryParamsHandling="merge">
+            <span>{{ d.name }}</span> <strong>{{ d.dayMonth }}</strong>
+          </a>
+        } @else {
+          <div class="cal-dayname" [class.today]="d.date === today">
+            <span>{{ d.name }}</span> <strong>{{ d.dayMonth }}</strong>
+          </div>
+        }
       }
       @for (r of wardRows(); track r.id; let i = $index) {
         <!-- Whose stay it is. A name with no record behind it is muted and never
