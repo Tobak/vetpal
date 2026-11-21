@@ -636,6 +636,8 @@
     "Vet: :vet": "Κτηνίατρος: :vet",
     "Address: :address": "Διεύθυνση: :address",
     "The updated invitation was sent to :email.": "Η ενημερωμένη πρόσκληση στάλθηκε στο :email.",
+    "A colleague signs in to the clinic as this vet, so the address can’t be changed until they are removed.": "Ένας συνεργάτης συνδέεται στο ιατρείο ως αυτός ο κτηνίατρος, οπότε η διεύθυνση δεν αλλάζει μέχρι να αφαιρεθεί.",
+    "An invitation to sign in was sent to this address, so it can’t be changed until the invitation is cancelled.": "Στάλθηκε πρόσκληση σύνδεσης σε αυτή τη διεύθυνση, οπότε δεν αλλάζει μέχρι να ακυρωθεί η πρόσκληση.",
     "This vet already signs in to the clinic.": "Ο κτηνίατρος αυτός συνδέεται ήδη στο ιατρείο.",
     "Write the vet’s email address on their card first.": "Γράψτε πρώτα το email του κτηνιάτρου στην καρτέλα του.",
     "Someone in this clinic already signs in with that address. Link them to the vet instead.": "Κάποιος στο ιατρείο συνδέεται ήδη με αυτή τη διεύθυνση. Συνδέστε τον με τον κτηνίατρο.",

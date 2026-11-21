@@ -255,6 +255,37 @@ class ClinicUserService
     }
 
     /**
+     * What of a vet's card may not change now [454] (the Registry's `locker`,
+     * asked by RecordService::normalize on every update and by show for the
+     * card): the address, while an invitation is waiting on it — the
+     * invitation is found by the card's address, so a new one would leave it
+     * where no button on the card could take it back — and while a colleague
+     * signs in as the vet. It opens again when the invitation is taken back
+     * or the colleague removed. The account holder's own link locks nothing:
+     * nobody can remove them, so it would never open again.
+     *
+     * @return array<string, string> field => why, in the reader's language
+     */
+    public function lockedFields(string $vetId): array
+    {
+        $vet = $this->vets->vet($vetId);
+        if ($vet === null) {
+            return [];
+        }
+        $clinicId = Tenant::id();
+        $linked = $this->users->byVet($clinicId, $vetId);
+        if ($linked !== null && $linked->clinic_id !== null) {
+            return ['email' => __('A colleague signs in to the clinic as this vet, so the address can’t be changed until they are removed.')];
+        }
+        $address = self::vetAddress($vet);
+        if ($address !== '' && $this->invitations->pendingFor($clinicId, $address) !== null) {
+            return ['email' => __('An invitation to sign in was sent to this address, so it can’t be changed until the invitation is cancelled.')];
+        }
+
+        return [];
+    }
+
+    /**
      * Ask a vet to sign in, at the address on **their card** — never one a
      * request carries: the card is what the clinic wrote down about them.
      *

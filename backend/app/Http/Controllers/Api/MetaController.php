@@ -29,7 +29,7 @@ class MetaController extends Controller
             // `mergeable` is the server's own list of what a merge can do
             // (MergeService::TABLES), so a reference list it cannot merge — the
             // cages — draws no Merge box that would only answer 404.
-            $tables[$name] = array_diff_key($m, ['validator' => true, 'warner' => true, 'describer' => true, 'occupant' => true])
+            $tables[$name] = array_diff_key($m, ['validator' => true, 'warner' => true, 'describer' => true, 'occupant' => true, 'locker' => true])
                 + ['children' => Registry::children($name)]
                 + (in_array($name, MergeService::TABLES, true) ? ['mergeable' => true] : [])
                 + (isset($m['describer']) ? ['described' => true] : [])

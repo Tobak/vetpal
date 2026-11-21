@@ -60,7 +60,7 @@ class VetInviteControllerTest extends TestCase
         $this->assertStringContainsString('invite.ics', $raw);
 
         // The week carries the stamp, so the calendar's button is lit.
-        $week = $this->api()->getJson('/api/calendar?date='.now()->addDay()->format('Y-m-d'))->assertOk();
+        $week = $this->api()->getJson('/api/calendar?week='.now()->addDay()->format('Y-m-d'))->assertOk();
         $row = collect($week->json('appointments'))->firstWhere('id', $this->appointment);
         $this->assertTrue($row['invite_reach']);
         $this->assertNotNull($row['vet_invited_at']);

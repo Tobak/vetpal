@@ -636,6 +636,8 @@
     "Vet: :vet": "Veterinario: :vet",
     "Address: :address": "Indirizzo: :address",
     "The updated invitation was sent to :email.": "L'invito aggiornato è stato inviato a :email.",
+    "A colleague signs in to the clinic as this vet, so the address can’t be changed until they are removed.": "Un collega accede alla clinica come questo veterinario, quindi l’indirizzo non si può cambiare finché non viene rimosso.",
+    "An invitation to sign in was sent to this address, so it can’t be changed until the invitation is cancelled.": "A questo indirizzo è stato inviato un invito ad accedere, quindi non si può cambiare finché l’invito non viene annullato.",
     "This vet already signs in to the clinic.": "Questo veterinario accede già alla clinica.",
     "Write the vet’s email address on their card first.": "Scrivi prima l'email del veterinario sulla sua scheda.",
     "Someone in this clinic already signs in with that address. Link them to the vet instead.": "Qualcuno in questa clinica accede già con questo indirizzo. Collegalo al veterinario.",

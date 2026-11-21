@@ -455,8 +455,25 @@ class RecordService
         $row = $this->records->find($table, $id) ?? throw RecordException::notFound();
         $row = $this->describeRows($table, [$row])[0];
 
+        $locked = $this->lockedFields($table, $id);
+
         return ['data' => $row, 'labels' => $this->labelsFor($table, [$row]),
-            ...($children ? ['children' => $this->cardCounts($table, $id)] : [])];
+            ...($children ? ['children' => $this->cardCounts($table, $id)] : []),
+            ...($locked ? ['locked' => $locked] : [])];
+    }
+
+    /**
+     * The fields of a saved row that may not change now, and why (the
+     * Registry's 'locker' [454]): the card draws them as boxes nothing can be
+     * typed into, and normalize() refuses a change to them however it comes.
+     *
+     * @return array<string, string>
+     */
+    public function lockedFields(string $table, string $id): array
+    {
+        $locker = Registry::get($table)['locker'] ?? null;
+
+        return $locker === null ? [] : app($locker)->lockedFields($id);
     }
 
     /**
@@ -1150,6 +1167,17 @@ class RecordService
         // Rules across fields (a reminder's interval and end date).
         if (isset($m['validator']) && ! $errors) {
             array_push($errors, ...app($m['validator'])->rowErrors($data + $stored));
+        }
+        // A field something outside the row hangs off (the Registry's 'locker':
+        // a vet's address while an invitation waits on it [454]) keeps its value.
+        // Here, so the card, the API and an import are one door; an update only,
+        // a new row having nothing hanging off it yet.
+        if ($stored !== [] && isset($m['locker'])) {
+            foreach ($this->lockedFields($table, (string) $stored[$m['pk']]) as $name => $why) {
+                if (array_key_exists($name, $data) && (string) $data[$name] !== (string) ($stored[$name] ?? '')) {
+                    $errors[] = $why;
+                }
+            }
         }
 
         return [$data, $errors];

@@ -20,7 +20,7 @@ class MetaControllerTest extends TestCase
     }
 
     /**
-     * A table's validator, warner and describer are class names of ours: the
+     * A table's validator, warner, describer and locker are class names of ours: the
      * browser is told what a field is, never what runs behind it.
      */
     public function test_no_class_name_of_ours_is_handed_to_the_browser(): void
@@ -28,7 +28,7 @@ class MetaControllerTest extends TestCase
         $data = (new MetaController)()->getData(true);
 
         foreach ($data['tables'] as $table => $m) {
-            foreach (['validator', 'warner', 'describer'] as $ours) {
+            foreach (['validator', 'warner', 'describer', 'locker'] as $ours) {
                 $this->assertArrayNotHasKey($ours, $m, "$table: $ours");
             }
             // The occupant is a class **and** a label: the label goes over and
@@ -41,6 +41,7 @@ class MetaControllerTest extends TestCase
             $this->assertArrayHasKey($ours, Registry::TABLES['ledger_entries']);
         }
         $this->assertArrayHasKey('warner', Registry::TABLES['appointments']);
+        $this->assertArrayHasKey('locker', Registry::TABLES['veterinarians']);
     }
 
     /**

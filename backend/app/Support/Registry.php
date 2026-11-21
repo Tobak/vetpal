@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Services\AppointmentService;
 use App\Services\ChargeService;
+use App\Services\ClinicUserService;
 use App\Services\HospitalizationService;
 use App\Services\LedgerService;
 use App\Services\MedicationService;
@@ -175,6 +176,9 @@ use LogicException;
  * VAT number, ΑΦΜ: 9 digits with a valid check digit).
  * A table's 'validator' is a class with rowErrors(array $data): string[] for
  * rules across fields (a reminder's interval of at most 50 years).
+ * A table's 'locker' is a class with lockedFields(string $id): array<field, why>
+ * for the fields of a saved row that may not change now (a vet's address while
+ * an invitation waits on it [454]); RecordService::normalize refuses a change.
  *   on_delete   fk: 'set null' when deleting the linked record only clears the link; otherwise
  *               deleting it deletes this record too (ON DELETE CASCADE, see the migrations)
  *   keeps_name  fk: the row keeps the **name** of the record the link pointed at, in a column
@@ -380,6 +384,9 @@ final class Registry
             // their reminders or the prescriptions they signed — those are read
             // about the animal, never about the vet.
             'related' => ['appointments'],
+            // The address is held while an invitation waits on it or a colleague
+            // signs in as the vet [454].
+            'locker' => ClinicUserService::class,
             'fields' => [
                 'veterinarian_id' => ['type' => 'text', 'required' => true],
                 'name' => ['type' => 'text', 'required' => true],

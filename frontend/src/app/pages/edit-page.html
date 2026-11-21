@@ -211,9 +211,13 @@
                   <div class="form-text" [class.text-danger]="s.bad">{{ s.text }}</div>
                 }
               } @else {
+                <!-- Held while something outside the row hangs off it (the Registry's `locker`) [454]. -->
                 <input class="form-control" [id]="'f-' + fd.name" [required]="!!fd.f.required"
-                       [type]="fd.f.type === 'email' ? 'email' : 'text'"
+                       [type]="fd.f.type === 'email' ? 'email' : 'text'" [disabled]="!!locked()[fd.name]"
                        [value]="values()[fd.name] ?? ''" (input)="set(fd.name, $any($event.target).value)">
+                @if (locked()[fd.name]; as why) {
+                  <div class="form-text">{{ why }}</div>
+                }
               }
             }
           }
@@ -390,7 +394,7 @@
   }
   <!-- A vet's own card: whether they sign in to the clinic, and inviting them [441]. -->
   @if (vetAccount(); as v) {
-    <app-vet-account-card [vetId]="v.id" [stored]="v.stored" />
+    <app-vet-account-card [vetId]="v.id" [stored]="v.stored" (changed)="reloadLocked()" />
   }
 
   <!-- The monitoring sheet of a stay: below the card and not inside its

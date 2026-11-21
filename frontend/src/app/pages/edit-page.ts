@@ -178,6 +178,13 @@ export class EditPage implements MayLeave {
   /** Linked boxes left holding text that names no record (shared/combobox.ts). */
   private unmatchedFields = signal<Set<string>>(new Set());
   protected stored = signal<Values | null>(null);
+  /**
+   * Fields of the saved row that may not change now, and why, in the reader's
+   * language (the Registry's `locker`: a vet's address while an invitation
+   * waits on it or a colleague signs in as them [454]). The box is drawn
+   * disabled with the reason under it; the server refuses the change anyway.
+   */
+  protected locked = signal<Record<string, string>>({});
   protected options = signal<Partial<Record<string, Option[]>>>({});
   protected errors = signal<string[]>([]);
   protected saving = signal(false);
@@ -416,6 +423,21 @@ export class EditPage implements MayLeave {
     if (this.isNew() || !id || this.table() !== 'veterinarians') return null;
     return { id, stored: String(this.stored()?.['email'] ?? '') };
   });
+  /**
+   * The vet-account card invited, took back or linked [454]: what the card may
+   * change is read again, in the background — the boxes and what was typed in
+   * them stay as they are.
+   */
+  protected async reloadLocked(): Promise<void> {
+    const [table, id] = [this.table(), this.id()];
+    if (this.isNew() || !id) return;
+    try {
+      const r = await this.api.get<{ locked?: Record<string, string> }>(`records/${table}/${encodeURIComponent(id)}`, {}, true);
+      if (this.table() === table && this.id() === id) this.locked.set(r.locked ?? {});
+    } catch {
+      // The save still refuses what may not change: the card is only less helpful.
+    }
+  }
   protected title = computed(() => this.i18n.t((this.isNew() ? 'New ' : 'Edit ') + this.m().singular));
   /**
    * A saved record the owner can be told about (an appointment): the card
@@ -789,6 +811,7 @@ export class EditPage implements MayLeave {
     if (!again) this.childTotals.set({});
     if (!again) this.openedSections.set(new Set());
     this.storedLabels.set({});
+    this.locked.set({});
     this.badFields.set(new Map());
     this.unmatchedFields.set(new Set());
     this.leaving = false; // a merge lands here, on the record it was merged into
@@ -817,13 +840,14 @@ export class EditPage implements MayLeave {
         // With the children's counts: the folding headlines are written from
         // them, and nothing below is loaded until it is opened.
         const r = await this.api.get<{ data: Values; labels?: Record<string, Record<string, string>>;
-          children?: Partial<Record<string, number>> }>(`records/${table}/${encodeURIComponent(id)}`, { children: '1' });
+          children?: Partial<Record<string, number>>; locked?: Record<string, string> }>(`records/${table}/${encodeURIComponent(id)}`, { children: '1' });
         const v: Values = {};
         for (const [name, f] of Object.entries(m.fields)) v[name] = toInput(f, r.data[name]);
         this.values.set(v);
         this.baseline.set(v);
         this.stored.set(r.data);
         this.storedLabels.set(r.labels ?? {});
+        this.locked.set(r.locked ?? {});
         this.childTotals.set(r.children ?? {});
         // **Every part's first page is fetched now, in the background** [399]:
         // marked opened, each part's list (and the files) is drawn — folded,

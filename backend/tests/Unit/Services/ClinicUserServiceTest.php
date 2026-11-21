@@ -11,6 +11,7 @@ use App\Repositories\VetAccountRepository;
 use App\Services\AuthService;
 use App\Services\ChatService;
 use App\Services\ClinicUserService;
+use App\Support\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Mockery;
@@ -279,6 +280,36 @@ class ClinicUserServiceTest extends TestCase
         $this->assertSame('none', $this->service->vetStanding(7, 'V001'));
         $this->assertSame('invited', $this->service->vetStanding(7, 'V001'));
         $this->assertSame('none', $this->service->vetStanding(7, 'V001'));
+    }
+
+    /**
+     * The card's address is held [454] while a colleague signs in as the vet
+     * or an invitation waits on it — the account holder's own link holds
+     * nothing, since nobody can remove them — and is free again after.
+     */
+    public function test_a_vets_address_is_held_while_a_colleague_or_an_invitation_hangs_off_it(): void
+    {
+        Tenant::set(7);
+        $this->vets->shouldReceive('vet')->with('V001')->andReturn((object) ['veterinarian_id' => 'V001', 'name' => 'Ελένη', 'email' => 'Eleni@Example.com']);
+        $colleague = new User(['name' => 'Ελένη']);
+        $colleague->clinic_id = 7;
+        $holder = new User(['name' => 'Κτηνιατρείο']);
+        $this->users->shouldReceive('byVet')->with(7, 'V001')->andReturn($colleague, $holder, null, null);
+        $this->invitations->shouldReceive('pendingFor')->with(7, 'eleni@example.com')->times(3)
+            ->andReturn(null, (object) ['id' => 3, 'token_at' => now()->format('Y-m-d H:i:s')], null);
+
+        $this->assertSame(['email'], array_keys($this->service->lockedFields('V001')));
+        $this->assertSame([], $this->service->lockedFields('V001'));
+        $this->assertSame(['email'], array_keys($this->service->lockedFields('V001')));
+        $this->assertSame([], $this->service->lockedFields('V001'));
+    }
+
+    public function test_another_clinics_vet_holds_nothing(): void
+    {
+        Tenant::set(7);
+        $this->vets->shouldReceive('vet')->with('V999')->andReturn(null);
+
+        $this->assertSame([], $this->service->lockedFields('V999'));
     }
 
     /** Resending keeps the vet the invitation was sent for. */

@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Api, apiErrors } from '../core/api';
 import { Auth } from '../core/auth';
 import { Dialog } from '../core/dialog';
@@ -91,6 +91,8 @@ export class VetAccountCard {
   readonly vetId = input.required<string>();
   /** What the card has saved: a change reads the state again. */
   readonly stored = input('');
+  /** An invitation sent or taken back, or a login linked: the card's address may have been held or freed [454]. */
+  readonly changed = output<void>();
 
   protected i18n = inject(I18n);
   private api = inject(Api);
@@ -141,6 +143,7 @@ export class VetAccountCard {
       const { message, ...state } = r;
       this.state.set(state);
       this.flash.next(message);
+      this.changed.emit();
     } catch (e) {
       this.flash.next(apiErrors(e)[0], 'danger');
     } finally {

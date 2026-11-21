@@ -8,6 +8,7 @@ use App\Repositories\ClinicInvitationRepository;
 use App\Repositories\UserRepository;
 use App\Services\AuthService;
 use App\Services\ClinicUserService;
+use App\Services\RecordService;
 use App\Support\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -338,6 +339,56 @@ class ClinicUserServiceTest extends TestCase
         app(UserRepository::class)->setVet((int) $this->user->id, (int) $this->user->id, $vet);
         $this->assertNull($nurse->fresh()->veterinarian_id);
         $this->assertSame($vet, $this->user->fresh()->veterinarian_id);
+    }
+
+    /** Saving a new address on the vet's card, as the card does: the answer, or the refusal's words. */
+    private function readdress(string $vet, string $email): ?string
+    {
+        try {
+            Tenant::act((int) $this->user->id, fn () => app(RecordService::class)->update('veterinarians', $vet, ['name' => 'Ελένη Δήμου', 'status' => 'active', 'email' => $email]));
+
+            return null;
+        } catch (RecordException $e) {
+            return implode(' ', $e->errors);
+        }
+    }
+
+    /**
+     * The address an invitation waits on is held [454] — on the card (show's
+     * `locked`) and in the save — and is free again once it is taken back; a
+     * save that leaves the address as it is goes through meanwhile.
+     */
+    public function test_an_invited_vets_address_is_held_until_the_invitation_is_taken_back(): void
+    {
+        $vet = $this->vet();
+        $this->inviteVet($vet);
+
+        $card = Tenant::act((int) $this->user->id, fn () => app(RecordService::class)->show('veterinarians', $vet));
+        $this->assertSame(['email'], array_keys($card['locked'] ?? []));
+        $this->assertStringContainsString('invitation', (string) $this->readdress($vet, 'other@example.com'));
+        $this->assertNull($this->readdress($vet, 'eleni@example.com'));
+
+        Tenant::act((int) $this->user->id, fn () => $this->service->cancelVet($this->user, $vet));
+
+        $card = Tenant::act((int) $this->user->id, fn () => app(RecordService::class)->show('veterinarians', $vet));
+        $this->assertArrayNotHasKey('locked', $card);
+        $this->assertNull($this->readdress($vet, 'other@example.com'));
+    }
+
+    /** Held while a colleague signs in as the vet, free once they are removed; the holder's own link holds nothing. */
+    public function test_a_vets_address_is_held_while_a_colleague_signs_in_as_them(): void
+    {
+        $vet = $this->vet('nurse@example.com');
+        $nurse = $this->subUser();
+        Tenant::act((int) $this->user->id, fn () => $this->service->linkVet($this->user, $vet));
+
+        $this->assertStringContainsString('colleague', (string) $this->readdress($vet, 'other@example.com'));
+
+        Tenant::act((int) $this->user->id, fn () => $this->service->remove($this->user, (int) $nurse->id));
+        $this->assertNull($this->readdress($vet, 'other@example.com'));
+
+        app(UserRepository::class)->setVet((int) $this->user->id, (int) $this->user->id, $vet);
+        $this->assertNull($this->readdress($vet, 'third@example.com'));
     }
 
     public function test_another_clinics_vet_is_neither_read_nor_invited(): void
