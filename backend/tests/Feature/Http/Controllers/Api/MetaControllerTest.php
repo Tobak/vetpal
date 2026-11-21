@@ -31,6 +31,17 @@ class MetaControllerTest extends TestCase
             ->assertJsonPath('tables.rooms.group', 'clinic');
     }
 
+    public function test_only_what_a_merge_can_do_is_mergeable(): void
+    {
+        $this->seedClinic();
+        $this->api()->getJson('/api/meta')->assertOk()
+            ->assertJsonPath('tables.species.mergeable', true)
+            ->assertJsonPath('tables.rooms.mergeable', true)
+            // A reference list the merge has no plan for: no Merge box on its card.
+            ->assertJsonPath('tables.cages.lookup', true)
+            ->assertJsonMissingPath('tables.cages.mergeable');
+    }
+
     public function test_requires_login(): void
     {
         $this->getJson('/api/meta')->assertUnauthorized();

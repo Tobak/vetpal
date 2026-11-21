@@ -835,7 +835,7 @@ export class EditPage implements MayLeave {
         if (!again) this.openedSections.set(new Set([...this.children().map(c => c.table), 'files']));
         this.mergeInto.set('');
         this.mergeOptions.set([]);
-        if (m.lookup) {
+        if (m.mergeable) {
           // Another record of the same list (a breed: of the same species).
           this.meta.optionsFor(table).then(opts => this.mergeOptions.set(opts.filter(o => o.id !== id
             && (table !== 'breeds' || o.parent === r.data['species_id']))));

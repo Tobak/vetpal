@@ -79,6 +79,8 @@ export interface TableMeta {
   /** The column a row is named by to an English reader (species, breeds): the server says which. */
   display_en?: string;
   lookup?: boolean;
+  /** A duplicate can be merged into another record (the server's `MergeService::TABLES`). */
+  mergeable?: boolean;
   /**
    * The fields the card's heading is followed by: «Σκύλος · Λαμπραντόρ ·
    * Θηλυκό · 4 ετών · Μαρία Παπαδοπούλου». Each is drawn as the card draws

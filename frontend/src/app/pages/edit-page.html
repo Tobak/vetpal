@@ -434,7 +434,7 @@
   }
 
   <!-- A duplicate species, breed or room ("Σκυλί" and "Σκύλος"): merge it into the other one. -->
-  @if (m.lookup && stored() && mergeOptions().length) {
+  @if (m.mergeable && stored() && mergeOptions().length) {
     <div class="card card-body mb-3">
       <h2 class="h6">{{ i18n.t('Merge') }}</h2>
       <p class="muted mb-2">{{ i18n.t(mergeHelp()) }}</p>
