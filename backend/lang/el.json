@@ -643,5 +643,13 @@
     "Someone in this clinic already signs in with that address. Link them to the vet instead.": "Κάποιος στο ιατρείο συνδέεται ήδη με αυτή τη διεύθυνση. Συνδέστε τον με τον κτηνίατρο.",
     "Nobody in this clinic signs in with the address on the vet’s card.": "Κανείς στο ιατρείο δεν συνδέεται με τη διεύθυνση της καρτέλας του κτηνιάτρου.",
     ":name now signs in as this vet.": "Ο/Η :name συνδέεται πλέον ως αυτός ο κτηνίατρος.",
-    ":name is in hospital right now. Discharge it before deleting it.": ":name νοσηλεύεται αυτή τη στιγμή. Καταχωρίστε το εξιτήριο πριν από τη διαγραφή."
+    ":name is in hospital right now. Discharge it before deleting it.": ":name νοσηλεύεται αυτή τη στιγμή. Καταχωρίστε το εξιτήριο πριν από τη διαγραφή.",
+    "The phone is no longer paired. Pair it again.": "Το κινητό δεν είναι πλέον συνδεδεμένο. Συνδέστε το ξανά.",
+    "Another phone is already the scanner for this computer. Pair again from the computer.": "Άλλο κινητό είναι ήδη ο σαρωτής αυτού του υπολογιστή. Συνδέστε ξανά από τον υπολογιστή.",
+    "This phone is not the scanner for that computer. Pair again from the computer.": "Αυτό το κινητό δεν είναι ο σαρωτής εκείνου του υπολογιστή. Συνδέστε ξανά από τον υπολογιστή.",
+    "Nothing was read.": "Δεν διαβάστηκε τίποτα.",
+    "That code is too long.": "Ο κωδικός είναι πολύ μεγάλος.",
+    "The computer is not picking up the scans. Is VetPal still open on it?": "Ο υπολογιστής δεν παραλαμβάνει τις σαρώσεις. Είναι ακόμη ανοιχτό το VetPal σε αυτόν;",
+    "This pairing has ended. Show a new code on the computer.": "Η σύνδεση έληξε. Εμφανίστε νέο κωδικό στον υπολογιστή.",
+    "You are viewing this account: no phone can be paired with it.": "Βλέπετε αυτόν τον λογαριασμό: δεν μπορεί να συνδεθεί κινητό σε αυτόν."
 }

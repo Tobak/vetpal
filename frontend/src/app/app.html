@@ -235,6 +235,11 @@
            unlike the meters beside it — at every width: a message is the one
            thing wanted from VetPal while standing in a corridor with a phone.
            The dock it opens is further down, inside the page. -->
+      <!-- A phone lent to this desktop as its scanner [455] (shared/phone-scan-button.ts):
+           not for an administrator, who has nothing to scan into, and not on a phone. -->
+      @if (auth.user() && !auth.user()!.is_admin) {
+        <app-phone-scan-button />
+      }
       <app-chat-button />
       <!-- What the practice's people did, and who [342]: the chat's neighbour, and its corner's. -->
       <app-activity-button />

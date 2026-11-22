@@ -20,6 +20,7 @@ import { Updates } from './core/updates';
 import { stopped } from './core/stopped';
 import { AccountMeters } from './shared/account-meters';
 import { ActivityButton } from './shared/activity-button';
+import { PhoneScanButton } from './shared/phone-scan-button';
 import { ActivityDock } from './shared/activity-dock';
 import { ChatButton } from './shared/chat-button';
 import { ChatDock } from './shared/chat-dock';
@@ -81,7 +82,7 @@ interface NavGroup {
 /** Page frame [228]: the rail (a drawer on small screens), the bar over the page, the standing bars, the loading screen. */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, AccountMeters, ChatButton, ChatDock, ActivityButton, ActivityDock, GlobalSearch, ScrollTop, ConfirmDialog, Lightbox, BookmarkButton],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, LangSwitch, ThemeSwitch, AccountMeters, ChatButton, ChatDock, ActivityButton, ActivityDock, GlobalSearch, PhoneScanButton, ScrollTop, ConfirmDialog, Lightbox, BookmarkButton],
   templateUrl: './app.html',
   // Starting up, no logo is drawn [365] (styles.css, `app-root.booting`).
   host: { '[class.booting]': 'booting()' },

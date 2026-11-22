@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\AuthService;
 use App\Services\ImpersonationService;
+use App\Services\ScanRelayService;
 use App\Support\ClearCachedFiles;
 use App\Support\PasswordPolicy;
 use Illuminate\Http\JsonResponse;
@@ -51,8 +52,12 @@ class AuthController extends Controller
         return response()->json(['user' => $user], 201);
     }
 
-    public function logout(Request $request): Response
+    public function logout(Request $request, ScanRelayService $relay): Response
     {
+        // A phone lent to this session as its scanner [455] stops with it.
+        if ($request->user() && $request->hasSession()) {
+            $relay->closeSession($request->user(), $request->session()->getId());
+        }
         $this->auth->logout($request);
 
         return ClearCachedFiles::on(response()->noContent());

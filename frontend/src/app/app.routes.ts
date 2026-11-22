@@ -51,6 +51,11 @@ export const routes: Routes = [
   // public, since the account is what the link is for, and the token is the
   // whole of it. They are signed in once they have filled the form in.
   { path: 'join/:token', loadComponent: () => import('./pages/join-page').then(m => m.JoinPage), title: 'VetPal' },
+  // A phone lent to a desktop as its scanner [455], out of the QR code the
+  // desktop shows: public, because the phone signs in to nothing — with «one
+  // login per account» a phone signed in would put the desktop out — and the
+  // token is the whole of it. Bare: the phone is a scanner, not a screen of the app.
+  { path: 'phone-scan/:token', data: { bare: true }, loadComponent: () => import('./pages/phone-scan-page').then(m => m.PhoneScanPage), title: 'VetPal' },
   // A forgotten password, from the login page: public, whoever is here being
   // unable to sign in. The second is the page the emailed link opens, and the
   // token in the address is the whole of it (App\Services\PasswordResetService).

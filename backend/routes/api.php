@@ -32,6 +32,7 @@ use App\Http\Controllers\Api\PortalPushController;
 use App\Http\Controllers\Api\PrescriptionController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\RecordController;
+use App\Http\Controllers\Api\ScanRelayController;
 use App\Http\Controllers\Api\SearchController;
 use App\Http\Controllers\Api\StatusController;
 use App\Http\Controllers\Api\StockController;
@@ -90,6 +91,17 @@ Route::middleware('throttle:10,1')->group(function () {
 Route::middleware('throttle:10,1')->group(function () {
     Route::get('/invitation/{token}', [ClinicUserController::class, 'show'])->where('token', '[0-9a-f]{64}');
     Route::post('/invitation/{token}/accept', [ClinicUserController::class, 'accept'])->where('token', '[0-9a-f]{64}');
+});
+
+// A phone lent to a desktop as its scanner [455]: no session — the phone is
+// signed in to nothing, which is the point (one login per account) — so the
+// token is the whole of it, pinned to the shape it is minted in. Reading the
+// page and claiming the pairing are throttled as a link's are; a scan is a
+// hand's speed, and sixty a minute is far past it.
+Route::prefix('phone-scan/{token}')->where(['token' => '[0-9a-f]{64}'])->controller(ScanRelayController::class)->group(function () {
+    Route::get('/', 'look')->middleware('throttle:30,1');
+    Route::post('/claim', 'claim')->middleware('throttle:10,1');
+    Route::post('/', 'push')->middleware('throttle:60,1');
 });
 
 // The owners' portal: an animal's owner reading their own pets' records, at
@@ -274,6 +286,14 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSessi
     // at all. The two writes are throttled by the minute: a message is typed by
     // hand, so sixty a minute is far past the fastest hand and far short of a
     // way to fill a table.
+    // The desktop's end of a phone lent as its scanner [455]
+    // (App\Services\ScanRelayService): the pairing is this session's own, so
+    // nothing here names a clinic. The poll runs every few seconds while a
+    // pairing is open, which is why it is not throttled as the writes are.
+    Route::post('/scan-pairings', [ScanRelayController::class, 'open'])->middleware('throttle:20,1');
+    Route::get('/scan-pairings/{id}', [ScanRelayController::class, 'poll'])->whereNumber('id');
+    Route::delete('/scan-pairings/{id}', [ScanRelayController::class, 'close'])->whereNumber('id');
+
     Route::get('/chat', [ChatController::class, 'index']);
     Route::post('/chat', [ChatController::class, 'store'])->middleware('throttle:60,1');
     Route::post('/chat/seen', [ChatController::class, 'seen'])->middleware('throttle:60,1');

@@ -39,7 +39,7 @@ import { QrCode, qrPngFile, qrSvgFile, saveBlob } from '../shared/qr-code';
         <p class="poster-practice">{{ auth.user()?.clinic }}</p>
         <h2 class="poster-title">{{ i18n.t('Your pet’s records, on your phone') }}</h2>
         <p class="poster-lead">{{ i18n.t('Point your phone’s camera at the code.') }}</p>
-        <app-qr-code class="poster-code" [text]="link" [label]="i18n.t('Owners’ portal')" />
+        <app-qr-code class="poster-code" [text]="link" [label]="i18n.t('Your pet’s page')" />
         <p class="poster-url">{{ shown() }}</p>
         <ul class="poster-list">
           <li>{{ i18n.t('Your appointments and reminders') }}</li>

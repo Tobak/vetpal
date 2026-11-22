@@ -1945,6 +1945,26 @@ th.sorted > a { color: var(--fg); }
 app-barcode-camera { display: contents; }
 .pack-scan-video { display: block; flex-basis: 100%; width: 100%; max-width: 22rem; background: var(--sunken); }
 .barcode-camera-said { flex-basis: 100%; margin-top: 0; }
+/* A phone lent to this desktop as its scanner [455] (shared/phone-scan-button.ts,
+   pages/phone-scan-page.ts): the chat's button in shape, a panel hanging under
+   it holding the QR code, and nothing at all on a phone — which has a camera. */
+.phone-scan-host { position: relative; }
+@media (max-width: 767.98px) { .phone-scan-host { display: none; } }
+.phone-scan-dot {
+  position: absolute; top: -3px; right: -3px; width: 10px; height: 10px;
+  border-radius: var(--r-pill); background: var(--ok); border: 2px solid var(--card);
+}
+.phone-scan-panel {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 1050;
+  width: 17rem; padding: 1rem;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-3);
+}
+.phone-scan-panel .qr { max-width: 13rem; margin: 0 auto .75rem; }
+.phone-scan-panel p { font-size: var(--t-md); }
+.phone-scan-on { color: var(--ok); }
+.phone-scan-sent { list-style: none; padding: 0; margin: .75rem 0 0; font-size: var(--t-md); overflow-wrap: anywhere; }
+.phone-scan-sent li { color: var(--muted); }
+.phone-scan-sent li:first-child { color: var(--ok); }
 /* A list searched by the pack in the hand (pages/list-page.html): the camera's button beside
    the box, and the picture and what was said wrapping under both. */
 .toolbar .search.search-scan { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; flex-basis: 22rem; }

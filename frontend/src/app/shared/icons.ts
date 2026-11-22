@@ -3,7 +3,7 @@ import { Component, input } from '@angular/core';
 /** Line icons drawn in the current text colour. */
 /** Every mark the app draws, named. A question may ask for one (core/dialog.ts). */
 export type IconName = 'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'download-folder' | 'close'
-  | 'user' | 'copy' | 'check' | 'search' | 'alert' | 'sms' | 'email' | 'share' | 'shared'
+  | 'user' | 'copy' | 'check' | 'search' | 'scan-phone' | 'alert' | 'sms' | 'email' | 'share' | 'shared'
   | 'sun' | 'moon' | 'calendar' | 'bell' | 'chat'
   // The marks the sidebar and the dashboard are built from [228]. A menu item
   // is read at a glance by its shape before its word, which is the whole point
@@ -32,6 +32,10 @@ export type IconName = 'edit' | 'delete' | 'eye' | 'eye-off' | 'download' | 'dow
         }
         @case ('copy') { <rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/> }
         @case ('check') { <path d="M5 12l5 5 9-10"/> }
+        @case ('scan-phone') {
+          <!-- A phone with a scanning line across it: the phone lent as a scanner [455]. -->
+          <rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M10.5 18.5h3"/><path d="M4 9.5h16"/>
+        }
         @case ('search') { <circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/> }
         @case ('alert') { <circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01"/> }
         @case ('email') { <rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6 8.5-6"/> }

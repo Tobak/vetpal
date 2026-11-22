@@ -1,5 +1,6 @@
 import { Component, ElementRef, OnDestroy, inject, input, output, signal, viewChild } from '@angular/core';
 import { I18n } from '../core/i18n';
+import { ScanRelay } from '../core/scan-relay';
 
 /** The browser's own barcode reader (Chrome on Android and macOS; not Safari, not Windows): not in TypeScript's lib yet. */
 interface Detector {
@@ -26,6 +27,13 @@ const FORMATS = ['data_matrix', 'ean_13', 'ean_8', 'upc_a', 'code_128', 'qr_code
  *
  * Its host takes no place of its own (styles.css), so the button sits in the
  * row beside the box and the picture and any refusal wrap under it.
+ *
+ * **A phone paired as this desktop's scanner** [455] (core/scan-relay.ts) is a
+ * camera too: while this is on the page it is where a phone's scan goes, the
+ * newest one drawn winning — whether or not this browser has a camera of its
+ * own, which a desktop seldom has. With `keep` (the phone's own page) it
+ * reads on after a code instead of stopping, a code held in front of it
+ * being taken once and not four times a second.
  */
 @Component({
   selector: 'app-barcode-camera',
@@ -38,6 +46,9 @@ const FORMATS = ['data_matrix', 'ean_13', 'ean_8', 'upc_a', 'code_128', 'qr_code
     @if (watching()) {
       <video #video class="pack-scan-video" muted playsinline></video>
     }
+    @if (relay.phone() && !keep()) {
+      <span class="form-text barcode-camera-said">{{ i18n.t('Or scan with your phone.') }}</span>
+    }
     @if (failed()) {
       <div class="form-text text-danger barcode-camera-said">{{ i18n.t('The camera could not be opened.') }}</div>
     }
@@ -45,9 +56,12 @@ const FORMATS = ['data_matrix', 'ean_13', 'ean_8', 'upc_a', 'code_128', 'qr_code
 })
 export class BarcodeCamera implements OnDestroy {
   protected i18n = inject(I18n);
+  protected relay = inject(ScanRelay);
 
   /** A toolbar's button, beside a `form-control-sm` box. */
   readonly small = input(false);
+  /** Read on after a code (the phone's scanner page), rather than stopping at the first. */
+  readonly keep = input(false);
   readonly read = output<string>();
 
   private video = viewChild<ElementRef<HTMLVideoElement>>('video');
@@ -58,8 +72,13 @@ export class BarcodeCamera implements OnDestroy {
   private detector: Detector | null = null;
   private timer = 0;
   private looking = false;
+  /** The last code read and when, so one held in front of a `keep` camera is taken once. */
+  private last = '';
+  private lastAt = 0;
+  private letGo: () => void;
 
   constructor() {
+    this.letGo = this.relay.claim(code => this.read.emit(code));
     const Reader = (window as unknown as { BarcodeDetector?: DetectorClass }).BarcodeDetector;
     if (Reader && 'mediaDevices' in navigator) { // none outside https and localhost
       Reader.getSupportedFormats().then(have => {
@@ -73,6 +92,7 @@ export class BarcodeCamera implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.letGo();
     this.stop();
   }
 
@@ -104,7 +124,15 @@ export class BarcodeCamera implements OnDestroy {
     this.looking = true;
     try {
       const [code] = await this.detector.detect(video);
-      if (code?.rawValue) {
+      if (code?.rawValue && this.keep()) {
+        const at = performance.now();
+        if (code.rawValue !== this.last || at - this.lastAt > 2500) {
+          this.last = code.rawValue;
+          navigator.vibrate?.(60);
+          this.read.emit(code.rawValue);
+        }
+        this.lastAt = at; // still in front of it: still the same scan
+      } else if (code?.rawValue) {
         this.stop();
         this.read.emit(code.rawValue);
       }

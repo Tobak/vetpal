@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Models\User;
 use App\Services\AuthService;
 use App\Services\ImpersonationService;
+use App\Services\ScanRelayService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Mockery;
@@ -63,7 +64,10 @@ class AuthControllerTest extends TestCase
     {
         $auth = Mockery::mock(AuthService::class);
         $auth->shouldReceive('logout')->once();
-        $this->assertSame(204, (new AuthController($auth, $this->impersonation()))->logout($this->request([]))->getStatusCode());
+        // Nobody signed in on the request, so no scanner pairing [455] is looked for.
+        $relay = Mockery::mock(ScanRelayService::class);
+        $relay->shouldNotReceive('closeSession');
+        $this->assertSame(204, (new AuthController($auth, $this->impersonation()))->logout($this->request([]), $relay)->getStatusCode());
     }
 
     public function test_user_returns_the_public_view_of_the_signed_in_user(): void

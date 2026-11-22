@@ -643,5 +643,13 @@
     "Someone in this clinic already signs in with that address. Link them to the vet instead.": "Qualcuno in questa clinica accede già con questo indirizzo. Collegalo al veterinario.",
     "Nobody in this clinic signs in with the address on the vet’s card.": "Nessuno in questa clinica accede con l'indirizzo della scheda del veterinario.",
     ":name now signs in as this vet.": ":name ora accede come questo veterinario.",
-    ":name is in hospital right now. Discharge it before deleting it.": ":name è ricoverato in questo momento. Registri la dimissione prima di eliminarlo."
+    ":name is in hospital right now. Discharge it before deleting it.": ":name è ricoverato in questo momento. Registri la dimissione prima di eliminarlo.",
+    "The phone is no longer paired. Pair it again.": "Il telefono non è più associato. Associalo di nuovo.",
+    "Another phone is already the scanner for this computer. Pair again from the computer.": "Un altro telefono è già lo scanner di questo computer. Associa di nuovo dal computer.",
+    "This phone is not the scanner for that computer. Pair again from the computer.": "Questo telefono non è lo scanner di quel computer. Associa di nuovo dal computer.",
+    "Nothing was read.": "Non è stato letto nulla.",
+    "That code is too long.": "Quel codice è troppo lungo.",
+    "The computer is not picking up the scans. Is VetPal still open on it?": "Il computer non sta ricevendo le scansioni. VetPal è ancora aperto lì?",
+    "This pairing has ended. Show a new code on the computer.": "Questa associazione è terminata. Mostra un nuovo codice sul computer.",
+    "You are viewing this account: no phone can be paired with it.": "Stai visualizzando questo account: non si può associare alcun telefono."
 }

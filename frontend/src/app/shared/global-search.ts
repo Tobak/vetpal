@@ -1,9 +1,10 @@
-import { Component, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../core/api';
 import { I18n } from '../core/i18n';
 import { editing } from '../core/key-nav';
 import { Meta } from '../core/meta';
+import { ScanRelay } from '../core/scan-relay';
 import { Icon } from './icons';
 
 /** One record found: the table it is in, its code, and the name a list shows it by. */
@@ -156,6 +157,17 @@ export class GlobalSearch {
   /** The run of characters typed at a scanner's speed, and when its last one came. */
   private burst = '';
   private burstAt = 0;
+
+  /**
+   * A phone paired as this desktop's scanner [455] lands here when nothing on
+   * the page takes scans (core/scan-relay.ts) — exactly as a scanner's run
+   * typed with nothing focused does.
+   */
+  constructor() {
+    const relay = inject(ScanRelay);
+    relay.setFallback(code => this.scanned(code.replace(/\s+/g, '')));
+    inject(DestroyRef).onDestroy(() => relay.setFallback(null));
+  }
 
   /** The word for the kind of record a hit is, out of the table's own metadata. */
   protected kind = (table: string): string => {
