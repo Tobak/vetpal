@@ -6,6 +6,7 @@ import { editing } from '../core/key-nav';
 import { Meta } from '../core/meta';
 import { ScanRelay } from '../core/scan-relay';
 import { Icon } from './icons';
+import { Pack } from './pack-scan';
 
 /** One record found: the table it is in, its code, and the name a list shows it by. */
 interface Hit {
@@ -13,6 +14,26 @@ interface Hit {
   id: string;
   label: string;
 }
+
+/**
+ * A record that is not there yet, offered where the search found none of it:
+ * the card it opens, filled in with what was typed or scanned.
+ */
+interface Offer {
+  label: string;
+  table: string;
+  params: Record<string, string>;
+}
+
+/** One line of the answers: a record found, or one offered as new. */
+type Choice = { hit: Hit; offer?: undefined } | { offer: Offer; hit?: undefined };
+
+/**
+ * What reads as a lot number typed by hand: one word of letters, digits and a
+ * pack's punctuation, with a digit in it — so a name found nowhere is never
+ * offered as a batch.
+ */
+const LOT = /^(?=.*\d)[A-Za-z0-9./-]{3,30}$/;
 
 /** Below this nothing is asked: the server's own floor (App\Services\SearchService). */
 const MIN_LENGTH = 2;
@@ -94,7 +115,8 @@ const MODIFIERS = new Set(['Shift', 'CapsLock', 'Control', 'Alt', 'AltGraph', 'M
            a list of a few records is not a thing to dim a clinic's screen for. -->
       <ul class="search-hits" id="search-hits" role="listbox">
         @if (text().trim().length >= MIN_LENGTH) {
-          @for (h of hits(); track h.table + h.id; let i = $index) {
+          @for (c of choices(); track c.hit ? c.hit.table + c.hit.id : 'new-' + c.offer!.table; let i = $index) {
+            @if (c.hit; as h) {
             <li role="option" [attr.aria-selected]="i === active()">
               <!-- mousedown is where a click on a hit is lost: the box blurs
                    first, the list goes, and the click lands on the page behind
@@ -107,16 +129,21 @@ const MODIFIERS = new Set(['Shift', 'CapsLock', 'Control', 'Alt', 'AltGraph', 'M
                 <small class="muted">{{ kind(h.table) }}</small>
               </a>
             </li>
-          } @empty {
-            <li class="search-none muted">{{ searching() ? i18n.t('Loading…') : i18n.t('Nothing found') }}</li>
-            @if (!searching() && chip()) {
-              <li role="option" aria-selected="true">
-                <a class="search-hit active" [routerLink]="['/records', 'patients', 'new']"
-                   [queryParams]="{ microchip: chip(), return: from() }" (mousedown)="$event.preventDefault()" (click)="done()">
-                  <span class="search-hit-label">+ {{ i18n.t('New patient with this microchip') }}</span>
+            } @else if (c.offer; as o) {
+              @if (i === 0) {
+                <li class="search-none muted">{{ i18n.t('Nothing found') }}</li>
+              }
+              <!-- Something scanned or typed that the clinic has no record of: offered as
+                   a new one with it filled in (the card reads its fields off the address). -->
+              <li role="option" [attr.aria-selected]="i === active()">
+                <a class="search-hit" [class.active]="i === active()" [routerLink]="['/records', o.table, 'new']"
+                   [queryParams]="o.params" (mousedown)="$event.preventDefault()" (click)="done()">
+                  <span class="search-hit-label">+ {{ o.label }}</span>
                 </a>
               </li>
             }
+          } @empty {
+            <li class="search-none muted">{{ searching() ? i18n.t('Loading…') : i18n.t('Nothing found') }}</li>
           }
         } @else {
           <li class="search-none muted">{{ i18n.t('Type a name, a phone number or a code.') }}</li>
@@ -136,6 +163,8 @@ export class GlobalSearch {
   protected open = signal(false);
   protected text = signal('');
   protected hits = signal<Hit[]>([]);
+  /** What the server read the text as, where it is a pack's barcode (StockService::scan). */
+  protected pack = signal<Pack | null>(null);
   protected searching = signal(false);
   protected active = signal(0);
   /** Where the reader was when they typed, for the card's own Cancel to come back to. */
@@ -147,6 +176,57 @@ export class GlobalSearch {
 
     return CHIP.test(t) ? t : '';
   });
+
+  /**
+   * Records that are not there yet, offered with what was typed filled in.
+   * A pack's barcode no material carries is a new material or a new batch
+   * (with the code's lot and expiry); a pack of a known
+   * material whose lot the clinic has not had is a new batch of it. With
+   * nothing found at all, a chip number is a new patient and a lot number a
+   * new batch. Never while the answers are on their way: an offer is about
+   * what is *not* there.
+   */
+  protected offers = computed<Offer[]>(() => {
+    if (this.searching()) return [];
+    const back = { return: this.from() };
+    const p = this.pack();
+    if (p) {
+      const gtin = p.gtin.replace(/^0+(?=\d{13})/, ''); // the EAN-13 under the bars, not the 14 digits a 2D code carries
+      if (!p.product) {
+        // Both, the clinic knowing which it is holding: a material it has never
+        // stocked, or a delivery of one whose barcode it never typed in.
+        const batch: Record<string, string> = { ...back };
+        if (p.lot) batch['lot_number'] = p.lot;
+        if (p.expiry) batch['expiry_date'] = p.expiry;
+        return [
+          { label: this.i18n.t('New material with the barcode %s', gtin), table: 'products', params: { gtin, ...back } },
+          { label: p.lot ? this.i18n.t('New batch with the lot number %s', p.lot) : this.i18n.t('New Batch'), table: 'stock_batches', params: batch },
+        ];
+      }
+      if (p.lot && !p.batch) {
+        const params: Record<string, string> = { product_id: p.product.product_id, lot_number: p.lot, ...back };
+        if (p.expiry) params['expiry_date'] = p.expiry;
+        return [{ label: this.i18n.t('New batch of «%s», lot %s', p.product.name, p.lot), table: 'stock_batches', params }];
+      }
+      return [];
+    }
+    if (this.hits().length) return [];
+    const text = this.text().trim();
+    const offers: Offer[] = [];
+    if (this.chip()) {
+      offers.push({ label: this.i18n.t('New patient with this microchip'), table: 'patients', params: { microchip: this.chip(), ...back } });
+    }
+    if (LOT.test(text)) {
+      offers.push({ label: this.i18n.t('New batch with the lot number %s', text), table: 'stock_batches', params: { lot_number: text, ...back } });
+    }
+    return offers;
+  });
+
+  /** The lines of the answers, in order: what was found, then what may be made. */
+  protected choices = computed<Choice[]>(() => [
+    ...this.hits().map(hit => ({ hit })),
+    ...this.offers().map(offer => ({ offer })),
+  ]);
 
   private box = viewChild<ElementRef<HTMLInputElement>>('box');
   /** Which question the answers on screen belong to: a slower one can't overwrite a newer. */
@@ -192,6 +272,7 @@ export class GlobalSearch {
     if (text.trim().length < MIN_LENGTH) {
       this.generation++;
       this.hits.set([]);
+      this.pack.set(null);
       this.searching.set(false);
 
       return;
@@ -211,6 +292,7 @@ export class GlobalSearch {
     this.generation++; // nothing still on its way may land in a box that has been left
     this.text.set('');
     this.hits.set([]);
+    this.pack.set(null);
     this.searching.set(false);
     this.open.set(false);
     this.box()?.nativeElement.blur();
@@ -221,12 +303,16 @@ export class GlobalSearch {
     try {
       // In the background: a question asked letter by letter must never raise
       // the loading screen over the page behind it.
-      const r = await this.api.get<{ hits: Hit[] }>('search', { q }, true);
+      const r = await this.api.get<{ hits: Hit[]; pack?: Pack | null }>('search', { q }, true);
       if (gen !== this.generation) return;
       this.hits.set(r.hits);
+      this.pack.set(r.pack ?? null);
       this.active.set(0);
     } catch {
-      if (gen === this.generation) this.hits.set([]);
+      if (gen === this.generation) {
+        this.hits.set([]);
+        this.pack.set(null);
+      }
     } finally {
       if (gen === this.generation) this.searching.set(false);
     }
@@ -259,16 +345,16 @@ export class GlobalSearch {
   }
 
   /**
-   * Opens the highlighted answer. With none, a chip number is offered as a new
-   * patient — opened by a reader's own Enter, never by one that was waiting (a
-   * scanner's), so a misread chip opens no empty card by itself.
+   * Opens the highlighted answer. A record offered as new — a chip's patient,
+   * a barcode's material, a lot's batch — is opened by a reader's own Enter,
+   * never by one that was waiting (a scanner's), so a misread code opens no
+   * empty card by itself: it waits in the list for a click.
    */
   private take(byHand: boolean): void {
-    const hit = this.hits()[this.active()];
-    const to = hit ? ['/records', hit.table, hit.id] : byHand && this.chip() ? ['/records', 'patients', 'new'] : null;
-    if (!to) return;
-    const params: Record<string, string> = { return: this.from() };
-    if (!hit) params['microchip'] = this.chip();
+    const c = this.choices()[this.active()];
+    if (!c || (c.offer && !byHand)) return;
+    const to = c.hit ? ['/records', c.hit.table, c.hit.id] : ['/records', c.offer.table, 'new'];
+    const params = c.hit ? { return: this.from() } : c.offer.params;
     this.done();
     this.router.navigate(to, { queryParams: params });
   }
@@ -309,7 +395,7 @@ export class GlobalSearch {
   }
 
   protected onKey(e: KeyboardEvent): void {
-    const n = this.hits().length;
+    const n = this.choices().length;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       this.open.set(true);

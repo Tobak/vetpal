@@ -4,6 +4,7 @@ namespace Tests\Unit\Services;
 
 use App\Services\RecordService;
 use App\Services\SearchService;
+use App\Services\StockService;
 use Mockery;
 use Mockery\MockInterface;
 use Tests\TestCase;
@@ -12,13 +13,72 @@ class SearchServiceTest extends TestCase
 {
     private MockInterface&RecordService $records;
 
+    private MockInterface&StockService $stock;
+
     private SearchService $search;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->records = Mockery::mock(RecordService::class);
-        $this->search = new SearchService($this->records);
+        $this->stock = Mockery::mock(StockService::class);
+        $this->stock->shouldReceive('scan')->andReturnNull()->byDefault(); // not a pack's barcode
+        $this->search = new SearchService($this->records, $this->stock);
+    }
+
+    /** What StockService::scan answers about a pack, with the clinic's material and lot where it has them. */
+    private function pack(?array $product, ?array $batch, ?string $lot = null): array
+    {
+        return ['gtin' => '05012345678900', 'lot' => $lot, 'expiry' => null, 'serial' => null, 'product' => $product, 'batch' => $batch];
+    }
+
+    public function test_a_packs_lot_and_material_come_first_and_are_not_said_twice(): void
+    {
+        $this->stock->shouldReceive('scan')->with('0105012345678900'.'10AB12')->andReturn($this->pack(
+            ['product_id' => 'M001', 'name' => 'Rabies vaccine', 'unit' => null],
+            ['batch_id' => 'L001', 'lot_number' => 'AB12', 'expiry_date' => null, 'quantity' => 3],
+            'AB12',
+        ));
+        $this->records->shouldReceive('search')->andReturnUsing(fn (string $table) => match ($table) {
+            'products' => [['id' => 'M001', 'label' => 'Rabies vaccine']],
+            'owners' => [['id' => 'O001', 'label' => 'Μαρία']],
+            default => [],
+        });
+
+        $found = $this->search->results('0105012345678900'.'10AB12');
+
+        $this->assertSame([
+            ['table' => 'stock_batches', 'id' => 'L001', 'label' => 'AB12 — Rabies vaccine'],
+            ['table' => 'products', 'id' => 'M001', 'label' => 'Rabies vaccine'],
+            ['table' => 'owners', 'id' => 'O001', 'label' => 'Μαρία'],
+        ], $found['hits']);
+        $this->assertSame('AB12', $found['pack']['lot']);
+    }
+
+    public function test_a_pack_the_clinic_has_nothing_of_is_handed_back_with_no_hits(): void
+    {
+        $this->stock->shouldReceive('scan')->with('5012345678900')->andReturn($this->pack(null, null));
+        $this->records->shouldReceive('search')->andReturn([]);
+
+        $found = $this->search->results('5012345678900');
+
+        $this->assertSame([], $found['hits']);
+        $this->assertNull($found['pack']['product']);
+    }
+
+    public function test_what_is_not_a_pack_has_no_pack(): void
+    {
+        $this->records->shouldReceive('search')->andReturn([]);
+
+        $this->assertSame(['hits' => [], 'pack' => null], $this->search->results('Λούνα'));
+    }
+
+    public function test_one_letter_reads_no_pack_either(): void
+    {
+        $this->stock->shouldNotReceive('scan');
+        $this->records->shouldNotReceive('search');
+
+        $this->assertSame(['hits' => [], 'pack' => null], $this->search->results('5'));
     }
 
     public function test_it_asks_every_table_it_looks_in_and_keeps_their_order(): void

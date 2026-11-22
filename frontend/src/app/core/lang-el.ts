@@ -54,6 +54,9 @@ export const LANG_EL: Record<string, string> = {
   // One box for the whole clinic.
   "Search everything…": "Αναζήτηση σε όλα…",
   "New patient with this microchip": "Νέος ασθενής με αυτό το μικροτσίπ",
+  "New material with the barcode %s": "Νέο υλικό με barcode %s",
+  "New batch of «%s», lot %s": "Νέα παρτίδα «%s», αριθμός παρτίδας %s",
+  "New batch with the lot number %s": "Νέα παρτίδα με αριθμό παρτίδας %s",
   "Nothing found": "Δεν βρέθηκε καμία εγγραφή",
   "Type a name, a phone number or a code.": "Γράψτε ένα όνομα, ένα τηλέφωνο ή έναν κωδικό.",
   // Leaving a card with work on it, and what the card itself refuses.

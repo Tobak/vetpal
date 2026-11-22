@@ -16,6 +16,13 @@ namespace App\Services;
  * All of the finding is RecordService::search()'s, which is where searching a
  * table already lived — so a column left off a list is left out of this too
  * (SKILLS §2), and the tenant is the one every repository goes through.
+ *
+ * **A pack's barcode is read as one** (StockService::scan): typed off the box,
+ * scanned by a USB scanner or by a phone paired as one [455]. A material's
+ * barcode is off its list, so no text search would find it, and a 2D code is
+ * a run of fields no column holds — so the code is read the GS1 way and its
+ * lot and its material come first. What it found **not** goes back with the
+ * answers (`pack`), so the box can offer the material or the lot as new.
  */
 class SearchService
 {
@@ -27,8 +34,11 @@ class SearchService
      * read on the animal's card), and a document kept for five years has to be
      * findable without one — a pharmacy ringing about «Q014», or a code read
      * off a sheet. The pet's name finds them too, after the pet herself.
+     *
+     * Batches, last, by their lot number: a recall names a lot, and a lot
+     * number read off a pack is what is in the clinic's hand.
      */
-    public const TABLES = ['patients', 'owners', 'appointments', 'prescriptions', 'products'];
+    public const TABLES = ['patients', 'owners', 'appointments', 'prescriptions', 'products', 'stock_batches'];
 
     /** At most this many from each, which is what keeps it a way in. */
     public const PER_TABLE = 5;
@@ -39,24 +49,50 @@ class SearchService
      */
     public const MIN_LENGTH = 2;
 
-    public function __construct(private RecordService $records) {}
+    public function __construct(private RecordService $records, private StockService $stock) {}
 
     /**
      * @return list<array{table: string, id: string, label: string}>
      */
     public function search(string $q): array
     {
+        return $this->results($q)['hits'];
+    }
+
+    /**
+     * The hits, and — where what was typed is a pack's barcode — the pack as
+     * StockService::scan reads it, with the clinic's material and lot or null
+     * where it has neither.
+     *
+     * @return array{hits: list<array{table: string, id: string, label: string}>, pack: ?array}
+     */
+    public function results(string $q): array
+    {
         $q = trim($q);
         if (mb_strlen($q) < self::MIN_LENGTH) {
-            return [];
+            return ['hits' => [], 'pack' => null];
         }
+        $pack = $this->stock->scan($q);
         $hits = [];
+        if ($pack !== null) {
+            // The lot before its material: a lot is the narrower answer, and the one a 2D code is scanned for.
+            if ($pack['batch'] !== null && $pack['product'] !== null) {
+                $hits[] = ['table' => 'stock_batches', 'id' => (string) $pack['batch']['batch_id'],
+                    'label' => $pack['batch']['lot_number'].' — '.$pack['product']['name']];
+            }
+            if ($pack['product'] !== null) {
+                $hits[] = ['table' => 'products', 'id' => (string) $pack['product']['product_id'], 'label' => (string) $pack['product']['name']];
+            }
+        }
+        $seen = array_flip(array_map(fn (array $h) => $h['table'].'|'.$h['id'], $hits));
         foreach (self::TABLES as $table) {
             foreach ($this->records->search($table, $q, self::PER_TABLE) as $hit) {
-                $hits[] = ['table' => $table, 'id' => $hit['id'], 'label' => $hit['label']];
+                if (! isset($seen[$table.'|'.$hit['id']])) {
+                    $hits[] = ['table' => $table, 'id' => $hit['id'], 'label' => $hit['label']];
+                }
             }
         }
 
-        return $hits;
+        return ['hits' => $hits, 'pack' => $pack];
     }
 }

@@ -54,6 +54,9 @@ export const LANG_ES: Record<string, string> = {
   // One box for the whole clinic.
   "Search everything…": "Buscar en todo…",
   "New patient with this microchip": "Nuevo paciente con este microchip",
+  "New material with the barcode %s": "Nuevo material con el código de barras %s",
+  "New batch of «%s», lot %s": "Nuevo lote de «%s», n.º de lote %s",
+  "New batch with the lot number %s": "Nuevo lote con el número de lote %s",
   "Nothing found": "No se ha encontrado nada",
   "Type a name, a phone number or a code.": "Escriba un nombre, un teléfono o un código.",
   // Leaving a card with work on it, and what the card itself refuses.

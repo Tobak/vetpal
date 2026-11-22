@@ -41,8 +41,8 @@ class SearchControllerTest extends TestCase
     {
         $this->makePatient();
 
-        $this->api()->getJson('/api/search?q='.urlencode('Λ'))->assertOk()->assertExactJson(['hits' => []]);
-        $this->api()->getJson('/api/search')->assertOk()->assertExactJson(['hits' => []]);
+        $this->api()->getJson('/api/search?q='.urlencode('Λ'))->assertOk()->assertExactJson(['hits' => [], 'pack' => null]);
+        $this->api()->getJson('/api/search')->assertOk()->assertExactJson(['hits' => [], 'pack' => null]);
     }
 
     public function test_it_needs_a_signed_in_user(): void
@@ -58,6 +58,31 @@ class SearchControllerTest extends TestCase
             $this->create('patients', ['owner_id' => $owner->owner_id, 'name' => 'Λούνα', 'species_id' => $this->speciesId('Dog')]);
         });
 
-        $this->api()->getJson('/api/search?q='.urlencode('Λούνα'))->assertOk()->assertExactJson(['hits' => []]);
+        $this->api()->getJson('/api/search?q='.urlencode('Λούνα'))->assertOk()->assertExactJson(['hits' => [], 'pack' => null]);
+    }
+
+    public function test_a_scanned_pack_answers_its_lot_and_material_and_what_it_says(): void
+    {
+        $product = $this->create('products', ['name' => 'Rabies vaccine', 'category' => 'vaccine', 'gtin' => '5012345678900'])->product_id;
+
+        $this->api()->getJson('/api/search?q='.urlencode('(01)05012345678900(17)270131(10)NEW1'))->assertOk()
+            ->assertJsonPath('hits.0.table', 'products')
+            ->assertJsonPath('hits.0.id', $product)
+            ->assertJsonPath('pack.lot', 'NEW1')
+            ->assertJsonPath('pack.expiry', '2027-01-31')
+            ->assertJsonPath('pack.product.product_id', $product)
+            ->assertJsonPath('pack.batch', null);
+    }
+
+    /** Another practice's material with the same barcode is neither found nor named. */
+    public function test_a_barcode_reaches_no_other_clinics_material(): void
+    {
+        $other = $this->otherClinic();
+        Tenant::act($other->id, fn () => $this->create('products', ['name' => 'Theirs', 'category' => 'vaccine', 'gtin' => '5012345678900']));
+
+        $this->api()->getJson('/api/search?q=5012345678900')->assertOk()
+            ->assertJsonPath('hits', [])
+            ->assertJsonPath('pack.gtin', '05012345678900')
+            ->assertJsonPath('pack.product', null);
     }
 }

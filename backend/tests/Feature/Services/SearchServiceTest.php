@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Services;
 
+use App\Services\RecordService;
 use App\Services\SearchService;
 use App\Support\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -179,5 +180,75 @@ class SearchServiceTest extends TestCase
         // This clinic has nothing of either name.
         $this->assertSame([], $this->search->search('Λούνα'));
         $this->assertSame([], $this->search->search('Παπαδοπούλου'));
+    }
+
+    /** A material with a barcode and one lot of it, as the API saves them. */
+    private function shelf(): array
+    {
+        $records = app(RecordService::class);
+        $product = $records->create('products', ['name' => 'Rabies vaccine', 'category' => 'vaccine', 'gtin' => '5012345678900'])['id'];
+        $batch = $records->create('stock_batches', [
+            'product_id' => $product, 'lot_number' => 'AB12', 'expiry_date' => '2027-01-31', 'received_quantity' => '10',
+        ])['id'];
+
+        return [$product, $batch];
+    }
+
+    /**
+     * A material's barcode is on no list, so no text search finds it — read as
+     * a pack's, it finds the material, typed off the box or scanned.
+     */
+    public function test_a_barcode_finds_its_material(): void
+    {
+        [$product] = $this->shelf();
+
+        $found = $this->search->results('5012345678900');
+
+        $this->assertSame([['table' => 'products', 'id' => $product, 'label' => 'Rabies vaccine']], $found['hits']);
+        $this->assertSame('05012345678900', $found['pack']['gtin'] ?? null);
+    }
+
+    public function test_a_packs_2d_code_finds_its_lot_first_then_its_material(): void
+    {
+        [$product, $batch] = $this->shelf();
+
+        $found = $this->search->results('0105012345678900'.'17270131'.'10AB12');
+
+        $this->assertSame([
+            ['table' => 'stock_batches', 'id' => $batch, 'label' => 'AB12 — Rabies vaccine'],
+            ['table' => 'products', 'id' => $product, 'label' => 'Rabies vaccine'],
+        ], $found['hits']);
+    }
+
+    /** A lot the clinic has not had: the material, and the pack's lot for the box to offer as a new batch. */
+    public function test_a_lot_not_yet_received_is_said_with_its_material(): void
+    {
+        [$product] = $this->shelf();
+
+        $found = $this->search->results('(01)05012345678900(17)270131(10)NEW1');
+
+        $this->assertSame([['table' => 'products', 'id' => $product, 'label' => 'Rabies vaccine']], $found['hits']);
+        $this->assertSame('NEW1', $found['pack']['lot'] ?? null);
+        $this->assertSame('2027-01-31', $found['pack']['expiry'] ?? null);
+        $this->assertNull($found['pack']['batch'] ?? null);
+    }
+
+    public function test_a_barcode_no_material_carries_finds_nothing_and_says_the_pack(): void
+    {
+        $found = $this->search->results('4006381333931');
+
+        $this->assertSame([], $found['hits']);
+        $this->assertSame('04006381333931', $found['pack']['gtin'] ?? null);
+        $this->assertNull($found['pack']['product'] ?? null);
+    }
+
+    public function test_a_lot_number_typed_by_hand_finds_its_batch(): void
+    {
+        [, $batch] = $this->shelf();
+
+        $found = $this->search->results('AB12');
+
+        $this->assertSame([['table' => 'stock_batches', 'id' => $batch, 'label' => 'AB12 — Rabies vaccine']], $found['hits']);
+        $this->assertNull($found['pack']); // not a pack's barcode
     }
 }
