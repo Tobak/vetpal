@@ -5,10 +5,16 @@ import { stoppedGuard, whileStoppedGuard } from './core/stopped';
 import { metaResolver } from './core/meta';
 import { unsavedGuard } from './core/unsaved';
 import { DashboardPage } from './pages/dashboard-page';
-import { EditPage } from './pages/edit-page';
 import { ListPage } from './pages/list-page';
 import { LoginPage } from './pages/login-page';
 import { RegisterPage } from './pages/register-page';
+
+/**
+ * The record card, lazy: it is the app's largest page and brings the bill, the
+ * prescription, the ward sheet and the QR library with it — eager, they put the
+ * initial bundle over its 1 MB budget. Both card routes share the one chunk.
+ */
+const editPage = () => import('./pages/edit-page').then(m => m.EditPage);
 
 export const routes: Routes = [
   { path: 'login', component: LoginPage, title: 'VetPal' },
@@ -125,8 +131,8 @@ export const routes: Routes = [
       { path: 'viewer', loadComponent: () => import('./pages/dicom-viewer-page').then(m => m.DicomViewerPage), title: 'VetPal' },
       { path: 'records/:table', component: ListPage, title: 'VetPal' },
       // A card that has been typed into asks before it is left (core/unsaved.ts).
-      { path: 'records/:table/new', component: EditPage, canDeactivate: [unsavedGuard], title: 'VetPal' },
-      { path: 'records/:table/:id', component: EditPage, canDeactivate: [unsavedGuard], title: 'VetPal' },
+      { path: 'records/:table/new', loadComponent: editPage, canDeactivate: [unsavedGuard], title: 'VetPal' },
+      { path: 'records/:table/:id', loadComponent: editPage, canDeactivate: [unsavedGuard], title: 'VetPal' },
     ],
   },
   { path: '**', redirectTo: '' },
