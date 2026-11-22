@@ -66,6 +66,28 @@ class SearchServiceTest extends TestCase
         $this->assertNull($found['pack']['product']);
     }
 
+    /** A barcode on no material, whose lot is in under another: the lot, found by its number. */
+    public function test_a_packs_lot_is_found_by_its_number_where_no_material_has_the_barcode(): void
+    {
+        $this->stock->shouldReceive('scan')->andReturn($this->pack(null, null, 'AB12'));
+        $this->stock->shouldReceive('batchesWithLot')->once()->with('AB12', SearchService::PER_TABLE)
+            ->andReturn([['batch_id' => 'L001', 'lot_number' => 'AB12', 'product_id' => 'M001', 'name' => 'Gauze']]);
+        $this->records->shouldReceive('search')->andReturn([]);
+
+        $this->assertSame([['table' => 'stock_batches', 'id' => 'L001', 'label' => 'AB12 — Gauze']],
+            $this->search->results('0105012345678900'.'10AB12')['hits']);
+    }
+
+    public function test_a_known_material_s_pack_asks_for_no_lot_elsewhere(): void
+    {
+        $this->stock->shouldReceive('scan')->andReturn($this->pack(['product_id' => 'M001', 'name' => 'Rabies vaccine', 'unit' => null], null, 'NEW1'));
+        $this->stock->shouldNotReceive('batchesWithLot');
+        $this->records->shouldReceive('search')->andReturn([]);
+
+        $this->assertSame([['table' => 'products', 'id' => 'M001', 'label' => 'Rabies vaccine']],
+            $this->search->results('0105012345678900'.'10NEW1')['hits']);
+    }
+
     public function test_what_is_not_a_pack_has_no_pack(): void
     {
         $this->records->shouldReceive('search')->andReturn([]);

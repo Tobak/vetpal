@@ -124,6 +124,23 @@ class StockRepository
     }
 
     /**
+     * Batches of any material with exactly this lot number, with the material's
+     * name, the one going off last first — a scanned pack whose barcode no
+     * material carries may still be a delivery the clinic has typed in by hand.
+     *
+     * @return array<int, object>
+     */
+    public function batchesWithLot(string $lot, int $limit): array
+    {
+        return Tenant::table('stock_batches as b')
+            ->join('products as p', fn ($j) => Tenant::on($j, 'p.product_id', 'b.product_id'))
+            ->where('b.lot_number', $lot)
+            ->orderByDesc('b.expiry_date')->orderByDesc('b.batch_id')->limit($limit)
+            ->select('b.batch_id', 'b.lot_number', 'p.product_id', 'p.name')
+            ->get()->all();
+    }
+
+    /**
      * Products of $category with their current stock, by name.
      *
      * @return array<int, object>

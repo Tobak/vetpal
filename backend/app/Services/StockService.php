@@ -171,6 +171,20 @@ class StockService
         return $pack + ['product' => $product ? (array) $product : null, 'batch' => $batch ? (array) $batch : null];
     }
 
+    /**
+     * The clinic's batches with exactly this lot number, whatever material they
+     * are of: what a scanned pack names when its barcode is on no material.
+     *
+     * @return list<array{batch_id: string, lot_number: string, product_id: string, name: string}>
+     */
+    public function batchesWithLot(string $lot, int $limit): array
+    {
+        return array_values(array_map(fn (object $b) => [
+            'batch_id' => (string) $b->batch_id, 'lot_number' => (string) $b->lot_number,
+            'product_id' => (string) $b->product_id, 'name' => (string) $b->name,
+        ], $this->stock->batchesWithLot($lot, $limit)));
+    }
+
     private static function date(string $value): ?DateTimeImmutable
     {
         $d = DateTimeImmutable::createFromFormat('!Y-m-d', $value);

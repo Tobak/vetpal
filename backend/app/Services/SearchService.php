@@ -82,6 +82,12 @@ class SearchService
             }
             if ($pack['product'] !== null) {
                 $hits[] = ['table' => 'products', 'id' => (string) $pack['product']['product_id'], 'label' => (string) $pack['product']['name']];
+            } elseif ($pack['lot'] !== null) {
+                // No material carries the barcode, but the lot may already be in, typed
+                // by hand under a material whose barcode nobody entered: found by the lot.
+                foreach ($this->stock->batchesWithLot($pack['lot'], self::PER_TABLE) as $b) {
+                    $hits[] = ['table' => 'stock_batches', 'id' => $b['batch_id'], 'label' => $b['lot_number'].' — '.$b['name']];
+                }
             }
         }
         $seen = array_flip(array_map(fn (array $h) => $h['table'].'|'.$h['id'], $hits));

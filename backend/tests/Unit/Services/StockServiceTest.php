@@ -148,4 +148,13 @@ class StockServiceTest extends TestCase
 
         $this->assertSame(['from' => $from, 'to' => $to, 'entries' => [], 'products' => []], $this->service->register('', '2026-02-30'));
     }
+
+    public function test_batches_with_a_lot_are_handed_on_as_arrays(): void
+    {
+        $this->stock->shouldReceive('batchesWithLot')->once()->with('AB12', 5)
+            ->andReturn([(object) ['batch_id' => 'L001', 'lot_number' => 'AB12', 'product_id' => 'M001', 'name' => 'Gauze']]);
+
+        $this->assertSame([['batch_id' => 'L001', 'lot_number' => 'AB12', 'product_id' => 'M001', 'name' => 'Gauze']],
+            $this->service->batchesWithLot('AB12', 5));
+    }
 }

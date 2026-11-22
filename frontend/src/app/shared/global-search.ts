@@ -179,8 +179,8 @@ export class GlobalSearch {
 
   /**
    * Records that are not there yet, offered with what was typed filled in.
-   * A pack's barcode no material carries is a new material or a new batch
-   * (with the code's lot and expiry); a pack of a known
+   * A pack's barcode no material carries is a new material — and, unless its
+   * lot was found anyway, a new batch with the code's lot and expiry; a pack of a known
    * material whose lot the clinic has not had is a new batch of it. With
    * nothing found at all, a chip number is a new patient and a lot number a
    * new batch. Never while the answers are on their way: an offer is about
@@ -193,13 +193,17 @@ export class GlobalSearch {
     if (p) {
       const gtin = p.gtin.replace(/^0+(?=\d{13})/, ''); // the EAN-13 under the bars, not the 14 digits a 2D code carries
       if (!p.product) {
-        // Both, the clinic knowing which it is holding: a material it has never
-        // stocked, or a delivery of one whose barcode it never typed in.
+        const material = { label: this.i18n.t('New material with the barcode %s', gtin), table: 'products', params: { gtin, ...back } };
+        // The lot is already in, under a material nobody gave this barcode
+        // (SearchService finds it by the lot): it is the hit, and only the material is offered.
+        if (this.hits().some(h => h.table === 'stock_batches')) return [material];
+        // Neither: both, the clinic knowing which it is holding — a material it
+        // has never stocked, or a delivery of one whose barcode it never typed in.
         const batch: Record<string, string> = { ...back };
         if (p.lot) batch['lot_number'] = p.lot;
         if (p.expiry) batch['expiry_date'] = p.expiry;
         return [
-          { label: this.i18n.t('New material with the barcode %s', gtin), table: 'products', params: { gtin, ...back } },
+          material,
           { label: p.lot ? this.i18n.t('New batch with the lot number %s', p.lot) : this.i18n.t('New Batch'), table: 'stock_batches', params: batch },
         ];
       }

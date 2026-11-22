@@ -233,6 +233,22 @@ class SearchServiceTest extends TestCase
         $this->assertNull($found['pack']['batch'] ?? null);
     }
 
+    /**
+     * A delivery typed in by hand under a material whose barcode nobody entered:
+     * its pack's 2D code still finds the lot, by its number.
+     */
+    public function test_a_lot_typed_in_under_a_material_without_the_barcode_is_found_by_the_pack(): void
+    {
+        $records = app(RecordService::class);
+        $product = $records->create('products', ['name' => 'Rabies vaccine', 'category' => 'vaccine'])['id'];
+        $batch = $records->create('stock_batches', ['product_id' => $product, 'lot_number' => 'AB12', 'received_quantity' => '10'])['id'];
+
+        $found = $this->search->results('(01)05012345678900(17)270131(10)AB12');
+
+        $this->assertSame([['table' => 'stock_batches', 'id' => $batch, 'label' => 'AB12 — Rabies vaccine']], $found['hits']);
+        $this->assertNull($found['pack']['product'] ?? null); // the barcode is still on no material: offered as a new one
+    }
+
     public function test_a_barcode_no_material_carries_finds_nothing_and_says_the_pack(): void
     {
         $found = $this->search->results('4006381333931');

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Repositories;
 
 use App\Repositories\StockRepository;
+use App\Support\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\CreatesClinicRecords;
@@ -50,5 +51,24 @@ class StockRepositoryTest extends TestCase
 
         $this->assertSame('2026-10-20', (new StockRepository)->visitDate($visit->record_id));
         $this->assertNull((new StockRepository)->visitDate('H999'));
+    }
+
+    public function test_batches_with_a_lot_are_found_exactly_whatever_their_material_and_never_another_clinics(): void
+    {
+        $vaccine = $this->create('products', ['name' => 'Rabies vaccine', 'category' => 'vaccine']);
+        $gauze = $this->create('products', ['name' => 'Gauze', 'category' => 'consumable']);
+        $this->create('stock_batches', ['product_id' => $vaccine->product_id, 'lot_number' => 'AB12', 'expiry_date' => '2027-01-31', 'received_quantity' => 1]);
+        $this->create('stock_batches', ['product_id' => $gauze->product_id, 'lot_number' => 'AB12', 'expiry_date' => '2028-01-31', 'received_quantity' => 1]);
+        $this->create('stock_batches', ['product_id' => $gauze->product_id, 'lot_number' => 'AB123', 'received_quantity' => 1]);
+        Tenant::act($this->otherClinic()->id, function () {
+            $theirs = $this->create('products', ['name' => 'Theirs', 'category' => 'vaccine']);
+            $this->create('stock_batches', ['product_id' => $theirs->product_id, 'lot_number' => 'AB12', 'received_quantity' => 1]);
+        });
+
+        $found = (new StockRepository)->batchesWithLot('AB12', 5);
+
+        // The one going off last first; «AB123» is not «AB12».
+        $this->assertSame(['Gauze', 'Rabies vaccine'], array_column($found, 'name'));
+        $this->assertCount(1, (new StockRepository)->batchesWithLot('AB12', 1));
     }
 }

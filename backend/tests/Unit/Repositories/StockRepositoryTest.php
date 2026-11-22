@@ -47,6 +47,15 @@ class StockRepositoryTest extends TestCase
         $this->assertSame([self::TENANT, 'M001', "AB'12"], $q[1]['bindings']);
     }
 
+    public function test_batches_with_a_lot_are_the_clinics_own_and_bound(): void
+    {
+        $q = $this->captureQueries(fn () => (new StockRepository)->batchesWithLot("AB'12", 5));
+
+        $this->assertStringContainsString('inner join `products` as `p` on `p`.`product_id` = `b`.`product_id` and `p`.`user_id` = `b`.`user_id`', $q[0]['query']);
+        $this->assertStringContainsString('where `b`.`user_id` = ? and `b`.`lot_number` = ? order by `b`.`expiry_date` desc, `b`.`batch_id` desc limit 5', $q[0]['query']);
+        $this->assertSame([self::TENANT, "AB'12"], $q[0]['bindings']);
+    }
+
     public function test_register_queries_filter_by_category_and_dates(): void
     {
         $q = $this->captureQueries(function () {
