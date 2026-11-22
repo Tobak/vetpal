@@ -30,10 +30,12 @@ type Choice = { hit: Hit; offer?: undefined } | { offer: Offer; hit?: undefined 
 
 /**
  * What reads as a lot number typed by hand: one word of letters, digits and a
- * pack's punctuation, with a digit in it — so a name found nowhere is never
- * offered as a batch.
+ * pack's punctuation with **both** a letter and a digit in it («DH5521»,
+ * «A243B-01») — so a name is never offered as a batch, nor a phone number, an
+ * amount or a date, which are digits alone. A chip number is letters and
+ * digits too and is told apart by `CHIP` (see `offers`).
  */
-const LOT = /^(?=.*\d)[A-Za-z0-9./-]{3,30}$/;
+const LOT = /^(?=.*\d)(?=.*[A-Za-z])[A-Za-z0-9./-]{4,20}$/;
 
 /** Below this nothing is asked: the server's own floor (App\Services\SearchService). */
 const MIN_LENGTH = 2;
@@ -220,7 +222,7 @@ export class GlobalSearch {
     if (this.chip()) {
       offers.push({ label: this.i18n.t('New patient with this microchip'), table: 'patients', params: { microchip: this.chip(), ...back } });
     }
-    if (LOT.test(text)) {
+    if (!this.chip() && LOT.test(text)) {
       offers.push({ label: this.i18n.t('New batch with the lot number %s', text), table: 'stock_batches', params: { lot_number: text, ...back } });
     }
     return offers;
