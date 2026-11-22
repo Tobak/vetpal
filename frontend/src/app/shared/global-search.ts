@@ -353,8 +353,20 @@ export class GlobalSearch {
    * a barcode's material, a lot's batch — is opened by a reader's own Enter,
    * never by one that was waiting (a scanner's), so a misread code opens no
    * empty card by itself: it waits in the list for a click.
+   *
+   * Nor does a scanner open a known material whose 2D code carries a lot the
+   * clinic has not had: that pack is a delivery, and the card wanted is the
+   * new batch, not the material's. The list stays open with the material and
+   * the new batch in it, the batch highlighted, so the reader's own Enter
+   * makes it and a click on the material still opens that.
    */
   private take(byHand: boolean): void {
+    const p = this.pack();
+    if (!byHand && p?.product && p.lot && !p.batch) {
+      const i = this.choices().findIndex(c => c.offer?.table === 'stock_batches');
+      if (i >= 0) this.active.set(i);
+      return;
+    }
     const c = this.choices()[this.active()];
     if (!c || (c.offer && !byHand)) return;
     const to = c.hit ? ['/records', c.hit.table, c.hit.id] : ['/records', c.offer.table, 'new'];
