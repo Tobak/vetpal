@@ -79,7 +79,7 @@ export { money } from './money';
       <p class="small mt-3 mb-0">
         {{ i18n.t('Next month:') }}
         <strong>{{ euro(n.total_eur) }}</strong>
-        <span class="muted">{{ span(n) }}</span>
+        <span class="muted ms-1">{{ span(n) }}</span>
       </p>
     }
     <p class="muted small mt-3 mb-0">

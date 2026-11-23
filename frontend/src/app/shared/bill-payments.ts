@@ -70,7 +70,7 @@ interface Payment {
              and Status boxes no longer something anybody can type into. -->
         <div>
           <strong>{{ euro(+e.amount) }}</strong>
-          <span class="muted">{{ e.kind === 'expense' ? i18n.t('cost') : i18n.t('billed') }}</span>
+          <span class="muted ms-1">{{ e.kind === 'expense' ? i18n.t('cost') : i18n.t('billed') }}</span>
           <span class="tag ms-2" [class]="e.status">{{ statusLabel(e.status) }}</span>
         </div>
         <div class="muted small">

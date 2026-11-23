@@ -316,7 +316,7 @@ const PAGE_FADE_MS = 900;
 
           <p class="mb-1">
             <strong>{{ i18n.t('You are on %s.', planName(auth.user()?.plan ?? '')) }}</strong>
-            <span class="muted">{{ i18n.t('%d GB, €%d a month', s.plan_gb, s.plan_price_eur) }}</span>
+            <span class="muted ms-1">{{ i18n.t('%d GB, €%d a month', s.plan_gb, s.plan_price_eur) }}</span>
           </p>
           @if (s.blocks > 0) {
             <p class="muted small mb-2">
@@ -430,7 +430,7 @@ const PAGE_FADE_MS = 900;
           @if (months.length) {
             <p class="mb-1">
               <strong class="bill-total">{{ money(months[0].total_eur) }}</strong>
-              <span class="muted">{{ i18n.t('this period, if nothing changes') }}</span>
+              <span class="muted ms-1">{{ i18n.t('this period, if nothing changes') }}</span>
             </p>
             <!-- And the month after it, which there is none of once the subscription
                  is ending (App\Services\BillingService::next answers null). -->
