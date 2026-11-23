@@ -983,6 +983,8 @@ export const LANG_ES: Record<string, string> = {
   "VAT payable": "IVA a pagar",
   "On income %s · on expenses %s": "De ingresos %s · de gastos %s",
   "The VAT on income is worked out from the rates of the services charged. On an expense it is whatever was entered on the entry itself, so an expense with none counts whole.": "El IVA de los ingresos se calcula con los tipos de los servicios cobrados. En un gasto es lo que se haya anotado en el propio apunte, así que un gasto sin IVA cuenta entero como neto.",
+  "Discount (%)": "Descuento (%)",
+  "Taken off the price × quantity of this line. The VAT is worked out on what is left.": "Se descuenta del precio × cantidad de esta línea. El IVA se calcula sobre lo que queda.",
   "VAT rate (%)": "Tipo de IVA (%)",
   "Paid": "Pagado",
   "Owed": "Pendiente",

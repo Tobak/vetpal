@@ -17,7 +17,16 @@ interface Charge {
   description: string;
   quantity: number | string;
   price: string;
+  discount: number | string | null;
   vat_rate: number | string;
+}
+
+/**
+ * What a line comes to: its discount off price × quantity, rounded to cents
+ * there — the way the books add it up (AccountingRepository::chargeTotals).
+ */
+function lineAmount(r: Charge): number {
+  return Math.round(+r.price * +r.quantity * (100 - +(r.discount ?? 0))) / 100;
 }
 
 
@@ -60,6 +69,7 @@ interface Charge {
               <th>{{ i18n.t('Description') }}</th>
               <th class="text-end">{{ i18n.t('Quantity') }}</th>
               <th class="text-end">{{ i18n.t('Price each') }}</th>
+              @if (anyDiscount()) { <th class="text-end">{{ i18n.t('Discount (%)') }}</th> }
               <th class="text-end d-none d-md-table-cell">{{ i18n.t('VAT rate (%)') }}</th>
               <th class="text-end">{{ i18n.t('Amount') }}</th>
               <th></th>
@@ -70,8 +80,9 @@ interface Charge {
                   <td>{{ r.description }}</td>
                   <td class="text-end">{{ r.quantity }}</td>
                   <td class="text-end text-nowrap">{{ euro(+r.price) }}</td>
+                  @if (anyDiscount()) { <td class="text-end">{{ +(r.discount ?? 0) ? r.discount : '' }}</td> }
                   <td class="text-end d-none d-md-table-cell">{{ r.vat_rate }}</td>
-                  <td class="text-end text-nowrap">{{ euro(+r.price * +r.quantity) }}</td>
+                  <td class="text-end text-nowrap">{{ euro(amount(r)) }}</td>
                   <td class="row-actions">
                     <button type="button" class="icon-btn danger" [disabled]="busy()"
                             [title]="i18n.t('Remove')" [attr.aria-label]="i18n.t('Remove')" (click)="remove(r)">
@@ -82,7 +93,7 @@ interface Charge {
               }
             </tbody>
             <tfoot><tr>
-              <th colspan="4">{{ i18n.t('Total') }}</th>
+              <th [attr.colspan]="anyDiscount() ? 5 : 4">{{ i18n.t('Total') }}</th>
               <th class="text-end text-nowrap">{{ euro(total()) }}</th>
               <th></th>
             </tr></tfoot>
@@ -104,6 +115,10 @@ interface Charge {
                (input)="quantity.set($any($event.target).value)">
         <input class="form-control" type="text" inputmode="decimal" [attr.aria-label]="i18n.t('Price each')"
                [placeholder]="i18n.t('Price each')" [value]="price()" (input)="price.set($any($event.target).value)">
+        <input class="form-control" type="number" inputmode="numeric" min="0" max="100" step="1"
+               [attr.aria-label]="i18n.t('Discount (%)')" [title]="i18n.t('Discount (%)')"
+               [placeholder]="i18n.t('Discount (%)')" [value]="discount()"
+               (input)="discount.set($any($event.target).value)">
         <input class="form-control" type="number" inputmode="numeric" min="0" max="100" step="1"
                [attr.aria-label]="i18n.t('VAT rate (%)')" [value]="vatRate()"
                (input)="vatRate.set($any($event.target).value)">
@@ -147,6 +162,7 @@ export class Charges {
   protected description = signal('');
   protected quantity = signal('1');
   protected price = signal('');
+  protected discount = signal('');
   protected vatRate = signal('');
 
   /**
@@ -159,7 +175,12 @@ export class Charges {
   /** The field of 'charges' — and of 'ledger_entries' — that points at this kind of parent. */
   protected column = computed(() => (this.table() === 'appointments' ? 'appointment_id' : 'record_id'));
 
-  protected total = computed(() => this.rows().reduce((sum, r) => sum + +r.price * +r.quantity, 0));
+  protected total = computed(() => this.rows().reduce((sum, r) => sum + lineAmount(r), 0));
+
+  /** The discount column only where a line has one: most bills have none. */
+  protected anyDiscount = computed(() => this.rows().some(r => +(r.discount ?? 0) > 0));
+
+  protected amount = lineAmount;
 
   protected canAdd = computed(() => this.description().trim() !== '' && this.price().trim() !== '');
 
@@ -216,6 +237,7 @@ export class Charges {
         description: this.description().trim(),
         quantity: this.quantity() || '1',
         price: this.price(),
+        discount: this.discount() || '0',
         vat_rate: this.vatRate() || '0',
       });
       this.flash.next(r.message);
@@ -223,6 +245,7 @@ export class Charges {
       this.description.set('');
       this.quantity.set('1');
       this.price.set('');
+      this.discount.set('');
       this.vatRate.set('');
       await this.reload();
     } catch (e) {

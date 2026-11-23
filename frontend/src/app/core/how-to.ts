@@ -461,7 +461,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'Income and expenses in the menu holds the price list, the entries themselves and the two reports.',
         'Services is the price list: a name, the price you charge (VAT included) and a VAT rate. Add the ones you charge for; a bill can still change any of them.',
-        'On a saved visit’s or appointment’s card, the Charges card: choose a service, set a quantity, press Add. Choosing a service fills in the description, the price and the VAT, and you can change all three. A one-off line needs no service at all.',
+        'On a saved visit’s or appointment’s card, the Charges card: choose a service, set a quantity, press Add. Choosing a service fills in the description, the price and the VAT, and you can change all three. A one-off line needs no service at all. To give a discount, type a percentage in Discount (%) before pressing Add: it comes off that line, and the VAT is worked out on what is left.',
         'The bill appears by itself under the charges — one entry per visit or appointment, its amount the sum of the lines, owed by the animal’s owner.',
         'A batch’s Total cost becomes an expense by itself, dated by the day it was received and marked Owed until you record paying the supplier. Clear the cost and the expense goes with it. You pay the supplier from the batch’s own card, under Payments, exactly as you take money at the counter: the day, the amount and how you paid.',
         'Type anything else in by hand from the Income and expenses list: rent, salaries, a bag of food sold over the counter. Choose Income or Expense and a category that belongs to it.',
@@ -1009,7 +1009,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         'Το «Έσοδα/Έξοδα» στο μενού έχει τον τιμοκατάλογο, τις κινήσεις και τις δύο αναφορές.',
         'Οι «Υπηρεσίες» είναι ο τιμοκατάλογος: όνομα, τιμή χρέωσης (με τον ΦΠΑ) και συντελεστής ΦΠΑ. Προσθέστε όσες χρεώνετε· σε κάθε λογαριασμό μπορούν να αλλάξουν.',
-        'Στην κάρτα μιας αποθηκευμένης επίσκεψης ή ραντεβού, στις «Χρεώσεις»: διαλέξτε υπηρεσία, βάλτε ποσότητα, πατήστε «Προσθήκη». Η υπηρεσία συμπληρώνει περιγραφή, τιμή και ΦΠΑ, και τα αλλάζετε όλα. Μια έκτακτη γραμμή δεν χρειάζεται καθόλου υπηρεσία.',
+        'Στην κάρτα μιας αποθηκευμένης επίσκεψης ή ραντεβού, στις «Χρεώσεις»: διαλέξτε υπηρεσία, βάλτε ποσότητα, πατήστε «Προσθήκη». Η υπηρεσία συμπληρώνει περιγραφή, τιμή και ΦΠΑ, και τα αλλάζετε όλα. Μια έκτακτη γραμμή δεν χρειάζεται καθόλου υπηρεσία. Για έκπτωση, γράψτε ένα ποσοστό στην «Έκπτωση (%)» πριν πατήσετε «Προσθήκη»: αφαιρείται από τη γραμμή, και ο ΦΠΑ υπολογίζεται στο ποσό που απομένει.',
         'Ο λογαριασμός εμφανίζεται μόνος του κάτω από τις χρεώσεις — μία κίνηση ανά επίσκεψη ή ραντεβού, με ποσό το άθροισμα των γραμμών, οφειλόμενη από τον ιδιοκτήτη του ζώου.',
         'Το «Συνολικό κόστος» μιας παρτίδας γίνεται έξοδο μόνο του, με ημερομηνία την παραλαβή και σημειωμένο ως οφειλούμενο ώσπου να καταχωρίσετε την πληρωμή στον προμηθευτή. Αν σβήσετε το κόστος, φεύγει και το έξοδο. Τον προμηθευτή τον πληρώνετε από την ίδια την καρτέλα της παρτίδας, στις Πληρωμές, όπως ακριβώς εισπράττετε στο ταμείο: ημέρα, ποσό και τρόπος.',
         'Ο,τιδήποτε άλλο το γράφετε μόνοι σας από τη λίστα των κινήσεων: ενοίκιο, μισθοί, μια σακούλα τροφή. Διαλέξτε «Έσοδο» ή «Έξοδο» και μια κατηγορία που του ανήκει.',
@@ -1557,7 +1557,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         '«Ingresos y gastos» en el menú contiene la lista de precios, los asientos y los dos informes.',
         '«Servicios» es la lista de precios: un nombre, el precio que cobra (IVA incluido) y un tipo de IVA. Añada los que cobre; una factura puede cambiarlos.',
-        'En la ficha de una visita o una cita ya guardada, la tarjeta «Cargos»: elija un servicio, ponga una cantidad y pulse «Añadir». El servicio rellena la descripción, el precio y el IVA, y puede cambiar los tres. Una línea puntual no necesita servicio.',
+        'En la ficha de una visita o una cita ya guardada, la tarjeta «Cargos»: elija un servicio, ponga una cantidad y pulse «Añadir». El servicio rellena la descripción, el precio y el IVA, y puede cambiar los tres. Una línea puntual no necesita servicio. Para hacer un descuento, escriba un porcentaje en «Descuento (%)» antes de pulsar «Añadir»: se resta de esa línea y el IVA se calcula sobre lo que queda.',
         'La factura aparece sola bajo los cargos: un asiento por visita o cita, con el importe de la suma de las líneas, pendiente del propietario del animal.',
         'El «Coste total» de un lote se convierte solo en un gasto, con la fecha de la entrega y marcado como pendiente hasta que registre el pago al proveedor. Si borra el coste, el gasto se va con él. Al proveedor le paga desde la ficha del propio lote, en Pagos, igual que cobra en el mostrador: el día, el importe y la forma de pago.',
         'Todo lo demás lo escribe usted desde la lista de asientos: alquiler, sueldos, un saco de comida vendido en el mostrador. Elija «Ingreso» o «Gasto» y una categoría que le corresponda.',
@@ -2105,7 +2105,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       steps: [
         '«Entrate e uscite» nel menu contiene il listino, i movimenti e i due report.',
         '«Servizi» è il listino: un nome, il prezzo che applichi (IVA inclusa) e un’aliquota IVA. Aggiungi quelli che addebiti; una fattura può comunque cambiarli.',
-        'Nella scheda di una visita o di un appuntamento già salvato, la card «Addebiti»: scegli un servizio, imposta una quantità, premi «Aggiungi». Il servizio compila descrizione, prezzo e IVA, e puoi cambiarli tutti. Una riga una tantum non richiede alcun servizio.',
+        'Nella scheda di una visita o di un appuntamento già salvato, la card «Addebiti»: scegli un servizio, imposta una quantità, premi «Aggiungi». Il servizio compila descrizione, prezzo e IVA, e puoi cambiarli tutti. Una riga una tantum non richiede alcun servizio. Per fare uno sconto, scrivi una percentuale in «Sconto (%)» prima di premere «Aggiungi»: si sottrae da quella riga e l\'IVA si calcola su quanto resta.',
         'La fattura compare da sé sotto gli addebiti: un movimento per visita o appuntamento, con l’importo pari alla somma delle righe, dovuto dal proprietario dell’animale.',
         'Il «Costo totale» di un lotto diventa da sé un’uscita, con la data della consegna e segnata da pagare finché non registri il pagamento al fornitore. Se cancelli il costo, l’uscita se ne va con lui. Il fornitore lo paghi dalla scheda del lotto stesso, in Pagamenti, proprio come incassi al banco: il giorno, l’importo e la modalità.',
         'Tutto il resto lo scrivi dall’elenco dei movimenti: affitto, stipendi, un sacco di cibo venduto al banco. Scegli «Entrata» o «Uscita» e una categoria che le appartiene.',

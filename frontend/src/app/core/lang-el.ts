@@ -983,6 +983,8 @@ export const LANG_EL: Record<string, string> = {
   "VAT payable": "ΦΠΑ προς απόδοση",
   "On income %s · on expenses %s": "Εσόδων %s · εξόδων %s",
   "The VAT on income is worked out from the rates of the services charged. On an expense it is whatever was entered on the entry itself, so an expense with none counts whole.": "Το ΦΠΑ των εσόδων υπολογίζεται από τους συντελεστές των υπηρεσιών που χρεώθηκαν. Στα έξοδα είναι ό,τι έχει συμπληρωθεί στην ίδια την κίνηση, οπότε ένα έξοδο χωρίς ΦΠΑ λογίζεται ολόκληρο ως καθαρό.",
+  "Discount (%)": "Έκπτωση (%)",
+  "Taken off the price × quantity of this line. The VAT is worked out on what is left.": "Αφαιρείται από την τιμή × ποσότητα αυτής της γραμμής. Ο ΦΠΑ υπολογίζεται στο ποσό που απομένει.",
   "VAT rate (%)": "Συντελεστής ΦΠΑ (%)",
   "Paid": "Πληρωμένο",
   "Owed": "Οφειλή",

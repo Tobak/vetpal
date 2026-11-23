@@ -994,6 +994,10 @@ final class Registry
                 'quantity' => ['type' => 'integer', 'required' => true, 'min' => 1, 'max' => StockService::MAX_QUANTITY, 'default' => 1, 'show' => 'md'],
                 'price' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => LedgerService::MAX_AMOUNT, 'required' => true,
                     'label' => 'Price each', 'show' => 'md', 'money' => true, 'hint' => 'VAT included.'],
+                // A percentage of the line, so the price stays the price-list one and
+                // the bill still says what was taken off it.
+                'discount' => ['type' => 'integer', 'min' => 0, 'max' => 100, 'default' => 0, 'label' => 'Discount (%)', 'show' => 'lg',
+                    'hint' => 'Taken off the price × quantity of this line. The VAT is worked out on what is left.'],
                 'vat_rate' => ['type' => 'integer', 'min' => 0, 'max' => 100, 'default' => 0, 'label' => 'VAT rate (%)', 'show' => 'xl'],
                 'notes' => ['type' => 'textarea', 'list' => false],
             ],

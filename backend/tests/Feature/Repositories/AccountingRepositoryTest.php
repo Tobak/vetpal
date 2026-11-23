@@ -74,6 +74,23 @@ class AccountingRepositoryTest extends TestCase
         $this->assertSame(2, (int) $totals->charged);
     }
 
+    public function test_a_lines_discount_comes_off_it_before_its_vat_is_worked_out(): void
+    {
+        $patient = $this->makePatient();
+        $visit = $this->create('clinical_history', ['patient_id' => $patient->patient_id, 'visit_date' => '2026-10-25']);
+        // 3 × 12.35 = 37.05, less 15% = 31.4925 → 31.49; 24% inside that is 6.09.
+        $this->records->insertWithNewId('charges', ['record_id' => $visit->record_id,
+            'description' => 'Vaccine', 'quantity' => 3, 'price' => '12.35', 'discount' => 15, 'vat_rate' => 24]);
+        // No discount: the line whole.
+        $this->records->insertWithNewId('charges', ['record_id' => $visit->record_id,
+            'description' => 'Exam', 'quantity' => 1, 'price' => '20.00', 'vat_rate' => 0]);
+
+        $totals = $this->accounting->chargeTotals('record_id', $visit->record_id);
+
+        $this->assertSame(51.49, (float) $totals->gross);
+        $this->assertSame(6.09, (float) $totals->vat);
+    }
+
     public function test_a_visit_with_nothing_charged_answers_zero_rather_than_null(): void
     {
         $totals = $this->accounting->chargeTotals('record_id', 'H999');

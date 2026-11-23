@@ -116,7 +116,10 @@ class AccountingRepositoryTest extends TestCase
         // LINES is reserved in MySQL and MariaDB: the count must not be called that.
         $this->assertStringContainsString('COUNT(*) AS charged', $sql);
         $this->assertStringNotContainsString('AS lines', $sql);
-        $this->assertStringContainsString('ROUND(price * quantity * vat_rate / (100 + vat_rate), 2)', $sql);
+        // The discount comes off the line first, and the VAT is the VAT inside what is left.
+        $line = 'ROUND(price * quantity * (100 - discount) / 100, 2)';
+        $this->assertStringContainsString("COALESCE(SUM($line), 0) AS gross", $sql);
+        $this->assertStringContainsString("ROUND($line * vat_rate / (100 + vat_rate), 2)", $sql);
         $this->assertSame([self::TENANT, "H001'--", self::TENANT, 'E001', self::TENANT, 'L001'],
             $this->bindingsOf($queries));
     }

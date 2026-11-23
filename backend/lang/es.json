@@ -442,6 +442,8 @@
     "Service Id": "Cód. de servicio",
     "Price": "Precio",
     "Price each": "Precio unitario",
+    "Discount (%)": "Descuento (%)",
+    "Taken off the price × quantity of this line. The VAT is worked out on what is left.": "Se descuenta del precio × cantidad de esta línea. El IVA se calcula sobre lo que queda.",
     "VAT rate (%)": "Tipo de IVA (%)",
     "What it is charged at, VAT included. A bill can still change it.": "El precio que se cobra, IVA incluido. Una factura puede cambiarlo.",
     "The VAT already inside the price.": "El IVA ya incluido en el precio.",

@@ -234,6 +234,9 @@ class AccountingRepository
      * printed — deliberately unlike BillingService, which adds in cents and
      * rounds once, having no per-line figure anyone reads.
      *
+     * A line's discount comes off first and the line is rounded to cents
+     * there, as printed; its VAT is the VAT inside what is left.
+     *
      * The count is called charged, not lines: LINES is a reserved word in
      * MySQL and MariaDB (LOAD DATA … LINES TERMINATED BY), and an alias of
      * that name is a syntax error on both.
@@ -243,7 +246,7 @@ class AccountingRepository
      */
     public function chargeTotals(string $column, string $id): object
     {
-        $line = 'price * quantity';
+        $line = 'ROUND(price * quantity * (100 - discount) / 100, 2)';
 
         return Tenant::table('charges')->where($column, $id)
             ->selectRaw("COALESCE(SUM($line), 0) AS gross,"

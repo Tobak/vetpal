@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Services;
 
+use App\Exceptions\RecordException;
 use App\Repositories\RecordRepository;
 use App\Services\RecordService;
 use App\Support\Tenant;
@@ -195,6 +196,28 @@ class LedgerServiceTest extends TestCase
 
         $this->assertSame(1, Tenant::table('ledger_entries')->count());
         $this->assertSame('48.50', $this->entry()->amount);
+    }
+
+    public function test_a_discount_on_a_line_is_taken_off_the_entry_and_changing_it_moves_the_entry(): void
+    {
+        $visit = $this->visit();
+        $this->charge(['record_id' => $visit->record_id, 'description' => 'Examination', 'price' => '30.00']);
+        $vaccine = $this->charge(['record_id' => $visit->record_id, 'description' => 'Vaccine', 'price' => '20.00',
+            'quantity' => 2, 'discount' => 25]);
+
+        $this->assertSame('60.00', $this->entry()->amount); // 30 + 40 less a quarter
+
+        $this->records->update('charges', $vaccine['id'], ['record_id' => $visit->record_id,
+            'description' => 'Vaccine', 'quantity' => 2, 'price' => '20.00', 'discount' => 0]);
+        $this->assertSame('70.00', $this->entry()->amount);
+    }
+
+    public function test_a_discount_over_a_hundred_percent_is_refused(): void
+    {
+        $visit = $this->visit();
+
+        $this->expectException(RecordException::class);
+        $this->charge(['record_id' => $visit->record_id, 'description' => 'Vaccine', 'price' => '20.00', 'discount' => 101]);
     }
 
     public function test_an_appointment_can_be_billed_too(): void

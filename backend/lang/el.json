@@ -442,6 +442,8 @@
     "Service Id": "Κωδ. υπηρεσίας",
     "Price": "Τιμή",
     "Price each": "Τιμή μονάδας",
+    "Discount (%)": "Έκπτωση (%)",
+    "Taken off the price × quantity of this line. The VAT is worked out on what is left.": "Αφαιρείται από την τιμή × ποσότητα αυτής της γραμμής. Ο ΦΠΑ υπολογίζεται στο ποσό που απομένει.",
     "VAT rate (%)": "Συντελεστής ΦΠΑ (%)",
     "What it is charged at, VAT included. A bill can still change it.": "Η τιμή χρέωσης, με τον ΦΠΑ. Μπορεί να αλλάξει σε κάθε λογαριασμό.",
     "The VAT already inside the price.": "Ο ΦΠΑ που περιλαμβάνεται ήδη στην τιμή.",
