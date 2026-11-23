@@ -18,8 +18,11 @@ export class Maintenance {
   private asked: Promise<boolean> | null = null;
 
   async check(): Promise<boolean> {
+    // In the background: asked as a login screen opens, where the loading screen
+    // would stand over a form that is already whole; a guard waiting on it is
+    // under the start-up screen anyway, and it is asked once per page load.
     this.asked ??= this.api
-      .get<{ maintenance: boolean }>('status')
+      .get<{ maintenance: boolean }>('status', {}, true)
       // Unreachable or broken: let people through rather than lock them out of a working site.
       .then(r => !!r.maintenance, () => false)
       .then(on => {

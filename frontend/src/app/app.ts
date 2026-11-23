@@ -496,7 +496,9 @@ export class App {
       // moment the app had started [391], what it fetched then loading in
       // view. Arriving from a login is the cover on a page that is no login.
       const signedIn = root.contains('login-cover') && !login;
-      const quiet = signedIn ? this.SETTLE_MS : SETTLE_MS;
+      // A login screen waits for nothing it fetches, so it has no quiet to wait
+      // for either: shown the frame after start-up (signing out, a wrong password).
+      const quiet = login ? 0 : signedIn ? this.SETTLE_MS : SETTLE_MS;
       if (signedIn) setTimeout(() => { shown = true; arrived(); }, this.HOLD_MAX_MS);
       effect(() => {
         const waiting = this.booting() || (!login && (this.loading.visible() || this.loading.busy()));
