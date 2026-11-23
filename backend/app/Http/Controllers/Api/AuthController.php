@@ -31,7 +31,7 @@ class AuthController extends Controller
             return response()->json(['message' => __('These credentials do not match our records.')], 422);
         }
 
-        return ClearCachedFiles::on(response()->json(['user' => $user]));
+        return ClearCachedFiles::on($request, response()->json(['user' => $user]));
     }
 
     /** A new account, with an empty clinic of its own; signed in on success. */
@@ -60,7 +60,7 @@ class AuthController extends Controller
         }
         $this->auth->logout($request);
 
-        return ClearCachedFiles::on(response()->noContent());
+        return ClearCachedFiles::on($request, response()->noContent());
     }
 
     public function user(Request $request): JsonResponse

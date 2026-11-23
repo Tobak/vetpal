@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
 import { Auth } from '../core/auth';
 import { Dialog } from '../core/dialog';
+import { dashboardKey, takeEarly } from '../core/early';
 import { Flash } from '../core/flash';
 import { I18n } from '../core/i18n';
 import { Meta, Option } from '../core/meta';
@@ -1248,7 +1249,8 @@ export class DashboardPage {
   }
 
   private async load(date: string, vet: string): Promise<void> {
-    const answer = await this.api.get<Dashboard>('dashboard', { date, vet });
+    // Begun beside the sign-in check where this is the page a login landed on (core/early.ts).
+    const answer = await (takeEarly<Dashboard>(dashboardKey(date, vet)) ?? this.api.get<Dashboard>('dashboard', { date, vet }));
     // Only another day: the class going on an element kept for a vet change
     // would start the fade there too.
     const before = this.data();

@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { CanActivateFn } from '@angular/router';
 import { Api } from './api';
+import { PORTAL_HOME_KEY, beginEarly } from './early';
 import { I18n, Lang } from './i18n';
 import { portalPage, portalRoute } from './portal-host';
 
@@ -148,6 +149,9 @@ export function goToPortalLogin(params: Record<string, string> = {}): void {
  * portal's own name shows.
  */
 export const portalGuard: CanActivateFn = async (_route, state) => {
+  // The portal's first page read while who is signed in is asked (core/early.ts).
+  const api = inject(Api);
+  beginEarly(state.url, 'portal', PORTAL_HOME_KEY, () => api.get('portal/pets'));
   if (await inject(PortalAuth).check()) {
     return true;
   }

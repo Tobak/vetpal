@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers\Api;
 
 use App\Models\User;
+use App\Support\ClearCachedFiles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesClinicRecords;
 use Tests\TestCase;
@@ -37,6 +38,14 @@ class AuthControllerTest extends TestCase
             ->assertHeader('Clear-Site-Data', '"cache"'); // nothing of the last person at this browser
         $this->getJson('/api/user', $this->stateful)->assertOk()->assertJsonPath('user.name', $this->user->name);
         $this->postJson('/api/logout', [], $this->stateful)->assertNoContent()->assertHeader('Clear-Site-Data', '"cache"');
+    }
+
+    public function test_a_browser_whose_cache_was_cleared_once_signs_in_without_clearing_it_again(): void
+    {
+        // The flag cookie is sent back as it was set: unencrypted (bootstrap/app.php).
+        $this->withUnencryptedCookie(ClearCachedFiles::COOKIE, '1')->withCredentials()
+            ->postJson('/api/login', ['email' => 'vet@example.com', 'password' => 'secret-pass'], $this->stateful)
+            ->assertOk()->assertHeaderMissing('Clear-Site-Data');
     }
 
     public function test_login_keeps_the_pages_language_with_the_account(): void

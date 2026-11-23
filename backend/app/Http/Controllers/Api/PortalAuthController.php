@@ -59,7 +59,7 @@ class PortalAuthController extends Controller
             'password' => [...PasswordPolicy::rules($address, (string) $request->input('name')), 'confirmed'],
         ]);
 
-        return ClearCachedFiles::on(response()->json(['user' => $auth->setPassword($request, $token, $data['name'], $data['password'])], 201));
+        return ClearCachedFiles::on($request, response()->json(['user' => $auth->setPassword($request, $token, $data['name'], $data['password'])], 201));
     }
 
     public function login(Request $request, PortalAuthService $auth): JsonResponse
@@ -73,14 +73,14 @@ class PortalAuthController extends Controller
             return response()->json(['message' => __('These credentials do not match our records.')], 422);
         }
 
-        return ClearCachedFiles::on(response()->json(['user' => $user]));
+        return ClearCachedFiles::on($request, response()->json(['user' => $user]));
     }
 
     public function logout(Request $request, PortalAuthService $auth): Response
     {
         $auth->logout($request);
 
-        return ClearCachedFiles::on(response()->noContent());
+        return ClearCachedFiles::on($request, response()->noContent());
     }
 
     public function me(PortalAuthService $auth): JsonResponse

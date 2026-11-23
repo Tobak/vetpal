@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, apiErrors } from '../core/api';
+import { PORTAL_HOME_KEY, takeEarly } from '../core/early';
 import { I18n, onLanguageChange } from '../core/i18n';
 import { PortalAuth } from '../core/portal-auth';
 import { Flash } from '../core/flash';
@@ -253,7 +254,8 @@ export class PortalHome {
 
   private async load(): Promise<void> {
     try {
-      this.data.set(await this.api.get<PortalHomePayload>('portal/pets'));
+      // Begun beside the sign-in check where a login landed here (core/early.ts).
+      this.data.set(await (takeEarly<PortalHomePayload>(PORTAL_HOME_KEY) ?? this.api.get<PortalHomePayload>('portal/pets')));
       // The name in the top may have been corrected elsewhere since this tab opened.
       void this.auth.check();
     } catch (e) {

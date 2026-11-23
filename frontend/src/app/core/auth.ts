@@ -1,6 +1,7 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { Api } from './api';
+import { beginEarly, dashboardKey, earlyParam } from './early';
 import { I18n, Lang } from './i18n';
 import { SIGNED_IN_KEY } from './login-address';
 import { Meta } from './meta';
@@ -296,6 +297,13 @@ export function goToLogin(params: Record<string, string> = {}): void {
 /** Pages behind login: otherwise go to the login page, then come back. */
 export const authGuard: CanActivateFn = async (_route, state) => {
   const auth = inject(Auth);
+  // While who is signed in is asked, what comes after it is asked too
+  // (core/early.ts): the table definitions the root route resolves, and the
+  // start page's own data, which is where a login lands.
+  inject(Meta).load().catch(() => undefined);
+  const api = inject(Api);
+  const [date, vet] = [earlyParam(state.url, 'date'), earlyParam(state.url, 'vet')];
+  beginEarly(state.url, '', dashboardKey(date, vet), () => api.get('dashboard', { date, vet }));
   if (await auth.check()) {
     return true;
   }

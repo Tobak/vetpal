@@ -3,6 +3,7 @@
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\StatefulApi;
+use App\Support\ClearCachedFiles;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -30,6 +31,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // gets 401 JSON — also a file opened in a new tab, which doesn't ask for JSON.
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : (string) config('app.base'));
         $middleware->api(prepend: [SetLocale::class]);
+        // «This browser's cache was cleared once» (App\Support\ClearCachedFiles): a
+        // flag, not a secret, read as it was written.
+        $middleware->encryptCookies(except: [ClearCachedFiles::COOKIE]);
         // Global, so every response gets the headers — also 401s from the auth check,
         // which stops a request before route-group middleware would run.
         $middleware->append(SecurityHeaders::class);

@@ -77,7 +77,7 @@ class LoginController extends Controller
             return $this->toApp($this->base($request).self::MAINTENANCE);
         }
 
-        return ClearCachedFiles::on($this->toApp($this->base($request).$this->wanted($request)));
+        return ClearCachedFiles::on($request, $this->toApp($this->base($request).$this->wanted($request)));
     }
 
     /**
@@ -114,7 +114,7 @@ class LoginController extends Controller
             return $this->toApp($this->base($request).self::MAINTENANCE);
         }
 
-        return ClearCachedFiles::on($this->toApp($this->base($request).$this->portalWanted($request)));
+        return ClearCachedFiles::on($request, $this->toApp($this->base($request).$this->portalWanted($request)));
     }
 
     /** The portal's login page again, saying what went wrong. */
