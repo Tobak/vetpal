@@ -38,6 +38,7 @@ class ActivityService
         'told_sms', 'told_email', 'told_all', 'vet_invited', 'vet_cancelled',
         'file_added', 'file_deleted', 'study_deleted', 'files_shared', 'files_unshared', 'photo_set', 'photo_removed',
         'request_booked', 'request_declined',
+        'order_ready', 'order_collected', 'order_declined',
         'imported', 'merged',
         'owner_messaged', 'owner_link_sent',
         'colleague_invited', 'colleague_removed',

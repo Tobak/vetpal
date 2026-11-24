@@ -78,6 +78,10 @@ import { watchPortalPage } from './portal-watch';
           <button type="button" class="btn btn-primary" (click)="asking.set(true)">
             {{ i18n.t('Request an appointment') }}
           </button>
+          <!-- Only where one of their clinics sells something here. -->
+          @if (d.shop) {
+            <a class="btn btn-outline-primary" routerLink="/portal/shop">{{ i18n.t('Order food and supplies') }}</a>
+          }
         </p>
       }
 

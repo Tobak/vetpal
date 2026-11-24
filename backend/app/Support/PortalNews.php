@@ -47,7 +47,25 @@ final class PortalNews
      */
     public const DECLINED = 'declined';
 
-    /** @return list<string> every kind, for the tests and for a sanity check */
+    /**
+     * An order from the portal is ready to collect
+     * (App\Services\ProductOrderService). An order is the owner's and not
+     * an animal's, so it is said with no pet, and with nothing of what was
+     * ordered either: a bag of renal diet on a lock screen says what is wrong
+     * with the animal.
+     */
+    public const ORDER_READY = 'order_ready';
+
+    /** An order from the portal the clinic cannot fill. */
+    public const ORDER_DECLINED = 'order_declined';
+
+    /** @return list<string> the kinds about an order, which name no animal */
+    public static function orderKinds(): array
+    {
+        return [self::ORDER_READY, self::ORDER_DECLINED];
+    }
+
+    /** @return list<string> every kind about an animal, for the tests and for a sanity check */
     public static function kinds(): array
     {
         return [self::BOOKED, self::MOVED, self::CALLED_OFF, self::REMINDER,

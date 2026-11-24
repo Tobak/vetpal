@@ -4,6 +4,7 @@ namespace Tests\Unit\Services;
 
 use App\Exceptions\RecordException;
 use App\Repositories\PortalRepository;
+use App\Repositories\ProductOrderRepository;
 use App\Services\AppointmentRequestService;
 use App\Services\AttachmentService;
 use App\Services\DocumentService;
@@ -33,6 +34,9 @@ class PortalServiceTest extends TestCase
     /** What the owner asked for themselves — the one thing on these pages they wrote. */
     private MockInterface&AppointmentRequestService $requests;
 
+    /** Whether anything is sold in the portal, for the top's link. */
+    private MockInterface&ProductOrderRepository $orders;
+
     private PortalService $service;
 
     protected function setUp(): void
@@ -43,7 +47,9 @@ class PortalServiceTest extends TestCase
         $this->accounts = Mockery::mock(PortalAccountService::class);
         $this->attachments = Mockery::mock(AttachmentService::class);
         $this->requests = Mockery::mock(AppointmentRequestService::class);
-        $this->service = new PortalService($this->portal, $this->accounts, $this->attachments, $this->requests);
+        $this->orders = Mockery::mock(ProductOrderRepository::class);
+        $this->orders->shouldReceive('anyOnSale')->andReturn(false)->byDefault();
+        $this->service = new PortalService($this->portal, $this->accounts, $this->attachments, $this->requests, $this->orders);
     }
 
     private function who(): PortalOwner

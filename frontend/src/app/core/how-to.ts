@@ -44,6 +44,10 @@ export const HOW_TO_MENU: Record<string, HowToMenu[]> = {
     { trail: ['Materials', 'Materials'], link: '/records/products' },
     { trail: ['Materials', 'Batches'], link: '/records/stock_batches' },
   ],
+  shop: [
+    { trail: ['Portal orders'], link: '/records/product_orders' },
+    { trail: ['Materials', 'Materials'], link: '/records/products' },
+  ],
   register: [{ trail: ['Materials', 'Controlled drugs register'], link: '/stock/register' }],
   books: [
     { trail: ['Income and expenses', 'Services'], link: '/records/services' },
@@ -426,6 +430,27 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         { name: 'portal', caption: 'The portal: an owner\'s animals, at every clinic that lists them.' },
         { name: 'portal-share', caption: 'Sharing a file with the animal\'s owner, from the patient\'s card.' },
       ],
+    },
+    {
+      id: 'shop', title: 'Selling to owners through the portal',
+      intro: 'Owners can order food, consumables and accessories from you in the portal, to collect and pay for at the clinic. Nothing is paid online and nothing is delivered: an order is a request, and you hand it over at the counter.',
+      steps: [
+        'Choose what you sell: open Materials ▾ → Materials, open a material and, under «Sold in the portal», set «Owners can order it» to Yes and give it a «Selling price» (VAT included) and its VAT rate. Only food, consumables and other materials can be sold; medicines, vaccines, controlled drugs and anything antimicrobial are refused, because they are supplied on a prescription.',
+        'Owners then see a button «Order food and supplies» on the first page of their portal. They choose quantities, can add a word for you, and press «Send the order». They see the price and whether it is in stock — never how many you have.',
+        'A new order appears under «Portal orders» in the menu, with a counter of the ones waiting. Open it to see what is on it.',
+        'When you have set it aside, press «Ready to collect»: the owner is told on their phone, if they asked to be.',
+        'When they come in, choose how they paid — or «Not paid yet» — and press «Handed over». The stock comes off each material and the order goes into Income and expenses as «Products sold», owed by the owner or already paid.',
+        'If you cannot fill it, press «Decline»: the owner is told, and nothing moves.',
+      ],
+      tips: [
+        'The price an owner sees is the one they pay: an order keeps the prices of the day it was placed, even if you change the price list afterwards.',
+        'Nothing changes in stock or in the books until you press «Handed over». A declined or withdrawn order leaves no trace there.',
+        'Something out of stock can still be ordered: the owner is told the clinic will order it in for them to collect.',
+        'An owner can have up to five orders waiting at your clinic, and can withdraw one while you have not answered it.',
+        'Your Note on an order is for the clinic: the owner never reads it.',
+        'The stock is taken off the material’s total, not off a particular batch, as with a material used in a visit without a lot.',
+      ],
+      shots: [],
     },
     {
       id: 'materials', title: 'Materials, stock and batches',
@@ -976,6 +1001,27 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       ],
     },
     {
+      id: 'shop', title: 'Πωλήσεις στους ιδιοκτήτες μέσω της πύλης',
+      intro: 'Οι ιδιοκτήτες μπορούν να παραγγέλνουν από εσάς τροφές, αναλώσιμα και αξεσουάρ μέσα από τη σελίδα τους, για να τα παραλάβουν και να τα πληρώσουν στο ιατρείο. Τίποτα δεν πληρώνεται online και τίποτα δεν αποστέλλεται: η παραγγελία είναι αίτημα και την παραδίδετε στο γκισέ.',
+      steps: [
+        'Διαλέξτε τι πουλάτε: ανοίξτε Υλικά ▾ → Υλικά, ανοίξτε ένα υλικό και, στο «Πώληση μέσω πύλης», ορίστε «Παραγγέλνεται από ιδιοκτήτες» σε Ναι, δώστε «Τιμή πώλησης» (με ΦΠΑ) και τον συντελεστή ΦΠΑ. Πωλούνται μόνο τροφές, αναλώσιμα και άλλα υλικά· φάρμακα, εμβόλια, ελεγχόμενα και ό,τι είναι αντιμικροβιακό απορρίπτονται, γιατί χορηγούνται με συνταγή.',
+        'Τότε οι ιδιοκτήτες βλέπουν το κουμπί «Παραγγελία τροφών και ειδών» στην πρώτη σελίδα τους. Διαλέγουν ποσότητες, μπορούν να σας γράψουν ένα μήνυμα και πατούν «Αποστολή παραγγελίας». Βλέπουν την τιμή και αν υπάρχει απόθεμα — ποτέ πόσα έχετε.',
+        'Η νέα παραγγελία εμφανίζεται στις «Παραγγελίες πύλης» στο μενού, με μετρητή όσων περιμένουν. Ανοίξτε την για να δείτε τι περιέχει.',
+        'Όταν την ετοιμάσετε, πατήστε «Έτοιμη για παραλαβή»: ο ιδιοκτήτης ειδοποιείται στο κινητό του, αν το έχει ζητήσει.',
+        'Όταν έρθει, διαλέξτε πώς πλήρωσε — ή «Δεν πληρώθηκε ακόμη» — και πατήστε «Παραδόθηκε». Το απόθεμα αφαιρείται από κάθε υλικό και η παραγγελία περνά στα Έσοδα/Έξοδα ως «Πώληση προϊόντων», οφειλή του ιδιοκτήτη ή ήδη εξοφλημένη.',
+        'Αν δεν μπορείτε να την εκτελέσετε, πατήστε «Απόρριψη»: ο ιδιοκτήτης ενημερώνεται και τίποτα δεν αλλάζει.',
+      ],
+      tips: [
+        'Η τιμή που βλέπει ο ιδιοκτήτης είναι αυτή που πληρώνει: η παραγγελία κρατά τις τιμές της ημέρας που στάλθηκε, ακόμη κι αν αλλάξετε μετά τον τιμοκατάλογο.',
+        'Απόθεμα και Έσοδα/Έξοδα δεν αλλάζουν μέχρι να πατήσετε «Παραδόθηκε». Μια παραγγελία που απορρίφθηκε ή αποσύρθηκε δεν αφήνει ίχνος εκεί.',
+        'Κάτι που δεν έχετε σε απόθεμα παραγγέλνεται κανονικά: ο ιδιοκτήτης βλέπει ότι η κλινική θα το παραγγείλει και θα το παραλάβει από εκεί.',
+        'Ένας ιδιοκτήτης μπορεί να έχει έως πέντε παραγγελίες σε αναμονή στο ιατρείο σας και να αποσύρει μία όσο δεν της έχετε απαντήσει.',
+        'Η Σημείωσή σας σε μια παραγγελία είναι για το ιατρείο: ο ιδιοκτήτης δεν τη διαβάζει ποτέ.',
+        'Το απόθεμα αφαιρείται από το σύνολο του υλικού, όχι από συγκεκριμένη παρτίδα, όπως με ένα υλικό που χρησιμοποιήθηκε σε επίσκεψη χωρίς παρτίδα.',
+      ],
+      shots: [],
+    },
+    {
       id: 'materials', title: 'Υλικά, απόθεμα και παρτίδες',
       intro: 'Εμβόλια, φάρμακα, αναλώσιμα και τροφές, με το απόθεμα και τις παρτίδες τους.',
       steps: [
@@ -1524,6 +1570,27 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       ],
     },
     {
+      id: 'shop', title: 'Vender a los propietarios a través del portal',
+      intro: 'Los propietarios pueden pedirle comida, consumibles y accesorios desde su portal, para recogerlos y pagarlos en la clínica. No se paga nada en línea ni se envía nada: un pedido es una solicitud, y usted lo entrega en el mostrador.',
+      steps: [
+        'Elija qué vende: abra Materiales ▾ → Materiales, abra un material y, en «Venta en el portal», ponga «Los propietarios pueden pedirlo» en Sí, y dele un «Precio de venta» (IVA incluido) y su tipo de IVA. Solo se venden alimentos, consumibles y otros materiales; los medicamentos, las vacunas, los estupefacientes y todo lo antimicrobiano se rechazan, porque se dispensan con receta.',
+        'Los propietarios ven entonces el botón «Pedir comida y artículos» en la primera página de su portal. Eligen cantidades, pueden dejarle una nota y pulsan «Enviar el pedido». Ven el precio y si hay existencias — nunca cuántas tiene.',
+        'El pedido nuevo aparece en «Pedidos del portal» en el menú, con un contador de los que esperan. Ábralo para ver lo que lleva.',
+        'Cuando lo tenga preparado, pulse «Listo para recoger»: se avisa al propietario en su teléfono, si lo ha pedido.',
+        'Cuando venga, elija cómo pagó — o «Aún sin pagar» — y pulse «Entregado». El stock se descuenta de cada material y el pedido pasa a Ingresos y gastos como «Venta de productos», a deber por el propietario o ya pagado.',
+        'Si no puede atenderlo, pulse «Rechazar»: se avisa al propietario y nada cambia.',
+      ],
+      tips: [
+        'El precio que ve el propietario es el que paga: el pedido guarda los precios del día en que se hizo, aunque después cambie la lista de precios.',
+        'Nada cambia en el stock ni en la contabilidad hasta que pulse «Entregado». Un pedido rechazado o retirado no deja rastro allí.',
+        'Algo sin existencias se puede pedir igualmente: el propietario ve que la clínica lo encargará y que lo recoge allí.',
+        'Un propietario puede tener hasta cinco pedidos esperando en su clínica, y retirar uno mientras usted no lo haya respondido.',
+        'Su Nota en un pedido es para la clínica: el propietario nunca la lee.',
+        'El stock se descuenta del total del material, no de un lote concreto, como con un material usado en una visita sin lote.',
+      ],
+      shots: [],
+    },
+    {
       id: 'materials', title: 'Materiales, stock y lotes',
       intro: 'Vacunas, medicamentos, consumibles y alimentos, con su stock y sus lotes.',
       steps: [
@@ -2070,6 +2137,27 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         { name: 'portal', caption: 'La pagina dei proprietari: gli animali di un proprietario, in ogni clinica che lo ha registrato.' },
         { name: 'portal-share', caption: 'Condividere un file con il proprietario dell\'animale, dalla scheda del paziente.' },
       ],
+    },
+    {
+      id: 'shop', title: 'Vendere ai proprietari tramite il portale',
+      intro: 'I proprietari possono ordinarle cibo, materiali di consumo e accessori dal loro portale, da ritirare e pagare in clinica. Non si paga nulla online e non si spedisce nulla: un ordine è una richiesta, e lei lo consegna al banco.',
+      steps: [
+        'Scelga cosa vende: apra Materiali ▾ → Materiali, apra un materiale e, in «Vendita nel portale», imposti «I proprietari possono ordinarlo» su Sì, con un «Prezzo di vendita» (IVA inclusa) e l’aliquota IVA. Si vendono solo alimenti, materiali di consumo e altro; farmaci, vaccini, stupefacenti e tutto ciò che è antimicrobico vengono rifiutati, perché si danno con ricetta.',
+        'I proprietari vedono allora il pulsante «Ordina cibo e articoli» nella prima pagina del portale. Scelgono le quantità, possono lasciarle una nota e premono «Invia l’ordine». Vedono il prezzo e se è disponibile — mai quanti pezzi ha.',
+        'Il nuovo ordine compare in «Ordini dal portale» nel menu, con un contatore di quelli in attesa. Lo apra per vedere cosa contiene.',
+        'Quando l’ha preparato, prema «Pronto da ritirare»: il proprietario viene avvisato sul telefono, se l’ha chiesto.',
+        'Quando arriva, scelga come ha pagato — o «Non ancora pagato» — e prema «Consegnato». La scorta di ogni materiale scende e l’ordine entra in Entrate e uscite come «Vendita prodotti», dovuto dal proprietario o già pagato.',
+        'Se non può evaderlo, prema «Rifiuta»: il proprietario viene avvisato e nulla cambia.',
+      ],
+      tips: [
+        'Il prezzo che vede il proprietario è quello che paga: l’ordine conserva i prezzi del giorno in cui è stato fatto, anche se poi cambia il listino.',
+        'Scorte e contabilità non cambiano finché non preme «Consegnato». Un ordine rifiutato o ritirato non vi lascia traccia.',
+        'Si può ordinare anche ciò che non è disponibile: il proprietario vede che la clinica lo ordinerà e che lo ritirerà lì.',
+        'Un proprietario può avere fino a cinque ordini in attesa nella sua clinica, e ritirarne uno finché lei non ha risposto.',
+        'La sua Nota su un ordine è per la clinica: il proprietario non la legge mai.',
+        'La scorta scende dal totale del materiale, non da un lotto preciso, come per un materiale usato in una visita senza lotto.',
+      ],
+      shots: [],
     },
     {
       id: 'materials', title: 'Materiali, scorte e lotti',

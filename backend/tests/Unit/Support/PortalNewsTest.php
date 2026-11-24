@@ -44,6 +44,20 @@ class PortalNewsTest extends TestCase
         }
     }
 
+    /** An order names no animal and nothing ordered, and is still said in every language. */
+    public function test_every_order_kind_says_something_in_every_language(): void
+    {
+        foreach (PortalNews::orderKinds() as $kind) {
+            $english = PortalPushService::orderLine($kind, 'en');
+            $this->assertNotSame('There is news about your order', $english, "{$kind} has no line of its own");
+
+            foreach (array_diff(SetLocale::LOCALES, ['en']) as $locale) {
+                $this->assertNotSame($english, PortalPushService::orderLine($kind, $locale), "{$kind} is still in English in {$locale}");
+            }
+        }
+        $this->assertSame([], array_intersect(PortalNews::orderKinds(), PortalNews::kinds()));
+    }
+
     public function test_the_day_is_written_the_way_each_language_writes_one(): void
     {
         $this->assertStringContainsString('3 Δεκεμβρίου 2026',

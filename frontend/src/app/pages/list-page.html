@@ -20,7 +20,10 @@
         <div class="form-text text-danger barcode-camera-said">{{ s }}</div>
       }
     </form>
-    <a class="btn btn-primary btn-sm" [routerLink]="['/records', table(), 'new']" [queryParams]="newParams()">+ {{ newLabel() }}</a>
+    <!-- Not where nobody here creates one: an owner's order is written from the portal. -->
+    @if (m.insertable !== false) {
+      <a class="btn btn-primary btn-sm" [routerLink]="['/records', table(), 'new']" [queryParams]="newParams()">+ {{ newLabel() }}</a>
+    }
   </div>
 
   <!-- A list read by a date can be asked for a period — the one question the

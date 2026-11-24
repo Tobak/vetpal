@@ -31,25 +31,15 @@ class StockService
 
     /**
      * The table validator of two tables: a material's barcode must be a GTIN
-     * and no other material's ('products' — the one with a `gtin`), and a
-     * use's lot must not have expired by the visit's date ('stock_usage').
+     * and no other material's, and one offered in the portal must be sold
+     * without a prescription and have a price ('products' — the one with a
+     * `gtin` and a `category`); a use's lot must not have expired by the
+     * visit's date ('stock_usage').
      */
     public function rowErrors(array $data): array
     {
-        if (array_key_exists('gtin', $data)) {
-            $gtin = (string) ($data['gtin'] ?? '');
-            if ($gtin === '') {
-                return [];
-            }
-            if (! Gs1::validGtin($gtin)) {
-                return [__('The barcode must be the 8, 12, 13 or 14 digits under the bars, with its last digit right.')];
-            }
-            // In any of its forms: the unique key sees «5012345678900» and
-            // «05012345678900» as two values, and they are one pack.
-            $other = $this->stock->productByGtin(Gs1::forms($gtin));
-
-            return $other && $other->product_id !== ($data['product_id'] ?? null)
-                ? [__('«:name» already has this barcode.', ['name' => $other->name])] : [];
+        if (array_key_exists('category', $data) || array_key_exists('gtin', $data)) {
+            return [...$this->saleErrors($data), ...$this->gtinErrors($data)];
         }
         $batch = isset($data['batch_id']) ? $this->records->find('stock_batches', (string) $data['batch_id']) : null;
         if (! $batch || ! $batch['expiry_date']) {
@@ -61,6 +51,59 @@ class StockService
         }
 
         return [];
+    }
+
+    /**
+     * The categories an owner may order from the portal
+     * (App\Services\ProductOrderService). Everything else — a medicine, a
+     * vaccine, a controlled drug — is supplied on a prescription, and a basket
+     * is not one; an antimicrobial is refused whatever its category.
+     */
+    public const SOLD_IN_PORTAL = ['food', 'consumable', 'other'];
+
+    /**
+     * A material offered in the portal: one an owner may buy without a
+     * prescription, and one with a price to show them.
+     *
+     * @param  array<string, mixed>  $data
+     * @return string[]
+     */
+    private function saleErrors(array $data): array
+    {
+        if (($data['portal'] ?? 'no') !== 'yes') {
+            return [];
+        }
+        if (! in_array($data['category'] ?? null, self::SOLD_IN_PORTAL, true) || ($data['antimicrobial'] ?? 'no') === 'yes') {
+            return [__('Only food, consumables and other materials can be ordered from the portal: medicines are supplied on a prescription.')];
+        }
+        if (($data['price'] ?? null) === null || $data['price'] === '') {
+            return [__('Give it a selling price before owners can order it.')];
+        }
+
+        return [];
+    }
+
+    /**
+     * A material's barcode must be a GTIN and no other material's.
+     *
+     * @param  array<string, mixed>  $data
+     * @return string[]
+     */
+    private function gtinErrors(array $data): array
+    {
+        $gtin = (string) ($data['gtin'] ?? '');
+        if ($gtin === '') {
+            return [];
+        }
+        if (! Gs1::validGtin($gtin)) {
+            return [__('The barcode must be the 8, 12, 13 or 14 digits under the bars, with its last digit right.')];
+        }
+        // In any of its forms: the unique key sees «5012345678900» and
+        // «05012345678900» as two values, and they are one pack.
+        $other = $this->stock->productByGtin(Gs1::forms($gtin));
+
+        return $other && $other->product_id !== ($data['product_id'] ?? null)
+            ? [__('«:name» already has this barcode.', ['name' => $other->name])] : [];
     }
 
     /** A batch or use was saved: move the stock; $before is the stored row before an update ([] when new). */

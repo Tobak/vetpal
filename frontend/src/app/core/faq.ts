@@ -62,6 +62,10 @@ export const FAQ: Record<Lang, Faq> = {
         a: ['Yes, in the owners’ portal, at no cost and with no SMS spent. The email address on an owner’s card is their way in: they ask for a link at portal.vetpal.net and choose a password. They read their animals, appointments, reminders, visits and the files you share; a visit’s notes are never shown, and nothing they do changes your records.'],
       },
       {
+        id: 'shop', guide: 'shop', q: 'Can my clients order food and supplies from me?',
+        a: ['Yes, through the portal, to collect and pay for at the clinic. Mark a material as sold in the portal and give it a selling price; owners order it, you set it aside and hand it over, and the stock and the books follow by themselves. Medicines are never offered: they are supplied on a prescription.'],
+      },
+      {
         id: 'import', guide: 'import', q: 'Can I bring my records from another program?',
         a: ['Yes. Export the clients, pets and, if you like, appointments, visits and medications from your previous program as CSV or Excel, and drop the files on Import. VetPal suggests which column fills which field, and you can check it before importing. Empty templates are there too, for lists kept by hand.'],
       },
@@ -132,6 +136,10 @@ export const FAQ: Record<Lang, Faq> = {
       {
         id: 'portal', guide: 'portal', q: 'Μπορούν οι πελάτες μου να δουν το ιστορικό των ζώων τους;',
         a: ['Ναι, στην πύλη ιδιοκτητών, χωρίς κόστος και χωρίς να ξοδεύονται SMS. Το email στην καρτέλα του ιδιοκτήτη είναι η είσοδός του: ζητά σύνδεσμο στο portal.vetpal.net και ορίζει κωδικό. Βλέπει τα ζώα του, τα ραντεβού, τις υπενθυμίσεις, τις επισκέψεις και τα αρχεία που μοιράζεστε μαζί του· οι σημειώσεις μιας επίσκεψης δεν φαίνονται ποτέ, και τίποτα απ’ όσα κάνει δεν αλλάζει τις εγγραφές σας.'],
+      },
+      {
+        id: 'shop', guide: 'shop', q: 'Μπορούν οι πελάτες μου να παραγγέλνουν τροφές και είδη από εμένα;',
+        a: ['Ναι, μέσα από τη σελίδα τους, για να τα παραλάβουν και να τα πληρώσουν στο ιατρείο. Ορίστε ένα υλικό ως διαθέσιμο στην πύλη και δώστε του τιμή πώλησης· οι ιδιοκτήτες το παραγγέλνουν, εσείς το ετοιμάζετε και το παραδίδετε, και το απόθεμα και τα έσοδα ενημερώνονται μόνα τους. Φάρμακα δεν προσφέρονται ποτέ: χορηγούνται με συνταγή.'],
       },
       {
         id: 'import', guide: 'import', q: 'Μπορώ να φέρω τις εγγραφές μου από άλλο πρόγραμμα;',
@@ -206,6 +214,10 @@ export const FAQ: Record<Lang, Faq> = {
         a: ['Sí, en el portal de propietarios, sin coste y sin gastar SMS. El correo de la ficha del propietario es su forma de entrar: pide un enlace en portal.vetpal.net y elige una contraseña. Ve sus animales, citas, recordatorios, visitas y los archivos que usted comparta; las notas de una visita nunca se muestran, y nada de lo que haga cambia sus registros.'],
       },
       {
+        id: 'shop', guide: 'shop', q: '¿Pueden mis clientes pedirme comida y artículos?',
+        a: ['Sí, a través del portal, para recogerlos y pagarlos en la clínica. Marque un material como vendido en el portal y dele un precio de venta; los propietarios lo piden, usted lo prepara y lo entrega, y el stock y la contabilidad se actualizan solos. Nunca se ofrecen medicamentos: se dispensan con receta.'],
+      },
+      {
         id: 'import', guide: 'import', q: '¿Puedo traer mis registros desde otro programa?',
         a: ['Sí. Exporte desde su programa anterior los clientes, los animales y, si quiere, citas, visitas y medicación en CSV o Excel, y suelte los archivos en Importar. VetPal propone qué columna va a cada campo, y puede comprobarlo antes de importar. También hay plantillas vacías, para listas llevadas a mano.'],
       },
@@ -276,6 +288,10 @@ export const FAQ: Record<Lang, Faq> = {
       {
         id: 'portal', guide: 'portal', q: 'I miei clienti possono vedere la storia dei loro animali?',
         a: ['Sì, nel portale dei proprietari, senza costi e senza spendere SMS. L’email sulla scheda del proprietario è il suo accesso: chiede un link su portal.vetpal.net e sceglie una password. Vede i suoi animali, gli appuntamenti, i promemoria, le visite e i file che condividete; le note di una visita non sono mai mostrate, e nulla di ciò che fa cambia i vostri dati.'],
+      },
+      {
+        id: 'shop', guide: 'shop', q: 'I miei clienti possono ordinarmi cibo e articoli?',
+        a: ['Sì, tramite il portale, da ritirare e pagare in clinica. Segni un materiale come venduto nel portale e gli dia un prezzo di vendita; i proprietari lo ordinano, lei lo prepara e lo consegna, e scorte e contabilità si aggiornano da sole. I farmaci non vengono mai offerti: si danno con ricetta.'],
       },
       {
         id: 'import', guide: 'import', q: 'Posso portare i miei dati da un altro programma?',

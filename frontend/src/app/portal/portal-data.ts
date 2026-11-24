@@ -226,8 +226,58 @@ export interface PortalHomePayload {
   files: PortalFile[];
   /** What they have asked for and not yet been given, at every practice. */
   requests: PortalRequest[];
+  /** Whether any of their clinics sells anything in the portal (the «Order» button). */
+  shop?: boolean;
   /** The names of the kinds of file, in English; the browser's dictionaries translate them. */
   kinds: Record<string, string>;
+}
+
+/**
+ * Something a clinic sells in the portal (App\Services\ProductOrderService):
+ * a material it has marked and priced. Whether there is any on the shelf,
+ * never how many; nothing a prescription is needed for is ever here.
+ */
+export interface PortalProduct {
+  clinic_id: number;
+  id: string;
+  name: string;
+  unit: string | null;
+  /** food | consumable | other. */
+  category: string;
+  /** VAT included, two decimals. */
+  price: string;
+  available: boolean;
+}
+
+/** One line of an order, as it was when it was placed. */
+export interface PortalOrderLine {
+  name: string;
+  unit: string | null;
+  quantity: number;
+  price: string;
+}
+
+/**
+ * An order to collect and pay for at the clinic. The clinic's own note on it
+ * never comes down the wire.
+ */
+export interface PortalOrder {
+  clinic_id: number;
+  id: string;
+  /** pending | ready | collected | declined | withdrawn. */
+  status: string;
+  message: string | null;
+  total: string;
+  ordered_at: string | null;
+  ready_at: string | null;
+  answered_at: string | null;
+  lines: PortalOrderLine[];
+}
+
+export interface PortalShopPayload {
+  clinics: { id: number; name: string }[];
+  products: PortalProduct[];
+  orders: PortalOrder[];
 }
 
 export interface PortalPetPayload {

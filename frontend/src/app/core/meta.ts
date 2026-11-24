@@ -88,6 +88,8 @@ export interface TableMeta {
    * is translated on the wire.
    */
   subtitle?: string[];
+  /** false: nobody in the clinic creates one (an owner's portal order); the list draws no «New». */
+  insertable?: boolean;
   /** false: left out of the main menu (still reachable from linked records). */
   menu?: boolean;
   /** Its menu group (the clinic itself, materials, the books), apart from the main tables and reference lists. */

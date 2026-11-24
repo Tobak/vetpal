@@ -9,6 +9,7 @@ use App\Services\AppointmentRequestService;
 use App\Services\ChatService;
 use App\Services\HospitalizationService;
 use App\Services\NotifyService;
+use App\Services\ProductOrderService;
 use App\Services\SmsService;
 use App\Services\StorageService;
 use Illuminate\Http\Request;
@@ -85,6 +86,19 @@ class NavCountControllerTest extends TestCase
         return $activity;
     }
 
+    /**
+     * The orders from the portal nobody has answered.
+     *
+     * @return MockInterface&ProductOrderService
+     */
+    private function orders(int $waiting): MockInterface
+    {
+        $orders = Mockery::mock(ProductOrderService::class);
+        $orders->shouldReceive('waiting')->once()->andReturn($waiting);
+
+        return $orders;
+    }
+
     /** A request with somebody signed in, as the route's middleware leaves it. */
     private function by(?User $user): Request
     {
@@ -118,11 +132,11 @@ class NavCountControllerTest extends TestCase
         $chat = $this->chat(unread: 3);
 
         $response = (new NavCountController)($this->by($this->user(true)), $this->requests(3), $this->ward(7),
-            $storage, $sms, $chat, $this->notify(12), $this->activity(5));
+            $storage, $sms, $chat, $this->notify(12), $this->activity(5), $this->orders(4));
 
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame([
-            'appointment_requests' => 3, 'hospitalizations' => 7,
+            'appointment_requests' => 3, 'product_orders' => 4, 'hospitalizations' => 7,
             'space' => self::SPACE, 'sms' => 248, 'chat' => 3, 'told' => 12, 'activity' => 5,
         ], $response->getData(true));
     }
@@ -136,7 +150,7 @@ class NavCountControllerTest extends TestCase
         $sms->shouldReceive('leftFor')->once()->andReturn(0);
 
         $answer = (new NavCountController)($this->by($this->user(true)), $this->requests(0), $this->ward(0),
-            $storage, $sms, $this->chat(unread: 0), $this->notify(0), $this->activity(0))->getData(true);
+            $storage, $sms, $this->chat(unread: 0), $this->notify(0), $this->activity(0), $this->orders(0))->getData(true);
 
         $this->assertSame(0, $answer['appointment_requests']);
         $this->assertSame(0, $answer['hospitalizations']);
@@ -161,12 +175,12 @@ class NavCountControllerTest extends TestCase
         $sms->shouldNotReceive('leftFor');
 
         $this->assertSame([
-            'appointment_requests' => 1, 'hospitalizations' => 2,
+            'appointment_requests' => 1, 'product_orders' => 0, 'hospitalizations' => 2,
             // Told is **not** a meter: it is the practice's news, so everybody
             // working there reads it [333].
             'space' => null, 'sms' => null, 'chat' => 4, 'told' => 9, 'activity' => 2,
         ], (new NavCountController)($this->by($this->user(false)), $this->requests(1), $this->ward(2),
-            $storage, $sms, $this->chat(unread: 4), $this->notify(9), $this->activity(2))->getData(true));
+            $storage, $sms, $this->chat(unread: 4), $this->notify(9), $this->activity(2), $this->orders(0))->getData(true));
     }
 
     /**
@@ -190,7 +204,7 @@ class NavCountControllerTest extends TestCase
         $activity->shouldNotReceive('unseen');
 
         $answer = (new NavCountController)($this->by($this->user(true)), $this->requests(0), $this->ward(0),
-            $storage, $sms, $chat, $this->notify(0), $activity)->getData(true);
+            $storage, $sms, $chat, $this->notify(0), $activity, $this->orders(0))->getData(true);
 
         $this->assertNull($answer['chat']);
         $this->assertNull($answer['activity']);
@@ -214,7 +228,7 @@ class NavCountControllerTest extends TestCase
         $activity->shouldNotReceive('unseen');
 
         $answer = (new NavCountController)($this->by(null), $this->requests(0), $this->ward(0),
-            $storage, $sms, $chat, $notify, $activity)->getData(true);
+            $storage, $sms, $chat, $notify, $activity, $this->orders(0))->getData(true);
 
         $this->assertNull($answer['space']);
         $this->assertNull($answer['sms']);

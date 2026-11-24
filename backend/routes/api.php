@@ -29,7 +29,9 @@ use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PortalAuthController;
 use App\Http\Controllers\Api\PortalController;
 use App\Http\Controllers\Api\PortalPushController;
+use App\Http\Controllers\Api\PortalShopController;
 use App\Http\Controllers\Api\PrescriptionController;
+use App\Http\Controllers\Api\ProductOrderController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\RecordController;
 use App\Http\Controllers\Api\ScanRelayController;
@@ -140,6 +142,8 @@ Route::prefix('portal')->group(function () {
         // read the portal's way: /portal/pets/{clinic}/{id}/history in the app.
         Route::get('/pets/{clinic}/{id}/history', [PortalController::class, 'history'])->whereNumber('clinic');
         Route::get('/files/{id}', [PortalController::class, 'file'])->whereNumber('id');
+        // What their clinics sell in the portal, and their own orders.
+        Route::get('/shop', [PortalShopController::class, 'shop']);
 
         // The portal's only writes, and throttled on their own account: an ask
         // creates a row in a clinic's database, which nothing else out here
@@ -152,6 +156,10 @@ Route::prefix('portal')->group(function () {
         Route::middleware('throttle:20,1')->group(function () {
             Route::post('/pets/{clinic}/{id}/request', [PortalController::class, 'requestAppointment'])->whereNumber('clinic');
             Route::delete('/requests/{clinic}/{id}', [PortalController::class, 'withdrawRequest'])->whereNumber('clinic');
+            // An order to collect and pay for at the clinic: the second row the
+            // portal creates, an ask like the first (App\Services\ProductOrderService).
+            Route::post('/orders/{clinic}', [PortalShopController::class, 'order'])->whereNumber('clinic');
+            Route::delete('/orders/{clinic}/{id}', [PortalShopController::class, 'withdraw'])->whereNumber('clinic');
             Route::get('/push', [PortalPushController::class, 'index']);
             Route::post('/push', [PortalPushController::class, 'store']);
             Route::post('/push/off', [PortalPushController::class, 'off']);
@@ -391,6 +399,13 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSessi
     Route::get('/appointment-requests/pending', [AppointmentRequestController::class, 'pending']);
     Route::post('/appointment-requests/{id}/booked', [AppointmentRequestController::class, 'booked']);
     Route::post('/appointment-requests/{id}/declined', [AppointmentRequestController::class, 'declined']);
+
+    // And what owners have ordered from the portal: the card's read and its
+    // three answers, each exactly-once (App\Services\ProductOrderService).
+    Route::get('/product-orders/{id}', [ProductOrderController::class, 'show']);
+    Route::post('/product-orders/{id}/ready', [ProductOrderController::class, 'ready']);
+    Route::post('/product-orders/{id}/collected', [ProductOrderController::class, 'collected']);
+    Route::post('/product-orders/{id}/declined', [ProductOrderController::class, 'declined']);
 
     // Import from other software: read a CSV / Excel file, then import it with a column matching.
     Route::post('/import/analyze', [ImportController::class, 'analyze']);

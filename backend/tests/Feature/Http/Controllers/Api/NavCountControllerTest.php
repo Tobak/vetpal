@@ -51,6 +51,7 @@ class NavCountControllerTest extends TestCase
     {
         return $over + [
             'appointment_requests' => $waiting,
+            'product_orders' => 0,
             'hospitalizations' => $inWard,
             'space' => ['used' => 0, 'limit' => 5 * StorageService::GB, 'percent' => 0, 'warn' => false, 'full' => false],
             'sms' => 0,
@@ -237,7 +238,7 @@ class NavCountControllerTest extends TestCase
         $this->request();
 
         $this->apiAs($this->subUser())->getJson('/api/nav-counts')->assertOk()->assertExactJson([
-            'appointment_requests' => 1, 'hospitalizations' => 0, 'space' => null, 'sms' => null,
+            'appointment_requests' => 1, 'product_orders' => 0, 'hospitalizations' => 0, 'space' => null, 'sms' => null,
             // A colleague is by definition not alone, so they always have a room.
             'chat' => 0,
             // And reads the practice's telling as the owner does: it is the

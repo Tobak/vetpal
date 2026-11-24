@@ -437,6 +437,11 @@
     </div>
   }
 
+  <!-- An owner's order from the portal: what is on it, and handing it over. -->
+  @if (savedOrder(); as order) {
+    <app-portal-order [orderId]="order" [returnTo]="cardUrl()" (changed)="orderMoved($event)" />
+  }
+
   <!-- A duplicate species, breed or room ("Σκυλί" and "Σκύλος"): merge it into the other one. -->
   @if (m.mergeable && stored() && mergeOptions().length) {
     <div class="card card-body mb-3">

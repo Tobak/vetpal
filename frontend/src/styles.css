@@ -3940,9 +3940,28 @@ app-admin-account small { display: block; font-size: var(--t-sm); }
    button on a row of its own above what is coming — not a child of
    `.section-head`, whose rule would strip it to bare text. Full width on a
    phone, where a thumb wants the whole row and there is nothing beside it. */
-.portal-ask { margin: 1.5rem 0 0; }
+.portal-ask { margin: 1.5rem 0 0; display: flex; flex-wrap: wrap; gap: .5rem; }
 .portal-ask .btn { width: 100%; }
 @media (min-width: 576px) { .portal-ask .btn { width: auto; } }
+/* Ordering from the clinic (portal/portal-shop-page.ts): one row per thing,
+   its name and price on the left and the − n + on the right, which stays
+   one piece on a phone; the basket under each practice's list; the orders
+   below as a list of small cards, newest first. */
+.portal-shop, .portal-orders, .portal-order-lines { list-style: none; margin: 0 0 1rem; padding: 0; }
+.portal-shop > li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem 0; border-top: 1px solid var(--line); }
+.portal-shop > li:first-child { border-top: 0; }
+.portal-shop-what { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.portal-shop-qty { display: inline-flex; align-items: center; gap: .5rem; flex: none; }
+.portal-shop-qty output { min-width: 1.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.portal-shop-basket { margin: 0 0 1.5rem; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: var(--r-md, .5rem); }
+.portal-orders > li { padding: .75rem 0; border-top: 1px solid var(--line); }
+.portal-orders > li:first-child { border-top: 0; }
+.portal-order-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.portal-order-lines { margin: .25rem 0; }
+.tag.ready { background: var(--tint-info); }
+.tag.collected { background: var(--tint-ok); }
+/* Here only: a declined appointment request has always been a plain pill. */
+.portal-orders .tag.declined { background: var(--tint-bad); }
 /* The dialog that button opens (portal/portal-request.ts) — the owner's half
    of `shared/quick-appointment.ts`, and the same card as it: one column, since
    it asks for something rather than about something and there is no round mark

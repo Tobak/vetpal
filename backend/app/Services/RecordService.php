@@ -521,6 +521,10 @@ class RecordService
     public function create(string $table, array $input): array
     {
         $m = Registry::get($table);
+        if (($m['insertable'] ?? true) === false) {
+            // Written from elsewhere (an owner's portal order): the clinic answers these, it never types one.
+            throw new RecordException([__('These are placed by owners from the portal.')], 403);
+        }
         $input = array_intersect_key($input, $m['fields']);
         $input[$m['pk']] = 'auto'; // placeholder so validation passes; never chosen by the client
         $data = $this->validated($table, $input);

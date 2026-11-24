@@ -43,6 +43,13 @@ export const PORTAL_ROUTES: Routes = [
         loadComponent: () => import('./portal-history-page').then(m => m.PortalHistoryPage),
       },
       { path: 'settings', component: PortalSettingsPage, data: { bare: true }, title: 'VetPal' },
+      // Ordering from the clinic, to collect and pay for there. Lazy: most
+      // owners' clinics sell nothing here, and the page is opened from a button
+      // on the first page or a push saying an order is ready.
+      {
+        path: 'shop', data: { bare: true }, title: 'VetPal',
+        loadComponent: () => import('./portal-shop-page').then(m => m.PortalShopPage),
+      },
       // How the portal is used, in the owner's words (core/portal-help.ts).
       // Lazy: read once in a while, and four languages of prose.
       {

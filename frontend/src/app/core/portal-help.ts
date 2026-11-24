@@ -64,6 +64,16 @@ export const PORTAL_HELP: Record<Lang, PortalHelp> = {
         ],
       },
       {
+        id: 'shop', title: 'Ordering food and supplies',
+        body: [
+          'Where your clinic sells things through the portal, the first page has a button «Order food and supplies». Choose how many of each with − and +, add a word for the clinic if you like, and press «Send the order».',
+          'You collect your order at the clinic and pay for it there: nothing is paid online and nothing is delivered. The price you see, VAT included, is the price you pay.',
+          'Your orders are listed below the shop. «Pending» means the clinic has not answered yet; «Ready to collect» means it is waiting for you; «Picked up» means it is done. A clinic that cannot fill one marks it «Declined».',
+          'While an order is still pending you can take it back with «Withdraw». If something is not in stock, you can still order it: the clinic orders it in, and you collect it there.',
+          'If you have asked to be told on your phone, you are told when an order is ready and when it is declined.',
+        ],
+      },
+      {
         id: 'files', title: 'Documents and images',
         body: [
           'What your vet shares with you — a lab result, an X-ray, a report — is listed under «Shared with you». A picture opens over the page; an X-ray or scan opens in the viewer, where you can zoom and change the contrast; anything else opens in a new tab.',
@@ -145,6 +155,16 @@ export const PORTAL_HELP: Record<Lang, PortalHelp> = {
           'Είναι αίτημα, όχι κράτηση: το ιατρείο διαλέγει την ακριβή ώρα και την επιβεβαιώνει. Μέχρι τότε περιμένει στα «Τα αιτήματά σας» ως «Σε αναμονή»· όταν απαντήσει γίνεται «Κλείστηκε» — και το ραντεβού εμφανίζεται μαζί με τα υπόλοιπα — ή «Απορρίφθηκε».',
           'Όσο είναι ακόμη σε αναμονή μπορείτε να το πάρετε πίσω με την «Απόσυρση». Μπορείτε να έχετε έως πέντε αιτήματα σε αναμονή σε κάθε ιατρείο, για οποιαδήποτε ημέρα των επόμενων έξι μηνών.',
           'Για κάτι επείγον, τηλεφωνήστε στο ιατρείο σας: ένα αίτημα διαβάζεται όταν το ιατρείο βρει χρόνο να το διαβάσει.',
+        ],
+      },
+      {
+        id: 'shop', title: 'Παραγγελία τροφών και ειδών',
+        body: [
+          'Αν το ιατρείο σας πουλά είδη μέσω της πύλης, η πρώτη σελίδα έχει το κουμπί «Παραγγελία τροφών και ειδών». Διαλέξτε πόσα από το καθένα με τα − και +, γράψτε αν θέλετε ένα μήνυμα στο ιατρείο και πατήστε «Αποστολή παραγγελίας».',
+          'Παραλαμβάνετε την παραγγελία στο ιατρείο και την πληρώνετε εκεί: τίποτα δεν πληρώνεται online και τίποτα δεν σας αποστέλλεται. Η τιμή που βλέπετε, με ΦΠΑ, είναι αυτή που πληρώνετε.',
+          'Οι παραγγελίες σας εμφανίζονται κάτω από τα είδη. «Σε αναμονή» σημαίνει ότι το ιατρείο δεν έχει απαντήσει ακόμη· «Έτοιμη για παραλαβή» ότι σας περιμένει· «Παραλήφθηκε» ότι ολοκληρώθηκε. Αν το ιατρείο δεν μπορεί να την εκτελέσει, τη σημειώνει «Απορρίφθηκε».',
+          'Όσο μια παραγγελία είναι σε αναμονή, μπορείτε να την πάρετε πίσω με την «Απόσυρση». Κάτι που δεν υπάρχει σε απόθεμα παραγγέλνεται κανονικά: το ιατρείο θα το παραγγείλει και θα το παραλάβετε από εκεί.',
+          'Αν έχετε ζητήσει ειδοποιήσεις στο κινητό, ειδοποιείστε όταν μια παραγγελία είναι έτοιμη και όταν απορρίπτεται.',
         ],
       },
       {
@@ -232,6 +252,16 @@ export const PORTAL_HELP: Record<Lang, PortalHelp> = {
         ],
       },
       {
+        id: 'shop', title: 'Pedir comida y artículos',
+        body: [
+          'Si su clínica vende artículos a través del portal, la primera página tiene el botón «Pedir comida y artículos». Elija cuántos de cada uno con − y +, deje una nota para la clínica si quiere y pulse «Enviar el pedido».',
+          'Recoge el pedido en la clínica y lo paga allí: no se paga nada en línea ni se le envía nada. El precio que ve, IVA incluido, es el que paga.',
+          'Sus pedidos aparecen debajo de los artículos. «Pendiente» significa que la clínica aún no ha respondido; «Listo para recoger», que le está esperando; «Recogido», que está hecho. Si la clínica no puede atenderlo, lo marca «Rechazada».',
+          'Mientras un pedido siga pendiente puede retirarlo con «Retirar». Algo sin existencias se puede pedir igualmente: la clínica lo encarga y usted lo recoge allí.',
+          'Si ha pedido avisos en su teléfono, se le avisa cuando un pedido está listo y cuando se rechaza.',
+        ],
+      },
+      {
         id: 'files', title: 'Documentos e imágenes',
         body: [
           'Lo que su veterinario comparte con usted — un análisis, una radiografía, un informe — aparece en «Compartido con usted». Una foto se abre sobre la página; una radiografía o un escáner se abre en el visor, donde puede ampliar y cambiar el contraste; cualquier otra cosa se abre en una pestaña nueva.',
@@ -313,6 +343,16 @@ export const PORTAL_HELP: Record<Lang, PortalHelp> = {
           'È una richiesta, non una prenotazione: la clinica sceglie l’ora esatta e la conferma. Fino ad allora resta in «Le vostre richieste» come «In attesa»; quando rispondono diventa «Fissato» — e l’appuntamento compare insieme agli altri — oppure «Rifiutata».',
           'Finché è in attesa può ritirarla con «Ritira». Può avere fino a cinque richieste in attesa in ogni clinica, per qualsiasi giorno dei prossimi sei mesi.',
           'Per qualcosa di urgente, telefoni alla sua clinica: una richiesta viene letta quando hanno il tempo di leggerla.',
+        ],
+      },
+      {
+        id: 'shop', title: 'Ordinare cibo e articoli',
+        body: [
+          'Se la sua clinica vende articoli tramite il portale, la prima pagina ha il pulsante «Ordina cibo e articoli». Scelga quanti di ciascuno con − e +, lasci se vuole una nota per la clinica e prema «Invia l’ordine».',
+          'Ritira l’ordine in clinica e lo paga lì: non si paga nulla online e non le viene spedito nulla. Il prezzo che vede, IVA inclusa, è quello che paga.',
+          'I suoi ordini compaiono sotto gli articoli. «In attesa» vuol dire che la clinica non ha ancora risposto; «Pronto da ritirare», che la aspetta; «Completato», che è concluso. Se la clinica non può evaderlo, lo segna «Rifiutata».',
+          'Finché un ordine è in attesa può ritirarlo con «Ritira». Si può ordinare anche ciò che non è disponibile: la clinica lo ordina e lei lo ritira lì.',
+          'Se ha chiesto gli avvisi sul telefono, viene avvisato quando un ordine è pronto e quando viene rifiutato.',
         ],
       },
       {

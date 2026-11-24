@@ -8,6 +8,7 @@ use App\Services\AppointmentRequestService;
 use App\Services\ChatService;
 use App\Services\HospitalizationService;
 use App\Services\NotifyService;
+use App\Services\ProductOrderService;
 use App\Services\SmsService;
 use App\Services\StorageService;
 use Illuminate\Http\JsonResponse;
@@ -90,6 +91,7 @@ class NavCountController extends Controller
         ChatService $chat,
         NotifyService $notify,
         ActivityService $activity,
+        ProductOrderService $orders,
     ): JsonResponse {
         // The meters come off the clinic's own row, which for an owner is their
         // own; a colleague is handed nothing and nothing is asked for them.
@@ -98,6 +100,8 @@ class NavCountController extends Controller
 
         return response()->json([
             'appointment_requests' => $requests->waiting(),
+            // And the orders from the portal nobody has answered: one indexed COUNT too.
+            'product_orders' => $orders->waiting(),
             'hospitalizations' => $ward->inWard(),
             'space' => $owner === null ? null : $storage->summary($owner),
             'sms' => $owner === null ? null : $sms->leftFor($owner),

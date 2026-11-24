@@ -131,6 +131,64 @@ class PortalPushService
     }
 
     /**
+     * Tell an owner about their order from the portal: ready to collect, or
+     * declined. It names no animal and nothing that was ordered — the clinic's
+     * name in the title and one line — and opens the portal's orders page.
+     * Silent in the same cases as aboutPet(), and for an order whose owner
+     * row has since been deleted.
+     *
+     * @param  string  $kind  one of PortalNews::orderKinds()
+     */
+    public function aboutOrder(string $ownerId, string $kind, string $tag): void
+    {
+        if (! self::enabled() || $ownerId === '') {
+            return;
+        }
+        $clinic = Tenant::id();
+        $devices = $this->devices->forOwner($clinic, $ownerId);
+        if ($devices === []) {
+            return;
+        }
+        $url = AppUrl::portal('shop');
+
+        $messages = [];
+        $payloads = [];
+        foreach ($devices as $device) {
+            $locale = is_string($device->locale ?? null) ? $device->locale : '';
+            $clinicName = (string) ($device->clinic ?? '');
+            $key = $locale.'|'.$clinicName;
+            $payloads[$key] ??= (string) json_encode([
+                'kind' => $kind,
+                'title' => $clinicName !== '' ? $clinicName : (string) config('app.name'),
+                'body' => self::orderLine($kind, $locale),
+                'url' => $url,
+                'tag' => $tag,
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $messages[] = new PushMessage(
+                id: (int) $device->id,
+                endpoint: (string) $device->endpoint,
+                p256dh: (string) $device->p256dh,
+                auth: (string) $device->auth,
+                payload: $payloads[$key],
+            );
+        }
+
+        defer(fn () => $this->deliver($messages));
+    }
+
+    /** The one line about an order, in the reader's own language. */
+    public static function orderLine(string $kind, string $locale): string
+    {
+        $lang = $locale !== '' ? $locale : null;
+
+        return match ($kind) {
+            PortalNews::ORDER_READY => __('Your order is ready to collect', [], $lang),
+            PortalNews::ORDER_DECLINED => __('Your clinic cannot fill your order', [], $lang),
+            default => __('There is news about your order', [], $lang),
+        };
+    }
+
+    /**
      * Hand them over and tidy up after. A device the push service says is
      * gone (404 or 410 — the browser reinstalled, the site data cleared) is
      * deleted, because nothing will ever be delivered through it again;

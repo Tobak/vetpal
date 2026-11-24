@@ -71,6 +71,8 @@ import { stopped } from './stopped';
 /** The answer, as `App\Http\Controllers\Api\NavCountController` writes it. */
 interface NavAnswer {
   appointment_requests?: number;
+  /** Orders from the owners' portal nobody has answered. */
+  product_orders?: number;
   hospitalizations?: number;
   /** How full the clinic is; null for anyone but its owner. */
   space?: SpaceUsed | null;
@@ -92,7 +94,7 @@ export class NavCounts {
    * `changed()` below answers for writes to them, so the names are here once
    * rather than in each of them.
    */
-  static readonly TABLES = ['appointment_requests', 'hospitalizations'];
+  static readonly TABLES = ['appointment_requests', 'product_orders', 'hospitalizations'];
 
   private api = inject(Api);
   private auth = inject(Auth);

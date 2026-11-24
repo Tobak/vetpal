@@ -31,6 +31,8 @@ class RegistryTest extends TestCase
         // When the owner asked and when the clinic answered: stamps the app
         // writes, as the two above are, and nothing types into them.
         'appointment_requests' => ['requested_at', 'answered_at'],
+        // The same two, and when it was set aside.
+        'product_orders' => ['ready_at', 'answered_at'],
         'owners' => ['email_confirmed_as', 'email_confirmed_at', 'email_token', 'email_token_for', 'email_token_at'],
     ];
 

@@ -69,6 +69,9 @@ final class Tenant
         'prescriptions' => ['patient_id' => 'patients', 'veterinarian_id' => 'veterinarians',
             'record_id' => 'clinical_history'],
         'prescription_items' => ['product_id' => 'products', 'medication_id' => 'medications'],
+        // An owner's order outlives the client it was for and the entry it became;
+        // its lines (not a Registry table) keep the material's name the same way.
+        'product_orders' => ['owner_id' => 'owners', 'entry_id' => 'ledger_entries'],
     ];
 
     private ?int $id = null;

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\RecordException;
 use App\Models\PortalUser;
 use App\Repositories\PortalRepository;
+use App\Repositories\ProductOrderRepository;
 use App\Support\PortalOwner;
 use Carbon\CarbonImmutable;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -85,6 +86,7 @@ class PortalService
         private PortalAccountService $accounts,
         private AttachmentService $attachments,
         private AppointmentRequestService $requests,
+        private ProductOrderRepository $orders,
     ) {}
 
     /**
@@ -110,6 +112,9 @@ class PortalService
             // What they have asked for and not yet been given: the other half of
             // «what is coming», and the only thing on this page they wrote.
             'requests' => $this->requests->theirs($who),
+            // Whether any of their clinics sells anything in the portal: the
+            // top's «Order» link is drawn only where there is something to order.
+            'shop' => $this->orders->anyOnSale($who),
             'kinds' => AttachmentService::KINDS,
         ];
     }

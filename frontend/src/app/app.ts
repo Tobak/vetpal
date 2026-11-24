@@ -208,7 +208,16 @@ export class App {
   });
   /** The tables standing with the calendar, and the rest of the main ones after them. */
   protected calendarTables = (): string[] => this.WITH_CALENDAR.filter(t => this.meta.table(t));
-  protected mainTables = (): string[] => this.meta.names(false).filter(t => !this.WITH_CALENDAR.includes(t));
+  protected mainTables = (): string[] => {
+    const tables = this.meta.names(false).filter(t => !this.WITH_CALENDAR.includes(t) && t !== 'product_orders');
+    // The owners' orders under their appointment requests: the two things
+    // somebody outside the clinic sends in, each with its counter. The Registry
+    // keeps them apart (it is in dependency order), so the menu says it here.
+    const at = tables.indexOf('appointment_requests');
+    if (this.meta.table('product_orders')) tables.splice(at < 0 ? tables.length : at + 1, 0, 'product_orders');
+
+    return tables;
+  };
   /** The path of the page last faded in, so a change of query alone (a sort, a filter) fades nothing. */
   private fadedPath: string | null = null;
   /** The picture of the page left, standing over the next while it loads [400]. */
@@ -323,6 +332,7 @@ export class App {
    */
   private readonly BADGE_LABEL: Record<string, string> = {
     appointment_requests: '%s waiting',
+    product_orders: '%s waiting',
     hospitalizations: '%s in hospital',
   };
   /**
@@ -409,7 +419,7 @@ export class App {
     clinical_history: 'file', hospitalizations: 'bed', reminders: 'bell',
     medications: 'pill', prescriptions: 'pill', prescription_items: 'pill',
     species: 'tag', breeds: 'tag', veterinarians: 'cross', rooms: 'grid', cages: 'bed',
-    products: 'box', stock_batches: 'box', stock_usage: 'box',
+    products: 'box', stock_batches: 'box', stock_usage: 'box', product_orders: 'box',
     services: 'card', charges: 'card', ledger_entries: 'card', payments: 'card',
   };
   protected iconFor = (table: string): IconName => this.TABLE_ICONS[table] ?? 'grid';

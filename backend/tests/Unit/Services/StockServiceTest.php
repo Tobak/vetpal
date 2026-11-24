@@ -94,6 +94,20 @@ class StockServiceTest extends TestCase
         $this->assertCount(1, $this->service->rowErrors(['gtin' => 'ABC']));
     }
 
+    /** Sold in the portal: nothing a prescription is needed for, and never without a price. */
+    public function test_row_errors_keep_prescription_medicines_out_of_the_portal(): void
+    {
+        $sold = ['category' => 'food', 'antimicrobial' => 'no', 'portal' => 'yes', 'price' => '12.00', 'gtin' => null];
+
+        $this->assertSame([], $this->service->rowErrors($sold));
+        $this->assertSame([], $this->service->rowErrors(['category' => 'medicine', 'portal' => 'no'] + $sold), 'not offered: anything goes');
+        foreach (['medicine', 'vaccine', 'controlled'] as $category) {
+            $this->assertCount(1, $this->service->rowErrors(['category' => $category] + $sold), $category);
+        }
+        $this->assertCount(1, $this->service->rowErrors(['antimicrobial' => 'yes'] + $sold));
+        $this->assertSame(['Give it a selling price before owners can order it.'], $this->service->rowErrors(['price' => null] + $sold));
+    }
+
     public function test_row_errors_refuse_a_barcode_another_material_has_in_any_form(): void
     {
         $this->stock->shouldReceive('productByGtin')->with(['05012345678900', '5012345678900'])

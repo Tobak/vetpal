@@ -76,8 +76,10 @@ class RegistryTest extends TestCase
         // The books: an owner's account hangs off them, and an entry's payments off it.
         // A charge belongs to the visit or appointment it was run up on, not to the
         // entry, which is the rollup of them — as products.stock is of its uses.
-        $this->assertSame(['patients' => 'owner_id', 'ledger_entries' => 'owner_id'], Registry::children('owners'));
-        $this->assertSame(['payments' => 'entry_id'], Registry::children('ledger_entries'));
+        // And what they ordered from the portal, which is theirs and not one animal's.
+        $this->assertSame(['patients' => 'owner_id', 'ledger_entries' => 'owner_id', 'product_orders' => 'owner_id'], Registry::children('owners'));
+        // And the portal order an entry was written for, read from the entry's card.
+        $this->assertSame(['payments' => 'entry_id', 'product_orders' => 'entry_id'], Registry::children('ledger_entries'));
     }
 
     /**
@@ -109,7 +111,7 @@ class RegistryTest extends TestCase
 
         $none = array_keys(array_filter(Registry::TABLES, fn (array $m) => ($m['related'] ?? true) === false));
         $this->assertSame(['patients', 'cages', 'appointments', 'appointment_requests', 'clinical_history',
-            'hospitalizations', 'medications', 'services', 'ledger_entries', 'prescriptions'], $none);
+            'hospitalizations', 'medications', 'services', 'ledger_entries', 'product_orders', 'prescriptions'], $none);
     }
 
     /**
@@ -130,7 +132,9 @@ class RegistryTest extends TestCase
         // Hospitalizations sits under the owners' waiting asks [241]: a ward is
         // read whole on the dashboard for **now**, and from here for any other
         // day — which is what taking it out of the menu [232] had left nowhere.
-        $this->assertSame(['owners', 'patients', 'appointment_requests', 'hospitalizations', 'reminders'], $menu);
+        // And the owners' orders from the portal, with their counter (the browser
+        // draws them under the appointment requests, app.ts's mainTables).
+        $this->assertSame(['owners', 'patients', 'appointment_requests', 'hospitalizations', 'reminders', 'product_orders'], $menu);
     }
 
     /**
@@ -244,12 +248,15 @@ class RegistryTest extends TestCase
      */
     public function test_a_queue_names_an_enum_of_its_own_table(): void
     {
-        $queued = array_filter(Registry::TABLES, fn (array $m) => isset($m['queue']));
+        // Through the typed accessor: a field any queued table may or may not
+        // have is the question, not the one shape PHPStan reads off the constant.
+        $queued = array_filter(Registry::tables(), fn (array $m) => isset($m['queue']));
         // A request from an owner is the one record somebody outside the clinic
         // writes, which is what makes its list a queue as well as a record; a
         // ward is the other kind [282] — work in hand above, what happened
         // below — and the two are the only lists in the app read in halves.
-        $this->assertSame(['appointment_requests', 'hospitalizations'], array_keys($queued));
+        // An order from the portal is the second thing an owner writes, read the requests' way.
+        $this->assertSame(['appointment_requests', 'hospitalizations', 'product_orders'], array_keys($queued));
         foreach ($queued as $table => $m) {
             $column = $m['queue']['column'];
             $this->assertArrayHasKey($column, $m['fields'], "queue of $table");

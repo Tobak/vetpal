@@ -26,6 +26,7 @@ import { NotifyCard } from '../shared/notify-card';
 import { VetInviteCard } from '../shared/vet-invite';
 import { VetAccountCard } from '../shared/vet-account';
 import { BillPayments, Entry } from '../shared/bill-payments';
+import { PortalOrderCard, PortalOrderCardComponent } from '../shared/portal-order';
 import { Charges } from '../shared/charges';
 import { RecordTable } from '../shared/record-table';
 import { Section } from '../shared/section';
@@ -66,7 +67,7 @@ interface Saved {
 @Component({
   selector: 'app-edit-page',
   imports: [RouterLink, Combobox, DatePicker, Icon, NotifyCard, VetInviteCard, VetAccountCard, RecordTable, Section, Attachments, PatientPhoto, VisitMaterials, CurrentMedications,
-    PetGovSummary, WeightChart, Charges, BillPayments, PrescriptionItems, MedicationOrigin, HospitalSheet, InHospital, PackScan, BarcodeCamera, CageQr],
+    PetGovSummary, WeightChart, Charges, BillPayments, PortalOrderCardComponent, PrescriptionItems, MedicationOrigin, HospitalSheet, InHospital, PackScan, BarcodeCamera, CageQr],
   templateUrl: './edit-page.html',
 })
 export class EditPage implements MayLeave {
@@ -309,6 +310,12 @@ export class EditPage implements MayLeave {
    * taken, instead of the reader having to leave the card and come back.
    */
   protected paymentsFor = computed(() => (this.table() === 'ledger_entries' && !this.isNew() ? this.id()! : null));
+  /**
+   * A saved order from the owners' portal: what is on it, and the clinic's
+   * answers (shared/portal-order.ts), below the card as a bill's payments are.
+   * The state is read-only in the form above and moves only there.
+   */
+  protected savedOrder = computed(() => (this.table() === 'product_orders' && !this.isNew() ? this.id()! : null));
 
   /**
    * This card's own address, for a record opened from it to come back to — the
@@ -882,6 +889,14 @@ export class EditPage implements MayLeave {
    * count a figure it moved itself as unsaved work and ask about leaving it;
    * and into the stored row, which is what the card's own buttons read.
    */
+  /** An order answered below: its read-only boxes above say what it now is. */
+  protected orderMoved(order: PortalOrderCard): void {
+    const moved = { status: order.status, entry_id: order.entry_id };
+    this.values.update(v => ({ ...v, ...moved }));
+    this.baseline.update(v => ({ ...v, ...moved }));
+    this.stored.update(s => (s === null ? s : { ...s, ...moved }));
+  }
+
   protected entryPaid(entry: Entry): void {
     const moved = { paid_amount: entry.paid_amount, status: entry.status };
     this.values.update(v => ({ ...v, ...moved }));

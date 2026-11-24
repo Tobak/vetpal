@@ -92,6 +92,9 @@ use LogicException;
  * function in frontend/src/app/shared/record-table.ts, 'after' the field the
  * column follows and 'from' the fields it is made of. Nothing sorts by one,
  * there being no column to sort, and a form never draws one),
+ * insertable (false: nobody in the clinic creates a row — it is written from
+ * elsewhere, an owner's portal order — so RecordService::create refuses and the
+ * list draws no «New» button; the rows are still read and edited as any other),
  * menu (false: not in the main menu), group (the menu group:
  * 'clinic' for the clinic itself — its vets and its rooms, 'stock' for materials,
  * 'accounting' for the books; a grouped table is in no other part of the menu),
@@ -893,6 +896,18 @@ final class Registry
                     'hint' => 'Correct it after a count; new batches and uses in visits change it by themselves.'],
                 'min_stock' => ['type' => 'integer', 'min' => 0, 'max' => StockService::MAX_QUANTITY, 'default' => 0, 'label' => 'Minimum stock', 'show' => 'md',
                     'hint' => 'The dashboard warns when the stock falls to this (0: never).'],
+                // What owners may order from the portal, and at what — on the
+                // material and not on a shop table of its own, so the bag on the
+                // shelf is one count of stock (App\Services\ProductOrderService).
+                // The validator keeps anything a prescription is needed for out.
+                'portal' => ['type' => 'enum', 'options' => ['no' => 'No', 'yes' => 'Yes'], 'default' => 'no',
+                    'label' => 'Owners can order it', 'section' => 'Sold in the portal', 'list' => false,
+                    'hint' => 'Owners see it in the portal, with its price, and order it to collect and pay for here. Not for medicines, vaccines or anything antimicrobial.'],
+                'price' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => LedgerService::MAX_AMOUNT,
+                    'money' => true, 'label' => 'Selling price', 'section' => 'Sold in the portal', 'list' => false,
+                    'hint' => 'What an owner pays for one, VAT included.'],
+                'vat_rate' => ['type' => 'integer', 'min' => 0, 'max' => 100, 'default' => 24, 'label' => 'VAT rate (%)',
+                    'section' => 'Sold in the portal', 'list' => false, 'hint' => 'The VAT already inside the price.'],
                 'notes' => ['type' => 'textarea', 'list' => false],
             ],
         ],
@@ -1086,6 +1101,47 @@ final class Registry
                     'cash' => 'Cash', 'card' => 'Card', 'bank' => 'Bank transfer', 'write_off' => 'Written off', 'other' => 'Other'],
                     'hint' => 'Written off closes a balance nobody is going to pay: it settles the entry and counts in no takings.'],
                 'notes' => ['type' => 'textarea', 'list' => false],
+            ],
+        ],
+        /*
+         * An owner's order from the portal, to collect and pay for at the clinic
+         * (App\Services\ProductOrderService). Written by the owner and answered
+         * by the clinic, so nothing on it is typed but the clinic's own note:
+         * the state moves by the card's buttons, which are what move the stock
+         * and write the books, exactly once. The lines are copies of what was
+         * ordered at the price it was ordered at, read on the card.
+         */
+        'product_orders' => [
+            // In the main menu with its counter, beside the appointment requests:
+            // the other thing owners send in, and read as often.
+            'label' => 'Portal orders', 'singular' => 'Portal order',
+            // Only an owner places one; the clinic answers it.
+            'insertable' => false,
+            'pk' => 'order_id', 'prefix' => 'F', 'display' => 'ordered_at', 'detail' => 'owner_id',
+            // Oldest first: the waiting ones are a queue, served in turn.
+            'order' => ['ordered_at', 'asc'],
+            // As the appointment requests: what is waiting above, the rest below
+            // newest first.
+            'queue' => ['column' => 'status', 'value' => 'pending', 'rest' => 'Answered'],
+            'option_names' => 'owner_id',
+            'related' => false,
+            'fields' => [
+                'order_id' => ['type' => 'text', 'required' => true, 'show' => 'xl'],
+                'ordered_at' => ['type' => 'datetime', 'label' => 'Ordered', 'readonly' => true, 'nowrap' => true],
+                'owner_id' => ['type' => 'fk', 'ref' => 'owners', 'required' => true, 'label' => 'Owner', 'show_contact' => true,
+                    'readonly' => true, 'on_delete' => 'set null', 'keeps_name' => true],
+                'status' => ['type' => 'enum', 'required' => true, 'readonly' => true, 'default' => 'pending',
+                    'options' => ['pending' => 'Pending', 'ready' => 'Ready to collect', 'collected' => 'Picked up',
+                        'declined' => 'Declined', 'withdrawn' => 'Withdrawn'], 'show' => 'md'],
+                'total' => ['type' => 'decimal', 'decimals' => 2, 'min' => 0, 'max' => LedgerService::MAX_AMOUNT,
+                    'money' => true, 'readonly' => true, 'default' => '0.00', 'nowrap' => true,
+                    'hint' => 'What the owner was told it comes to, VAT included, at the prices of the day they ordered.'],
+                'message' => ['type' => 'text', 'readonly' => true, 'label' => 'From the owner', 'show' => 'lg'],
+                // The entry in the books handing it over wrote.
+                'entry_id' => ['type' => 'fk', 'ref' => 'ledger_entries', 'label' => 'Entry', 'list' => false,
+                    'readonly' => true, 'on_delete' => 'set null'],
+                'note' => ['type' => 'textarea', 'list' => false, 'label' => 'Note',
+                    'hint' => 'For the clinic. The owner never reads it.'],
             ],
         ],
         /*
