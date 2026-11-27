@@ -114,7 +114,7 @@ class AppointmentRequestService
         $pet = $this->portal->pet($at, $clinicId, $patientId) ?? throw RecordException::notFound();
 
         $preferred = $this->day($input['preferred_date'] ?? null, __('Choose a day that would suit you.'));
-        $second = ($input['second_date'] ?? '') === '' || $input['second_date'] === null
+        $second = ($input['second_date'] ?? '') === ''
             ? null : $this->day($input['second_date'], __('That second day cannot be read.'));
         if ($second !== null && $second->lessThanOrEqualTo($preferred)) {
             throw new RecordException([__('The second choice has to be a different, later day.')]);

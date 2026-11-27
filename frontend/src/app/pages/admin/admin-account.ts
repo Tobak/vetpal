@@ -86,6 +86,9 @@ const KINDS: Partial<Record<string, string>> = {
             } @else {
               <p class="mb-0 small muted">Running; nothing to end.</p>
             }
+            @if (a.period_until && !a.ends_at) {
+              <p class="mb-0 small">This period ends on <strong>{{ a.period_until }}</strong></p>
+            }
           </div>
         </div>
       </app-section>

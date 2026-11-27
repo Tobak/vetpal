@@ -129,6 +129,11 @@ const COLUMNS: { key?: string; label: string; classes: string; numeric?: boolean
                          (change)="change(a, { active: $any($event.target).checked })">
                   <label class="form-check-label small muted" [attr.for]="'active-' + a.id">Active</label>
                 </div>
+                @if (a.period_until) {
+                  <div class="admin-meta muted" title="The last day of the charging period running now">
+                    Period ends {{ a.period_until }}
+                  </div>
+                }
               </td>
               <td class="c-counts">
                 <dl class="admin-counts">

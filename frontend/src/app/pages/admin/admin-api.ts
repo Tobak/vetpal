@@ -20,6 +20,8 @@ export interface Account {
   id: number; name: string; email: string; plan: string; active: boolean; is_admin: boolean; created_at: string;
   /** The day a cancelled subscription ends, and whether that day has passed. */
   ends_at: string | null; ended: boolean;
+  /** The last day of the charging period running now; null for ours and for one that has ended. */
+  period_until: string | null;
   owners: number; patients: number; appointments: number; storage_bytes: number; unread_messages: number;
   last_active: string | null;
   /** Bytes it may use, and whether that is its own allowance rather than its plan's. */

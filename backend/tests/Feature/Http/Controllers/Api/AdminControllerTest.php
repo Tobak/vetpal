@@ -379,6 +379,30 @@ class AdminControllerTest extends TestCase
         $this->actingAs($this->admin)->getJson('/api/admin/accounts/99999/bills')->assertNotFound();
     }
 
+    /**
+     * Every row of the list says the last day of the period running now — the
+     * same day the account's own bills end it on — and nothing for an account
+     * that has no period: ours, or one whose subscription has ended.
+     */
+    public function test_each_account_says_when_its_running_period_ends(): void
+    {
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['plan' => 'clinic'])->assertOk();
+        $gone = $this->otherClinic('gone@example.com');
+        $gone->forceFill(['ends_at' => now()->subDay()])->save();
+
+        $rows = collect($this->actingAs($this->admin)->getJson('/api/admin/accounts?limit=100')->assertOk()->json('data'))
+            ->keyBy('email');
+        $bills = $this->actingAs($this->admin)->getJson("/api/admin/accounts/{$this->user->id}/bills")->json('data');
+
+        $this->assertSame($bills[0]['to'], $rows['vet@example.com']['period_until']);
+        $this->assertGreaterThanOrEqual(date('Y-m-d'), $rows['vet@example.com']['period_until']);
+        $this->assertNull($rows['admin@example.com']['period_until']);
+        $this->assertNull($rows['gone@example.com']['period_until']);
+        // The account's own page reads the same row.
+        $this->actingAs($this->admin)->getJson("/api/admin/accounts/{$this->user->id}")->assertOk()
+            ->assertJsonPath('data.period_until', $bills[0]['to']);
+    }
+
     /** The log an administrator reads per account: plan and space changes, newest first. */
     public function test_the_account_log_keeps_every_plan_and_space_change(): void
     {

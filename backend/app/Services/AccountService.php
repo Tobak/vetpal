@@ -131,6 +131,7 @@ class AccountService
             // and `ended` once that day has passed.
             'ends_at' => $a->ends_at === null ? null : substr((string) $a->ends_at, 0, 10),
             'ended' => $a->ends_at !== null && (string) $a->ends_at <= (string) now(),
+            'period_until' => $this->periodUntil($a),
             // Whether it may still be put on a trial: only at the start of a
             // subscription, and an administrator is on one for good anyway.
             'can_trial' => ! (bool) $a->is_admin && (int) $a->plan_changes === 0,
@@ -162,6 +163,31 @@ class AccountService
                 'id' => (int) $p->id, 'name' => $p->name, 'email' => $p->email, 'joined_at' => $p->created_at,
             ], $people[(int) $a->id] ?? []),
         ];
+    }
+
+    /**
+     * The last day of the charging period running now, as the clinic's own
+     * bill reads it (App\Services\BillingService::endOfRunningPeriod): when it
+     * is next charged, or — for one that is ending — the day it stops.
+     *
+     * Null for an administrator's account, which has no periods, and for one
+     * that has ended: nothing is running, and the badge already says so. The
+     * period is worked out from the account's log as the bill is, never
+     * stored, so a page of the list reads that log once per account.
+     */
+    private function periodUntil(object $a): ?string
+    {
+        if ((bool) $a->is_admin || ($a->ends_at !== null && (string) $a->ends_at <= (string) now())) {
+            return null;
+        }
+        $user = (new User)->forceFill([
+            'id' => (int) $a->id, 'plan' => $a->plan, 'paid_blocks' => $a->paid_blocks,
+            'ends_at' => $a->ends_at, 'is_admin' => (bool) $a->is_admin, 'created_at' => $a->created_at,
+        ]);
+        $end = $this->billing->endOfRunningPeriod($user);
+
+        // `to` is the moment after the last day, as a period's always is.
+        return $end?->subSecond()->format('Y-m-d');
     }
 
     /**
