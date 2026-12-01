@@ -53,5 +53,12 @@
   "overrides": {
     "minimatch@^10": "^11.0.5",
     "glob@^13": "^14.0.4"
+  },
+  "allowScripts": {
+    "node-gyp@12.4.0": true,
+    "esbuild@0.28.1": true,
+    "@parcel/watcher": false,
+    "lmdb": false,
+    "msgpackr-extract": false
   }
 }
