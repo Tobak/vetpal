@@ -52,7 +52,8 @@
   },
   "overrides": {
     "minimatch@^10": "^11.0.5",
-    "glob@^13": "^14.0.4"
+    "glob@^13": "^14.0.4",
+    "tar@^7": "^8.0.2"
   },
   "allowScripts": {
     "node-gyp@12.4.0": true,
