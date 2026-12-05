@@ -116,11 +116,13 @@ class AdminControllerTest extends TestCase
         $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['plan' => 'gold'])->assertUnprocessable();
         // A clinic that is leaving shows the day, and an administrator can take
         // that ending back for one that asks us to — never set one.
-        $this->user->forceFill(['ends_at' => '2026-12-01 00:00:00'])->save();
+        // A day still ahead: a fixed date turns into an ended account once it passes.
+        $ends = now()->addMonth()->format('Y-m-d');
+        $this->user->forceFill(['ends_at' => "$ends 00:00:00"])->save();
         $leaving = collect($this->actingAs($this->admin)->getJson('/api/admin/accounts')->json('data'))
             ->firstWhere('email', 'vet@example.com');
-        $this->assertSame(['2026-12-01', false], [$leaving['ends_at'], $leaving['ended']]);
-        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['ends_at' => '2027-01-01'])
+        $this->assertSame([$ends, false], [$leaving['ends_at'], $leaving['ended']]);
+        $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['ends_at' => now()->addMonths(2)->format('Y-m-d')])
             ->assertUnprocessable();
         $this->actingAs($this->admin)->patchJson("/api/admin/accounts/{$this->user->id}", ['ends_at' => null])
             ->assertOk()->assertJsonPath('data.ends_at', null);

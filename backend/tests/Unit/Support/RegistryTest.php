@@ -92,7 +92,9 @@ class RegistryTest extends TestCase
      */
     public function test_related_names_children_the_table_really_has(): void
     {
-        foreach (Registry::TABLES as $table => $m) {
+        // tables(), not TABLES: read as the literal, PHPStan proves every
+        // check below true of today's entries — and they are for tomorrow's.
+        foreach (Registry::tables() as $table => $m) {
             $related = $m['related'] ?? true;
             $this->assertTrue(is_bool($related) || is_array($related), "$table: related is a flag or a list");
             foreach (is_array($related) ? $related : [] as $child) {
@@ -152,7 +154,7 @@ class RegistryTest extends TestCase
      */
     public function test_every_validator_and_warner_answers_its_own_question(): void
     {
-        foreach (Registry::TABLES as $table => $m) {
+        foreach (Registry::tables() as $table => $m) {
             if (isset($m['validator'])) {
                 $this->assertTrue(method_exists($m['validator'], 'rowErrors'), "$table: {$m['validator']}");
             }

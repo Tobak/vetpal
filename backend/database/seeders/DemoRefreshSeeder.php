@@ -23,7 +23,9 @@ use Illuminate\Database\Seeder;
  *    with the no-shows and cancellations a week has;
  *  - a completed appointment of the last fortnight is written up as a visit,
  *    one in two, as the diary seeder does;
- *  - a stay past its «Expected out» goes home on that day, the ward is topped
+ *  - a stay past its «Expected out» goes home on that day, the fortnight's
+ *    stays that have ended are written (FINISHED, each with its sheet) so the
+ *    ward's «Finished» half is not a month old, the ward is topped
  *    up to WARD animals from STAYS, and every open stay's sheet is filled in
  *    with the rounds (ROUNDS) since it was last written;
  *  - a pending request asking for a day gone by asks for one ahead instead;
@@ -60,6 +62,28 @@ class DemoRefreshSeeder extends Seeder
             'Αμοξικιλλίνη/κλαβουλανικό IV ανά 12 ώρες. Έλεγχος τραύματος πρωί-βράδυ.'],
     ];
 
+    /**
+     * Stays that came and went in the last fortnight: [days ago it came in,
+     * hours it stayed, status, reason, discharge summary]. Each by its reason,
+     * at most once a fortnight — so a run every morning keeps the list as long.
+     */
+    private const FINISHED = [
+        [2, 30, 'discharged', 'Γαστρεντερίτιδα — ενδοφλέβια υγρά',
+            'Σταθερό, τρώει. Γαστρεντερική τροφή για 5 μέρες, επανέλεγχος σε μία εβδομάδα.'],
+        [4, 8, 'discharged', 'Οβαριεκτομή — παραμονή ημέρας',
+            'Ξύπνησε καλά. Κολάρο ως την αφαίρεση ραμμάτων σε 10 μέρες, αναλγητικό 3 μέρες.'],
+        [6, 52, 'discharged', 'Δηλητηρίαση από ποντικοφάρμακο — βιταμίνη Κ1',
+            'Χρόνοι πήξης φυσιολογικοί. Βιταμίνη Κ1 PO για 4 εβδομάδες, επανέλεγχος PT στο τέλος.'],
+        [8, 20, 'referred', 'Γαστρική διάταση — σταθεροποίηση',
+            'Αποσυμπίεση και υγρά. Παραπέμφθηκε σε κέντρο με 24ωρη χειρουργική κάλυψη.'],
+        [10, 70, 'discharged', 'Κυστίτιδα με απόφραξη ουρήθρας',
+            'Ούρησε μόνος μετά την αφαίρεση του καθετήρα. Τροφή ουροποιητικού, νερό σε αφθονία.'],
+        [12, 26, 'discharged', 'Κρίση επιληψίας — παρακολούθηση',
+            'Χωρίς νέα κρίση για 24 ώρες. Φαινοβαρβιτάλη δύο φορές τη μέρα, επίπεδα σε 2 εβδομάδες.'],
+        [13, 6, 'discharged', 'Οδοντικός καθαρισμός και εξαγωγές',
+            'Μαλακή τροφή για 5 μέρες. Αντιβίωση και αναλγητικό όπως συνταγογραφήθηκαν.'],
+    ];
+
     /** What a round gives, in turn. */
     private const GIVEN = [
         'Μελοξικάμη 0,1 ml/kg SC', 'Ορός Ringer 50 ml/h', 'Αμοξικιλλίνη/κλαβουλανικό ½ δισκίο PO',
@@ -91,7 +115,10 @@ class DemoRefreshSeeder extends Seeder
             'appointments closed' => $this->closePast($now),
             'visits written' => $this->visits($records, $now),
             'stays discharged' => $this->discharge($records, $now),
+            // The ward before the stays gone by: in a clinic short of animals
+            // the open ward is what is read first.
             'stays admitted' => $this->admit($records, $vet, $now),
+            'finished stays' => $this->finished($records, $vet, $now),
             'sheet rounds' => $this->rounds($records, $vet, $now),
             'requests moved' => $this->requests($now),
             'new clients' => $this->clients($records, $now),
@@ -166,6 +193,65 @@ class DemoRefreshSeeder extends Seeder
         }
 
         return count($late);
+    }
+
+    /**
+     * FINISHED, each on its day: an animal with no stay of its own in the last
+     * month, admitted at a round's hour, with the sheet it was kept on. A stay
+     * whose day has not come round in the clinic's fortnight is left out, and
+     * so is the pet of a new client (NEW_CLIENTS), who was not one then — nor
+     * would a second run the same morning then find animals the first had not.
+     */
+    private function finished(RecordService $records, callable $vet, CarbonImmutable $now): int
+    {
+        $cages = Tenant::table('cages')->orderBy('cage_id')->pluck('cage_id')->all();
+        $new = array_column(self::NEW_CLIENTS, 2);
+        $n = 0;
+        foreach (self::FINISHED as $i => [$daysAgo, $hours, $status, $reason, $summary]) {
+            $in = $now->subDays($daysAgo)->setTime(self::ROUNDS[$i % 2], 0);
+            $out = $in->addHours($hours);
+            if ($out->greaterThan($now) || Tenant::table('hospitalizations')->where('reason', $reason)
+                ->where('admitted_at', '>=', $now->subDays(self::VISIT_DAYS)->format('Y-m-d 00:00:00'))->exists()) {
+                continue;
+            }
+            $busy = Tenant::table('hospitalizations')->where(fn ($q) => $q->where('status', 'in')
+                ->orWhere('admitted_at', '>=', $now->subDays(30)->format('Y-m-d H:i:s')))->pluck('patient_id')->all();
+            // Spread over the clinic's animals rather than the newest few, which
+            // the open ward is drawn from.
+            $free = fn () => Tenant::table('patients')->whereNull('died_on')->whereNotIn('patient_id', array_filter($busy))
+                ->whereNotIn('name', $new)->orderBy('patient_id');
+            $patient = $free()->skip(5 + $i * 9)->value('patient_id') ?? $free()->value('patient_id');
+            if ($patient === null) {
+                continue;
+            }
+            $stay = $records->create('hospitalizations', [
+                'patient_id' => $patient, 'admitted_at' => $in->format('Y-m-d H:i:00'), 'reason' => $reason,
+                'cage_id' => $cages ? $cages[$i % count($cages)] : null, 'veterinarian_id' => $vet($i),
+                'status' => $status, 'expected_discharge' => $out->format('Y-m-d'),
+                'discharged_at' => $out->format('Y-m-d H:i:00'), 'discharge_notes' => $summary,
+            ]);
+            for ($day = $in->startOfDay(); $day->lessThanOrEqualTo($out); $day = $day->addDay()) {
+                foreach (self::ROUNDS as $hour) {
+                    $at = $day->setTime($hour, 0);
+                    if ($at->lessThan($in) || $at->greaterThan($out)) {
+                        continue;
+                    }
+                    $k = (int) floor($in->diffInHours($at) / 8);
+                    $records->create('hospital_entries', [
+                        'stay_id' => $stay['id'], 'checked_at' => $at->format('Y-m-d H:i:00'),
+                        'temperature_c' => number_format(max(38.4, 39.3 - 0.15 * $k), 1, '.', ''),
+                        'pulse_bpm' => max(90, 126 - 4 * $k), 'respiration_bpm' => max(22, 34 - 2 * $k),
+                        'spo2_pct' => min(99, 94 + $k),
+                        'food' => ['none', 'little', 'half', 'all'][min(3, intdiv($k, 2))],
+                        'urine' => 'normal', 'faeces' => $k % 3 === 0 ? 'soft' : 'normal',
+                        'given' => self::GIVEN[($k + $i) % count(self::GIVEN)], 'veterinarian_id' => $vet($k + $i),
+                    ]);
+                }
+            }
+            $n++;
+        }
+
+        return $n;
     }
 
     /** The ward topped up to WARD, each new stay in an empty cage, for a pet not in already. */
