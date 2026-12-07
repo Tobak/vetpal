@@ -9,7 +9,7 @@ export const LANG_ES: Record<string, string> = {
   "%d selected": "%d seleccionadas",
   "Delete selected": "Eliminar seleccionadas",
   "Clear selection": "Quitar selección",
-  "Select all rows shown": "Seleccionar todas las filas mostradas",
+  "Select all matching records": "Seleccionar todos los registros que coinciden",
   "Select": "Seleccionar",
   "and %d more": "y %d más",
   "Nobody is told. To tell an owner or a vet, delete that one on its own.": "No se avisa a nadie. Para avisar a un propietario o a un veterinario, elimine ese registro por separado.",

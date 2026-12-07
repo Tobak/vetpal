@@ -9,7 +9,7 @@ export const LANG_EL: Record<string, string> = {
   "%d selected": "%d επιλεγμένες",
   "Delete selected": "Διαγραφή επιλεγμένων",
   "Clear selection": "Καθαρισμός επιλογής",
-  "Select all rows shown": "Επιλογή όλων των γραμμών που φαίνονται",
+  "Select all matching records": "Επιλογή όλων των εγγραφών που ταιριάζουν",
   "Select": "Επιλογή",
   "and %d more": "και άλλες %d",
   "Nobody is told. To tell an owner or a vet, delete that one on its own.": "Δεν ενημερώνεται κανείς. Για να ενημερωθεί ιδιοκτήτης ή κτηνίατρος, διαγράψτε εκείνη την εγγραφή μόνη της.",

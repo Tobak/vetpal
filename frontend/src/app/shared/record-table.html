@@ -24,9 +24,9 @@
       <tr>
         @if (selectable()) {
           <th class="pick-col">
-            <input type="checkbox" class="form-check-input" [checked]="allPicked()" [disabled]="!pickable().length"
+            <input #pickAll type="checkbox" class="form-check-input" [checked]="allPicked()" [disabled]="!pickable().length || loading()"
                    [indeterminate]="picked().size > 0 && !allPicked()"
-                   [attr.aria-label]="i18n.t('Select all rows shown')" [title]="i18n.t('Select all rows shown')" (change)="togglePickAll()">
+                   [attr.aria-label]="i18n.t('Select all matching records')" [title]="i18n.t('Select all matching records')" (change)="togglePickAll(pickAll)">
           </th>
         }
         @for (c of columns(); track c.name) {

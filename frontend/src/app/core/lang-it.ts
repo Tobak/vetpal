@@ -9,7 +9,7 @@ export const LANG_IT: Record<string, string> = {
   "%d selected": "%d selezionate",
   "Delete selected": "Elimina selezionate",
   "Clear selection": "Annulla selezione",
-  "Select all rows shown": "Seleziona tutte le righe mostrate",
+  "Select all matching records": "Seleziona tutti i record corrispondenti",
   "Select": "Seleziona",
   "and %d more": "e altre %d",
   "Nobody is told. To tell an owner or a vet, delete that one on its own.": "Non viene avvisato nessuno. Per avvisare un proprietario o un veterinario, elimina quel record da solo.",

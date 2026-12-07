@@ -78,6 +78,9 @@ const BOOKS_AN_APPOINTMENT: Record<string, { day: string; patient: string; reaso
 /** How many rows with a link still out one list watches at a time. */
 const WATCH_MOST = 5;
 
+/** Rows a request asks for when the header box loads the rest: the most `RecordService::list` gives. */
+const ALL_AT_ONCE = 100;
+
 interface Page {
   data: Row[];
   total: number;
@@ -189,9 +192,13 @@ export class RecordTable {
   protected deletingMany = signal(false);
   /** The rows on screen that may be ticked: the ones the table lets go of. */
   protected pickable = computed(() => this.rows().filter(r => this.meta.canDelete(this.table(), r)).map(r => this.id(r)));
+  /**
+   * Every record the list matches is ticked [463]: not merely the rows loaded
+   * so far, so a list with more still to come is never «all» yet.
+   */
   protected allPicked = computed(() => {
     const ids = this.pickable();
-    return ids.length > 0 && ids.every(id => this.picked().has(id));
+    return !(this.lazy() && this.hasMore()) && ids.length > 0 && ids.every(id => this.picked().has(id));
   });
   /** The record whose confirmation link is going out, so the icons wait for it rather than pile up. */
   protected resending = signal('');
@@ -457,8 +464,11 @@ export class RecordTable {
     }
   }
 
-  /** `first`: the first page, replacing the rows; otherwise the next page, appended. */
-  private async loadPage(gen: number, first: boolean): Promise<void> {
+  /**
+   * `first`: the first page, replacing the rows; otherwise the next page, appended.
+   * `limit`: how many rows to ask for, a page unless the header box wants the rest.
+   */
+  private async loadPage(gen: number, first: boolean, limit = this.meta.pageSize): Promise<void> {
     const key = this.dataKey();
     this.loading.set(true);
     this.appending.set(!first);
@@ -477,7 +487,7 @@ export class RecordTable {
       const { from, to } = this.period();
       const page = await this.api.get<Page>(`records/${this.table()}`, {
         ...this.filters(), ...(from ? { from } : {}), ...(to ? { to } : {}),
-        q: this.q(), ...this.activeSort(), offset: first ? 0 : this.rows().length, limit: this.meta.pageSize,
+        q: this.q(), ...this.activeSort(), offset: first ? 0 : this.rows().length, limit,
       }, again);
       if (gen !== this.generation) return; // a newer reload started meanwhile
       if (first) {
@@ -697,9 +707,28 @@ export class RecordTable {
     this.picked.set(new Set());
   }
 
-  /** The header's box: every row on screen that may go, or none. */
-  protected togglePickAll(): void {
-    this.picked.set(this.allPicked() ? new Set() : new Set(this.pickable()));
+  /**
+   * The header's box: **every record the list matches** that may go, or none
+   * [463]. Ticking it meant the rows loaded so far, so a clinic that had scrolled
+   * two batches in ticked fifty and not the four hundred its search had found.
+   * The rest are loaded first, `ALL_AT_ONCE` a request, and drawn: what is
+   * ticked is always on screen, and the delete names rows the list has.
+   */
+  protected async togglePickAll(box: HTMLInputElement): Promise<void> {
+    if (this.allPicked()) {
+      this.picked.set(new Set());
+      return;
+    }
+    const gen = this.generation;
+    while (this.lazy() && this.hasMore() && !this.loadFailed() && gen === this.generation) {
+      await this.loadPage(gen, false, ALL_AT_ONCE);
+    }
+    // A failed batch, or another search meanwhile: nothing is ticked rather
+    // than only part of what the box promises.
+    if (gen === this.generation && !this.loadFailed()) this.picked.set(new Set(this.pickable()));
+    // The click ticked the box itself; where nothing came of it, the binding
+    // has not changed and would leave the tick standing.
+    box.checked = this.allPicked();
   }
 
   /**
