@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\RecordException;
 use App\Mail\PasswordResetLink;
+use App\Models\User;
 use App\Repositories\PasswordResetRepository;
 use App\Repositories\UserRepository;
 use App\Support\AppUrl;
@@ -54,20 +55,37 @@ class PasswordResetService
             return;
         }
         try {
-            $token = bin2hex(random_bytes(32));
-            // In the language the asking page was in (X-Locale → SetLocale), not the
-            // account's: whoever asked is reading that page now, and reads the mail next.
-            Mail::to((string) $user->email)->locale(OutgoingMail::language(app()->getLocale()))->send(new PasswordResetLink(
-                address: (string) $user->email,
-                link: AppUrl::page(self::PAGE.$token),
-                minutes: self::MINUTES,
-            ));
-            $this->links->remember((string) $user->email, self::hash($token), now()->format('Y-m-d H:i:s'));
+            $this->send($user, false);
         } catch (Throwable $e) {
             // Nobody is told: the answer must not differ by address, and an unknown
             // one has no message that could fail. They can simply ask again.
             report($e);
         }
+    }
+
+    /**
+     * A clinic that has just signed itself up: the link to choose its first
+     * password. Throws when the message does not go, so the sign-up that
+     * asked can take the account back rather than leave one nobody can open.
+     */
+    public function welcome(User $user): void
+    {
+        $this->send($user, true);
+    }
+
+    /** The message, then — only once it has gone — the hash of its token. */
+    private function send(User $user, bool $welcome): void
+    {
+        $token = bin2hex(random_bytes(32));
+        // In the language the asking page was in (X-Locale → SetLocale), not the
+        // account's: whoever asked is reading that page now, and reads the mail next.
+        Mail::to((string) $user->email)->locale(OutgoingMail::language(app()->getLocale()))->send(new PasswordResetLink(
+            address: (string) $user->email,
+            link: AppUrl::page(self::PAGE.$token.($welcome ? '?welcome=1' : '')),
+            minutes: self::MINUTES,
+            welcome: $welcome,
+        ));
+        $this->links->remember((string) $user->email, self::hash($token), now()->format('Y-m-d H:i:s'));
     }
 
     /**

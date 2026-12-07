@@ -2,9 +2,13 @@
 
 namespace Tests\Feature\Http\Controllers\Api;
 
+use App\Mail\PasswordResetLink;
 use App\Models\User;
+use App\Services\SettingService;
 use App\Support\ClearCachedFiles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use RuntimeException;
 use Tests\Concerns\CreatesClinicRecords;
 use Tests\TestCase;
 
@@ -61,12 +65,71 @@ class AuthControllerTest extends TestCase
             ->assertJsonValidationErrors(['email', 'password']);
     }
 
-    public function test_sign_up_is_closed(): void
+    public function test_sign_up_is_closed_until_an_administrator_opens_it(): void
     {
-        // Public registration was removed: there is no /api/register route, so
-        // nothing can create an account over HTTP (see routes/api.php).
-        $this->postJson('/api/register', ['name' => 'New', 'email' => 'new@example.com', 'password' => 'long-enough',
-            'password_confirmation' => 'long-enough'], $this->stateful)->assertNotFound();
+        Mail::fake();
+        $new = ['name' => 'Maria Papadopoulou', 'clinic_name' => ' Paws Clinic ', 'nickname' => 'Maria', 'email' => 'New@Example.com'];
+        // Off by default: a 404, as if there were no route.
+        $this->postJson('/api/register', $new, $this->stateful)->assertNotFound();
         $this->assertSame(1, User::count());
+
+        app(SettingService::class)->setRegistration(true);
+
+        // The account is made, nobody is signed in, and the address is sent a link.
+        $this->postJson('/api/register', $new, $this->stateful + ['X-Locale' => 'es'])->assertStatus(202)
+            ->assertJsonPath('message', 'Revise su correo: le hemos enviado un enlace para elegir su contraseña.')
+            ->assertJsonMissingPath('user');
+        $this->getJson('/api/user', $this->stateful)->assertUnauthorized();
+        $account = User::where('email', 'new@example.com')->firstOrFail();
+        $this->assertSame('Maria Papadopoulou', $account->name);
+        $this->assertSame('Paws Clinic', $account->clinic_name);
+        $this->assertSame('Maria', $account->nickname);
+        $this->assertSame('es', $account->locale);
+        $link = null;
+        Mail::assertSent(PasswordResetLink::class, function (PasswordResetLink $mail) use (&$link) {
+            $link = $mail->link;
+
+            return $mail->welcome && $mail->hasTo('new@example.com');
+        });
+        $this->assertMatchesRegularExpression('~/reset-password/[0-9a-f]{64}\?welcome=1$~', (string) $link);
+
+        // The link sets the first password, which then signs in.
+        preg_match('~/reset-password/([0-9a-f]{64})~', (string) $link, $m);
+        $this->postJson("/api/password-reset/{$m[1]}", ['password' => 'Brand-new-pass-7', 'password_confirmation' => 'Brand-new-pass-7'],
+            $this->stateful)->assertOk();
+        $this->postJson('/api/login', ['email' => 'new@example.com', 'password' => 'Brand-new-pass-7'], $this->stateful)->assertOk();
+    }
+
+    public function test_sign_up_asks_for_the_clinics_name_and_what_to_call_you(): void
+    {
+        app(SettingService::class)->setRegistration(true);
+
+        $this->postJson('/api/register', ['name' => 'New', 'clinic_name' => '  ', 'email' => 'new@example.com'], $this->stateful)
+            ->assertStatus(422)->assertJsonValidationErrors(['clinic_name', 'nickname']);
+        $this->assertDatabaseMissing('users', ['email' => 'new@example.com']);
+    }
+
+    public function test_signing_up_with_an_address_already_an_account_reads_the_same_and_makes_nothing(): void
+    {
+        Mail::fake();
+        app(SettingService::class)->setRegistration(true);
+
+        $this->postJson('/api/register', ['name' => 'Someone', 'clinic_name' => 'Other', 'nickname' => 'S', 'email' => 'vet@example.com'], $this->stateful)->assertStatus(202)
+            ->assertJsonPath('message', 'Check your email: a link to choose your password is on its way.');
+
+        $this->assertSame(1, User::count());
+        $this->assertNotSame('Someone', $this->user->fresh()->name);
+        // Its owner gets an ordinary «new password» link: they may have forgotten.
+        Mail::assertSent(PasswordResetLink::class, fn (PasswordResetLink $mail) => ! $mail->welcome && $mail->hasTo('vet@example.com'));
+    }
+
+    public function test_a_sign_up_whose_message_does_not_go_leaves_no_account(): void
+    {
+        app(SettingService::class)->setRegistration(true);
+        Mail::shouldReceive('to')->andThrow(new RuntimeException('mail server down'));
+
+        $this->postJson('/api/register', ['name' => 'New', 'clinic_name' => 'Clinic', 'nickname' => 'N', 'email' => 'new@example.com'], $this->stateful)->assertStatus(202);
+
+        $this->assertDatabaseMissing('users', ['email' => 'new@example.com']);
     }
 }

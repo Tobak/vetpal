@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Services\AuthService;
 use App\Services\ImpersonationService;
 use App\Services\ScanRelayService;
+use App\Services\SettingService;
 use App\Support\ClearCachedFiles;
-use App\Support\PasswordPolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -34,22 +34,28 @@ class AuthController extends Controller
         return ClearCachedFiles::on($request, response()->json(['user' => $user]));
     }
 
-    /** A new account, with an empty clinic of its own; signed in on success. */
-    public function register(Request $request): JsonResponse
+    /**
+     * A new account, with an empty clinic of its own, and a link to choose its
+     * password sent to the address (AuthService::register). 202 and the same
+     * sentence for any address: a page that said «already an account» would
+     * tell anyone who uses VetPal. Only while the administrators have sign-up
+     * open: otherwise a 404, as if there were no such route.
+     */
+    public function register(Request $request, SettingService $settings): JsonResponse
     {
+        abort_unless($settings->registration(), 404);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
+            // What the practice is called [330] and what the dashboard calls the
+            // person: both asked up front, so neither falls back to the name.
+            'clinic_name' => ['required', 'string', 'max:100'],
+            'nickname' => ['required', 'string', 'max:50'],
             'email' => ['required', 'string', 'email', 'max:255'],
-            // The same policy as everywhere else (App\Support\PasswordPolicy).
-            'password' => [...PasswordPolicy::rules(mb_strtolower(trim((string) $request->input('email'))), (string) $request->input('name')), 'confirmed'],
         ]);
-        $user = $this->auth->register($request, trim($data['name']), mb_strtolower(trim($data['email'])), $data['password']);
-        if (! $user) {
-            return response()->json(['message' => __('An account with this email already exists.'),
-                'errors' => ['email' => [__('An account with this email already exists.')]]], 422);
-        }
+        $this->auth->register($request, trim($data['name']), mb_strtolower(trim($data['email'])),
+            trim($data['clinic_name']), trim($data['nickname']));
 
-        return response()->json(['user' => $user], 201);
+        return response()->json(['message' => __('Check your email: a link to choose your password is on its way.')], 202);
     }
 
     public function logout(Request $request, ScanRelayService $relay): Response

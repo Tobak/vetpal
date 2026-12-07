@@ -58,6 +58,25 @@ class MaintenanceTest extends TestCase
         $this->admin()->getJson('/api/admin/bootstrap')->assertOk()->assertJsonPath('single_session', false);
     }
 
+    /** Sign-up is switched the same way, and said on the public /status the login page reads. */
+    public function test_only_an_administrator_can_open_sign_up(): void
+    {
+        $this->getJson('/api/status')->assertOk()->assertJsonPath('registration', false);
+        $this->patchJson('/api/admin/registration', ['on' => true])->assertUnauthorized();
+        $this->api()->patchJson('/api/admin/registration', ['on' => true])->assertForbidden();
+        $this->assertFalse(app(SettingService::class)->registration());
+
+        $this->admin()->patchJson('/api/admin/registration', ['on' => true])
+            ->assertOk()->assertJsonPath('registration', true)
+            ->assertJsonPath('message', 'Anyone can now create a clinic account.');
+        $this->admin()->getJson('/api/admin/bootstrap')->assertOk()->assertJsonPath('registration', true);
+        $this->getJson('/api/status')->assertJsonPath('registration', true);
+
+        $this->admin()->patchJson('/api/admin/registration', ['on' => false])
+            ->assertOk()->assertJsonPath('registration', false);
+        $this->getJson('/api/status')->assertJsonPath('registration', false);
+    }
+
     public function test_status_is_public_and_says_whether_the_site_is_in_maintenance(): void
     {
         $this->getJson('/api/status')->assertOk()->assertJsonPath('maintenance', false);

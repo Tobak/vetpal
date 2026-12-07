@@ -13,12 +13,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Throwable;
 
 /** Session (cookie) login for the Angular app, via Sanctum's SPA authentication. */
 class AuthService
 {
     public function __construct(private UserRepository $users, private ReferenceDataService $referenceData,
-        private SubscriptionService $subscriptions) {}
+        private SubscriptionService $subscriptions, private PasswordResetService $resets) {}
 
     /** Sign in and start a fresh session; null if the credentials are wrong. */
     public function login(Request $request, string $email, string $password, bool $remember): ?array
@@ -56,27 +57,35 @@ class AuthService
 
     /**
      * A new account with a clinic of its own — empty, but for the standard
-     * species and breeds — signed in straight away. Null if the email is taken.
+     * species and breeds, its name and what to call its holder — and **no password**: the address is sent a link to
+     * choose one (App\Services\PasswordResetService::welcome), so an account
+     * is only ever opened by whoever reads mail there. Nobody is signed in.
+     *
+     * Says nothing back, and the caller must not either: an address that is
+     * already an account is sent an ordinary «choose a new password» link
+     * instead — its owner may well have forgotten — so the page reads the
+     * same whoever's address it was. A message that does not go takes the
+     * new account back with it, so the same address can simply sign up again.
      */
-    public function register(Request $request, string $name, string $email, string $password): ?array
+    public function register(Request $request, string $name, string $email, string $clinicName, string $nickname): void
     {
-        $user = DB::transaction(function () use ($name, $email, $password) {
-            if ($this->users->existsByEmail($email)) {
-                return null;
-            }
-            $user = $this->users->create($name, $email, $password);
-            Tenant::act($user->id, fn () => $this->referenceData->seedIfEmpty());
+        if ($this->users->existsByEmail($email)) {
+            $this->resets->requestLink($email);
 
-            return $user;
-        });
-        if (! $user) {
-            return null;
+            return;
         }
-        Auth::guard('web')->login($user);
-        $request->session()->regenerate();
-        $this->markSession($request, $user);
-
-        return $this->publicUser($user);
+        try {
+            DB::transaction(function () use ($request, $name, $email, $clinicName, $nickname) {
+                // A password nobody knows: the link replaces it.
+                $user = $this->users->create($name, $email, Str::random(64));
+                $this->users->update($user, ['clinic_name' => $clinicName, 'nickname' => $nickname]);
+                Tenant::act($user->id, fn () => $this->referenceData->seedIfEmpty());
+                $this->keepLocale($request, $user);
+                $this->resets->welcome($user);
+            });
+        } catch (Throwable $e) {
+            report($e); // a mail server refusing, or the same address signing up twice at once
+        }
     }
 
     /**

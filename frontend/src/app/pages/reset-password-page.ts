@@ -15,6 +15,9 @@ import { Icon } from '../shared/icons';
  * form in. Nobody is signed in by it — every session of the account ends —
  * and the page sends them to the login form instead, where their password
  * manager sees the new password used.
+ *
+ * `?welcome=1` is the same link sent to a clinic that has just signed itself
+ * up: its first password, not a forgotten one, and only the words differ.
  */
 @Component({
   selector: 'app-reset-password-page',
@@ -25,7 +28,7 @@ import { Icon } from '../shared/icons';
       @if (loading()) {
         <p class="muted mb-0">{{ i18n.t('Loading…') }}</p>
       } @else if (email(); as address) {
-        <p class="muted mb-3">{{ i18n.t('Choose a new password for your VetPal account.') }}</p>
+        <p class="muted mb-3">{{ welcome ? i18n.t('Choose a password for your new VetPal account.') : i18n.t('Choose a new password for your VetPal account.') }}</p>
         @if (errors().length) {
           <div class="alert alert-danger"><ul class="mb-0">
             @for (e of errors(); track $index) { <li>{{ i18n.t(e) }}</li> }
@@ -40,7 +43,7 @@ import { Icon } from '../shared/icons';
                    autocomplete="username" [value]="address" readonly>
           </div>
           <div class="mb-3">
-            <label class="form-label" for="reset-password">{{ i18n.t('New password') }}</label>
+            <label class="form-label" for="reset-password">{{ welcome ? i18n.t('Password') : i18n.t('New password') }}</label>
             <!-- Born type="password" (a plain attribute, never a binding): browsers offer
                  to save only what was a password box from the start. -->
             <div class="input-group">
@@ -62,7 +65,7 @@ import { Icon } from '../shared/icons';
                    autocomplete="new-password" autocapitalize="off" spellcheck="false" minlength="10" maxlength="72" required>
           </div>
           <button class="btn btn-primary w-100" type="submit" [disabled]="busy()">
-            {{ busy() ? i18n.t('Saving…') : i18n.t('Change password') }}
+            {{ busy() ? i18n.t('Saving…') : welcome ? i18n.t('Save password') : i18n.t('Change password') }}
           </button>
         </form>
       } @else {
@@ -81,6 +84,8 @@ export class ResetPasswordPage {
 
   private params = toSignal(this.route.paramMap, { requireSync: true });
   private token = computed(() => this.params().get('token') ?? '');
+  /** A new account's first password (the sign-up's message), not a forgotten one. */
+  protected readonly welcome = this.route.snapshot.queryParamMap.has('welcome');
   private path = computed(() => `password-reset/${encodeURIComponent(this.token())}`);
 
   protected email = signal<string | null>(null);

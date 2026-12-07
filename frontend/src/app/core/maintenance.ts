@@ -9,12 +9,18 @@ import { Auth } from './auth';
  * maintenance page can be shown to a visitor who never signs in. The answer is
  * kept for the life of the page: the guard runs on every route change and the
  * state only changes when an administrator switches it.
+ *
+ * The same answer says whether a new clinic may sign itself up — another of
+ * the administrators' switches — so the login page's «Create an account» and
+ * the /sign-up page cost no request of their own.
  */
 @Injectable({ providedIn: 'root' })
 export class Maintenance {
   private api = inject(Api);
   /** Undefined until asked; the page is never held up by a second request. */
   readonly on = signal<boolean | undefined>(undefined);
+  /** Whether public sign-up is open; false until asked, and if the asking fails. */
+  readonly registration = signal(false);
   private asked: Promise<boolean> | null = null;
 
   async check(): Promise<boolean> {
@@ -22,9 +28,12 @@ export class Maintenance {
     // would stand over a form that is already whole; a guard waiting on it is
     // under the start-up screen anyway, and it is asked once per page load.
     this.asked ??= this.api
-      .get<{ maintenance: boolean }>('status', {}, true)
+      .get<{ maintenance: boolean; registration?: boolean }>('status', {}, true)
+      .then(r => {
+        this.registration.set(!!r.registration);
+        return !!r.maintenance;
       // Unreachable or broken: let people through rather than lock them out of a working site.
-      .then(r => !!r.maintenance, () => false)
+      }, () => false)
       .then(on => {
         this.on.set(on);
         return on;
@@ -33,12 +42,29 @@ export class Maintenance {
     return this.asked;
   }
 
+  /** After an administrator switches sign-up, so the login page says what is stored. */
+  setRegistration(on: boolean): void {
+    this.registration.set(on);
+  }
+
   /** After an administrator switches it, so the guard doesn't use a stale answer. */
   set(on: boolean): void {
     this.asked = Promise.resolve(on);
     this.on.set(on);
   }
 }
+
+/**
+ * /sign-up, only while an administrator has sign-up open; otherwise the login
+ * form, which is the only door there is.
+ */
+export const registrationGuard: CanActivateFn = async () => {
+  const maintenance = inject(Maintenance);
+  const router = inject(Router); // before the await: see maintenanceGuard
+  await maintenance.check();
+
+  return maintenance.registration() ? true : router.createUrlTree(['/login']);
+};
 
 /**
  * The app's pages while the site is in maintenance: administrators carry on

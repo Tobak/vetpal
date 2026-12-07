@@ -9,7 +9,8 @@ import { AdminApi, ChannelDelivery } from './admin-api';
  * The two switches live here: they are what is about VetPal rather than about
  * any one clinic — maintenance, which sat on top of the accounts table because
  * there was nowhere else to put it, and **one login per account** [285], which
- * decides whether signing in somewhere ends the session before it.
+ * decides whether signing in somewhere ends the session before it — and a
+ * third, **sign-up**, which opens /sign-up to anyone wanting a clinic account.
  *
  * And **what leaves** [354]: whether emails and SMS are sent at all, and to the
  * owners' own addresses and mobiles or to the one test address and number
@@ -62,6 +63,25 @@ import { AdminApi, ChannelDelivery } from './admin-api';
         always get back in from wherever they are. Administrators are outside it, as they are outside
         maintenance, and so is an admin viewing an account (&ldquo;log in as&rdquo;). Switching it on puts
         nobody out by itself.
+      </small>
+    </div>
+
+    <div class="card card-body mb-3">
+      <div class="form-check form-switch mb-0">
+        <input class="form-check-input" type="checkbox" role="switch" id="registration-switch"
+               [checked]="registration()" [disabled]="switchingRegistration()"
+               (change)="setRegistration($any($event.target).checked)">
+        <label class="form-check-label" for="registration-switch">
+          <strong>Clinic sign-up</strong>
+          <span class="muted ms-2">
+            {{ registration() ? 'Anyone can create a clinic account.' : 'Closed: accounts come by invitation or from here.' }}
+          </span>
+        </label>
+      </div>
+      <small class="muted mt-1">
+        While it is on, the login page offers &ldquo;Create an account&rdquo; and <code>/sign-up</code> makes a new,
+        empty clinic signed in straight away. Off, the page sends visitors to the login form and the API answers
+        404. Switching it off touches no account already made, and colleagues invited into a clinic join either way.
       </small>
     </div>
 
@@ -152,6 +172,8 @@ export class AdminSystem {
 
   protected switching = signal(false);
   protected switchingSingle = signal(false);
+  protected switchingRegistration = signal(false);
+  protected registration = computed(() => this.admin.bootstrap().registration);
   protected errors = signal<string[]>([]);
   /** One login per account: the panel's own copy, as every other constant of the bootstrap is. */
   protected single = computed(() => this.admin.bootstrap().single_session);
@@ -182,6 +204,20 @@ export class AdminSystem {
       this.errors.set(apiErrors(e));
     } finally {
       this.switchingSingle.set(false);
+    }
+  }
+
+  protected async setRegistration(on: boolean): Promise<void> {
+    this.switchingRegistration.set(true);
+    try {
+      const r = await this.admin.registration(on);
+      this.admin.setRegistration(r.registration);
+      this.maintenance.setRegistration(r.registration);
+      this.errors.set([]);
+    } catch (e) {
+      this.errors.set(apiErrors(e));
+    } finally {
+      this.switchingRegistration.set(false);
     }
   }
 

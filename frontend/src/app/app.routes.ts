@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { adminGuard, authGuard, clinicGuard } from './core/auth';
-import { maintenanceGuard } from './core/maintenance';
+import { maintenanceGuard, registrationGuard } from './core/maintenance';
 import { stoppedGuard, whileStoppedGuard } from './core/stopped';
 import { metaResolver } from './core/meta';
 import { unsavedGuard } from './core/unsaved';
@@ -29,8 +29,13 @@ export const routes: Routes = [
     path: 'stopped', canActivate: [maintenanceGuard, authGuard, whileStoppedGuard], data: { bare: true },
     loadComponent: () => import('./pages/stopped-page').then(m => m.StoppedPage), title: 'VetPal',
   },
-  // Public sign-up is closed: the route and POST /api/register are disabled.
-  // To reopen, restore this route (component: SignUpPage) and the API route.
+  // Public sign-up: a new clinic of its own, only while an administrator has it
+  // open (/admin/system); closed, the guard sends the reader to the login form
+  // and POST /api/register is a 404.
+  {
+    path: 'sign-up', canActivate: [registrationGuard],
+    loadComponent: () => import('./pages/sign-up-page').then(m => m.SignUpPage), title: 'VetPal',
+  },
   // The public contact form (for the landing page; no account).
   { path: 'contact', loadComponent: () => import('./pages/contact-page').then(m => m.ContactPage), title: 'VetPal' },
   // The terms of use, linked from the footer at the foot of the dashboard.

@@ -7,9 +7,11 @@ use App\Models\User;
 use App\Services\AuthService;
 use App\Services\ImpersonationService;
 use App\Services\ScanRelayService;
+use App\Services\SettingService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Mockery;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\TestCase;
 
 /** The controller only validates input and delegates to AuthService. */
@@ -58,6 +60,16 @@ class AuthControllerTest extends TestCase
         $auth->shouldNotReceive('login');
         $this->expectException(ValidationException::class);
         (new AuthController($auth, $this->impersonation()))->login($this->request(['email' => 'not-an-email', 'password' => ['array']]));
+    }
+
+    public function test_sign_up_closed_is_a_404_that_never_reaches_the_service(): void
+    {
+        $auth = Mockery::mock(AuthService::class);
+        $auth->shouldNotReceive('register');
+        $settings = Mockery::mock(SettingService::class);
+        $settings->shouldReceive('registration')->once()->andReturn(false);
+        $this->expectException(NotFoundHttpException::class);
+        (new AuthController($auth, $this->impersonation()))->register($this->request(['name' => 'N', 'email' => 'n@example.com']), $settings);
     }
 
     public function test_logout_delegates_and_returns_no_content(): void

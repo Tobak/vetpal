@@ -5,6 +5,7 @@ namespace Tests\Unit\Services;
 use App\Models\User;
 use App\Repositories\UserRepository;
 use App\Services\AuthService;
+use App\Services\PasswordResetService;
 use App\Services\ReferenceDataService;
 use App\Services\SubscriptionService;
 use App\Support\AppUrl;
@@ -24,6 +25,16 @@ class AuthServiceTest extends TestCase
         $referenceData->shouldReceive('seedIfEmpty')->times($times)->andReturn(true);
 
         return $referenceData;
+    }
+
+    /**
+     * The password links a new account and a known address are sent: none of
+     * these paths sends one (register is the feature test's), so a mock that
+     * expects nothing fails the test the moment one of them does.
+     */
+    private function resets(): PasswordResetService
+    {
+        return Mockery::mock(PasswordResetService::class);
     }
 
     private function userWithId(int $id): User
@@ -58,7 +69,7 @@ class AuthServiceTest extends TestCase
         $users->shouldReceive('stampSession')->once()
             ->with(5, Mockery::on(fn (string $id) => $id !== $before));
 
-        $result = (new AuthService($users, $this->referenceData(), app(SubscriptionService::class)))->login($request, 'a@example.com', 'pw', true);
+        $result = (new AuthService($users, $this->referenceData(), app(SubscriptionService::class), $this->resets()))->login($request, 'a@example.com', 'pw', true);
         $this->assertSame(['id' => 5, 'name' => 'A', 'nickname' => null, 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic',
             'is_admin' => false, 'is_owner' => true, 'clinic' => 'A',
             // The practice's letterhead, empty until the owner fills it in —
@@ -75,7 +86,7 @@ class AuthServiceTest extends TestCase
     {
         Auth::shouldReceive('guard')->with('web')->andReturnSelf();
         Auth::shouldReceive('attempt')->once()->andReturn(false);
-        $this->assertNull((new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(), app(SubscriptionService::class)))->login($this->requestWithSession(), 'a@example.com', 'bad', false));
+        $this->assertNull((new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(), app(SubscriptionService::class), $this->resets()))->login($this->requestWithSession(), 'a@example.com', 'bad', false));
     }
 
     public function test_logout_with_no_portal_login_beside_it_invalidates_the_session(): void
@@ -88,7 +99,7 @@ class AuthServiceTest extends TestCase
         $request->session()->put('secret', 'x');
         $token = $request->session()->token();
 
-        (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(), app(SubscriptionService::class)))->logout($request);
+        (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(), app(SubscriptionService::class), $this->resets()))->logout($request);
         $this->assertNull($request->session()->get('secret'));
         $this->assertNotSame($token, $request->session()->token());
     }
@@ -110,7 +121,7 @@ class AuthServiceTest extends TestCase
             'portal_url' => AppUrl::portal(),
             // Where the subscription stands: nothing at all for a clinic that is
             // not leaving (App\Services\SubscriptionService::state).
-            'ends_at' => null, 'ended' => false, 'keeps_until' => null], (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(), app(SubscriptionService::class)))->publicUser($user));
+            'ends_at' => null, 'ended' => false, 'keeps_until' => null], (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(), app(SubscriptionService::class), $this->resets()))->publicUser($user));
     }
 
     /**
@@ -126,7 +137,7 @@ class AuthServiceTest extends TestCase
             'clinic_name' => 'Κτηνιατρείο Λευκός']);
         $user->id = 1;
         $payload = (new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(),
-            app(SubscriptionService::class)))->publicUser($user);
+            app(SubscriptionService::class), $this->resets()))->publicUser($user);
 
         $this->assertSame('Κτηνιατρείο Λευκός', $payload['clinic']);
         $this->assertSame('Κτηνιατρείο Λευκός', $payload['practice']['clinic_name']);
@@ -140,7 +151,7 @@ class AuthServiceTest extends TestCase
         $users = Mockery::mock(UserRepository::class);
         $users->shouldReceive('existsByEmail')->with('admin@vetpal.local')->andReturn(false, true);
         $users->shouldReceive('create')->once()->withArgs(fn ($name, $email, $password) => $name === 'Administrator' && strlen($password) === 16)->andReturn($this->userWithId(1));
-        $service = new AuthService($users, $this->referenceData(1), app(SubscriptionService::class)); // its own species and breeds, once
+        $service = new AuthService($users, $this->referenceData(1), app(SubscriptionService::class), $this->resets()); // its own species and breeds, once
 
         $this->assertSame(16, strlen($service->ensureAdmin('admin@vetpal.local', null)));
         $this->assertNull($service->ensureAdmin('admin@vetpal.local', null), 'already exists: nothing created');
@@ -151,6 +162,6 @@ class AuthServiceTest extends TestCase
         $users = Mockery::mock(UserRepository::class);
         $users->shouldReceive('existsByEmail')->andReturn(false);
         $users->shouldReceive('create')->once()->with('Administrator', 'a@example.com', 'chosen-pass')->andReturn($this->userWithId(1));
-        $this->assertNull((new AuthService($users, $this->referenceData(1), app(SubscriptionService::class)))->ensureAdmin('a@example.com', 'chosen-pass'));
+        $this->assertNull((new AuthService($users, $this->referenceData(1), app(SubscriptionService::class), $this->resets()))->ensureAdmin('a@example.com', 'chosen-pass'));
     }
 }

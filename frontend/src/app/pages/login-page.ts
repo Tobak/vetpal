@@ -88,6 +88,9 @@ const FAILED: Record<string, string> = {
         </div>
         <button class="btn btn-primary w-100" type="submit" [disabled]="busy()">{{ busy() ? i18n.t('Signing in…') : i18n.t('Sign in') }}</button>
       </form>
+      @if (maintenance.registration()) {
+        <p class="text-center mt-3 mb-0"><a routerLink="/sign-up">{{ i18n.t('Create an account') }}</a></p>
+      }
       <p class="text-center small mt-2 mb-0"><a routerLink="/contact">{{ i18n.t('Contact us') }}</a></p>
       <!-- The other door [393], as the portal's login points here: an owner
            who has come to the clinics' login is a link away from their own.

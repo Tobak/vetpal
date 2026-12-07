@@ -107,6 +107,7 @@ export interface Bootstrap {
   grace_days: number;
   maintenance: boolean;
   single_session: boolean;
+  registration: boolean;
   delivery: Delivery;
   unread: { app: number; landing: number };
 }
@@ -117,7 +118,7 @@ const WAITING: Bootstrap = {
   block_gb: 50, self_serve_blocks: 20, block_price_eur: 4, max_paid_blocks: 197,
   sms_packages: [], max_sms: 1000000, sorts: [], page_size: 25,
   message_categories: [], message_sources: ['app', 'landing'], grace_days: 60,
-  maintenance: false, single_session: false, unread: { app: 0, landing: 0 },
+  maintenance: false, single_session: false, registration: false, unread: { app: 0, landing: 0 },
   delivery: {
     email: { on: true, to: 'real', chosen: false, test_destination: null, blocked: false },
     sms: { on: true, to: 'real', chosen: false, test_destination: null, blocked: false },
@@ -151,6 +152,10 @@ export class AdminApi {
 
   setSingleSession(on: boolean): void {
     this.bootstrap.update(b => ({ ...b, single_session: on }));
+  }
+
+  setRegistration(on: boolean): void {
+    this.bootstrap.update(b => ({ ...b, registration: on }));
   }
 
   setDelivery(delivery: Delivery): void {
@@ -195,6 +200,11 @@ export class AdminApi {
   /** One login per account [285]: signing in anywhere ends the session before it. */
   singleSession(on: boolean): Promise<{ single_session: boolean; message: string }> {
     return this.api.patch('admin/single-session', { on });
+  }
+
+  /** Whether a new clinic may sign itself up at /sign-up. */
+  registration(on: boolean): Promise<{ registration: boolean; message: string }> {
+    return this.api.patch('admin/registration', { on });
   }
 
   /** One channel's switches [354]; the answer is both channels as they now stand. */

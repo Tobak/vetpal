@@ -421,6 +421,7 @@ export const LANG_EL: Record<string, string> = {
   // dashboard’s greeting reads, and empty is the normal state of it.
   "What should we call you?": "Πώς να σας λέμε;",
   "Your first name, for the greeting on your dashboard. Left empty, we use the name above.": "Το μικρό σας όνομα, για τον χαιρετισμό στον πίνακα ελέγχου. Αν το αφήσετε κενό, χρησιμοποιούμε το όνομα πιο πάνω.",
+  "Your first name, for the greeting on your dashboard.": "Το μικρό σας όνομα, για τον χαιρετισμό στον πίνακα ελέγχου σας.",
   "Current password": "Τρέχων κωδικός",
   "The email you sign in with can’t be changed here. Write to us and we will change it for you.": "Το email με το οποίο συνδέεστε δεν αλλάζει από εδώ. Γράψτε μας και θα το αλλάξουμε εμείς.",
   "New password": "Νέος κωδικός",
@@ -1135,6 +1136,9 @@ export const LANG_EL: Record<string, string> = {
   "Are you a pet owner?": "Είστε ιδιοκτήτης κατοικιδίου;",
   "Sign in to the owners’ portal.": "Συνδεθείτε στην πύλη ιδιοκτητών.",
   "Choose a new password for your VetPal account.": "Επιλέξτε νέο κωδικό για τον λογαριασμό σας στο VetPal.",
+  "Choose a password for your new VetPal account.": "Επιλέξτε κωδικό για τον νέο σας λογαριασμό στο VetPal.",
+  "Save password": "Αποθήκευση κωδικού",
+  "We will email you a link to choose your password.": "Θα σας στείλουμε email με σύνδεσμο για να ορίσετε τον κωδικό σας.",
   "Choose a password and you can read the records of your animals whenever you like.": "Επιλέξτε κωδικό και θα μπορείτε να διαβάζετε τα αρχεία των ζώων σας όποτε θέλετε.",
   "Save the password": "Αποθήκευση κωδικού",
   "Open my portal": "Άνοιγμα της σελίδας μου",

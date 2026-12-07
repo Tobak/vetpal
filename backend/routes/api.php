@@ -54,10 +54,9 @@ use App\Support\Registry;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login']);
-// Public sign-up is closed: no route, so POST /api/register is a 404. The
-// controller and AuthService::register are left in place; to reopen, restore
-// the route below and the 'sign-up' route in the app's app.routes.ts.
-// Route::post('/register', [AuthController::class, 'register']);
+// Public sign-up, while an administrator has it open (PATCH /admin/registration);
+// closed, the controller answers 404. Throttled: each one makes an account.
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
 // Whether the site is in maintenance: asked before the app shows anything, and by the login page.
 Route::get('/status', [StatusController::class, '__invoke']);
 // The landing page's contact form: no account, with an "are you human?" question.
@@ -355,6 +354,7 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSessi
         Route::get('/bootstrap', [AdminController::class, 'bootstrap']);
         Route::patch('/maintenance', [AdminController::class, 'maintenance']);
         Route::patch('/single-session', [AdminController::class, 'singleSession']);
+        Route::patch('/registration', [AdminController::class, 'registration']);
         Route::patch('/delivery', [AdminController::class, 'delivery']);
 
         Route::controller(AdminAccountController::class)->group(function () {

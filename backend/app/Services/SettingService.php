@@ -13,9 +13,11 @@ use App\Repositories\SettingRepository;
  *     maintenance page);
  *   - **one login per account** [285], which puts the device that was signed
  *     in before out when somebody signs in somewhere else
- *     (App\Http\Middleware\EnsureSingleSession).
+ *     (App\Http\Middleware\EnsureSingleSession);
+ *   - **sign-up**, whether anybody may open a clinic account of their own at
+ *     /sign-up (POST /api/register) or only by invitation and by hand.
  *
- * Both are read **once per request** and both default to off, an unset row
+ * All three are read **once per request** and both default to off, an unset row
  * and a '0' being the same answer: a setting nobody has ever switched cannot
  * be the thing that stops a clinic working.
  */
@@ -25,10 +27,14 @@ class SettingService
 
     public const SINGLE_SESSION = 'single_session';
 
+    public const REGISTRATION = 'registration';
+
     /** Read once per request: the middleware and the controllers all ask. */
     private ?bool $maintenance = null;
 
     private ?bool $singleSession = null;
+
+    private ?bool $registration = null;
 
     public function __construct(private SettingRepository $settings) {}
 
@@ -55,5 +61,18 @@ class SettingService
         $this->settings->set(self::SINGLE_SESSION, $on ? '1' : '0');
 
         return $this->singleSession = $on;
+    }
+
+    /** Whether a new clinic may sign itself up. Off, the door is an invitation or an administrator. */
+    public function registration(): bool
+    {
+        return $this->registration ??= $this->settings->get(self::REGISTRATION) === '1';
+    }
+
+    public function setRegistration(bool $on): bool
+    {
+        $this->settings->set(self::REGISTRATION, $on ? '1' : '0');
+
+        return $this->registration = $on;
     }
 }

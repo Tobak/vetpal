@@ -204,7 +204,7 @@ export class App {
   /** One of the three pages behind «More» is open: the item shows as current. */
   protected onMorePage = computed(() => {
     const url = this.url();
-    return ['/import', '/how-to', '/support'].some(p => url.startsWith(p));
+    return ['/import', '/how-to', '/forum', '/support'].some(p => url.startsWith(p));
   });
   /** The tables standing with the calendar, and the rest of the main ones after them. */
   protected calendarTables = (): string[] => this.WITH_CALENDAR.filter(t => this.meta.table(t));
@@ -394,15 +394,19 @@ export class App {
         { link: '/accounting/debtors', label: 'Debtors', icon: 'users' },
       ],
       tables: () => this.meta.names('accounting'), here: this.onBooksPage },
-    // The three that are about working the app rather than about the clinic's
-    // records: a spreadsheet brought in, the guide, and writing to us. None of
-    // them is opened in the course of a morning, which is why they are a group
-    // and not three rows of the rail [193]. «Help & feedback» passes the page
-    // it was opened from, sent with the message.
+    // The four that are about working the app rather than about the clinic's
+    // records: a spreadsheet brought in, the guide, the other practices, and
+    // writing to us. None of them is opened in the course of a morning, which
+    // is why they are a group and not four rows of the rail [193]. The forum
+    // [334] stands beside «Help & feedback», where the FAQ's «Where do I ask
+    // for help?» sends a reader; the footer keeps its link too, an
+    // administrator's rail having none of these. «Help & feedback» passes the
+    // page it was opened from, sent with the message.
     { key: 'more', label: 'More', icon: 'book', tables: () => [],
       pages: [
         { link: '/import', label: 'Import', icon: 'upload' },
         { link: '/how-to', label: 'How to', icon: 'book' },
+        { link: '/forum', label: 'Forum', icon: 'chat' },
         { link: '/support', label: 'Help & feedback', icon: 'email', carryUrl: true },
       ],
       here: this.onMorePage },

@@ -140,10 +140,14 @@ export class Auth {
     this.signedIn((await this.api.post<{ user: User }>('login', { email, password, remember })).user);
   }
 
-  /** A new account with an empty clinic of its own, signed in straight away. */
-  async register(name: string, email: string, password: string, passwordConfirmation: string): Promise<void> {
+  /**
+   * A new account with an empty clinic of its own. Nobody is signed in: the
+   * address is sent a link to choose the password. The answer is the server's
+   * sentence, the same for any address.
+   */
+  async register(account: { name: string; clinic_name: string; nickname: string; email: string }): Promise<string> {
     await this.api.csrfCookie();
-    this.signedIn((await this.api.post<{ user: User }>('register', { name, email, password, password_confirmation: passwordConfirmation })).user);
+    return (await this.api.post<{ message: string }>('register', account)).message;
   }
 
   /**

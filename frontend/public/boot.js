@@ -16,7 +16,7 @@
     var portalHost = location.hostname.split('.')[0] === 'portal';
     var portal = portalHost || path === 'portal' || path.indexOf('portal/') === 0;
     if (path === 'login' || path === 'portal/login' || path === 'contact'
-      || path === 'forgot-password' || path.indexOf('reset-password/') === 0
+      || path === 'forgot-password' || path.indexOf('reset-password/') === 0 || path === 'sign-up'
       // Every page a message's link opens [444], the portal's password link
       // plain password/… on its own host.
       || path.indexOf('join/') === 0 || path.indexOf('confirm-email/') === 0

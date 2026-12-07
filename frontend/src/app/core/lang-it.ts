@@ -421,6 +421,7 @@ export const LANG_IT: Record<string, string> = {
   // dashboard’s greeting reads, and empty is the normal state of it.
   "What should we call you?": "Come la chiamiamo?",
   "Your first name, for the greeting on your dashboard. Left empty, we use the name above.": "Il suo nome di battesimo, per il saluto nel pannello. Se lo lascia vuoto, usiamo il nome qui sopra.",
+  "Your first name, for the greeting on your dashboard.": "Il suo nome di battesimo, per il saluto nel suo pannello.",
   "Current password": "Password attuale",
   "The email you sign in with can’t be changed here. Write to us and we will change it for you.": "L’email con cui accede non si può cambiare da qui. Ci scriva e la cambiamo noi.",
   "New password": "Nuova password",
@@ -1135,6 +1136,9 @@ export const LANG_IT: Record<string, string> = {
   "Are you a pet owner?": "È proprietario di un animale?",
   "Sign in to the owners’ portal.": "Acceda al portale dei proprietari.",
   "Choose a new password for your VetPal account.": "Scelga una nuova password per il suo account VetPal.",
+  "Choose a password for your new VetPal account.": "Scelga una password per il suo nuovo account VetPal.",
+  "Save password": "Salva password",
+  "We will email you a link to choose your password.": "Le invieremo un’email con un link per scegliere la password.",
   "Choose a password and you can read the records of your animals whenever you like.": "Scelga una password e potrà leggere le schede dei suoi animali quando vuole.",
   "Save the password": "Salva la password",
   "Open my portal": "Apri la mia pagina",

@@ -59,7 +59,11 @@ export const HOW_TO_MENU: Record<string, HowToMenu[]> = {
   ],
   import: [{ trail: ['More', 'Import'], link: '/import' }],
   account: [{ trail: ['Profile'], link: '/profile' }],
-  forum: [{ trail: ['Forum'], link: '/forum' }],
+  people: [
+    { trail: ['Profile'], link: '/profile' },
+    { trail: ['Clinic', 'Vets'], link: '/records/veterinarians' },
+  ],
+  forum: [{ trail: ['More', 'Forum'], link: '/forum' }],
 };
 
 /**
@@ -548,7 +552,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'The practice: what your clinic is called, where it is and how it is reached. The name stands under yours at the foot of the menu, heads the conversation and heads every prescription you print; left empty, we use the name above it. Only the account holder changes these — a colleague working in the clinic reads the name and prints the same letterhead.',
         'Password: your current one, then the new one twice. At least 10 characters with upper and lower case and a number, and not a password that has turned up in a known leak. Changing it signs you out on every other device.',
         'Language: the language VetPal opens in on any device you sign in on.',
-        'People (the account holder only): who signs in to your clinic. Ask a colleague in by their email; they choose a name and a password from the link and see everything the clinic does, but not the plan, the space, the SMS packages or the bills. A vet’s own card has Signing in as well: Send invitation asks the address on the card, and whoever answers signs in as that vet. If the address is already somebody’s login here, the card offers to link that login instead — I am this vet, where it is your own.',
+        'People (the account holder only): who signs in to your clinic, and the way to ask a colleague or one of your vets in — see People: colleagues and vets who sign in, below.',
         'Try VetPal free for a month: above the plans, while your clinic has not taken one yet. The trial carries everything the Clinic plan does — DICOM and materials included — for nothing, with 2 GB for your files, and it ends by itself a month from the day you start it. Start the trial asks once, because a clinic has one and only one. Everything you enter during it is yours: choose a plan before the last day and you go on without a break.',
         'Plan: the plan you are on, and the ones you can move to with what each costs, the room it comes with and what it adds over the others. Move to Clinic opens a payment page: a new charging period starts today and you pay the whole of it there, so the plan changes once the payment goes through — and the plan you are leaving is charged only for the days you used it.',
         'Moving to a smaller plan says first what you give up. If your files take more room than that plan comes with, the move takes on the extra space they need in the same payment, €4 a month for every 50 GB, and the card says so before you go to the payment page. Nothing of yours is ever deleted, whatever plan you are on.',
@@ -569,6 +573,27 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         { name: 'account', caption: 'Space, with the monthly rate following the slider.' },
         { name: 'bills', caption: 'What you pay: every charging period.' },
       ],
+    },
+    {
+      id: 'people', title: 'People: colleagues and vets who sign in',
+      intro: 'Everyone who works in your clinic can have a login of their own — their own name and password, and the same records you see. Who signs in is decided by the account holder alone: the person who opened the clinic on VetPal.',
+      steps: [
+        'People, on your Profile page, lists everyone who signs in to the clinic: you first, marked Owner, then each colleague with their address — and, where a login is one of your vets, the vet it signs in as.',
+        'To ask somebody in, write their email under Ask someone to join this clinic and press Send invitation. They get a message with a one-time link, good for 7 days. It opens a page saying which clinic is asking; they choose their name and a password there, and they are signed in.',
+        'Until they answer, the invitation waits in the list. Send again sends the link once more, good for another 7 days; Take back cancels it, and the link already sent stops working. One that has run out says so — send it again.',
+        'To invite one of your vets, open their card (Clinic › Vets). Under the form, Signing in says whether the vet signs in to the clinic. With an email on the card, Send invitation asks that address in, and whoever answers signs in as that vet; their page starts with the vet’s name already in the name box.',
+        'While the vet has not answered, the card says so, with the address and when it went; Send again and Cancel the invitation are beside it. If the address on the card is already a login of your clinic, the card offers to link it instead — Link to …’s login, or I am this vet where it is your own.',
+        'To take somebody’s access away, press Remove beside them on People. They are signed out at once and see nothing of the clinic from then on. Nothing they entered is deleted — their visits, appointments and messages stay — and you can ask them in again later.',
+      ],
+      tips: [
+        'A colleague works in every record of the clinic as you do, but does not see the plan, the space, the SMS packages or the bills, cannot invite or remove anybody, and cannot change what the practice is called.',
+        'On a vet’s card a colleague sees one line under Signing in: whether that vet has an account in the clinic, has been invited and not answered yet, or neither — and then to ask you.',
+        'One login per vet: linking a vet to another login unlinks the first. An address that already signs in to VetPal cannot be invited — ask for another one.',
+        'While an invitation waits on a vet’s address, or a colleague signs in as that vet, the email on the vet’s card cannot be changed: cancel the invitation, or remove the colleague, first.',
+        'Everybody signs in with their own address and password — don’t share yours. The activity log and the chat can then say who did what.',
+      ],
+      // No shot yet: a `people` recipe in scripts/how-to-shots.mjs is still to be written and run.
+      shots: [],
     },
     {
       id: 'chat', title: 'The clinic chat',
@@ -613,7 +638,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       id: 'forum', title: 'The forum',
       intro: 'The forum is where the practices that use VetPal talk to each other: how something is done, what works for them, and what VetPal should do next. It is shared by every practice — unlike the clinic chat, which is yours alone.',
       steps: [
-        'The link «Forum» is at the foot of every page, beside the terms of use. You are already signed in: you write there with the account you are using, and there is nothing else to register.',
+        'The link «Forum» is under More in the menu, and at the foot of every page beside the terms of use. You are already signed in: you write there with the account you are using, and there is nothing else to register.',
         'The forum has five boards: Welcome, Using VetPal, Between practices, Everything else, and — last — Ideas and requests. Open a board to read its posts; the one last written in comes first.',
         'To write, press «New post», give it a title and write your message. It is plain text: what you type is what the others read, line breaks included.',
         'Open a post to read it and what was answered under it, and write your own answer in the box at the foot. Answers stand in the order they were written; there is no answer to an answer.',
@@ -1117,7 +1142,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Το ιατρείο: πώς λέγεται το ιατρείο σας, πού βρίσκεται και πώς επικοινωνεί κανείς μαζί του. Το όνομα εμφανίζεται κάτω από το δικό σας στο κάτω μέρος του μενού, πάνω από τη συνομιλία και στην κεφαλίδα κάθε συνταγής που εκτυπώνετε· αν μείνει κενό, χρησιμοποιούμε το όνομα παραπάνω. Μόνο ο κάτοχος του λογαριασμού τα αλλάζει — ο συνάδελφος που δουλεύει στο ιατρείο διαβάζει το όνομα και εκτυπώνει την ίδια κεφαλίδα.',
         'Κωδικός: ο τρέχων και μετά ο νέος δύο φορές. Τουλάχιστον 10 χαρακτήρες με κεφαλαία, πεζά και αριθμό, και όχι κωδικός που έχει εμφανιστεί σε γνωστή διαρροή. Η αλλαγή σας αποσυνδέει από κάθε άλλη συσκευή.',
         'Γλώσσα: η γλώσσα με την οποία ανοίγει το VetPal σε όποια συσκευή συνδεθείτε.',
-        'Άτομα (μόνο ο κάτοχος του λογαριασμού): ποιοι συνδέονται στο ιατρείο σας. Προσκαλέστε έναν συνάδελφο με το email του· από τον σύνδεσμο διαλέγει όνομα και κωδικό και βλέπει ό,τι και το ιατρείο, εκτός από το πλάνο, τον χώρο, τα πακέτα SMS και τους λογαριασμούς. Και η καρτέλα κάθε κτηνιάτρου έχει «Σύνδεση»: η «Αποστολή πρόσκλησης» στέλνει στη διεύθυνση της καρτέλας, και όποιος απαντήσει συνδέεται ως αυτός ο κτηνίατρος. Αν η διεύθυνση είναι ήδη λογαριασμός κάποιου εδώ, η καρτέλα προτείνει να συνδεθεί αυτός ο λογαριασμός — «Είμαι αυτός ο κτηνίατρος», αν είναι ο δικός σας.',
+        'Άτομα (μόνο ο κάτοχος του λογαριασμού): ποιοι συνδέονται στο ιατρείο σας, και πώς προσκαλείτε έναν συνάδελφο ή έναν από τους κτηνιάτρους σας — δείτε παρακάτω «Άτομα: συνάδελφοι και κτηνίατροι που συνδέονται».',
         'Δοκιμάστε το VetPal δωρεάν για έναν μήνα: πάνω από τα πλάνα, όσο το κτηνιατρείο σας δεν έχει πάρει ακόμα δοκιμή. Η δοκιμή έχει ό,τι και το πλάνο Clinic — DICOM και Υλικά μέσα — χωρίς χρέωση, με 2 GB για τα αρχεία σας, και λήγει μόνη της έναν μήνα από την ημέρα που θα την ξεκινήσετε. Η Έναρξη δοκιμής ρωτάει μία φορά, γιατί κάθε κτηνιατρείο έχει μία και μόνο. Ό,τι καταχωρίσετε στη διάρκειά της είναι δικό σας: επιλέξτε πλάνο πριν την τελευταία ημέρα και συνεχίζετε χωρίς διακοπή.',
         'Πλάνο: το πλάνο στο οποίο βρίσκεστε και εκείνα στα οποία μπορείτε να μετακινηθείτε, με την τιμή του καθενός, τον χώρο που δίνει και τι προσθέτει σε σχέση με τα άλλα. Η Μετάβαση στο Clinic ανοίγει μια σελίδα πληρωμής: ξεκινά σήμερα νέα περίοδος χρέωσης και εκεί την πληρώνετε ολόκληρη, άρα το πλάνο αλλάζει μόλις ολοκληρωθεί η πληρωμή — και το πλάνο που αφήνετε χρεώνεται μόνο για τις ημέρες που το χρησιμοποιήσατε.',
         'Η μετάβαση σε μικρότερο πλάνο λέει πρώτα τι χάνετε. Αν τα αρχεία σας πιάνουν περισσότερο χώρο από όσον δίνει εκείνο το πλάνο, η μετάβαση κατοχυρώνει στην ίδια πληρωμή τον επιπλέον χώρο που χρειάζονται, €4 τον μήνα για κάθε 50 GB, και η κάρτα το λέει πριν πάτε στη σελίδα πληρωμής. Τίποτα δικό σας δεν διαγράφεται ποτέ, σε όποιο πλάνο και να είστε.',
@@ -1138,6 +1163,27 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         { name: 'account', caption: 'Ο χώρος, με τη μηνιαία χρέωση να ακολουθεί τον δείκτη.' },
         { name: 'bills', caption: 'Τι πληρώνετε: κάθε περίοδος χρέωσης.' },
       ],
+    },
+    {
+      id: 'people', title: 'Άτομα: συνάδελφοι και κτηνίατροι που συνδέονται',
+      intro: 'Όποιος δουλεύει στο ιατρείο σας μπορεί να έχει δικό του λογαριασμό — δικό του όνομα και κωδικό, και τις ίδιες εγγραφές που βλέπετε κι εσείς. Το ποιος συνδέεται το αποφασίζει μόνο ο κάτοχος του λογαριασμού: όποιος άνοιξε το ιατρείο στο VetPal.',
+      steps: [
+        'Τα «Άτομα», στη σελίδα του Προφίλ, δείχνουν όλους όσους συνδέονται στο ιατρείο: πρώτα εσάς, με την ένδειξη «Ιδιοκτήτης», και μετά κάθε συνάδελφο με τη διεύθυνσή του — και, όπου ο λογαριασμός είναι ενός από τους κτηνιάτρους σας, τον κτηνίατρο ως τον οποίο συνδέεται.',
+        'Για να προσκαλέσετε κάποιον, γράψτε το email του στο «Προσκαλέστε κάποιον σε αυτό το ιατρείο» και πατήστε «Αποστολή πρόσκλησης». Λαμβάνει μήνυμα με σύνδεσμο μίας χρήσης, που ισχύει 7 ημέρες. Ο σύνδεσμος ανοίγει μια σελίδα που λέει ποιο ιατρείο τον προσκαλεί· εκεί διαλέγει όνομα και κωδικό, και συνδέεται.',
+        'Μέχρι να απαντήσει, η πρόσκληση περιμένει στη λίστα. Η «Νέα αποστολή» στέλνει ξανά τον σύνδεσμο, για άλλες 7 ημέρες· η «Απόσυρση» την ακυρώνει, και ο σύνδεσμος που έχει σταλεί παύει να λειτουργεί. Όποια έχει λήξει το λέει — στείλτε την ξανά.',
+        'Για να προσκαλέσετε έναν από τους κτηνιάτρους σας, ανοίξτε την καρτέλα του (Κτηνιατρείο › Κτηνίατροι). Κάτω από τη φόρμα, η «Σύνδεση» λέει αν ο κτηνίατρος συνδέεται στο ιατρείο. Με email στην καρτέλα, η «Αποστολή πρόσκλησης» προσκαλεί αυτή τη διεύθυνση, και όποιος απαντήσει συνδέεται ως αυτός ο κτηνίατρος· η σελίδα του ανοίγει με το όνομα του κτηνιάτρου ήδη στο πλαίσιο του ονόματος.',
+        'Όσο ο κτηνίατρος δεν έχει απαντήσει, η καρτέλα το λέει, με τη διεύθυνση και το πότε στάλθηκε· δίπλα είναι η «Νέα αποστολή» και η «Ακύρωση πρόσκλησης». Αν η διεύθυνση της καρτέλας είναι ήδη λογαριασμός του ιατρείου σας, η καρτέλα προτείνει να τον συνδέσει — «Σύνδεση με τον λογαριασμό του/της …», ή «Είμαι αυτός ο κτηνίατρος» αν είναι ο δικός σας.',
+        'Για να αφαιρέσετε την πρόσβαση κάποιου, πατήστε «Αφαίρεση» δίπλα του στα «Άτομα». Αποσυνδέεται αμέσως και από εκεί και πέρα δεν βλέπει τίποτα από το ιατρείο. Τίποτα από όσα πέρασε δεν διαγράφεται — οι επισκέψεις, τα ραντεβού και τα μηνύματά του μένουν — και μπορείτε να τον προσκαλέσετε ξανά αργότερα.',
+      ],
+      tips: [
+        'Ένας συνάδελφος δουλεύει σε κάθε εγγραφή του ιατρείου όπως κι εσείς, αλλά δεν βλέπει το πλάνο, τον χώρο, τα πακέτα SMS και τους λογαριασμούς, δεν προσκαλεί ούτε αφαιρεί κανέναν, και δεν αλλάζει το όνομα του ιατρείου.',
+        'Στην καρτέλα ενός κτηνιάτρου, ένας συνάδελφος βλέπει μία γραμμή στη «Σύνδεση»: αν ο κτηνίατρος έχει λογαριασμό στο ιατρείο, αν έχει προσκληθεί και δεν έχει απαντήσει ακόμη, ή τίποτα από τα δύο — και τότε να ζητήσει από εσάς να τον προσκαλέσετε.',
+        'Ένας λογαριασμός ανά κτηνίατρο: αν συνδέσετε τον κτηνίατρο με άλλον λογαριασμό, ο πρώτος αποσυνδέεται. Μια διεύθυνση που χρησιμοποιείται ήδη για σύνδεση στο VetPal δεν μπορεί να προσκληθεί — ζητήστε άλλη.',
+        'Όσο μια πρόσκληση περιμένει στη διεύθυνση ενός κτηνιάτρου, ή ένας συνάδελφος συνδέεται ως αυτός ο κτηνίατρος, το email στην καρτέλα του δεν αλλάζει: ακυρώστε πρώτα την πρόσκληση ή αφαιρέστε τον συνάδελφο.',
+        'Ο καθένας συνδέεται με τη δική του διεύθυνση και τον δικό του κωδικό — μη δίνετε τον δικό σας. Έτσι η δραστηριότητα και η συνομιλία λένε ποιος έκανε τι.',
+      ],
+      // No shot yet: a `people` recipe in scripts/how-to-shots.mjs is still to be written and run.
+      shots: [],
     },
     {
       id: 'chat', title: 'Η συνομιλία του ιατρείου',
@@ -1182,7 +1228,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       id: 'forum', title: 'Το φόρουμ',
       intro: 'Στο φόρουμ μιλούν μεταξύ τους τα κτηνιατρεία που χρησιμοποιούν το VetPal: πώς γίνεται κάτι, τι δουλεύει στο καθένα και τι θα θέλατε να κάνει το VetPal στη συνέχεια. Είναι κοινό για όλα τα κτηνιατρεία — σε αντίθεση με τη συνομιλία του ιατρείου, που είναι μόνο δική σας.',
       steps: [
-        'Ο σύνδεσμος «Φόρουμ» βρίσκεται στο κάτω μέρος κάθε σελίδας, δίπλα στους όρους χρήσης. Είστε ήδη συνδεδεμένοι: γράφετε με τον λογαριασμό που χρησιμοποιείτε και δεν χρειάζεται άλλη εγγραφή.',
+        'Ο σύνδεσμος «Φόρουμ» βρίσκεται στο «Περισσότερα» του μενού, και στο κάτω μέρος κάθε σελίδας δίπλα στους όρους χρήσης. Είστε ήδη συνδεδεμένοι: γράφετε με τον λογαριασμό που χρησιμοποιείτε και δεν χρειάζεται άλλη εγγραφή.',
         'Το φόρουμ έχει πέντε ενότητες: Καλώς ήρθατε, Χρήση του VetPal, Μεταξύ κτηνιατρείων, Όλα τα υπόλοιπα και — τελευταία — Ιδέες και αιτήματα. Ανοίξτε μια ενότητα για να διαβάσετε τις αναρτήσεις της· πρώτη είναι εκείνη στην οποία γράφτηκε κάτι πιο πρόσφατα.',
         'Για να γράψετε, πατήστε «Νέα ανάρτηση», δώστε έναν τίτλο και γράψτε το μήνυμά σας. Είναι απλό κείμενο: ό,τι πληκτρολογείτε αυτό διαβάζουν οι άλλοι, μαζί με τις αλλαγές γραμμής.',
         'Ανοίξτε μια ανάρτηση για να τη διαβάσετε μαζί με τις απαντήσεις της, και γράψτε τη δική σας στο πλαίσιο στο κάτω μέρος. Οι απαντήσεις μπαίνουν με τη σειρά που γράφτηκαν· δεν υπάρχει απάντηση σε απάντηση.',
@@ -1686,7 +1732,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'La clínica: cómo se llama su clínica, dónde está y cómo contactar con ella. El nombre aparece debajo del suyo al pie del menú, encabeza la conversación y encabeza cada receta que imprime; si se deja vacío, usamos el nombre de arriba. Solo el titular de la cuenta los cambia — un colega que trabaja en la clínica lee el nombre e imprime el mismo encabezado.',
         'Contraseña: la actual y luego la nueva dos veces. Al menos 10 caracteres con mayúsculas, minúsculas y un número, y nunca una contraseña aparecida en una filtración conocida. Cambiarla le desconecta de cualquier otro dispositivo.',
         'Idioma: el idioma con el que VetPal abre en cualquier dispositivo en el que entre.',
-        'Personas (solo el titular de la cuenta): quién entra en su clínica. Invite a un colega por su correo; desde el enlace elige un nombre y una contraseña y ve todo lo que ve la clínica, salvo el plan, el espacio, los paquetes de SMS y las facturas. La ficha de cada veterinario también tiene Inicio de sesión: Enviar invitación escribe a la dirección de la ficha, y quien responda entra como ese veterinario. Si la dirección ya es el acceso de alguien aquí, la ficha ofrece vincular ese acceso — Soy este veterinario, si es el suyo.',
+        'Personas (solo el titular de la cuenta): quién entra en su clínica, y cómo invitar a un colega o a uno de sus veterinarios — vea más abajo Personas: colegas y veterinarios que inician sesión.',
         'Pruebe VetPal gratis durante un mes: encima de los planes, mientras su clínica no haya tomado una prueba. La prueba trae todo lo que trae el plan Clinic — DICOM y materiales incluidos — sin coste, con 2 GB para sus archivos, y termina sola un mes después del día en que la empiece. Empezar la prueba pregunta una vez, porque una clínica tiene una y solo una. Todo lo que introduzca durante ella es suyo: elija un plan antes del último día y continúa sin interrupción.',
         'Plan: el plan en el que está y los que puede pasar, con lo que cuesta cada uno, el espacio que trae y lo que añade frente a los demás. Pasar a Clinic abre una página de pago: hoy empieza un nuevo periodo de facturación y allí lo paga entero, así que el plan cambia cuando el pago se completa — y el plan que deja se cobra solo por los días que lo usó.',
         'Pasar a un plan más pequeño dice primero qué pierde. Si sus archivos ocupan más espacio del que ese plan trae, el cambio asume en el mismo pago el espacio adicional que necesitan, €4 al mes por cada 50 GB, y la tarjeta lo dice antes de ir a la página de pago. Nunca se borra nada suyo, sea cual sea su plan.',
@@ -1707,6 +1753,27 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         { name: 'account', caption: 'El espacio, con la tarifa mensual siguiendo al deslizador.' },
         { name: 'bills', caption: 'Lo que paga: cada periodo de facturación.' },
       ],
+    },
+    {
+      id: 'people', title: 'Personas: colegas y veterinarios que inician sesión',
+      intro: 'Cada persona que trabaja en su clínica puede tener su propio acceso — su propio nombre y contraseña, y los mismos registros que ve usted. Quién entra lo decide solo el titular de la cuenta: quien abrió la clínica en VetPal.',
+      steps: [
+        'Personas, en su página de Perfil, muestra a todos los que entran en la clínica: usted primero, marcado como Propietario, y después cada colega con su dirección — y, cuando un acceso es de uno de sus veterinarios, el veterinario como el que entra.',
+        'Para invitar a alguien, escriba su correo en Invite a alguien a esta clínica y pulse Enviar invitación. Recibe un mensaje con un enlace de un solo uso, válido 7 días. Abre una página que dice qué clínica le invita; allí elige su nombre y una contraseña, y queda dentro.',
+        'Hasta que responda, la invitación espera en la lista. Enviar de nuevo manda el enlace otra vez, válido otros 7 días; Retirar la cancela, y el enlace ya enviado deja de funcionar. Una que ha caducado lo dice — envíela de nuevo.',
+        'Para invitar a uno de sus veterinarios, abra su ficha (Clínica › Veterinarios). Bajo el formulario, Inicio de sesión dice si el veterinario entra en la clínica. Con un correo en la ficha, Enviar invitación invita a esa dirección, y quien responda entra como ese veterinario; su página empieza con el nombre del veterinario ya en la casilla del nombre.',
+        'Mientras el veterinario no ha respondido, la ficha lo dice, con la dirección y cuándo se envió; al lado están Enviar de nuevo y Cancelar la invitación. Si la dirección de la ficha ya es un acceso de su clínica, la ficha ofrece vincularlo — Vincular al acceso de …, o Soy este veterinario si es el suyo.',
+        'Para quitarle el acceso a alguien, pulse Quitar a su lado en Personas. Se cierra su sesión al instante y desde entonces no ve nada de la clínica. No se borra nada de lo que introdujo — sus visitas, citas y mensajes se quedan — y puede volver a invitarle más adelante.',
+      ],
+      tips: [
+        'Un colega trabaja en todos los registros de la clínica como usted, pero no ve el plan, el espacio, los paquetes de SMS ni las facturas, no puede invitar ni quitar a nadie y no puede cambiar el nombre de la clínica.',
+        'En la ficha de un veterinario, un colega ve una línea en Inicio de sesión: si ese veterinario tiene cuenta en la clínica, si ha sido invitado y aún no ha respondido, o ninguna de las dos — y entonces, que se lo pida a usted.',
+        'Un acceso por veterinario: vincular un veterinario a otro acceso desvincula el primero. Una dirección que ya se usa para entrar en VetPal no se puede invitar — pida otra.',
+        'Mientras una invitación espera en la dirección de un veterinario, o un colega entra como ese veterinario, el correo de su ficha no se puede cambiar: cancele antes la invitación o quite al colega.',
+        'Cada uno entra con su propia dirección y contraseña — no comparta la suya. Así la actividad y el chat dicen quién hizo qué.',
+      ],
+      // No shot yet: a `people` recipe in scripts/how-to-shots.mjs is still to be written and run.
+      shots: [],
     },
     {
       id: 'chat', title: 'El chat de la clínica',
@@ -1751,7 +1818,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       id: 'forum', title: 'El foro',
       intro: 'En el foro hablan entre sí las clínicas que usan VetPal: cómo se hace algo, qué les funciona y qué debería hacer VetPal a continuación. Es común a todas las clínicas — a diferencia del chat de la clínica, que es solo suyo.',
       steps: [
-        'El enlace «Foro» está al pie de cada página, junto a los términos de uso. Ya ha iniciado sesión: escribe con la cuenta que está usando y no hay nada más que registrar.',
+        'El enlace «Foro» está en Más, en el menú, y al pie de cada página junto a los términos de uso. Ya ha iniciado sesión: escribe con la cuenta que está usando y no hay nada más que registrar.',
         'El foro tiene cinco secciones: Bienvenida, Uso de VetPal, Entre clínicas, Todo lo demás y — la última — Ideas y peticiones. Abra una sección para leer sus publicaciones; la primera es aquella en la que se ha escrito más recientemente.',
         'Para escribir pulse «Nueva publicación», póngale un título y escriba su mensaje. Es texto sin formato: lo que teclea es lo que leen los demás, saltos de línea incluidos.',
         'Abra una publicación para leerla con sus respuestas, y escriba la suya en el recuadro del pie. Las respuestas quedan en el orden en que se escribieron; no hay respuesta a una respuesta.',
@@ -2255,7 +2322,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'L\'ambulatorio: come si chiama il suo ambulatorio, dove si trova e come contattarlo. Il nome compare sotto il suo in fondo al menu, intesta la conversazione e intesta ogni ricetta che stampa; se lasciato vuoto, usiamo il nome qui sopra. Solo il titolare dell\'account li cambia — un collega che lavora nella clinica legge il nome e stampa la stessa intestazione.',
         'Password: quella attuale e poi la nuova due volte. Almeno 10 caratteri con maiuscole, minuscole e un numero, e mai una password comparsa in una violazione nota. Cambiarla la disconnette da ogni altro dispositivo.',
         'Lingua: la lingua con cui VetPal si apre su qualsiasi dispositivo da cui accede.',
-        'Persone (solo il titolare dell’account): chi accede alla sua clinica. Inviti un collega con la sua email; dal link sceglie un nome e una password e vede tutto ciò che vede la clinica, tranne il piano, lo spazio, i pacchetti SMS e le fatture. Anche la scheda di ogni veterinario ha Accesso: Invia invito scrive all’indirizzo della scheda, e chi risponde accede come quel veterinario. Se l’indirizzo è già l’accesso di qualcuno qui, la scheda propone di collegare quell’accesso — Sono questo veterinario, se è il suo.',
+        'Persone (solo il titolare dell’account): chi accede alla sua clinica, e come invitare un collega o uno dei suoi veterinari — veda più sotto Persone: colleghi e veterinari che accedono.',
         'Provi VetPal gratis per un mese: sopra i piani, finché la sua clinica non ne ha ancora presa una. La prova comprende tutto quello che comprende il piano Clinic — DICOM e materiali inclusi — senza costi, con 2 GB per i suoi file, e termina da sé un mese dopo il giorno in cui la inizia. Inizia la prova chiede una volta, perché una clinica ne ha una e una sola. Tutto quello che inserisce durante la prova è suo: scelga un piano prima dell\'ultimo giorno e continua senza interruzioni.',
         'Piano: il piano su cui si trova e quelli su cui può passare, con quanto costa ciascuno, lo spazio che comprende e ciò che aggiunge rispetto agli altri. Passa a Clinic apre una pagina di pagamento: oggi inizia un nuovo periodo di fatturazione e lì lo paga per intero, quindi il piano cambia quando il pagamento va a buon fine — e il piano che lascia viene addebitato solo per i giorni in cui l\'ha usato.',
         'Passare a un piano più piccolo dice prima a cosa rinuncia. Se i suoi file occupano più spazio di quello che quel piano comprende, il passaggio prende nello stesso pagamento lo spazio aggiuntivo che serve, €4 al mese ogni 50 GB, e la scheda lo dice prima di andare alla pagina di pagamento. Nulla di suo viene mai eliminato, su qualunque piano si trovi.',
@@ -2276,6 +2343,27 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         { name: 'account', caption: 'Lo spazio, con la tariffa mensile che segue il cursore.' },
         { name: 'bills', caption: 'Quanto paga: ogni periodo di fatturazione.' },
       ],
+    },
+    {
+      id: 'people', title: 'Persone: colleghi e veterinari che accedono',
+      intro: 'Chiunque lavori nella sua clinica può avere un accesso tutto suo — il proprio nome e la propria password, e gli stessi dati che vede lei. Chi accede lo decide solo il titolare dell’account: chi ha aperto la clinica su VetPal.',
+      steps: [
+        'Persone, nella pagina del Profilo, elenca tutti quelli che accedono alla clinica: prima lei, segnato come Proprietario, poi ogni collega con il suo indirizzo — e, dove un accesso è di uno dei suoi veterinari, il veterinario come cui accede.',
+        'Per invitare qualcuno, scriva la sua email in Invita qualcuno in questa clinica e prema Invia invito. Riceve un messaggio con un link monouso, valido 7 giorni. Il link apre una pagina che dice quale clinica lo invita; lì sceglie il suo nome e una password, ed è dentro.',
+        'Finché non risponde, l’invito resta in attesa nell’elenco. Invia di nuovo manda il link un’altra volta, valido per altri 7 giorni; Ritira lo annulla, e il link già inviato smette di funzionare. Uno scaduto lo dice — lo invii di nuovo.',
+        'Per invitare uno dei suoi veterinari, apra la sua scheda (Clinica › Veterinari). Sotto il modulo, Accesso dice se il veterinario accede alla clinica. Con un’email sulla scheda, Invia invito invita quell’indirizzo, e chi risponde accede come quel veterinario; la sua pagina si apre con il nome del veterinario già nella casella del nome.',
+        'Finché il veterinario non ha risposto, la scheda lo dice, con l’indirizzo e quando è partito; accanto ci sono Invia di nuovo e Annulla l’invito. Se l’indirizzo della scheda è già un accesso della sua clinica, la scheda propone di collegarlo — Collega all’accesso di …, o Sono questo veterinario se è il suo.',
+        'Per togliere l’accesso a qualcuno, prema Rimuovi accanto a lui in Persone. Viene disconnesso subito e da quel momento non vede più nulla della clinica. Niente di ciò che ha inserito viene cancellato — visite, appuntamenti e messaggi restano — e può invitarlo di nuovo più avanti.',
+      ],
+      tips: [
+        'Un collega lavora su tutti i dati della clinica come lei, ma non vede il piano, lo spazio, i pacchetti SMS né le fatture, non può invitare né rimuovere nessuno e non può cambiare il nome della clinica.',
+        'Sulla scheda di un veterinario, un collega vede una riga in Accesso: se quel veterinario ha un account nella clinica, se è stato invitato e non ha ancora risposto, o nessuna delle due — e allora di chiederlo a lei.',
+        'Un accesso per veterinario: collegare un veterinario a un altro accesso scollega il primo. Un indirizzo che già accede a VetPal non può essere invitato — ne chieda un altro.',
+        'Finché un invito è in attesa sull’indirizzo di un veterinario, o un collega accede come quel veterinario, l’email sulla sua scheda non si può cambiare: annulli prima l’invito o rimuova il collega.',
+        'Ognuno accede con il proprio indirizzo e la propria password — non condivida la sua. Così l’attività e la chat dicono chi ha fatto cosa.',
+      ],
+      // No shot yet: a `people` recipe in scripts/how-to-shots.mjs is still to be written and run.
+      shots: [],
     },
     {
       id: 'chat', title: 'La chat della clinica',
@@ -2320,7 +2408,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
       id: 'forum', title: 'Il forum',
       intro: 'Nel forum parlano tra loro gli ambulatori che usano VetPal: come si fa una cosa, che cosa funziona da loro e che cosa dovrebbe fare VetPal in futuro. È comune a tutti gli ambulatori — a differenza della chat della clinica, che è soltanto sua.',
       steps: [
-        'Il link «Forum» è in fondo a ogni pagina, accanto ai termini d’uso. Ha già effettuato l’accesso: scrive con l’account che sta usando e non c’è altro da registrare.',
+        'Il link «Forum» è in Altro, nel menu, e in fondo a ogni pagina accanto ai termini d’uso. Ha già effettuato l’accesso: scrive con l’account che sta usando e non c’è altro da registrare.',
         'Il forum ha cinque sezioni: Benvenuti, Usare VetPal, Tra ambulatori, Tutto il resto e — per ultima — Idee e richieste. Apra una sezione per leggerne i post; quello in cui si è scritto più di recente è il primo.',
         'Per scrivere prema «Nuovo post», dia un titolo e scriva il messaggio. È testo semplice: ciò che digita è ciò che gli altri leggono, a capo compresi.',
         'Apra un post per leggerlo con le risposte, e scriva la sua nel riquadro in fondo. Le risposte restano nell’ordine in cui sono state scritte; non esiste la risposta a una risposta.',

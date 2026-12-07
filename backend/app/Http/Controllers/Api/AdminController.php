@@ -19,11 +19,12 @@ use Illuminate\Http\Request;
  * App\Http\Middleware\EnsureAdmin):
  *   GET   /admin/bootstrap        everything the panel needs once: the plans, the
  *                                 sizes and prices, the limits, the SMS packages,
- *                                 the site's two switches and how many messages
+ *                                 the site's switches and how many messages
  *                                 are unread
  *   PATCH /admin/maintenance  {on}  close the site to everyone but administrators
  *   PATCH /admin/single-session {on}  one login per account [285]: signing in
  *                                 anywhere puts the device signed in before out
+ *   PATCH /admin/registration {on}  whether a new clinic may sign itself up
  *   PATCH /admin/delivery {channel, on?, to?}  whether emails and SMS go out, and
  *                                 to real addresses or the test one .env names [354]
  *
@@ -63,6 +64,7 @@ class AdminController extends Controller
             'grace_days' => SubscriptionService::GRACE_DAYS,
             'maintenance' => $settings->maintenance(),
             'single_session' => $settings->singleSession(),
+            'registration' => $settings->registration(),
             'delivery' => $delivery->state(),
             'unread' => $messages->unreadBySource(),
         ]);
@@ -112,6 +114,20 @@ class AdminController extends Controller
             'message' => $on
                 ? __('One login per account: signing in anywhere ends the session before it.')
                 : __('An account may now be signed in on several devices.'),
+        ]);
+    }
+
+    /**
+     * Public sign-up on or off. Off, POST /register is a 404 and the login page
+     * offers no «Create an account»; accounts already made are untouched.
+     */
+    public function registration(Request $request, SettingService $settings): JsonResponse
+    {
+        $on = $settings->setRegistration($request->boolean('on'));
+
+        return response()->json([
+            'registration' => $on,
+            'message' => $on ? __('Anyone can now create a clinic account.') : __('Sign-up is closed.'),
         ]);
     }
 }

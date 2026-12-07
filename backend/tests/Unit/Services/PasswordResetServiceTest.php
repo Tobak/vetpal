@@ -72,6 +72,31 @@ class PasswordResetServiceTest extends TestCase
         });
     }
 
+    public function test_a_welcome_goes_out_marked_as_one_and_only_its_hash_is_kept(): void
+    {
+        Mail::fake();
+        $this->links->shouldReceive('remember')->once()
+            ->with('vet@example.com', Mockery::pattern('/^[0-9a-f]{64}$/'), Mockery::type('string'));
+
+        $this->service->welcome($this->account());
+
+        Mail::assertSent(PasswordResetLink::class, function (PasswordResetLink $mail) {
+            $this->assertMatchesRegularExpression('~^https://vetpal\.net/reset-password/[0-9a-f]{64}\?welcome=1$~', $mail->link);
+
+            return $mail->welcome && $mail->hasTo('vet@example.com');
+        });
+    }
+
+    /** Unlike a forgotten password's, a welcome that did not go says so: the sign-up takes its account back. */
+    public function test_a_welcome_the_server_refused_throws_and_keeps_no_link(): void
+    {
+        Mail::shouldReceive('to')->andThrow(new RuntimeException('mail server down'));
+        $this->links->shouldNotReceive('remember');
+
+        $this->expectException(RuntimeException::class);
+        $this->service->welcome($this->account());
+    }
+
     /** The account is kept in Greek; the page asking was in Italian, and that is what is read. */
     public function test_the_message_is_in_the_language_of_the_page_that_asked(): void
     {

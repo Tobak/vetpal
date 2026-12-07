@@ -93,7 +93,7 @@ export const FAQ: Record<Lang, Faq> = {
       {
         id: 'forum', guide: 'forum', q: 'What is the forum?',
         a: [
-          'A place where the practices on VetPal talk to each other: how something is done, what works for them, and what VetPal should do next. The link «Forum» is at the foot of every page and you write with the account you are signed in with. There is one forum per language: you read the one your page is in.',
+          'A place where the practices on VetPal talk to each other: how something is done, what works for them, and what VetPal should do next. The link «Forum» is under More in the menu, and at the foot of every page; you write with the account you are signed in with. There is one forum per language: you read the one your page is in.',
           'Everything posted is signed with your name and your practice’s, and every practice on VetPal can read it — so write nothing that could say whose an owner or an animal is. Under Ideas and requests you vote for what VetPal should do next; the ideas with the most votes are the ones we read first.',
         ],
       },
@@ -169,7 +169,7 @@ export const FAQ: Record<Lang, Faq> = {
       {
         id: 'forum', guide: 'forum', q: 'Τι είναι το φόρουμ;',
         a: [
-          'Ο τόπος όπου τα ιατρεία του VetPal μιλούν μεταξύ τους: πώς γίνεται κάτι, τι δουλεύει στο καθένα και τι θα θέλατε να κάνει το VetPal στη συνέχεια. Ο σύνδεσμος «Φόρουμ» είναι στο κάτω μέρος κάθε σελίδας και γράφετε με τον λογαριασμό με τον οποίο έχετε συνδεθεί. Υπάρχει ένα φόρουμ ανά γλώσσα: διαβάζετε εκείνο στη γλώσσα της σελίδας σας.',
+          'Ο τόπος όπου τα ιατρεία του VetPal μιλούν μεταξύ τους: πώς γίνεται κάτι, τι δουλεύει στο καθένα και τι θα θέλατε να κάνει το VetPal στη συνέχεια. Ο σύνδεσμος «Φόρουμ» είναι στο «Περισσότερα» του μενού και στο κάτω μέρος κάθε σελίδας· γράφετε με τον λογαριασμό με τον οποίο έχετε συνδεθεί. Υπάρχει ένα φόρουμ ανά γλώσσα: διαβάζετε εκείνο στη γλώσσα της σελίδας σας.',
           'Ό,τι γράφετε υπογράφεται με το όνομά σας και του ιατρείου σας και το διαβάζουν όλα τα ιατρεία του VetPal — γι’ αυτό μη γράφετε τίποτα που θα έδειχνε ποιος είναι ένας ιδιοκτήτης ή ένα ζώο. Στις Ιδέες και αιτήματα ψηφίζετε τι θα θέλατε να κάνει το VetPal στη συνέχεια· οι ιδέες με τις περισσότερες ψήφους είναι αυτές που διαβάζουμε πρώτες.',
         ],
       },
@@ -245,7 +245,7 @@ export const FAQ: Record<Lang, Faq> = {
       {
         id: 'forum', guide: 'forum', q: '¿Qué es el foro?',
         a: [
-          'Un lugar donde las clínicas de VetPal hablan entre sí: cómo se hace algo, qué les funciona y qué debería hacer VetPal a continuación. El enlace «Foro» está al pie de cada página y escribe con la cuenta con la que ha iniciado sesión. Hay un foro por idioma: lee el del idioma de su página.',
+          'Un lugar donde las clínicas de VetPal hablan entre sí: cómo se hace algo, qué les funciona y qué debería hacer VetPal a continuación. El enlace «Foro» está en Más, en el menú, y al pie de cada página; escribe con la cuenta con la que ha iniciado sesión. Hay un foro por idioma: lee el del idioma de su página.',
           'Todo lo publicado lleva su nombre y el de su clínica, y cualquier clínica de VetPal puede leerlo — así que no escriba nada que diga de quién es un propietario o un animal. En Ideas y peticiones vota lo que VetPal debería hacer a continuación; las ideas con más votos son las que leemos primero.',
         ],
       },
@@ -321,7 +321,7 @@ export const FAQ: Record<Lang, Faq> = {
       {
         id: 'forum', guide: 'forum', q: 'Che cos’è il forum?',
         a: [
-          'Un luogo dove le cliniche di VetPal parlano tra loro: come si fa una cosa, che cosa funziona da loro e che cosa dovrebbe fare VetPal in futuro. Il link «Forum» è in fondo a ogni pagina e si scrive con l’account con cui si è entrati. C’è un forum per lingua: si legge quello della lingua della pagina.',
+          'Un luogo dove le cliniche di VetPal parlano tra loro: come si fa una cosa, che cosa funziona da loro e che cosa dovrebbe fare VetPal in futuro. Il link «Forum» è in Altro, nel menu, e in fondo a ogni pagina; si scrive con l’account con cui si è entrati. C’è un forum per lingua: si legge quello della lingua della pagina.',
           'Tutto ciò che si pubblica porta il proprio nome e quello della clinica, e ogni clinica su VetPal può leggerlo — quindi non scrivete nulla che dica di chi è un proprietario o un animale. In Idee e richieste si vota ciò che VetPal dovrebbe fare in futuro; le idee con più voti sono quelle che leggiamo per prime.',
         ],
       },

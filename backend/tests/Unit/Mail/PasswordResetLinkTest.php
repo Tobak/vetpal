@@ -34,6 +34,22 @@ class PasswordResetLinkTest extends TestCase
         $this->assertStringContainsString('60 minutes', $words['footer']);
     }
 
+    /** A clinic that signed itself up: its first password, so it is welcomed rather than told somebody asked. */
+    public function test_the_welcome_is_a_first_password_not_a_forgotten_one(): void
+    {
+        app()->setLocale('en');
+        $mail = new PasswordResetLink('vet@example.com', self::LINK.'?welcome=1', 60, welcome: true);
+        $words = $mail->words();
+
+        $this->assertSame('Welcome to VetPal', (string) $mail->envelope()->subject);
+        $this->assertSame(self::LINK.'?welcome=1', $words['link']);
+        $this->assertStringContainsString('choose its password', $words['lines'][0]);
+        $this->assertSame('Choose your password', $words['button']);
+        $this->assertStringContainsString('60 minutes', $words['footer']);
+        app()->setLocale('el');
+        $this->assertStringContainsString('60 λεπτά', $mail->words()['footer']);
+    }
+
     public function test_it_is_written_in_the_language_asked_for(): void
     {
         $this->assertStringContainsString('60 λεπτά', $this->words('el')['footer']);
