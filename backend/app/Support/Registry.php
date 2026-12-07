@@ -255,7 +255,9 @@ final class Registry
                     'label' => 'SMS and email notifications', 'hint' => 'Appointment and reminder messages',
                     'section' => 'Preferences', 'options' => ['yes' => 'Yes', 'no' => 'No']],
                 // Whether confirming their address invites them to the portal
-                // (App\Services\OwnerEmailService::confirm). «No» sends no invitation;
+                // (App\Services\OwnerEmailService::confirm) — or, with the address
+                // already confirmed, switching this to «Yes» or the email back to
+                // that address does (OwnerEmailService::afterSave). «No» sends no invitation;
                 // they can still ask for a link on the portal's own page. And «No»
                 // whatever is sent while the owner wants no messages: an invitation is
                 // one ('forced' — RecordService::normalize, and the card locks the box).

@@ -16,6 +16,10 @@ use App\Support\Registry;
  * compare against the row as it was, and an address a live link is already
  * out for is left alone by the service itself.
  *
+ * The row as it was comes along, for the one thing that does compare: an
+ * address already confirmed that the save has just made the owner's again,
+ * or an invitation just switched on, offers the portal (OwnerEmailService).
+ *
  * Which tables ask for it is the Registry's business ('confirm' on a field:
  * owners.email). A bulk save says so and is passed over — an import would
  * write to a whole client list inside one request.
@@ -29,6 +33,6 @@ class SendEmailConfirmation
         if ($event->bulk || Registry::confirmField($event->table) === null) {
             return;
         }
-        $this->emails->afterSave($event->id);
+        $this->emails->afterSave($event->id, $event->before);
     }
 }

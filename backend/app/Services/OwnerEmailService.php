@@ -51,6 +51,12 @@ use Throwable;
  * already has an account, and never a reason for the confirmation to fail).
  * Unless the owner's card says not to invite them (owners.portal_invite):
  * then nothing goes, and the portal is theirs to find and ask a link of.
+ *
+ * Confirming is not the only moment an address becomes confirmed **and**
+ * invitable, so a save offers it too (afterSave): the clinic changes the
+ * email to the address the owner already confirmed — nothing to confirm, so
+ * no link, and without this no invitation either — or switches «Invite to
+ * the owners' portal» back to «Yes» on an owner whose address is confirmed.
  */
 class OwnerEmailService
 {
@@ -103,21 +109,55 @@ class OwnerEmailService
      * a link is already out for (correcting the owner's phone number is no
      * reason to write to them a second time).
      *
+     * Or, for an address that is confirmed, the owners' portal — where this
+     * save is what made it worth offering (invitationDue).
+     *
      * Never throws. The record is saved by the time this runs, and a mail
      * server that refused the message is no reason to tell the clinic the
      * owner wasn't saved; the card shows the address as unconfirmed and
      * offers the link again.
+     *
+     * @param  array<string, mixed>  $before  the stored row before an update; empty for a new owner
      */
-    public function afterSave(string $ownerId): void
+    public function afterSave(string $ownerId, array $before = []): void
     {
         try {
             $owner = $this->owners->find($ownerId);
-            if ($owner !== null && $this->needsLink($owner)) {
+            if ($owner === null) {
+                return;
+            }
+            if ($this->needsLink($owner)) {
                 $this->link($owner);
+            } elseif (self::invitationDue($owner, $before)) {
+                // Nothing to an owner who has an account already but the
+                // «here is where your animals are» note, and never throws.
+                $this->portal->offerThePortal((string) $owner->email);
             }
         } catch (Throwable $e) {
             report($e);
         }
+    }
+
+    /**
+     * Whether this save is what made a confirmed address worth inviting: an
+     * update (a new owner is confirmed by nobody yet) leaving the address
+     * confirmed, the owner willing to be written to and invited — and either
+     * the address changed to that confirmed one, or the invitation was
+     * switched on just now. A save that touched neither sends nothing, so an
+     * owner is never invited twice for a phone number being corrected.
+     *
+     * @param  array<string, mixed>  $before
+     */
+    private static function invitationDue(object $owner, array $before): bool
+    {
+        if ($before === [] || ! Notifiable::byEmail($owner->email, $owner->email_confirmed_as)
+            || ! Notifiable::wants($owner->notify ?? null) || ($owner->portal_invite ?? 'yes') === 'no') {
+            return false;
+        }
+        $was = is_string($before['email'] ?? null) ? $before['email'] : '';
+        $changed = mb_strtolower(trim($was)) !== mb_strtolower(trim((string) $owner->email));
+
+        return $changed || ($before['portal_invite'] ?? 'yes') === 'no';
     }
 
     /**

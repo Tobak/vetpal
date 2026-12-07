@@ -25,16 +25,25 @@ class SendEmailConfirmationTest extends TestCase
         $this->emails = Mockery::mock(OwnerEmailService::class);
     }
 
-    private function handle(string $table, bool $bulk = false): void
+    private function handle(string $table, bool $bulk = false, array $before = []): void
     {
-        (new SendEmailConfirmation($this->emails))->handle(new RecordSaved($table, 'O001', [], $bulk));
+        (new SendEmailConfirmation($this->emails))->handle(new RecordSaved($table, 'O001', $before, $bulk));
     }
 
     public function test_a_saved_owner_is_asked_about(): void
     {
-        $this->emails->shouldReceive('afterSave')->once()->with('O001');
+        $this->emails->shouldReceive('afterSave')->once()->with('O001', []);
 
         $this->handle('owners');
+    }
+
+    /** The row as it was goes along: what changed is what decides a portal invitation. */
+    public function test_the_row_as_it_was_is_handed_over(): void
+    {
+        $before = ['owner_id' => 'O001', 'email' => 'maria@example.com', 'portal_invite' => 'no'];
+        $this->emails->shouldReceive('afterSave')->once()->with('O001', $before);
+
+        $this->handle('owners', before: $before);
     }
 
     /** Only the table with an address to confirm: nothing else has one. */

@@ -61,6 +61,7 @@ class OwnerEmailServiceTest extends TestCase
             'owner_id' => 'O001', 'name' => 'Μαρία Παπαδοπούλου', 'email' => 'maria@example.com',
             'email_confirmed_as' => null, 'email_confirmed_at' => null,
             'email_token' => null, 'email_token_for' => null, 'email_token_at' => null,
+            'notify' => 'yes', 'portal_invite' => 'yes',
         ], $row);
     }
 
@@ -216,6 +217,56 @@ class OwnerEmailServiceTest extends TestCase
     }
 
     /* ------------------------------------------------------- the link coming back */
+
+    /* ------------------------------------- a save that makes the portal worth offering */
+
+    /** Changed to the address the owner already confirmed: no link to send, so the portal instead. */
+    public function test_changing_to_a_confirmed_address_offers_the_portal(): void
+    {
+        $this->stored(['email_confirmed_as' => 'maria@example.com']);
+        $this->portal->shouldReceive('offerThePortal')->once()->with('maria@example.com');
+
+        $this->service->afterSave('O001', ['email' => 'maria@work.example.com', 'portal_invite' => 'yes']);
+        Mail::assertNothingSent();
+    }
+
+    /** «Invite to the owners' portal» switched back on, the address confirmed: the invitation goes. */
+    public function test_switching_the_invitation_on_for_a_confirmed_address_offers_the_portal(): void
+    {
+        $this->stored(['email_confirmed_as' => 'maria@example.com']);
+        $this->portal->shouldReceive('offerThePortal')->once()->with('maria@example.com');
+
+        $this->service->afterSave('O001', ['email' => 'maria@example.com', 'portal_invite' => 'no']);
+    }
+
+    /**
+     * And not otherwise: a save that touched neither, a new owner, an
+     * unconfirmed address (that one is sent its link), an owner the clinic
+     * does not invite, or one who wants no messages.
+     */
+    public function test_the_portal_is_offered_only_where_the_save_made_it_due(): void
+    {
+        Carbon::setTestNow('2026-10-29 12:00:00');
+        $confirmed = ['email_confirmed_as' => 'maria@example.com'];
+        $wasOff = ['email' => 'maria@example.com', 'portal_invite' => 'no'];
+        $quiet = [
+            'nothing that matters changed' => [$confirmed, ['email' => 'Maria@Example.com ', 'portal_invite' => 'yes']],
+            'a new owner' => [$confirmed, []],
+            'unconfirmed' => [['email_token' => 'hash', 'email_token_for' => 'maria@example.com',
+                'email_token_at' => '2026-10-29 09:00:00'], $wasOff],
+            'not invited' => [$confirmed + ['portal_invite' => 'no'], ['email' => 'maria@work.example.com', 'portal_invite' => 'no']],
+            'wants no messages' => [$confirmed + ['notify' => 'no'], $wasOff],
+        ];
+        foreach ($quiet as $why => [$row, $before]) {
+            $owners = Mockery::mock(OwnerEmailRepository::class);
+            $owners->shouldReceive('find')->with('O001')->andReturn($this->owner($row));
+            $portal = Mockery::mock(PortalAuthService::class);
+            $portal->shouldNotReceive('offerThePortal');
+
+            (new OwnerEmailService($owners, $portal))->afterSave('O001', $before);
+            $this->addToAssertionCount(1); // $why: Mockery fails the test on an offer
+        }
+    }
 
     public function test_a_link_says_what_it_is_for_before_anything_is_confirmed(): void
     {

@@ -28,7 +28,7 @@ class OwnerEmailRepository
         return Tenant::table('owners')
             ->where('owner_id', $ownerId)
             ->select('owner_id', 'name', 'email', 'email_confirmed_as', 'email_confirmed_at',
-                'email_token', 'email_token_for', 'email_token_at', 'notify')
+                'email_token', 'email_token_for', 'email_token_at', 'notify', 'portal_invite')
             ->first();
     }
 

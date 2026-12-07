@@ -317,6 +317,37 @@ class OwnerEmailServiceTest extends TestCase
     }
 
     /**
+     * Coming back to the confirmed address sends no link — and so, but for the
+     * save itself, no invitation: the portal is offered there (afterSave).
+     */
+    public function test_an_address_that_comes_back_confirmed_offers_the_portal(): void
+    {
+        $owner = $this->save(['name' => 'Μαρία Παπαδοπούλου', 'email' => 'maria@example.com']);
+        $this->emails->confirm($this->tokenSent());
+        $this->records->update('owners', $owner, ['name' => 'Μαρία Παπαδοπούλου', 'email' => 'maria@work.example.com']);
+        $offered = count($this->portalOffers());
+
+        $this->records->update('owners', $owner, ['name' => 'Μαρία Παπαδοπούλου', 'email' => 'maria@example.com']);
+
+        $this->assertCount($offered + 1, $this->portalOffers());
+    }
+
+    /** «Invite to the owners' portal» back to «Yes» on a confirmed address sends the invitation then. */
+    public function test_switching_the_invitation_on_for_a_confirmed_address_sends_it(): void
+    {
+        $owner = $this->save(['name' => 'Μαρία Παπαδοπούλου', 'email' => 'maria@example.com', 'portal_invite' => 'no']);
+        $this->emails->confirm($this->tokenSent());
+        $this->assertSame([], $this->portalOffers(), 'not invited while the card says no');
+
+        $this->records->update('owners', $owner, ['name' => 'Μαρία Παπαδοπούλου', 'email' => 'maria@example.com', 'portal_invite' => 'yes']);
+        $this->assertCount(1, $this->portalOffers());
+
+        // Saving it again, nothing changed, invites nobody a second time.
+        $this->records->update('owners', $owner, ['name' => 'Μαρία Παπαδοπούλου', 'email' => 'maria@example.com', 'portal_invite' => 'yes']);
+        $this->assertCount(1, $this->portalOffers());
+    }
+
+    /**
      * A link is for the address it was sent to, and nothing else: changing the
      * email through the form takes the old link with it, since the new address
      * is sent one of its own.
