@@ -87,6 +87,9 @@ export interface Delivery {
   sms: ChannelDelivery;
 }
 
+/** What is left of VetPal's own account with the SMS provider — no clinic's figure. */
+export interface SmsCredits { configured: boolean; credits: number | null }
+
 /** What the whole panel is built from, read once by its shell. */
 export interface Bootstrap {
   plans: string[];
@@ -205,6 +208,15 @@ export class AdminApi {
   /** Whether a new clinic may sign itself up at /sign-up. */
   registration(on: boolean): Promise<{ registration: boolean; message: string }> {
     return this.api.patch('admin/registration', { on });
+  }
+
+  /**
+   * Our own balance with the SMS provider, asked of it live. `credits` is null
+   * with no provider (`configured` false) and when the provider did not answer.
+   * Background: the shell polls it, and a poll raises no loading screen.
+   */
+  smsCredits(): Promise<SmsCredits> {
+    return this.api.get('admin/sms-credits', {}, true);
   }
 
   /** One channel's switches [354]; the answer is both channels as they now stand. */

@@ -3730,6 +3730,13 @@ button.chat-quote:hover .chat-quote-body, button.chat-quote:focus-visible .chat-
 .admin-nav a:hover { color: var(--fg); }
 .admin-nav a.active { color: var(--nav-ink-hover); border-bottom-color: currentColor; }
 .admin-nav .badge { margin-left: .3rem; }
+/* The SMS provider's balance, at the heading's far end: a quiet pill, amber
+   (a state worth watching) once it runs low. */
+.admin-credits { margin-left: auto; padding: .2rem .65rem; border-radius: 999px; font-size: var(--t-sm);
+  background: var(--sunken); color: var(--muted); white-space: nowrap; }
+.admin-credits strong { color: var(--fg); }
+.admin-credits.low { background: var(--tint-partly); color: var(--warn-text); }
+.admin-credits.low strong { color: inherit; }
 /* A list's search box and its filters: one row that wraps, the count at its end. */
 .admin-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .75rem; }
 .admin-search { width: min(24rem, 100%); }

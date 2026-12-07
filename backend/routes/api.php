@@ -366,6 +366,8 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSessi
         Route::patch('/single-session', [AdminController::class, 'singleSession']);
         Route::patch('/registration', [AdminController::class, 'registration']);
         Route::patch('/delivery', [AdminController::class, 'delivery']);
+        // Our own balance with the SMS provider, asked of it live (polled by the panel's shell).
+        Route::get('/sms-credits', [AdminController::class, 'smsCredits']);
 
         Route::controller(AdminAccountController::class)->group(function () {
             Route::get('/accounts', 'index');

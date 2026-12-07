@@ -189,4 +189,39 @@ class SmsGatewayTest extends TestCase
             return true;
         });
     }
+
+    /** Our balance (§7): the credits address with the account, and the bare number it answers. */
+    public function test_the_balance_is_the_number_the_credits_address_answers(): void
+    {
+        Http::fake(['sms1.greeksms.gr/credits/index.php' => Http::response("693.6\n")]);
+
+        $this->assertSame(693.6, $this->gateway()->credits());
+
+        Http::assertSent(function (Request $request) {
+            $this->assertSame('https://sms1.greeksms.gr/credits/index.php', $request->url());
+            $this->assertSame(['username' => 'waters', 'pass' => 'secret'], $this->fields($request));
+
+            return true;
+        });
+    }
+
+    /** A figure we do not have is not a zero: no provider, a refusal, an outage — all null. */
+    public function test_no_balance_is_null_and_never_zero(): void
+    {
+        // One sequence, since a later Http::fake() is only asked after an earlier one.
+        Http::fake(['*' => Http::sequence()
+            ->push('Error:1')
+            ->push('Forbidden', 403)
+            ->pushResponse(fn () => throw new \RuntimeException('no route to host'))]);
+
+        config(['sms.username' => null]);
+        $this->assertNull($this->gateway()->credits());
+        Http::assertNothingSent();
+
+        config(['sms.username' => 'waters']);
+        $this->assertNull($this->gateway()->credits()); // Error:1, the account refused
+        $this->assertNull($this->gateway()->credits()); // a 403
+        $this->assertNull($this->gateway()->credits()); // nobody there
+        Http::assertSequencesAreEmpty(); // all three asked for
+    }
 }

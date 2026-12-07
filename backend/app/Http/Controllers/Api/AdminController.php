@@ -8,6 +8,7 @@ use App\Services\AccountService;
 use App\Services\DeliveryService;
 use App\Services\MessageService;
 use App\Services\SettingService;
+use App\Services\SmsGateway;
 use App\Services\SmsService;
 use App\Services\StorageService;
 use App\Services\SubscriptionService;
@@ -27,6 +28,8 @@ use Illuminate\Http\Request;
  *   PATCH /admin/registration {on}  whether a new clinic may sign itself up
  *   PATCH /admin/delivery {channel, on?, to?}  whether emails and SMS go out, and
  *                                 to real addresses or the test one .env names [354]
+ *   GET   /admin/sms-credits      what is left of our own account with the SMS
+ *                                 provider, asked of it live; polled by the shell
  *
  * The accounts, the messages, the overview, the orders and the system picture
  * are controllers of their own (AdminAccountController and the rest): this one
@@ -96,6 +99,20 @@ class AdminController extends Controller
         $delivery->set($data['channel'], $request->has('on') ? $request->boolean('on') : null, $data['to'] ?? null);
 
         return response()->json(['delivery' => $delivery->state()]);
+    }
+
+    /**
+     * The provider's balance, asked of it on every call: not in the bootstrap,
+     * because that is read once and this is the one figure on the panel that
+     * moves by itself — every SMS any clinic sends takes from it. `configured`
+     * tells «no provider» from «the provider did not answer» (credits null).
+     */
+    public function smsCredits(SmsGateway $sms): JsonResponse
+    {
+        return response()->json([
+            'configured' => $sms->configured(),
+            'credits' => $sms->credits(),
+        ]);
     }
 
     /**

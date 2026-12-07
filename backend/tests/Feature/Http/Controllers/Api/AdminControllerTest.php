@@ -7,6 +7,7 @@ use App\Services\SmsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\Concerns\CreatesClinicRecords;
 use Tests\TestCase;
 
@@ -519,5 +520,23 @@ class AdminControllerTest extends TestCase
         $admin()->patchJson('/api/admin/delivery', ['channel' => 'email', 'to' => 'everyone'])->assertUnprocessable();
         // A clinic may not touch it.
         $this->api()->patchJson('/api/admin/delivery', ['channel' => 'email', 'on' => false])->assertForbidden();
+    }
+
+    /** The provider's balance, asked live for the panel's counter, and an administrator's alone. */
+    public function test_the_sms_providers_balance_is_the_administrators(): void
+    {
+        // One fake for the whole test: a later Http::fake() is only asked after it.
+        Http::fake(['sms1.greeksms.gr/credits/index.php' => Http::response('1250.5')]);
+
+        // As .env.testing leaves it: no provider, so nothing to ask.
+        $this->actingAs($this->admin)->getJson('/api/admin/sms-credits')->assertOk()
+            ->assertExactJson(['configured' => false, 'credits' => null]);
+        Http::assertNothingSent();
+
+        config(['sms.url' => 'https://sms1.greeksms.gr/', 'sms.username' => 'waters', 'sms.password' => 'secret']);
+        $this->actingAs($this->admin)->getJson('/api/admin/sms-credits')->assertOk()
+            ->assertExactJson(['configured' => true, 'credits' => 1250.5]);
+
+        $this->api()->getJson('/api/admin/sms-credits')->assertForbidden();
     }
 }

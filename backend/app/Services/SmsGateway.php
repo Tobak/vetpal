@@ -29,10 +29,12 @@ use Throwable;
  *   the numbered errors have drifted since the manual was written (an
  *     unusable number answers 10 where the manual says 4), so REFUSALS names
  *     the ones worth naming and an unknown number is still a refusal.
- *   only the sending address is still open on that host — the manual's
- *     balance and history addresses answer 403 — so a message is handed over
+ *   the manual's history address answers 403, so a message is handed over
  *     and that is the whole of what we can know about it. Whether it was
- *     delivered we cannot ask, exactly as with an email.
+ *     delivered we cannot ask, exactly as with an email. Its balance address
+ *     answers 403 too, but only as a folder: `credits/index.php` on the same
+ *     host answers the bare number the manual promises (§7, measured
+ *     2026-12-07), which is what credits() asks.
  *   the text goes out in **UTF-8** (config/sms.php), although that manual
  *     asks for iso-8859-7: Greek sent in iso-8859-7 is refused today with
  *     the very «Error:10» its table calls a bad recipient number, and the
@@ -118,6 +120,49 @@ class SmsGateway
         }
 
         return $this->took($answer, $to);
+    }
+
+    /**
+     * What is left of **our** account with the provider (§7 of the manual) —
+     * the messages VetPal as a whole can still send, which is no clinic's
+     * figure: those are SmsService's counters. For the administration panel
+     * alone. Null with no provider configured, and null when the provider
+     * could not be asked or answered anything but a number («Error:1» for the
+     * account): a figure we do not have is not a zero.
+     */
+    public function credits(): ?float
+    {
+        $account = $this->account();
+        if ($account === null) {
+            return null;
+        }
+        try {
+            $answer = trim(Http::withHeaders(['User-Agent' => 'VetPal/1.0 (+https://vetpal.net)'])
+                ->asForm()
+                // The provider's TLS handshake has been seen taking 12 s, past
+                // the client's own 10 s to connect; nobody waits on this one.
+                ->connectTimeout((int) config('sms.timeout', 15))
+                ->timeout((int) config('sms.timeout', 15))
+                ->post(rtrim((string) config('sms.url'), '/').'/credits/index.php', [
+                    'username' => $account['username'],
+                    'pass' => $account['password'],
+                ])
+                ->throw()
+                ->body());
+        } catch (Throwable $e) {
+            // Asked every minute while the panel is open: a warning, not a
+            // reported exception per minute of a provider being down.
+            Log::warning('SMS: the provider could not be asked for its balance', ['error' => $e->getMessage()]);
+
+            return null;
+        }
+        if (preg_match('/^\d+(?:\.\d+)?$/', $answer) !== 1) {
+            Log::warning('SMS: the provider answered no balance', ['answer' => mb_substr($answer, 0, 40)]);
+
+            return null;
+        }
+
+        return (float) $answer;
     }
 
     /**
