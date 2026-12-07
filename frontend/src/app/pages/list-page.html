@@ -74,7 +74,7 @@
     <div class="section">
       <h2 class="h5">{{ meta.enumLabel(m.fields[queue.column], queue.value) }}
         <small class="muted">({{ shown()?.total ?? 0 }})</small></h2>
-      <app-record-table [table]="table()" [filters]="queueFilters()" [period]="period()" [q]="q()" [sort]="sort()"
+      <app-record-table [table]="table()" [selectable]="true" [filters]="queueFilters()" [period]="period()" [q]="q()" [sort]="sort()"
                         (sortChange)="onSort($event)" (totalChange)="shown.set($event)" />
     </div>
     <!-- The upper half's overdue rows (Registry `queue.overdue`): a ward's
@@ -85,18 +85,18 @@
       <div class="section" [hidden]="!overdueShown()?.total">
         <h2 class="h5">{{ i18n.t(overdue.label) }}
           <small class="muted">({{ overdueShown()?.total ?? 0 }})</small></h2>
-        <app-record-table [table]="table()" [filters]="overdueFilters()" [period]="period()" [q]="q()" [sort]="sort()"
+        <app-record-table [table]="table()" [selectable]="true" [filters]="overdueFilters()" [period]="period()" [q]="q()" [sort]="sort()"
                           (sortChange)="onSort($event)" (totalChange)="overdueShown.set($event)" />
       </div>
     }
     <div class="section">
       <h2 class="h5">{{ i18n.t(queue.rest) }}
         <small class="muted">({{ restShown()?.total ?? 0 }})</small></h2>
-      <app-record-table [table]="table()" [filters]="restFilters()" [period]="period()" [q]="q()" [sort]="restSort()"
+      <app-record-table [table]="table()" [selectable]="true" [filters]="restFilters()" [period]="period()" [q]="q()" [sort]="restSort()"
                         (sortChange)="onSort($event)" (totalChange)="restShown.set($event)" />
     </div>
   } @else {
-    <app-record-table [table]="table()" [filters]="filters()" [period]="period()" [q]="q()" [sort]="sort()"
+    <app-record-table [table]="table()" [selectable]="true" [filters]="filters()" [period]="period()" [q]="q()" [sort]="sort()"
                       (sortChange)="onSort($event)" (totalChange)="shown.set($event)" />
   }
 }

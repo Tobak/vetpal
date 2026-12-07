@@ -145,6 +145,14 @@ export class RecordTable {
    * middle of the page while a headline waits is the same news told twice.
    */
   readonly quiet = input(false);
+  /**
+   * **A box on every row, to delete several at once**: a list page's own
+   * table, not a card's child list, where a few rows of one record are
+   * deleted one at a time. Only a row the table lets go of has a box
+   * (`meta.canDelete`), and the selection is of rows on screen: a new search,
+   * sort or period starts it again.
+   */
+  readonly selectable = input(false);
   readonly sortChange = output<SortState>();
   readonly totalChange = output<{ shown: number; total: number }>();
   /**
@@ -175,6 +183,16 @@ export class RecordTable {
   protected appending = signal(false);
   protected loadFailed = signal(false);
   protected errors = signal<string[]>([]);
+  /** The rows ticked for a mass delete, by code. */
+  protected picked = signal<ReadonlySet<string>>(new Set());
+  /** A mass delete under way: the bar's buttons wait for it. */
+  protected deletingMany = signal(false);
+  /** The rows on screen that may be ticked: the ones the table lets go of. */
+  protected pickable = computed(() => this.rows().filter(r => this.meta.canDelete(this.table(), r)).map(r => this.id(r)));
+  protected allPicked = computed(() => {
+    const ids = this.pickable();
+    return ids.length > 0 && ids.every(id => this.picked().has(id));
+  });
   /** The record whose confirmation link is going out, so the icons wait for it rather than pile up. */
   protected resending = signal('');
   private generation = 0;
@@ -463,6 +481,7 @@ export class RecordTable {
       }, again);
       if (gen !== this.generation) return; // a newer reload started meanwhile
       if (first) {
+        this.picked.set(new Set()); // another question about the list: what was ticked may not be in the answer
         this.rows.set(page.data);
         this.labels.set(page.labels);
         this.counts.set(page.counts);
@@ -662,6 +681,50 @@ export class RecordTable {
       this.flash.next(apiErrors(e)[0], 'danger');
     } finally {
       this.resending.set('');
+    }
+  }
+
+  protected togglePick(row: Row): void {
+    const id = this.id(row);
+    this.picked.update(set => {
+      const next = new Set(set);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  protected clearPicked(): void {
+    this.picked.set(new Set());
+  }
+
+  /** The header's box: every row on screen that may go, or none. */
+  protected togglePickAll(): void {
+    this.picked.set(this.allPicked() ? new Set() : new Set(this.pickable()));
+  }
+
+  /**
+   * Delete the ticked rows (core/record-delete.ts's `confirmAndDeleteMany`):
+   * the ones that went leave the list, the ones refused stay ticked and are
+   * said by name over it.
+   */
+  protected async removePicked(): Promise<void> {
+    const items = this.rows().filter(r => this.picked().has(this.id(r)))
+      .map(r => ({ id: this.id(r), label: this.describe(r) }));
+    if (!items.length) return;
+    this.errors.set([]);
+    this.deletingMany.set(true);
+    try {
+      const result = await this.deleter.confirmAndDeleteMany(this.table(), items);
+      if (!result || this.gone) return;
+      const went = new Set(result.deleted);
+      this.rows.update(r => r.filter(x => !went.has(this.id(x))));
+      this.total.update(t => t - went.size);
+      this.picked.update(set => new Set([...set].filter(id => !went.has(id))));
+      this.totalChange.emit({ shown: this.rows().length, total: this.total() });
+      for (const id of went) this.deleted.emit(id);
+      this.errors.set(result.errors);
+    } finally {
+      this.deletingMany.set(false);
     }
   }
 

@@ -1,5 +1,7 @@
 import { AfterViewInit, Component, computed, inject, OnDestroy, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Api } from '../core/api';
+import { Auth } from '../core/auth';
 import { HOW_TO, HOW_TO_MENU, HowToSection, shotUrl } from '../core/how-to';
 import { I18n } from '../core/i18n';
 import { Lightbox } from '../core/lightbox';
@@ -32,6 +34,12 @@ import { ThemeChoice } from '../core/theme';
     <!-- The short answers beside the long ones: a question the guide answers in
          ten steps is often asked in one line, and the FAQ is that line. -->
     <p class="howto-faq">{{ i18n.t('Looking for a quick answer?') }} <a routerLink="/faq">{{ i18n.t('Frequently asked questions') }} →</a></p>
+    <!-- The quick start, put away from the dashboard and brought back here: the
+         account holder's, as the card is (shared/quick-start.ts). -->
+    @if (auth.user()?.is_owner && !auth.user()?.quick_start) {
+      <p class="howto-faq">{{ i18n.t('Setting up a new practice?') }}
+        <button type="button" class="btn btn-link p-0 align-baseline" (click)="showQuickStart()">{{ i18n.t('Show the quick start on the dashboard') }} →</button></p>
+    }
     <div class="howto">
       <nav class="howto-toc" [attr.aria-label]="i18n.t('Contents')">
         <strong>{{ i18n.t('Contents') }}</strong>
@@ -91,12 +99,22 @@ import { ThemeChoice } from '../core/theme';
 })
 export class HowToPage implements AfterViewInit, OnDestroy {
   protected i18n = inject(I18n);
+  protected auth = inject(Auth);
+  private api = inject(Api);
+  private router = inject(Router);
   private lightbox = inject(Lightbox);
   private route = inject(ActivatedRoute);
   private theme = inject(ThemeChoice);
 
   protected sections = computed(() => HOW_TO[this.i18n.lang()] ?? HOW_TO.en);
   protected readonly menu = HOW_TO_MENU;
+
+  /** Brings the quick start back and goes to the dashboard it is drawn on. */
+  protected async showQuickStart(): Promise<void> {
+    await this.api.post('quick-start/show');
+    this.auth.user.update(u => (u ? { ...u, quick_start: true } : u));
+    void this.router.navigate(['/']);
+  }
 
   /** /how-to#files opens at that section — and stays there (pin()). */
   ngAfterViewInit(): void {

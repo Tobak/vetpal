@@ -107,6 +107,18 @@ class ForumRepository
             ->exists();
     }
 
+    /**
+     * Whether this person has written anything in the forum, a post or a
+     * reply, in any board or language: the quick start's last step
+     * (App\Services\QuickStartService). By the account's own id, which never
+     * leaves the server.
+     */
+    public function hasWritten(int $personId): bool
+    {
+        return DB::table('forum_posts')->where('author_id', $personId)->exists()
+            || DB::table('forum_replies')->where('author_id', $personId)->exists();
+    }
+
     public function findReply(int $id): ?object
     {
         return DB::table('forum_replies')->where('id', $id)->first(['id', 'post_id', 'author_id']);

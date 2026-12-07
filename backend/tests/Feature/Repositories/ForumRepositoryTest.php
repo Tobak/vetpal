@@ -58,6 +58,18 @@ class ForumRepositoryTest extends TestCase
         $this->assertSame(1, (int) $this->forum->find($id, (int) $this->petros->id)->votes_count);
     }
 
+    /** A post or a reply is having written; somebody else's is not. */
+    public function test_has_written_by_a_post_or_a_reply(): void
+    {
+        $this->assertFalse($this->forum->hasWritten((int) $this->petros->id));
+        $id = $this->wrote();
+        $this->assertTrue($this->forum->hasWritten((int) $this->maria->id));
+        $this->assertFalse($this->forum->hasWritten((int) $this->petros->id));
+
+        $this->forum->addReply($id, $this->by($this->petros), 'Γεια σας', '2026-11-19 09:05:00');
+        $this->assertTrue($this->forum->hasWritten((int) $this->petros->id));
+    }
+
     /** `voted` is the reader's own, and nobody else's. */
     public function test_voted_is_said_per_reader(): void
     {

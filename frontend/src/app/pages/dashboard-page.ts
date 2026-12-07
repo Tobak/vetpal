@@ -18,6 +18,7 @@ import { Icon } from '../shared/icons';
 import { money } from '../shared/money';
 import { nightsText } from '../shared/nights-text';
 import { NotifyButton } from '../shared/notify-button';
+import { QuickStart } from '../shared/quick-start';
 import { TableEmblem } from '../shared/table-emblem';
 import { fileSize } from '../shared/sizes';
 
@@ -184,7 +185,7 @@ type Channel = 'sms' | 'email';
  */
 @Component({
   selector: 'app-dashboard-page',
-  imports: [RouterLink, DatePicker, TableEmblem, NotifyButton, Icon],
+  imports: [RouterLink, DatePicker, TableEmblem, NotifyButton, Icon, QuickStart],
   template: `
     <!-- What the whole dashboard is read for: the day it starts from and whose it is.
          Above everything it drives — the two «tell everyone» buttons included.
@@ -235,6 +236,12 @@ type Channel = 'sms' | 'email';
       }
       </div>
     </section>
+    <!-- A new clinic's first steps, until its account holder hides them: above the
+         day, which has nothing in it yet, and outside the block keyed on the
+         date, which another day or another vet has no bearing on. -->
+    @if (auth.user()?.quick_start) {
+      <app-quick-start />
+    }
     <!-- Everything the day drives, drawn afresh — and faded in — when the day
          changes: keyed on the date, so another day is new DOM and its fade
          plays, while another vet, or a background re-read of the same day (a
@@ -862,7 +869,7 @@ export class DashboardPage {
   protected i18n = inject(I18n);
   protected meta = inject(Meta);
   /** Only for the greeting's name [228]. */
-  private auth = inject(Auth);
+  protected auth = inject(Auth);
   private api = inject(Api);
   private dialog = inject(Dialog);
   private flash = inject(Flash);

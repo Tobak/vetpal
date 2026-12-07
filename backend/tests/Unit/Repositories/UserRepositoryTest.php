@@ -33,6 +33,17 @@ class UserRepositoryTest extends TestCase
         $this->assertSame(["sess' --", 7], $this->bindingsOf($q));
     }
 
+    /** The quick start put away: the person's own row, one column, the id bound. */
+    public function test_set_quick_start_hidden_writes_the_one_column(): void
+    {
+        $q = $this->captureQueries(fn () => (new UserRepository)->setQuickStartHidden(7, true));
+
+        $sql = $this->sqlOf($q);
+        $this->assertStringContainsString('update `users` set `quick_start_hidden` = ?', $sql);
+        $this->assertStringNotContainsString('updated_at', $sql);
+        $this->assertSame([true, 7], $this->bindingsOf($q));
+    }
+
     public function test_create_stores_a_hashed_password(): void
     {
         $q = $this->captureQueries(fn () => (new UserRepository)->create('A', 'a@example.com', 'secret'));

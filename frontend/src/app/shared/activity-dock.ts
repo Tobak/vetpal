@@ -39,6 +39,7 @@ const SAYS: Record<string, string> = {
   order_declined: 'Declined an order',
   imported: 'Imported',
   merged: 'Merged',
+  starter_added: 'Added from the starter list',
   owner_messaged: 'Wrote to the owner',
   owner_link_sent: 'Sent a confirmation link',
   colleague_invited: 'Invited a colleague',
@@ -152,7 +153,7 @@ export class ActivityDock implements AfterViewChecked {
   protected kind(e: ActivityEntry): string {
     if (!e.subject_table || !this.meta.table(e.subject_table)) return '';
 
-    return e.action === 'imported' ? this.meta.tableLabel(e.subject_table) : this.meta.singular(e.subject_table);
+    return e.action === 'imported' || e.action === 'starter_added' ? this.meta.tableLabel(e.subject_table) : this.meta.singular(e.subject_table);
   }
 
   /** Where the record's own card is, while it is there to be opened. */

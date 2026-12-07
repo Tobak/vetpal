@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\PortalShopController;
 use App\Http\Controllers\Api\PrescriptionController;
 use App\Http\Controllers\Api\ProductOrderController;
 use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\QuickStartController;
 use App\Http\Controllers\Api\RecordController;
 use App\Http\Controllers\Api\ScanRelayController;
 use App\Http\Controllers\Api\SearchController;
@@ -50,6 +51,7 @@ use App\Http\Middleware\EnsureSingleSession;
 use App\Http\Middleware\UseTenant;
 use App\Services\ForumService;
 use App\Services\MergeService;
+use App\Services\QuickStartService;
 use App\Support\Registry;
 use Illuminate\Support\Facades\Route;
 
@@ -199,6 +201,14 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, EnsureSingleSessi
         // every prescription the clinic prints. The clinic's own details, so
         // they are the owner's to set and everyone in it prints the same ones.
         Route::put('/user/practice', [ProfileController::class, 'practice']);
+        // The quick start on a new clinic's dashboard: which first steps are done,
+        // the optional starter lists in the page's language, and putting it away.
+        // The account holder's, as setting the practice up is.
+        Route::get('/quick-start', [QuickStartController::class, 'state']);
+        Route::post('/quick-start/hide', [QuickStartController::class, 'hide']);
+        Route::post('/quick-start/show', [QuickStartController::class, 'show']);
+        Route::post('/quick-start/{kit}', [QuickStartController::class, 'add'])
+            ->whereIn('kit', QuickStartService::KITS)->middleware('throttle:10,1');
         // The clinic's own file space: at least what its plan comes with, in blocks it adds itself (not charged yet).
         // A package of SMS: picking one makes an order and hands back the token of
         // the page it is paid at, and only the payment adds the messages. Not

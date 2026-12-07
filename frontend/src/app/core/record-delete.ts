@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Api } from './api';
+import { Api, apiErrors } from './api';
 import { Dialog } from './dialog';
 import { Flash } from './flash';
 import { I18n } from './i18n';
@@ -81,4 +81,83 @@ export class RecordDelete {
     }
     return true;
   }
+
+  /**
+   * **Several rows at once**, from a list's ticked boxes: one question naming
+   * them and adding up everything that goes with them, then each deleted by
+   * its own `DELETE` — the very route a single delete takes, so every rule the
+   * server has (a past appointment, an animal in hospital, the first room) is
+   * asked of each row, and a refused one is said by name while the rest go.
+   *
+   * Nobody is told anything: the single delete's «tell the owner» and the
+   * vet's cancellation are a question about **one** appointment, and the
+   * dialog says so where the table has them, so a clinic that wants a message
+   * sent deletes that one by itself.
+   *
+   * Answers which went and what was refused; nothing at all when cancelled.
+   */
+  async confirmAndDeleteMany(table: string, items: { id: string; label: string }[]):
+    Promise<{ deleted: string[]; errors: string[] } | null> {
+    const url = (id: string) => `records/${table}/${encodeURIComponent(id)}`;
+    // What goes with them, added up — asked a few at a time, so a long
+    // selection is not a burst of requests at once.
+    const counts: Record<string, number> = {};
+    let files = 0;
+    for (let i = 0; i < items.length; i += PREVIEW_AT_ONCE) {
+      const previews = await Promise.all(items.slice(i, i + PREVIEW_AT_ONCE).map(it =>
+        this.api.get<{ counts: Record<string, number>; files: number }>(`${url(it.id)}/delete-preview`, {}, true)
+          .catch(() => ({ counts: {}, files: 0 }))));
+      for (const p of previews) {
+        for (const [t, n] of Object.entries(p.counts)) counts[t] = (counts[t] ?? 0) + n;
+        files += p.files;
+      }
+    }
+    const parts = Object.entries(counts).map(([t, n]) => `${n} ${n === 1 ? this.meta.singular(t) : this.meta.tableLabel(t)}`);
+    if (files) parts.push(files === 1 ? this.i18n.t('1 file') : this.i18n.t('%d files', files));
+
+    const named = items.map(it => it.label).filter(Boolean);
+    let message = named.slice(0, NAMED_MOST).join(', ');
+    if (named.length > NAMED_MOST) message += ' ' + this.i18n.t('and %d more', named.length - NAMED_MOST);
+    if (this.meta.table(table)?.notify || table === 'appointments') {
+      message += (message ? '\n' : '') + this.i18n.t('Nobody is told. To tell an owner or a vet, delete that one on its own.');
+    }
+    const ok = await this.dialog.confirm({
+      title: this.i18n.t('Delete %d records from «%s»?', items.length, this.meta.tableLabel(table)),
+      message: message || undefined,
+      details: parts,
+      confirm: this.i18n.t('Delete'),
+      danger: true,
+    });
+    if (!ok) return null;
+
+    const deleted: string[] = [];
+    const errors: string[] = [];
+    // One after another: a cascade from one row may take another of the
+    // selection with it (an owner and their pet), which is then simply gone.
+    for (const it of items) {
+      try {
+        await this.api.delete(url(it.id));
+        deleted.push(it.id);
+      } catch (e) {
+        if ((e as { status?: number })?.status === 404) {
+          deleted.push(it.id); // went with an earlier one
+        } else {
+          errors.push(`${it.label || this.meta.singular(table)}: ${apiErrors(e)[0] ?? ''}`);
+        }
+      }
+    }
+    if (deleted.length) this.flash.next(this.i18n.t('%d deleted.', deleted.length));
+    for (const t of [table, ...Object.keys(counts)]) {
+      this.meta.invalidate(t);
+      this.counts.changed(t);
+    }
+
+    return { deleted, errors };
+  }
 }
+
+/** How many delete previews a mass delete asks for at once. */
+const PREVIEW_AT_ONCE = 6;
+
+/** How many of the selected rows the question names before «and N more». */
+const NAMED_MOST = 8;

@@ -43,9 +43,51 @@ class ReferenceDataServiceTest extends TestCase
         $this->assertTrue((new ReferenceDataService($records))->seedRoomIfEmpty());
     }
 
+    /**
+     * A clinic opened in Spanish reads Spanish names, keeps the English one
+     * beside each, and starts with Spain's own breeds and not Greece's.
+     */
+    public function test_a_clinic_is_seeded_in_its_own_language_with_its_countrys_breeds(): void
+    {
+        $records = Mockery::mock(RecordRepository::class);
+        $records->shouldReceive('count')->with('species')->andReturn(0);
+        $species = [];
+        $records->shouldReceive('insertWithNewId')->with('species', Mockery::on(function ($row) use (&$species) {
+            $species[] = $row;
+
+            return true;
+        }))->andReturn('S001');
+        $breeds = [];
+        $records->shouldReceive('insertWithNewId')->with('breeds', Mockery::on(function ($row) use (&$breeds) {
+            $breeds[] = $row['name'];
+
+            return true;
+        }))->andReturn('B');
+
+        $this->assertTrue((new ReferenceDataService($records))->seedSpeciesIfEmpty('es'));
+        $this->assertSame(['name' => 'Perro', 'name_en' => 'Dog'], $species[0]);
+        $this->assertContains('Galgo español', $breeds);
+        $this->assertContains('Pastor alemán', $breeds);
+        $this->assertNotContains('Sabueso cretense', $breeds);
+        $this->assertNotContains('Cane Corso', $breeds);
+    }
+
+    public function test_every_name_is_given_in_all_four_languages(): void
+    {
+        foreach (ReferenceDataService::data() as [$names, $breeds]) {
+            $this->assertCount(4, array_filter($names, 'is_string'), $names[1]);
+            foreach ($breeds as $breed) {
+                $this->assertCount(4, array_filter(array_slice($breed, 0, 4), fn ($n) => is_string($n) && $n !== ''), $breed[1]);
+                if (isset($breed[4])) {
+                    $this->assertSame([], array_diff($breed[4], ReferenceDataService::LANGS), $breed[1]);
+                }
+            }
+        }
+    }
+
     public function test_inserts_every_species_with_its_breeds(): void
     {
-        $data = require database_path('data/reference_data.php');
+        $data = ReferenceDataService::data();
         $records = Mockery::mock(RecordRepository::class);
         $records->shouldReceive('count')->with('species')->andReturn(0);
         $speciesIds = [];
@@ -61,7 +103,8 @@ class ReferenceDataServiceTest extends TestCase
         }))->andReturn('B');
 
         $this->assertTrue((new ReferenceDataService($records))->seedSpeciesIfEmpty());
-        $this->assertCount(array_sum(array_map(fn ($s) => count($s[2]), $data)), $breedRows);
+        $greek = array_sum(array_map(fn ($s) => count(array_filter($s[1], fn ($b) => ReferenceDataService::startsWith($b, 'el'))), $data));
+        $this->assertCount($greek, $breedRows);
         $this->assertSame(['species_id' => 'S001', 'name' => 'Ημίαιμο', 'name_en' => 'Mixed'], $breedRows[0]); // first dog breed
     }
 }

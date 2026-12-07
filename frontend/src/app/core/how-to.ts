@@ -104,6 +104,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Help & feedback: write to us about a problem, an idea or a question; the answer appears on the same page.',
       ],
       tips: [
+        'A new account opens with a Quick start card on the dashboard: the first things to set up, each ticked off by itself as soon as the clinic has one. It can also add, in the language the page is in, a starter list of common materials (no controlled drugs), a price list of common services at 0.00, and more species and breeds. Hide it when you are done; Show the quick start on the dashboard, at the top of this guide, brings it back.',
         'Appointments are read on the Calendar, and visits (clinical history) and medications are opened from their patient, so none of the three is in the menu. Each also has a list of its own on the patient\'s card.',
         'Each account is a clinic of its own: no other account can see or change its records or files. A new one is made with Create an account on the sign-in page, and starts empty but for the standard species and breeds.',
         'Your name at the foot of the rail opens your Profile: change your name, your email (with your current password), your password — which signs you out on every other device — and the language VetPal opens in wherever you sign in.',
@@ -695,6 +696,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Βοήθεια & σχόλια: γράψτε μας για ένα πρόβλημα, μια ιδέα ή μια ερώτηση· η απάντηση εμφανίζεται στην ίδια σελίδα.',
       ],
       tips: [
+        'Ένας νέος λογαριασμός ανοίγει με την κάρτα Γρήγορη εκκίνηση στον πίνακα ελέγχου: τα πρώτα που χρειάζεται να ρυθμίσετε, που σημειώνονται μόνα τους μόλις το ιατρείο έχει το καθένα. Μπορεί επίσης να προσθέσει, στη γλώσσα της σελίδας, μια βασική λίστα με συνηθισμένα υλικά (χωρίς ελεγχόμενα φάρμακα), έναν τιμοκατάλογο με συνηθισμένες υπηρεσίες στα 0,00 και περισσότερα είδη και ράτσες. Κρύψτε την όταν τελειώσετε· το Εμφάνιση της γρήγορης εκκίνησης στον πίνακα ελέγχου, στην αρχή αυτού του οδηγού, τη φέρνει πίσω.',
         'Τα ραντεβού διαβάζονται στο Ημερολόγιο, και οι επισκέψεις (ιατρικό ιστορικό) και η φαρμακευτική αγωγή ανοίγουν από τον ασθενή, γι\' αυτό κανένα από τα τρία δεν είναι στο μενού. Καθένα έχει και τη δική του λίστα στην καρτέλα του ασθενή.',
         'Κάθε λογαριασμός είναι ένα ξεχωριστό ιατρείο: κανένας άλλος λογαριασμός δεν βλέπει ούτε αλλάζει τις εγγραφές ή τα αρχεία του. Νέος λογαριασμός δημιουργείται με το Δημιουργήστε λογαριασμό στη σελίδα σύνδεσης και ξεκινά άδειος, με μόνο τα συνηθισμένα είδη και ράτσες.',
         'Το όνομά σας στο κάτω μέρος της στήλης ανοίγει το Προφίλ: αλλάξτε το όνομα, το email (με τον τρέχοντα κωδικό), τον κωδικό — που σας αποσυνδέει από κάθε άλλη συσκευή — και τη γλώσσα στην οποία ανοίγει το VetPal όπου κι αν συνδεθείτε.',
@@ -1285,6 +1287,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Ayuda y comentarios: escríbanos sobre un problema, una idea o una pregunta; la respuesta aparece en la misma página.',
       ],
       tips: [
+        'Una cuenta nueva se abre con la tarjeta Inicio rápido en el panel: lo primero que hay que preparar, que se marca solo en cuanto la clínica lo tiene. También puede añadir, en el idioma de la página, una lista inicial de materiales habituales (sin medicamentos controlados), una lista de precios con servicios habituales a 0,00 y más especies y razas. Ocúltela cuando termine; Mostrar el inicio rápido en el panel, al principio de esta guía, la recupera.',
         'Las citas se consultan en el Calendario, y las visitas (historial clínico) y la medicación se abren desde su paciente, por eso ninguna de las tres está en el menú. Cada una tiene además su propia lista en la ficha del paciente.',
         'Cada cuenta es una clínica propia: ninguna otra cuenta ve ni cambia sus registros o archivos. Una nueva se crea con Cree una cuenta en la página de acceso, y empieza vacía salvo las especies y razas habituales.',
         'Su nombre al pie de la columna abre su Perfil: cambie su nombre, su email (con su contraseña actual), su contraseña —lo que cierra la sesión en todos los demás dispositivos— y el idioma en que se abre VetPal dondequiera que inicie sesión.',
@@ -1875,6 +1878,7 @@ export const HOW_TO: Record<Lang, HowToSection[]> = {
         'Aiuto e suggerimenti: ci scriva per un problema, un’idea o una domanda; la risposta compare nella stessa pagina.',
       ],
       tips: [
+        'Un account nuovo si apre con la scheda Avvio rapido nella dashboard: le prime cose da impostare, che si spuntano da sole non appena l’ambulatorio le ha. Può anche aggiungere, nella lingua della pagina, un elenco iniziale di materiali comuni (senza stupefacenti), un listino di servizi comuni a 0,00 e altre specie e razze. Nascondila quando hai finito; Mostra l’avvio rapido nella dashboard, all’inizio di questa guida, la riporta.',
         'Gli appuntamenti si leggono nel Calendario, e le visite (cartella clinica) e le terapie si aprono dal loro paziente, per questo nessuno dei tre è nel menu. Ognuno ha anche il proprio elenco nella scheda del paziente.',
         'Ogni account è una clinica a sé: nessun altro account ne vede o ne cambia i record o i file. Uno nuovo si crea con Crei un account nella pagina di accesso, e parte vuoto tranne le specie e razze abituali.',
         'Il suo nome in fondo alla colonna apre il Profilo: cambi il nome, l\'email (con la password attuale), la password — che la disconnette da tutti gli altri dispositivi — e la lingua in cui si apre VetPal ovunque acceda.',

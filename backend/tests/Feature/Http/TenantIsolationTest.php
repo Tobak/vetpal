@@ -206,7 +206,7 @@ class TenantIsolationTest extends TestCase
         $this->asBeta()->postJson('/api/merge/species/S002', ['into' => 'S001'])->assertOk();
         $this->assertSame(0, DB::table('species')->where('user_id', $this->beta->id)->where('species_id', 'S002')->count());
         $this->assertSame(1, DB::table('species')->where('user_id', $this->alpha->id)->where('species_id', 'S002')->count());
-        $this->assertSame(46, DB::table('breeds')->where('user_id', $this->alpha->id)->count());
+        $this->assertSame(64, DB::table('breeds')->where('user_id', $this->alpha->id)->count());
     }
 
     public function test_deleting_a_user_deletes_their_clinic_only(): void

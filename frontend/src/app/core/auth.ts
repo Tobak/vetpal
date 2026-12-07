@@ -47,6 +47,11 @@ export interface User {
    */
   clinic: string;
   /**
+   * Whether the dashboard draws the quick start (`shared/quick-start.ts`): the
+   * account holder's, until they hide it. False for a colleague.
+   */
+  quick_start?: boolean;
+  /**
    * The practice's letterhead: what it is called, where it is, how it is
    * reached and its ΑΦΜ. The clinic's, like its name — so everyone working in
    * it prints the same details — and what a printed prescription has to carry.

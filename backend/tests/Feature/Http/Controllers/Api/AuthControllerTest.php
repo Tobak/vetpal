@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\SettingService;
 use App\Support\ClearCachedFiles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 use Tests\Concerns\CreatesClinicRecords;
@@ -85,6 +86,11 @@ class AuthControllerTest extends TestCase
         $this->assertSame('Paws Clinic', $account->clinic_name);
         $this->assertSame('Maria', $account->nickname);
         $this->assertSame('es', $account->locale);
+        // Its species and breeds in the page's language, the English name beside them.
+        $this->assertSame(['Perro', 'Dog'], array_values((array) DB::table('species')->where('user_id', $account->id)
+            ->where('species_id', 'S001')->first(['name', 'name_en'])));
+        $this->assertTrue(DB::table('breeds')->where('user_id', $account->id)->where('name', 'Galgo español')->exists());
+        $this->assertFalse((bool) $account->quick_start_hidden);
         $link = null;
         Mail::assertSent(PasswordResetLink::class, function (PasswordResetLink $mail) use (&$link) {
             $link = $mail->link;

@@ -90,6 +90,17 @@ class ForumRepositoryTest extends TestCase
         $this->assertSame(['welcome', 'it', "Benvenuti' OR '1'='1", true], $q[0]['bindings']);
     }
 
+    /** Whether a person has written: two existence questions, the id bound in each. */
+    public function test_whether_a_person_has_written(): void
+    {
+        $q = $this->captureQueries(fn () => (new ForumRepository)->hasWritten(7));
+
+        $this->assertStringContainsString('from `forum_posts` where `author_id` = ?', $q[0]['query']);
+        $this->assertSame([7], $q[0]['bindings']);
+        $this->assertStringContainsString('from `forum_replies` where `author_id` = ?', $q[1]['query']);
+        $this->assertSame([7], $q[1]['bindings']);
+    }
+
     /** A vote is INSERT IGNORE on the unique key — the rule is the database's. */
     public function test_a_vote_is_written_with_insert_ignore(): void
     {

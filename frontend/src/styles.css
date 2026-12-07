@@ -1369,7 +1369,8 @@ h1 small, .h3 small { color: var(--muted); font-weight: 400; font-size: var(--t-
 .dialog-icon { display: flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
 .dialog-icon.danger { background: var(--danger-soft); color: var(--danger); }
 .dialog-text h2 { margin: .45rem 0 .35rem; }
-.dialog-message { margin: 0 0 .5rem; color: var(--muted); }
+/* A line break in a message is a line of its own (a mass delete's names, then who is not told). */
+.dialog-message { margin: 0 0 .5rem; color: var(--muted); white-space: pre-line; }
 .dialog-details { margin: .25rem 0 .25rem; padding: .55rem .8rem; border-radius: 0; background: var(--danger-face); border: 1px solid var(--danger-line); font-size: var(--t-base); }
 .dialog-details strong { color: var(--danger); }
 .dialog-details ul { margin: .25rem 0 0; padding-left: 1.1rem; }
@@ -1738,6 +1739,17 @@ th.sorted > a { color: var(--fg); }
 .count { display: inline-block; min-width: 1.4em; padding: 0 .35em; border-radius: var(--r-pill); background: var(--list-count-bg); color: var(--list-link); font-size: var(--t-sm); text-align: center; }
 .data-table .row-actions { white-space: nowrap; overflow-wrap: normal; width: 1%; text-align: right; }
 .row-actions form { display: inline; margin-left: .1rem; }
+/* A list's boxes for a mass delete (shared/record-table.ts's `selectable`): a
+   narrow first column, a ticked row tinted, and the bar of what to do with them
+   over the table while anything is ticked. */
+.data-table .pick-col { width: 1%; padding-left: .75rem; padding-right: .25rem; }
+.data-table .pick-col .form-check-input { margin: 0; cursor: pointer; }
+.data-table tr.picked > td { background: var(--danger-soft); }
+.bulk-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .5rem;
+  padding: .45rem .75rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card);
+}
+.bulk-bar strong { margin-right: auto; font-size: var(--t-sm); }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r-btn); background: none; color: var(--muted); cursor: pointer; vertical-align: middle; }
 .icon-btn svg { display: block; }
 .icon-btn:disabled { opacity: .3; cursor: not-allowed; }
@@ -2544,6 +2556,27 @@ app-barcode-camera { display: contents; }
    that separates stacked blocks would push one of them down. */
 .dash-pair { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1.125rem; align-items: start; }
 .dash-pair > .dash-block { margin-bottom: 0; }
+/* The quick start on a new clinic's dashboard (shared/quick-start.ts): a
+   numbered list whose marks turn into ticks as the clinic gets each thing,
+   the buttons at the row's end and under the words on a phone. */
+.quick-steps { list-style: none; margin: 0; padding: 0; }
+.quick-step {
+  display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto; gap: .35rem .85rem; align-items: center;
+  padding: .6rem 0; border-top: 1px solid var(--line);
+}
+.quick-steps .quick-step:first-child { border-top: 0; }
+.quick-mark {
+  display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem;
+  border-radius: var(--r-pill); border: 1px solid var(--line); color: var(--muted); font-size: var(--t-sm); font-weight: 600;
+}
+.quick-step.is-done .quick-mark { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.quick-step.is-done .quick-what strong { color: var(--muted); }
+.quick-do { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
+.quick-later { margin: 1rem 0 .25rem; font-size: var(--t-sm); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+@media (max-width: 575.98px) {
+  .quick-step { grid-template-columns: 1.75rem minmax(0, 1fr); }
+  .quick-do { grid-column: 2; justify-content: flex-start; }
+}
 /* Another day or another vet on the dashboard fades in (dashboard-page.ts's
    fade()), the page's own arrival keyframes at its own pace. */
 @media (prefers-reduced-motion: no-preference) { .dash-fade { animation: arrive .3s ease-out both; } }

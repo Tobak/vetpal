@@ -79,7 +79,8 @@ class AuthService
                 // A password nobody knows: the link replaces it.
                 $user = $this->users->create($name, $email, Str::random(64));
                 $this->users->update($user, ['clinic_name' => $clinicName, 'nickname' => $nickname]);
-                Tenant::act($user->id, fn () => $this->referenceData->seedIfEmpty());
+                // In the language the page was in, as the first room is.
+                Tenant::act($user->id, fn () => $this->referenceData->seedIfEmpty(app()->getLocale()));
                 $this->keepLocale($request, $user);
                 $this->resets->welcome($user);
             });
@@ -148,6 +149,10 @@ class AuthService
             // the clinic **as it is named** — the rail, the conversation's
             // head — and the one key the app reads for it.
             'is_owner' => $user->isOwner(), 'clinic' => $clinic->clinicName(),
+            // Whether the dashboard draws the quick start: the account holder's
+            // until they put it away (App\Services\QuickStartService), so the
+            // dashboard asks for nothing once it is.
+            'quick_start' => $user->isOwner() && ! $user->quick_start_hidden,
             // The practice's letterhead, the clinic's like its name: read by the
             // settings page that sets it, and by anything that says in writing
             // where the clinic is. A colleague reads it too — they print the

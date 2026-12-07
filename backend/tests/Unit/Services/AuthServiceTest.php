@@ -71,7 +71,7 @@ class AuthServiceTest extends TestCase
 
         $result = (new AuthService($users, $this->referenceData(), app(SubscriptionService::class), $this->resets()))->login($request, 'a@example.com', 'pw', true);
         $this->assertSame(['id' => 5, 'name' => 'A', 'nickname' => null, 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic',
-            'is_admin' => false, 'is_owner' => true, 'clinic' => 'A',
+            'is_admin' => false, 'is_owner' => true, 'clinic' => 'A', 'quick_start' => true,
             // The practice's letterhead, empty until the owner fills it in —
             // its own name among it [330], which `clinic` above falls back to
             // the account's name for while it is empty.
@@ -113,7 +113,7 @@ class AuthServiceTest extends TestCase
             // is the practice's as often as a person's and clinic below is the
             // practice's always.
             'nickname' => 'Nick', 'email' => 'a@example.com', 'locale' => null, 'plan' => 'basic',
-            'is_admin' => false, 'is_owner' => true, 'clinic' => 'A',
+            'is_admin' => false, 'is_owner' => true, 'clinic' => 'A', 'quick_start' => true,
             // What the practice is called, where it is and how it is reached:
             // the clinic's own row, and what a printed prescription has to carry.
             'practice' => ['clinic_name' => null, 'address' => null, 'town' => null,

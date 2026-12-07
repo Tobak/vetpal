@@ -123,6 +123,12 @@ class UserRepository
         $user->fill($values)->save();
     }
 
+    /** The quick start put away, or brought back (App\Services\QuickStartService): the person's own row. */
+    public function setQuickStartHidden(int $userId, bool $hidden): void
+    {
+        DB::table('users')->where('id', $userId)->update(['quick_start_hidden' => $hidden]);
+    }
+
     /**
      * A new password out of a one-time link (App\Services\PasswordResetService),
      * hashed by the model's cast — and a new «remember me» token, so a browser

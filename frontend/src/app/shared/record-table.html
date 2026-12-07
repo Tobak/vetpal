@@ -3,6 +3,17 @@
 }
 <!-- Nothing (not even the column titles) until this table's rows have arrived. -->
 @if (ready()) {
+<!-- What is ticked, and the one thing to do with it (record-table.ts's `selectable`):
+     drawn only while something is, so a list nobody is clearing reads as it always has. -->
+@if (selectable() && picked().size) {
+  <div class="bulk-bar" role="region" [attr.aria-label]="i18n.t('Selected rows')">
+    <strong>{{ i18n.t('%d selected', picked().size) }}</strong>
+    <button type="button" class="btn btn-outline-danger btn-sm" [disabled]="deletingMany()" (click)="removePicked()">
+      <app-icon name="delete" /> {{ i18n.t('Delete selected') }}
+    </button>
+    <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="deletingMany()" (click)="clearPicked()">{{ i18n.t('Clear selection') }}</button>
+  </div>
+}
 <div class="table-live">
 <!-- A list already on screen being asked again — a search, a sort, another page
      — is not covered by the page's loading screen, which would block the click
@@ -11,6 +22,13 @@
   <table class="table table-sm table-hover align-middle">
     <thead>
       <tr>
+        @if (selectable()) {
+          <th class="pick-col">
+            <input type="checkbox" class="form-check-input" [checked]="allPicked()" [disabled]="!pickable().length"
+                   [indeterminate]="picked().size > 0 && !allPicked()"
+                   [attr.aria-label]="i18n.t('Select all rows shown')" [title]="i18n.t('Select all rows shown')" (change)="togglePickAll()">
+          </th>
+        }
         @for (c of columns(); track c.name) {
           <!-- A computed column (a reminder's interval) and the «In it now» one are
                in no column of the table, so there is nothing to sort by. -->
@@ -46,7 +64,15 @@
     </thead>
     <tbody>
       @for (row of rows(); track id(row)) {
-        <tr>
+        <tr [class.picked]="picked().has(id(row))">
+          @if (selectable()) {
+            <td class="pick-col">
+              @if (meta.canDelete(table(), row)) {
+                <input type="checkbox" class="form-check-input" [checked]="picked().has(id(row))"
+                       [attr.aria-label]="i18n.t('Select') + ' ' + describe(row)" (change)="togglePick(row)">
+              }
+            </td>
+          }
           @for (c of columns(); track c.name) {
             <td [class]="meta.colClass(c.f)">
               @if (c.computed) {
@@ -121,7 +147,7 @@
       } @empty {
         @if (!loading()) {
           <!-- …the fields, the actions, and the «Related» column where there is one. -->
-          <tr><td [attr.colspan]="columns().length + (children().length ? 2 : 1)" class="muted">
+          <tr><td [attr.colspan]="columns().length + (children().length ? 2 : 1) + (selectable() ? 1 : 0)" class="muted">
             <!-- A list of its own, empty because the table is, offers the way to
                  start it — and offers it as the **button alone**: the table above
                  it is plainly empty, so a sentence saying so again only stands
