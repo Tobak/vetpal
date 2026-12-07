@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Exceptions\RecordException;
 use App\Models\PortalUser;
 use App\Services\PortalAuthService;
+use App\Support\SignOut;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\Request;
@@ -38,11 +39,10 @@ class EnsurePortalSession
         }
         $since = $request->hasSession() ? $request->session()->get(PortalAuthService::SINCE) : null;
         if (! is_string($since) || $since === '' || $this->before($since, $user->password_set_at)) {
-            Auth::guard('portal')->logout();
-            if ($request->hasSession()) {
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
-            }
+            // The portal's login only: the same browser's clinic login has a
+            // password of its own, which nobody changed (App\Support\SignOut).
+            PortalAuthService::forgetSession($request);
+            SignOut::from($request, 'portal');
             throw new RecordException([__('Your password was changed. Please sign in again.')], 401);
         }
 

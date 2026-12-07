@@ -8,6 +8,7 @@ use App\Mail\PortalSignIn;
 use App\Models\PortalUser;
 use App\Repositories\PortalLinkRepository;
 use App\Repositories\PushSubscriptionRepository;
+use App\Services\AuthService;
 use App\Services\PortalAccountService;
 use App\Services\PortalAuthService;
 use Illuminate\Http\Request;
@@ -33,6 +34,8 @@ class PortalAuthServiceTest extends TestCase
 
     private MockInterface&PushSubscriptionRepository $devices;
 
+    private MockInterface&AuthService $clinicAuth;
+
     private PortalAuthService $service;
 
     protected function setUp(): void
@@ -46,7 +49,8 @@ class PortalAuthServiceTest extends TestCase
         // A password set or reset drops every device of the account; a test that
         // is not about that simply lets it happen.
         $this->devices->shouldReceive('forgetAll')->byDefault();
-        $this->service = new PortalAuthService($this->accounts, $this->portalAccounts, $this->devices);
+        $this->clinicAuth = Mockery::mock(AuthService::class);
+        $this->service = new PortalAuthService($this->accounts, $this->portalAccounts, $this->devices, $this->clinicAuth);
     }
 
     private function link(string $email = 'maria@example.com', ?string $at = null): object

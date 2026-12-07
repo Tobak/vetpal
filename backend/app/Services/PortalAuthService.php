@@ -7,10 +7,12 @@ use App\Http\Middleware\SetLocale;
 use App\Mail\PortalPasswordLink;
 use App\Mail\PortalSignIn;
 use App\Models\PortalUser;
+use App\Models\User;
 use App\Repositories\PortalLinkRepository;
 use App\Repositories\PushSubscriptionRepository;
 use App\Support\AppUrl;
 use App\Support\OutgoingMail;
+use App\Support\SignOut;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -70,6 +72,7 @@ class PortalAuthService
         private PortalLinkRepository $accounts,
         private PortalAccountService $portalAccounts,
         private PushSubscriptionRepository $devices,
+        private AuthService $clinicAuth,
     ) {}
 
     /**
@@ -226,12 +229,18 @@ class PortalAuthService
         return $this->publicUser($user);
     }
 
+    /** Out of the portal, and nothing else: the same browser's clinic login stays (App\Support\SignOut). */
     public function logout(Request $request): void
     {
-        Auth::guard('portal')->logout();
+        self::forgetSession($request);
+        SignOut::from($request, 'portal');
+    }
+
+    /** The moment a portal session began, gone with its login — the session itself may go on. */
+    public static function forgetSession(Request $request): void
+    {
         if ($request->hasSession()) {
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
+            $request->session()->forget(self::SINCE);
         }
     }
 
@@ -335,12 +344,24 @@ class PortalAuthService
         $this->startSession($request);
     }
 
-    /** This session began now, so a password set before now does not turn it away. */
+    /**
+     * This session began now, so a password set before now does not turn it away.
+     *
+     * A new id, which the same browser's clinic login has to follow: where the
+     * site allows one login per account [285], the clinic's row names the
+     * session that signed in last, and an id it no longer names would put the
+     * vet out of their clinic for having opened their own pet's portal. Not
+     * while an administrator is viewing the account — nothing stamps there.
+     */
     private function startSession(Request $request): void
     {
         if ($request->hasSession()) {
             $request->session()->regenerate();
             $request->session()->put(self::SINCE, now()->format('Y-m-d H:i:s'));
+            $clinic = SignOut::otherSignedIn($request, 'portal') ? Auth::guard('web')->user() : null;
+            if ($clinic instanceof User && ! $request->session()->has('impersonator_id')) {
+                $this->clinicAuth->markSession($request, $clinic);
+            }
         }
     }
 

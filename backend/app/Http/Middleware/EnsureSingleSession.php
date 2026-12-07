@@ -4,10 +4,10 @@ namespace App\Http\Middleware;
 
 use App\Models\User;
 use App\Services\SettingService;
+use App\Support\SignOut;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -68,9 +68,9 @@ class EnsureSingleSession
     /** Sign this session out and say what became of it. */
     private function out(Request $request): JsonResponse
     {
-        Auth::guard('web')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        // The clinic's login only: an owner's portal login in the same browser is
+        // not the one that was signed in elsewhere (App\Support\SignOut).
+        SignOut::from($request, 'web');
         $message = __('Your account was signed in on another device, so this session was ended.');
 
         return response()->json(['message' => $message, 'errors' => [$message], 'reason' => self::REASON], 401);

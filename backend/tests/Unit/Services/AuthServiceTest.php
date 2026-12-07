@@ -78,9 +78,11 @@ class AuthServiceTest extends TestCase
         $this->assertNull((new AuthService(Mockery::mock(UserRepository::class), $this->referenceData(), app(SubscriptionService::class)))->login($this->requestWithSession(), 'a@example.com', 'bad', false));
     }
 
-    public function test_logout_invalidates_the_session(): void
+    public function test_logout_with_no_portal_login_beside_it_invalidates_the_session(): void
     {
         Auth::shouldReceive('guard')->with('web')->andReturnSelf();
+        // Asked whether the portal is signed in too (App\Support\SignOut): a mock, so no.
+        Auth::shouldReceive('guard')->with('portal')->andReturnSelf();
         Auth::shouldReceive('logout')->once();
         $request = $this->requestWithSession();
         $request->session()->put('secret', 'x');

@@ -7,6 +7,7 @@ use App\Http\Middleware\SetLocale;
 use App\Models\User;
 use App\Repositories\UserRepository;
 use App\Support\AppUrl;
+use App\Support\SignOut;
 use App\Support\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -106,11 +107,10 @@ class AuthService
         }
     }
 
+    /** Out of the clinic, and nothing else: the same browser's portal login stays (App\Support\SignOut). */
     public function logout(Request $request): void
     {
-        Auth::guard('web')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        SignOut::from($request, 'web');
     }
 
     /**
