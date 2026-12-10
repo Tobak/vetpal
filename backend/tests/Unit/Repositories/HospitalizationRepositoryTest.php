@@ -55,7 +55,7 @@ class HospitalizationRepositoryTest extends TestCase
     {
         $q = $this->captureQueries(fn () => (new HospitalizationRepository)->openCount());
 
-        $this->assertStringContainsString('select count(*) as aggregate from `hospitalizations` where `hospitalizations`.`user_id` = ? and `status` = ?',
+        $this->assertStringContainsString('select count(*) as `aggregate` from `hospitalizations` where `hospitalizations`.`user_id` = ? and `status` = ?',
             $this->sqlOf($q));
         $this->assertSame([self::TENANT, 'in'], $this->bindingsOf($q));
     }
@@ -74,7 +74,7 @@ class HospitalizationRepositoryTest extends TestCase
         $q = $this->captureQueries(fn () => (new HospitalizationRepository)->countInOn('2026-11-18 00:00:00', null));
 
         $sql = $this->sqlOf($q);
-        $this->assertStringContainsString('select count(*) as aggregate from `hospitalizations`', $sql);
+        $this->assertStringContainsString('select count(*) as `aggregate` from `hospitalizations`', $sql);
         $this->assertStringContainsString('where `hospitalizations`.`user_id` = ? and `status` = ? and `admitted_at` < ?', $sql);
         $this->assertStringNotContainsString('expected_discharge', $sql);
         $this->assertSame([self::TENANT, 'in', '2026-11-18 00:00:00'], $this->bindingsOf($q));

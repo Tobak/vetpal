@@ -188,7 +188,7 @@ class ChatRepositoryTest extends TestCase
         $queries = $this->captureQueries(fn () => $this->chat->unreadFor(3, 412));
 
         $sql = $this->sqlOf($queries);
-        $this->assertStringContainsString('select count(*) as aggregate from `chat_messages`', $sql);
+        $this->assertStringContainsString('select count(*) as `aggregate` from `chat_messages`', $sql);
         $this->assertStringContainsString('`chat_messages`.`user_id` = ?', $sql);
         $this->assertStringContainsString('`id` > ?', $sql);
         $this->assertStringContainsString('`author_id` is null or `author_id` <> ?', $sql);

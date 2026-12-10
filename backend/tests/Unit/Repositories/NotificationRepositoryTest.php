@@ -73,7 +73,7 @@ class NotificationRepositoryTest extends TestCase
             $this->bindingsOf($q));
 
         $count = $this->sqlOf($this->captureQueries(fn () => (new NotificationRepository)->missedBetween('2026-10-01', '2026-10-30', 14)));
-        $this->assertStringContainsString('select count(*) as aggregate', $count);
+        $this->assertStringContainsString('select count(*) as `aggregate`', $count);
         $this->assertStringNotContainsString('veterinarian_id', $count);
     }
 }

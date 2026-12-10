@@ -2,7 +2,7 @@
 
 How this project is built and the rules it follows, gathered from its whole
 development history (228 requests, from a small PHP CRUD app to the current
-Laravel 12 + Angular 20 app). The checklist for any change. A `[52]` points at
+Laravel 13 + Angular 20 app). The checklist for any change. A `[52]` points at
 that request in `skills/history.md`.
 
 ---
@@ -59,7 +59,7 @@ them up to date is part of the change that touches them.
 
 - SQL: bindings only; identifiers whitelisted via the Registry.
 - XSS: Angular interpolation only (no `innerHTML` with data); strict CSP; security headers on every response.
-- CSRF: Sanctum XSRF cookie + `X-XSRF-TOKEN` header; `ValidateCsrfToken` in front of every write.
+- CSRF: Sanctum XSRF cookie + `X-XSRF-TOKEN` header; `PreventRequestForgery` (Laravel 13's name for the CSRF check) in front of every write; a browser's own `Sec-Fetch-Site: same-origin` passes it as well.
 - A request is **ours**, and gets a session read at all, on a `Referer`/`Origin` of ours **or** our session cookie (`App\Http\Middleware\StatefulApi` [270]) — Sanctum reads the headers alone, and a file opened in a new tab sends neither while still being the reader's own tab. The cookie is `SameSite=Lax`.
 - Mass assignment: input filtered to Registry fields; client-sent IDs ignored on create; IDs immutable on update. `clinic_id` is not mass assignable either — it is what an account can see.
 - Uploads: patient files only (PDF, JPEG, PNG, WebP), type checked by content.
@@ -99,7 +99,7 @@ them up to date is part of the change that touches them.
 - **No test touches the network**: `Tests\TestCase` binds an `UncompromisedVerifier` answering "fine" for every password; the refusal is covered by binding one that answers the opposite (`ProfileControllerTest`).
 - **Freeze the clock for anything dated**: `Carbon::setTestNow()` while writing `account_events`, and again for "now" when reading bills (`BillingServiceTest` pins exact euro figures that way); clear it in `tearDown`.
 - **The signed-in user is cached in the test's app**: after changing that account's row (`created_at`, `name`, a plan), call `$this->app['auth']->forgetGuards()` or the next request sees the old values.
-- Run the tests covering the change (`php artisan test --filter=NotifyService`, or the test files' paths). The **whole** suite — `php artisan test --parallel` (after migration changes: `--recreate-databases`), 2119 tests as this is written — **only when the user asks for it**; see §8.
+- Run the tests covering the change (`php artisan test --filter=NotifyService`, or the test files' paths). The **whole** suite — `php artisan test --parallel` (after migration changes: `--recreate-databases`), 2269 tests as this is written — **only when the user asks for it**; see §8.
 - **The schema is built one worker at a time** (`Tests\TestCase::migratingAlone`): workers all `migrate:fresh` at once and MariaDB deadlocks on its own dictionary over concurrent `alter table … add constraint … foreign key` (error 1213, a different table every run), so the first test of a process holds a lock file (`sys_get_temp_dir()`) while it migrates; the tests themselves still run in parallel. After such a run an orphan `.ibd` can make `drop database` fail with 1010 "Directory not empty": delete the stray file from `C:/xampp/mysql/data/vetpal_test_test_N/` and drop it again.
 - **A test about "today" travels to this morning** (`travelTo(now()->startOfDay()->addHours(8))`) rather than picking an hour: today's appointments are only notified while still ahead, so an evening run would otherwise fail by itself.
 

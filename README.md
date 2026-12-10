@@ -4,7 +4,7 @@ Veterinary clinic management: owners, patients, vets, appointments (with a
 weekly calendar), clinical history, materials and stock, species/breed lists, in
 English, Spanish, Italian and Greek.
 
-- `backend/` — Laravel 12 JSON API (Sanctum cookie login), MySQL database `vetpal_next`
+- `backend/` — Laravel 13 JSON API (Sanctum cookie login), MySQL database `vetpal_next`
 - `frontend/` — Angular 20 app (standalone components, Bootstrap 5)
 
 Served by XAMPP's Apache at **http://localhost/vetpal/** (see `.htaccess`: only

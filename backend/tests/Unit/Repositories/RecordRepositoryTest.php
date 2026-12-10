@@ -243,7 +243,7 @@ class RecordRepositoryTest extends TestCase
     public function test_count_narrowed_to_a_column_binds_its_value(): void
     {
         $q = $this->captureQueries(fn () => $this->repo->count('products', ['category' => 'controlled']));
-        $this->assertStringContainsString('select count(*) as aggregate from `products` where `products`.`user_id` = ? and `category` = ?', $this->sqlOf($q));
+        $this->assertStringContainsString('select count(*) as `aggregate` from `products` where `products`.`user_id` = ? and `category` = ?', $this->sqlOf($q));
         $this->assertSame([self::TENANT, 'controlled'], $this->bindingsOf($q));
     }
 

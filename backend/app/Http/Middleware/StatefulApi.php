@@ -43,8 +43,9 @@ use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
  * already reach one by adding a `Referer` header, which anything but a browser
  * can do freely; what changes is only that the reader's **own** tab is no
  * longer the one request we refuse. Writes are untouched either way: being
- * stateful is what puts `ValidateCsrfToken` in the way of them, and a session
- * cookie with no CSRF token behind it is a 419 exactly as before.
+ * stateful is what puts `PreventRequestForgery` in the way of them, and a
+ * session cookie with neither a CSRF token nor the browser's own
+ * `Sec-Fetch-Site: same-origin` behind it is a 419 exactly as before.
  *
  * It replaces Sanctum's middleware in the `api` group in its own place
  * (`bootstrap/app.php`), so the order of everything around it is as it was.
